@@ -16,7 +16,23 @@ export interface Pain {
   level: PainLevel;
   /** Desde cuándo, YYYY-MM-DD. */
   since: string;
+  /** El último día en que dijiste que sigue (YYYY-MM-DD). Sin esto, solo se sabe del día en que lo anotaste. */
+  checked?: string | null;
 }
+
+/**
+ * Cada cuántos días se pregunta si un dolor sigue. Un dolor se anota una vez y se queda hasta que lo quitas; sin esto,
+ * a la semana Rolar decía «Llevas 8 días con la espalda así» aunque solo lo hubieras dicho un día.
+ */
+export const PAIN_RECHECK_DAYS = 3;
+
+/** El último día en que se supo que dolía: cuando lo anotaste o cuando dijiste que sigue. */
+export const painLastKnown = (p: { since: string; checked?: string | null }): string =>
+  p.checked && p.checked > p.since ? p.checked : p.since;
+
+/** Si hace rato que no se sabe de ese dolor y toca preguntar «¿Sigue?». Mientras no contestes, se sigue cuidando. */
+export const painUnsure = (p: { since: string; checked?: string | null }, today: string): boolean =>
+  daysBetween(painLastKnown(p), today) >= PAIN_RECHECK_DAYS;
 
 export const PAIN_LEVEL_NAME: Record<PainLevel, string> = { 1: 'Molestia', 2: 'Duele', 3: 'Fuerte' };
 
@@ -66,7 +82,8 @@ export function healthNotice({ activities, pains, today }: HealthContext): strin
     const j = JOINT[strong.joint];
     return `Dolor fuerte en ${j.the}: hoy nada que ${j.it} cargue. Si no mejora en unos días, que lo vea un profesional.`;
   }
-  const lasting = pains.filter((p) => painDays(p, today) >= 7).sort((a, b) => a.since.localeCompare(b.since))[0];
+  // Solo lo que sabes que sigue: un dolor que no confirmas no suma días (lo pregunta Hoy).
+  const lasting = pains.filter((p) => !painUnsure(p, today) && painDays(p, today) >= 7).sort((a, b) => a.since.localeCompare(b.since))[0];
   if (lasting) return `Llevas ${painDays(lasting, today)} días con ${JOINT[lasting.joint].the} así. Vale la pena que lo vea un profesional.`;
   if (loadSpike(activities, today)) return 'Esta semana cargaste bastante más que en las anteriores. Conviene una sesión suave.';
   if (hardInARow(activities, today)) return 'Tus dos últimas sesiones fueron al 9 o más. Hoy conviene bajar.';

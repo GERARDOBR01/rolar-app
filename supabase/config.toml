@@ -2,7 +2,7 @@
 # https://supabase.com/docs/guides/local-development/cli/config
 # A string used to distinguish different Supabase projects on the same host. Defaults to the
 # working directory name when running `supabase init`.
-project_id = "Palestra"
+project_id = "rolar"
 
 [api]
 enabled = true
@@ -244,6 +244,15 @@ otp_expiry = 3600
 # pass = "env(SENDGRID_API_KEY)"
 # admin_email = "admin@email.com"
 # sender_name = "Admin"
+
+# Los correos de Rolar (en la nube se pegan a mano en Authentication > Emails; ver docs/correos.md).
+[auth.email.template.confirmation]
+subject = "Confirma tu cuenta de Rolar"
+content_path = "./supabase/templates/confirmar.html"
+
+[auth.email.template.recovery]
+subject = "Tu nueva contraseña de Rolar"
+content_path = "./supabase/templates/nueva-clave.html"
 
 # Uncomment to customize email template
 # [auth.email.template.invite]

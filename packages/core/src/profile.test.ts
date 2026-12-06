@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { fitFor, planSummary, scheduledBjj, sizeForMinutes, styleFor } from './profile';
+import { bjjToAsk, fitFor, planSummary, scheduledBjj, sizeForMinutes, styleFor } from './profile';
 import { at } from './test-helpers';
 
 // 2026-11-19 es jueves; el sábado es el 21.
@@ -16,26 +16,52 @@ describe('sizeForMinutes', () => {
 });
 
 describe('scheduledBjj', () => {
-  it('el próximo de tus días fijos', () => {
+  it('el próximo de tus días fijos, hoy incluido', () => {
     expect(scheduledBjj(null, SATURDAYS, [], THU)).toEqual({ date: '2026-11-21', kind: 'mixed' });
     expect(scheduledBjj(null, SATURDAYS, [], '2026-11-21')).toEqual({ date: '2026-11-21', kind: 'mixed' });
   });
 
-  it('el de ayer, para preguntar, hasta que lo anotas o contestas', () => {
-    expect(scheduledBjj(null, SATURDAYS, [], '2026-11-22')).toEqual({ date: '2026-11-21', kind: 'mixed' });
-    expect(scheduledBjj(null, SATURDAYS, [bjjOn('2026-11-21')], '2026-11-22')).toEqual({ date: '2026-11-28', kind: 'mixed' });
-    expect(scheduledBjj(null, SATURDAYS, [], '2026-11-22', '2026-11-21')).toEqual({ date: '2026-11-28', kind: 'mixed' });
+  it('el de ayer sin contestar no tapa el de hoy (viernes y sábado de jiu jitsu)', () => {
+    const friSat = { days: [5, 6], kind: 'mixed' as const };
+    // Sábado 21: el viernes 20 no se anotó ni se contestó. Hoy sigue siendo de jiu jitsu.
+    expect(scheduledBjj(null, friSat, [], '2026-11-21')).toEqual({ date: '2026-11-21', kind: 'mixed' });
+    expect(bjjToAsk(null, friSat, [], '2026-11-21')).toEqual({ date: '2026-11-20', kind: 'mixed' });
+  });
+
+  it('uno marcado que ya pasó no tapa tus días fijos', () => {
+    const old = { date: '2026-11-14', kind: 'sparring' as const };
+    expect(scheduledBjj(old, SATURDAYS, [], '2026-11-21')).toEqual({ date: '2026-11-21', kind: 'mixed' });
+    expect(bjjToAsk(old, SATURDAYS, [], '2026-11-21')).toBe(old);
+    expect(bjjToAsk(old, SATURDAYS, [bjjOn('2026-11-14')], '2026-11-21')).toBeNull();
   });
 
   it('si hoy ya lo anotaste, el de la otra semana', () => {
     expect(scheduledBjj(null, SATURDAYS, [bjjOn('2026-11-21')], '2026-11-21')).toEqual({ date: '2026-11-28', kind: 'mixed' });
   });
 
-  it('el que marcas a mano gana, y sin días no hay nada', () => {
-    const marked = { date: '2026-11-20', kind: 'competition' as const };
-    expect(scheduledBjj(marked, SATURDAYS, [], THU)).toBe(marked);
+  it('entre el marcado y tus días fijos, el que llegue primero; el mismo día, el marcado', () => {
+    const fri = { date: '2026-11-20', kind: 'competition' as const };
+    expect(scheduledBjj(fri, SATURDAYS, [], THU)).toBe(fri);
+    const sat = { date: '2026-11-21', kind: 'sparring' as const };
+    expect(scheduledBjj(sat, SATURDAYS, [], THU)).toBe(sat);
+    const later = { date: '2026-11-25', kind: 'sparring' as const };
+    expect(scheduledBjj(later, SATURDAYS, [], THU)).toEqual({ date: '2026-11-21', kind: 'mixed' });
+    expect(scheduledBjj(later, null, [], THU)).toBe(later);
+  });
+
+  it('sin días ni marcado no hay nada', () => {
     expect(scheduledBjj(null, { days: [], kind: 'mixed' }, [], THU)).toBeNull();
     expect(scheduledBjj(null, undefined, [], THU)).toBeNull();
+  });
+});
+
+describe('bjjToAsk', () => {
+  it('el de ayer, para preguntar, hasta que lo anotas o contestas', () => {
+    expect(bjjToAsk(null, SATURDAYS, [], '2026-11-22')).toEqual({ date: '2026-11-21', kind: 'mixed' });
+    expect(bjjToAsk(null, SATURDAYS, [bjjOn('2026-11-21')], '2026-11-22')).toBeNull();
+    expect(bjjToAsk(null, SATURDAYS, [], '2026-11-22', '2026-11-21')).toBeNull();
+    // Y mientras tanto, el próximo ya es el de la otra semana.
+    expect(scheduledBjj(null, SATURDAYS, [], '2026-11-22')).toEqual({ date: '2026-11-28', kind: 'mixed' });
   });
 });
 

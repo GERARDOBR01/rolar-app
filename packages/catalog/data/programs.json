@@ -116,11 +116,11 @@
   {
     "id": "ppl_bjj",
     "name": "Tres de gym y jiu jitsu",
-    "blurb": "Empuje, jalón y pierna, con un día de jiu jitsu que se mueve en la semana.",
+    "blurb": "Empuje, jalón y pierna pensados para el tapete: agarre, cuello y cadera, sin quitarte piernas para rolar.",
     "goal": "combat",
     "level": "intermediate",
     "equipment": "gym",
-    "why": "El gym va en rotación y el jiu jitsu cae donde pueda: la app aparta la pierna y el agarre pesados del día antes de rolar.",
+    "why": "Lo pesado va en pocos básicos y lo demás cuida lo que el jiu jitsu gasta: agarre, cuello, cadera y hombro. El volumen es justo para rolar después; la app aparta la pierna y el agarre pesados del día antes.",
     "progression": "Doble progresión: cuando completes todas las series con las repeticiones escritas y te sobren una o dos, sube el peso lo mínimo la siguiente vez.",
     "plan": {
       "perWeek": {
@@ -131,15 +131,15 @@
         {
           "type": "gym",
           "id": "push",
-          "name": "Pecho, hombro y tríceps",
+          "name": "Empuje y hombro sano",
           "exercises": [
             {
               "exercise_id": "bench_press",
               "sets": 4,
-              "reps": 8
+              "reps": 6
             },
             {
-              "exercise_id": "overhead_press",
+              "exercise_id": "landmine_press",
               "sets": 3,
               "reps": 8
             },
@@ -149,36 +149,9 @@
               "reps": 10
             },
             {
-              "exercise_id": "lateral_raise",
+              "exercise_id": "dips",
               "sets": 3,
-              "reps": 12
-            },
-            {
-              "exercise_id": "triceps_pushdown",
-              "sets": 3,
-              "reps": 12
-            }
-          ]
-        },
-        {
-          "type": "gym",
-          "id": "pull",
-          "name": "Espalda y bíceps",
-          "exercises": [
-            {
-              "exercise_id": "pull_up",
-              "sets": 4,
               "reps": 8
-            },
-            {
-              "exercise_id": "barbell_row",
-              "sets": 4,
-              "reps": 8
-            },
-            {
-              "exercise_id": "lat_pulldown",
-              "sets": 3,
-              "reps": 10
             },
             {
               "exercise_id": "face_pull",
@@ -186,41 +159,78 @@
               "reps": 15
             },
             {
-              "exercise_id": "barbell_curl",
+              "exercise_id": "neck_isometric",
+              "sets": 2,
+              "seconds": 15
+            }
+          ]
+        },
+        {
+          "type": "gym",
+          "id": "pull",
+          "name": "Jalón y agarre",
+          "exercises": [
+            {
+              "exercise_id": "pull_up",
+              "sets": 4,
+              "reps": 6
+            },
+            {
+              "exercise_id": "barbell_row",
+              "sets": 3,
+              "reps": 8
+            },
+            {
+              "exercise_id": "chest_supported_row",
               "sets": 3,
               "reps": 10
+            },
+            {
+              "exercise_id": "hammer_curl",
+              "sets": 3,
+              "reps": 10
+            },
+            {
+              "exercise_id": "dead_hang",
+              "sets": 3,
+              "seconds": 30
+            },
+            {
+              "exercise_id": "farmer_walk",
+              "sets": 3,
+              "seconds": 40
             }
           ]
         },
         {
           "type": "gym",
           "id": "legs",
-          "name": "Pierna",
+          "name": "Pierna y cadera",
           "exercises": [
             {
-              "exercise_id": "back_squat",
+              "exercise_id": "trap_bar_deadlift",
               "sets": 4,
-              "reps": 6
+              "reps": 5
             },
             {
-              "exercise_id": "romanian_deadlift",
+              "exercise_id": "bulgarian_split_squat",
               "sets": 3,
               "reps": 8
             },
             {
-              "exercise_id": "leg_press",
-              "sets": 3,
+              "exercise_id": "romanian_deadlift",
+              "sets": 2,
               "reps": 10
             },
             {
-              "exercise_id": "leg_curl",
-              "sets": 3,
-              "reps": 12
+              "exercise_id": "reverse_nordic",
+              "sets": 2,
+              "reps": 8
             },
             {
-              "exercise_id": "calf_raise",
+              "exercise_id": "pallof_press",
               "sets": 3,
-              "reps": 12
+              "reps": 10
             }
           ]
         },

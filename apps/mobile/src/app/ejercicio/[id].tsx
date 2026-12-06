@@ -1,6 +1,7 @@
 // Un ejercicio: cómo se hace (el libro), tus mejores marcas, cómo ha ido sesión a sesión y lo que hiciste cada vez.
 // La tendencia es el 1RM estimado de cada sesión (o reps, o segundos, si no lleva peso).
 import {
+  dayMonth,
   capitalize,
   exerciseHistory,
   exerciseSheet,
@@ -26,7 +27,6 @@ import { useSession } from '@/lib/session';
 import { makeStyles, radius, space, type, useTheme } from '@/theme';
 
 const fmt = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
-const dayMonth = (date: string) => `${Number(date.slice(8))}/${Number(date.slice(5, 7))}`;
 
 export default function Ejercicio() {
   const styles = useStyles();

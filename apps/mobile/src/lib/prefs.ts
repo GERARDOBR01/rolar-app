@@ -67,6 +67,11 @@ export interface Prefs {
   name: string;
   /** Si «Cómo llegas» se llena con tu sueño y tu pulso de Health Connect (lib/health.ts). */
   health: boolean;
+  /**
+   * El último día en que dijiste que un dolor sigue, por id del dolor (lib/pains.ts). Así Rolar no cuenta días que no
+   * sabe y pregunta «¿Sigue?» cuando hace rato que no dices. Solo los dolores abiertos.
+   */
+  painChecks: Record<string, string>;
 }
 
 // La hoja es lo normal (decisión 0014): el guiado se elige en la bienvenida o en Tú.
@@ -94,6 +99,7 @@ export const DEFAULT_PREFS: Prefs = {
   avatar: null,
   name: '',
   health: false,
+  painChecks: {},
 };
 
 /** La bienvenida de ahora (decisión 0017). Súbelo si cambian las preguntas y todos deben contestarlas otra vez. */

@@ -13,6 +13,6 @@ export function nearToday(userId: string, entries: OutboxEntry[]): number {
   const prefs = readPrefs(userId);
   const today = localDate(new Date());
   const activities = data ? activitiesOf(data) : [];
-  const nextBjj = scheduledBjj(data?.nextBjj ?? null, prefs.bjj, activities, today, prefs.bjjAnswered);
+  const nextBjj = scheduledBjj(data?.nextBjj ?? null, prefs.bjj, activities, today);
   return nearness(today, matDays(activities, { nextBjj, schedule: prefs.bjj }, today, addDays(today, -2), addDays(today, 2)));
 }

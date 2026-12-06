@@ -44,6 +44,29 @@ const FAILURE = /al fallo|fallo|amrap/i;
 // «80kg», «80 kg», «17.5 kilos», «135 lb», «@ 80».
 const WEIGHT = /(?:@\s*)?(\d{1,3}(?:[.,]\d{1,2})?)\s*(kg|kgs|kilos?|lb|lbs|libras?)\b|@\s*(\d{1,3}(?:[.,]\d{1,2})?)/i;
 
+// Lo que acompaña al nombre y no es el ejercicio: «por pierna», «c/brazo», «cada lado», «(lento)», «descanso 90 s»,
+// «RIR 2», «RPE 8», «tempo 3-1-1». Se quita antes de buscar; antes «Zancadas 3x10 por pierna» salía como prensa de pierna.
+const NOISE = [
+  /\([^)]*\)|\[[^\]]*\]/g,
+  /\b(?:por|cada)\s+(?:pierna|brazo|lado|mano|uno)s?\b/gi,
+  /\b[cp]\/\s*(?:pierna|brazo|lado|mano|u)s?\b/gi,
+  /\b(?:descanso|desc\.?|rest)\s*:?\s*\d[\d:'".,]*\s*(?:s|seg|segundos|min|minutos)?(?=\s|$)/gi,
+  /\b(?:rir|rpe)\s*\d+(?:[.,]\d)?\b/gi,
+  /\btempo\s*[\d-]+/gi,
+];
+const unnoise = (s: string) => NOISE.reduce((acc, re) => acc.replace(re, ' '), s).replace(/\s+/g, ' ').trim();
+// «Alterno» o «alternado» en el gym es con una mancuerna en cada mano («curl alternado» = curl con mancuernas).
+const ALTERNATING = /\b(?:alternad[oa]s?|altern[oa]s?)\b/i;
+function alternating(s: string): string {
+  if (!ALTERNATING.test(s)) return s;
+  const out = s.replace(ALTERNATING, /mancuerna/i.test(s) ? ' ' : ' con mancuerna ');
+  return out.replace(/\s+/g, ' ').trim();
+}
+
+// Cómo se dice en el gym y el catálogo entiende otra cosa. «Sentadilla libre» es con barra, no sin peso (el alias de
+// sentadilla sin peso es de la voz y no se cambia aquí: la voz se midió así).
+const SLANG: [RegExp, string][] = [[/^sentadillas? libres?$/i, 'back_squat']];
+
 const STOP = new Set(['de', 'del', 'con', 'en', 'la', 'el', 'los', 'las', 'a', 'al', 'y', 'para', 'por', 'una', 'un']);
 /** Las palabras que cuentan de un nombre: sin acentos, sin palabras vacías y en singular («mancuernas» = «mancuerna»). */
 const words = (s: string) =>
@@ -59,8 +82,15 @@ const TERMS = EXERCISES.map((e) => ({ id: e.id, terms: [e.names.es, e.names.en, 
  * El ejercicio que más se parece a un nombre: primero el exacto (nombre o alias); si no, el que comparte más palabras
  * (al menos la mitad de las de ambos). Null si nada se parece lo suficiente.
  */
-export function matchExercise(name: string): { id: string; guess: boolean } | null {
-  const exact = exactExercise(name);
+export function matchExercise(raw: string): { id: string; guess: boolean } | null {
+  const name = alternating(unnoise(raw) || raw);
+  const slang = SLANG.find(([re]) => re.test(normalizeTerm(name)));
+  if (slang) return { id: slang[1], guess: false };
+  // Luego el nombre tal cual: un alias puede traer lo que de otro modo sería ruido («curl alterno»).
+  const asWritten = exactExercise(raw.trim());
+  if (asWritten) return { id: asWritten, guess: false };
+  // Exacto con «con mancuerna»; si no, sin «alterno» («curl martillo alterno» es el curl martillo).
+  const exact = exactExercise(name) ?? exactExercise(unnoise(raw).replace(ALTERNATING, ' ').replace(/\s+/g, ' ').trim());
   if (exact) return { id: exact, guess: false };
   const mine = words(name);
   if (!mine.length) return null;

@@ -5,9 +5,10 @@ import type { GymActivity } from './activity';
 import { draftFromRoutine } from './guided';
 import { PROGRAMS } from '@rolar/catalog';
 
-import { catalogItem } from './body';
+import { catalogItem, sessionFocus } from './body';
 import {
   addTemplates,
+  adoptProgram,
   MAX_TEMPLATES,
   moveTemplate,
   nextInPlan,
@@ -15,6 +16,7 @@ import {
   putTemplate,
   removeTemplate,
   routineFromTemplate,
+  sameRoutine,
   saveTemplate,
   templateFromLog,
   templateName,
@@ -58,15 +60,45 @@ describe('templateFromLog', () => {
 });
 
 describe('la lista', () => {
-  it('la nueva va primero, la igual se reemplaza y hay un tope', () => {
+  it('la nueva va primero, la igual se actualiza en su lugar y hay un tope', () => {
     let list: Template[] = [];
     list = saveTemplate(list, make('a'));
     list = saveTemplate(list, make('b', { ...LOG, exercises: LOG.exercises.slice(1) }));
     list = saveTemplate(list, make('c'));
-    expect(list.map((t) => t.id)).toEqual(['c', 'b']);
+    expect(list.map((t) => t.id)).toEqual(['b', 'a']);
     for (let n = 0; n < MAX_TEMPLATES + 5; n++) list = saveTemplate(list, make(`n${n}`, { exercises: [{ exercise_id: 'bench_press', sets: [{ reps: n + 1 }] }, ...Array(n).fill({ exercise_id: 'barbell_row', sets: [{ reps: 5 }] })], unknown: [] }));
     expect(list).toHaveLength(MAX_TEMPLATES);
     expect(removeTemplate(list, list[0]!.id)).toHaveLength(MAX_TEMPLATES - 1);
+  });
+
+  it('subir y bajar se mueve entre las de tu plan, aunque haya guardadas en medio', () => {
+    const list = [tpl('p1', ['bench_press'], { in_plan: true }), tpl('g1', ['back_squat']), tpl('p2', ['deadlift'], { in_plan: true })];
+    expect(moveTemplate(list, 'p2', -1).map((t) => t.id)).toEqual(['p2', 'g1', 'p1']);
+    expect(moveTemplate(list, 'p1', 1).map((t) => t.id)).toEqual(['p2', 'g1', 'p1']);
+    expect(moveTemplate(list, 'p1', -1)).toBe(list);
+    expect(moveTemplate(list, 'g1', 1)).toBe(list);
+  });
+
+  it('guardar como rutina una que ya está en tu plan la actualiza: no se sale del plan ni pierde su nombre', () => {
+    const plan = tpl('dia-a', ['bench_press', 'barbell_row'], { name: 'Día A', in_plan: true, source: 'book', used_at: '2026-11-19T10:00:00Z' });
+    const other = tpl('otra', ['back_squat']);
+    const fresh = { ...tpl('nueva', ['bench_press', 'barbell_row']), saved_at: '2026-11-21T10:00:00Z' };
+    fresh.exercises[0]!.sets = [{ reps: 6, weight: 90, unit: 'kg' }];
+    const list = saveTemplate([other, plan], fresh);
+    expect(list.map((t) => t.id)).toEqual(['otra', 'dia-a']);
+    expect(list[1]).toMatchObject({ name: 'Día A', in_plan: true, source: 'book', saved_at: '2026-11-21T10:00:00Z' });
+    expect(list[1]!.exercises[0]!.sets).toEqual([{ reps: 6, weight: 90, unit: 'kg' }]);
+    expect(sameRoutine(list, fresh)?.name).toBe('Día A');
+  });
+
+  it('al llegar al tope se van las guardadas más viejas, nunca las de tu plan', () => {
+    const plan = Array.from({ length: 5 }, (_, k) => tpl(`p${k}`, ['bench_press'], { in_plan: true, saved_at: '2026-01-01T00:00:00Z' }));
+    const saved = Array.from({ length: MAX_TEMPLATES - 5 }, (_, k) => tpl(`s${k}`, ['back_squat'], { saved_at: `2026-11-${String(k % 28 + 1).padStart(2, '0')}T00:00:00Z` }));
+    const list = putTemplate([...plan, ...saved], tpl('nueva', ['deadlift'], { saved_at: '2026-12-01T00:00:00Z' }));
+    expect(list).toHaveLength(MAX_TEMPLATES);
+    expect(list.filter((t) => t.in_plan)).toHaveLength(5);
+    expect(list.at(-1)!.id).toBe('nueva');
+    expect(list.some((t) => t.id === 's0')).toBe(false);
   });
 });
 
@@ -158,10 +190,49 @@ describe('las rutinas del libro', () => {
     const ppl = PROGRAMS.find((p) => p.id === 'ppl_bjj')!;
     let n = 0;
     const ts = programTemplates(ppl, { newId: () => `t${n++}`, savedAt: '2026-11-26T10:00:00Z' });
-    expect(ts.map((t) => t.name)).toEqual(['Pecho, hombro y tríceps', 'Espalda y bíceps', 'Pierna']);
+    expect(ts.map((t) => t.name)).toEqual(['Empuje y hombro sano', 'Jalón y agarre', 'Pierna y cadera']);
     expect(ts.map((t) => t.focus)).toEqual(['push', 'pull', 'legs']);
     expect(ts.every((t) => t.in_plan && t.source === 'book')).toBe(true);
-    expect(ts[0]!.exercises[0]).toEqual({ exercise_id: 'bench_press', sets: Array(4).fill({ reps: 8 }) });
+    expect(ts[0]!.exercises[0]).toEqual({ exercise_id: 'bench_press', sets: Array(4).fill({ reps: 6 }) });
+  });
+
+  it('el día que dice ser empuje, jalón o pierna lo es también para las reglas (lo que trae manda en Hoy)', () => {
+    for (const p of PROGRAMS) {
+      for (const t of programTemplates(p, { newId: () => 'x', savedAt: '' })) {
+        if (t.focus) expect(sessionFocus(t.exercises), `${p.id}/${t.name}`).toBe(t.focus);
+      }
+    }
+  });
+
+  it('usar otra vez el mismo programa cambia solo las copias idénticas; la que editaste se queda, fuera del plan', () => {
+    const ppl = PROGRAMS.find((p) => p.id === 'ppl_bjj')!;
+    let n = 0;
+    const newId = () => `t${n++}`;
+    const first = adoptProgram([], programTemplates(ppl, { newId, savedAt: '2026-11-26T10:00:00Z' }));
+    // Usaste el empuje, y al jalón le cambiaste las reps de las dominadas.
+    const used = first.map((t, k) =>
+      k === 0 ? { ...t, used_at: '2026-11-27' } : k === 1 ? { ...t, exercises: t.exercises.map((e, i) => (i === 0 ? { ...e, sets: e.sets.map(() => ({ reps: 5 })) } : e)) } : t,
+    );
+    const again = adoptProgram(used, programTemplates(ppl, { newId, savedAt: '2026-12-05T10:00:00Z' }));
+    expect(again).toHaveLength(4);
+    const plan = again.filter((t) => t.in_plan);
+    expect(plan.map((t) => t.name)).toEqual(['Empuje y hombro sano', 'Jalón y agarre', 'Pierna y cadera']);
+    expect(plan[0]!.used_at).toBe('2026-11-27');
+    const edited = again.find((t) => !t.in_plan)!;
+    expect(edited.id).toBe('t1');
+    expect(edited.exercises[0]!.sets[0]).toEqual({ reps: 5 });
+  });
+
+  it('una copia que volvió de la nube (con las llaves en otro orden) sigue contando como idéntica', () => {
+    const ppl = PROGRAMS.find((p) => p.id === 'ppl_bjj')!;
+    let n = 0;
+    const newId = () => `t${n++}`;
+    const first = adoptProgram([], programTemplates(ppl, { newId, savedAt: '2026-11-26T10:00:00Z' }));
+    // jsonb guarda las llaves ordenadas a su modo: «sets» antes que «exercise_id».
+    const fromCloud = first.map((t) => ({ ...t, exercises: t.exercises.map((e) => ({ sets: e.sets, exercise_id: e.exercise_id })) }));
+    const again = adoptProgram(fromCloud, programTemplates(ppl, { newId, savedAt: '2026-12-05T10:00:00Z' }));
+    expect(again).toHaveLength(3);
+    expect(again.every((t) => t.in_plan)).toBe(true);
   });
 
   it('todos los programas se pueden usar: cada día con ejercicios del catálogo', () => {

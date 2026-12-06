@@ -85,3 +85,39 @@ describe('matchExercise', () => {
     expect(matchExercise('')).toBeNull();
   });
 });
+
+describe('lo que acompaña al nombre no lo confunde', () => {
+  const ids = (text: string) => readRoutineText(text)[0]!.lines.map((l) => l.exercise_id);
+
+  it('«por pierna», «c/brazo», notas entre paréntesis, descanso, RIR y tempo', () => {
+    expect(ids('Zancadas 3x10 por pierna')).toEqual(['lunge']);
+    expect(ids('Remo con mancuerna 3x12 c/brazo')).toEqual(['dumbbell_row']);
+    expect(ids('Press banca 4x8 (lento al bajar) descanso 90s RIR 2')).toEqual(['bench_press']);
+    expect(ids('Sentadilla goblet 3x12 tempo 3-1-1')).toEqual(['goblet_squat']);
+  });
+
+  it('«sentadilla libre» es con barra, no sin peso', () => {
+    expect(ids('Sentadilla libre 5x5 100kg')).toEqual(['back_squat']);
+    expect(ids('Sentadillas libres 4x8')).toEqual(['back_squat']);
+  });
+
+  it('«alterno» es con mancuernas, y un alias que lo trae se respeta', () => {
+    expect(matchExercise('Curl alterno')).toEqual({ id: 'dumbbell_curl', guess: false });
+    expect(matchExercise('Curl alternado')).toEqual({ id: 'dumbbell_curl', guess: false });
+    expect(matchExercise('Remo alterno')).toEqual({ id: 'dumbbell_row', guess: false });
+    expect(matchExercise('Curl martillo alterno')).toEqual({ id: 'hammer_curl', guess: false });
+  });
+
+  it('una rutina típica de entrenador, entera', () => {
+    const r = readRoutineText(`DIA 2 ESPALDA/BICEPS
+- Dominadas 4 series de 8
+- Remo con barra 4 x 10
+- Curl con barra Z 3x10
+- Curl martillo 3x12
+- Face pull 3x15`);
+    expect(r).toHaveLength(1);
+    expect(r[0]!.name).toBe('DIA 2 ESPALDA/BICEPS');
+    expect(r[0]!.lines.map((l) => l.exercise_id)).toEqual(['pull_up', 'barbell_row', 'ez_bar_curl', 'hammer_curl', 'face_pull']);
+    expect(r[0]!.lines.every((l) => !l.guess)).toBe(true);
+  });
+});

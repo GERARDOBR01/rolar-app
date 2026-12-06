@@ -43,33 +43,45 @@ export interface BjjSchedule {
 }
 
 /**
- * El jiu jitsu de tus días fijos, cuando no marcaste otro a mano:
- * - el de ayer, si no lo anotaste ni contestaste (`answered`), para preguntarte «¿Fuiste ayer?»;
- * - si no, el próximo, hoy incluido.
- * El que marques a mano siempre gana.
+ * Tu próximo jiu jitsu, hoy incluido: el que marcaste a mano o el de tus días fijos, el que llegue primero (si caen el
+ * mismo día, el marcado, que dice qué tipo es). Nunca una fecha que ya pasó: lo que pasó y no anotaste lo pregunta
+ * `bjjToAsk`. Antes, un viernes sin contestar tapaba el sábado: Hoy proponía pierna el día de la clase.
  */
 export function scheduledBjj(
   marked: NextBjj | null,
   schedule: BjjSchedule | null | undefined,
   activities: Activity[],
   today: string,
+): NextBjj | null {
+  const logged = (date: string) => activities.some((a) => a.type === 'bjj' && dateOf(a) === date);
+  let fixed: NextBjj | null = null;
+  if (schedule?.days.length) {
+    for (let k = 0; k < 14 && !fixed; k++) {
+      const date = addDays(today, k);
+      if (schedule.days.includes(weekday(date)) && !(k === 0 && logged(date))) fixed = { date, kind: schedule.kind };
+    }
+  }
+  const ahead = marked && marked.date >= today ? marked : null;
+  if (!ahead) return fixed;
+  if (!fixed) return ahead;
+  return fixed.date < ahead.date ? fixed : ahead;
+}
+
+/**
+ * El jiu jitsu que ya pasó y no se anotó, para preguntarte «¿Fuiste ayer?»: el que marcaste a mano, o el de ayer si era
+ * de tus días fijos y no contestaste (`answered`). Null si no hay nada que preguntar.
+ */
+export function bjjToAsk(
+  marked: NextBjj | null,
+  schedule: BjjSchedule | null | undefined,
+  activities: Activity[],
+  today: string,
   answered?: string | null,
 ): NextBjj | null {
-  if (marked) return marked;
-  if (!schedule?.days.length) return null;
-  const yesterday = addDays(today, -1);
   const logged = (date: string) => activities.some((a) => a.type === 'bjj' && dateOf(a) === date);
-  if (schedule.days.includes(weekday(yesterday)) && answered !== yesterday && !logged(yesterday)) {
-    return { date: yesterday, kind: schedule.kind };
-  }
-  for (let k = 0; k < 7; k++) {
-    const date = addDays(today, k);
-    if (schedule.days.includes(weekday(date)) && !(k === 0 && logged(date))) return { date, kind: schedule.kind };
-  }
-  for (let k = 7; k < 14; k++) {
-    const date = addDays(today, k);
-    if (schedule.days.includes(weekday(date))) return { date, kind: schedule.kind };
-  }
+  if (marked && marked.date < today && !logged(marked.date)) return marked;
+  const yesterday = addDays(today, -1);
+  if (schedule?.days.includes(weekday(yesterday)) && answered !== yesterday && !logged(yesterday)) return { date: yesterday, kind: schedule.kind };
   return null;
 }
 

@@ -47,6 +47,9 @@ export function weekStart(date: string): string {
 export const sameWeek = (a: string, b: string) => weekStart(a) === weekStart(b);
 
 /** «martes 11 de noviembre»; con el año solo si no es el de `today`. */
+/** «5/12»: día y mes, corto, para un renglón. */
+export const dayMonth = (date: string): string => `${Number(date.slice(8))}/${Number(date.slice(5, 7))}`;
+
 export function longDate(date: string, today?: string): string {
   const { y, m, d, ms } = parts(date);
   const year = today && parts(today).y !== y ? ` de ${y}` : '';

@@ -4,6 +4,7 @@ Uso: python3 ui.py donde "Texto" ui.xml   → imprime «x y» del centro (sale c
      python3 ui.py hay "Texto" ui.xml     → sale con 0 si está, 1 si no
      python3 ui.py empieza "Tu monito" ui.xml → imprime la etiqueta visible que empieza así (la del monito en pantalla)
      python3 ui.py campo 1 ui.xml        → imprime «x y» del primer campo de texto (2, el segundo…)
+     python3 ui.py contiene "Llevas" ui.xml → sale con 0 si algún texto lo contiene
 Compara sin mayúsculas ni acentos y con el texto completo, o con la etiqueta de accesibilidad (content-desc). Solo
 cuenta lo que se ve: lo que quedó fuera de la pantalla (otra página de un carrusel) mide cero.
 """
@@ -65,6 +66,11 @@ if __name__ == '__main__':
         if spot:
             print(*spot)
         sys.exit(0 if spot else 1)
+    if mode == 'contiene':
+        # Si algún texto visible contiene esto (para revisar que algo NO salga).
+        want = norm(text)
+        found = any(want in norm(n.get('text')) for n in ET.parse(path).iter('node'))
+        sys.exit(0 if found else 1)
     if mode == 'empieza':
         label = starting(text, path)
         print(label or '')

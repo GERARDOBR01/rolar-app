@@ -1,7 +1,7 @@
 // Un programa del libro (decisión 0018): 18 rutinas completas para empezar. Los que van con tu meta y con donde entrenas
 // salen primero. «Usarlo» copia sus días como rutinas tuyas, en tu plan; desde ahí las editas como quieras.
 import { PROGRAMS, type Program } from '@rolar/catalog';
-import { exerciseName, programTemplates, summarizeSets, type TrainingGoal } from '@rolar/core';
+import { adoptProgram, exerciseName, programTemplates, summarizeSets, type TrainingGoal } from '@rolar/core';
 import { randomUUID } from 'expo-crypto';
 import { router } from 'expo-router';
 import { useState } from 'react';
@@ -42,16 +42,18 @@ export default function Libro() {
 
   function adopt(p: Program) {
     const ts = programTemplates(p, { newId: () => randomUUID(), savedAt: new Date().toISOString() });
-    const inPlan = routines.templates.filter((t) => t.in_plan);
+    // Las de tu plan que se quedan guardadas: las copias idénticas del mismo programa se cambian, no se quedan.
+    const after = adoptProgram(routines.templates, ts);
+    const staying = routines.templates.filter((t) => t.in_plan && after.some((a) => a.id === t.id)).length;
     const go = () => {
-      // Las de tu plan anterior se quedan guardadas, fuera del plan: nada se borra.
-      for (const t of inPlan) routines.put({ ...t, in_plan: false });
-      routines.add(ts);
+      // Las de tu plan anterior se quedan guardadas, fuera del plan; usar otra vez el mismo programa no lo duplica.
+      routines.adopt(ts);
       setShown(null);
       router.back();
     };
-    if (!inPlan.length) return go();
-    ask('¿Cambiar tu plan?', `Tus ${inPlan.length} rutinas de ahora se quedan guardadas, fuera del plan.`, 'Cambiar', go);
+    if (!staying) return go();
+    const why = staying === 1 ? 'Tu rutina de ahora se queda guardada, fuera del plan.' : `Tus ${staying} rutinas de ahora se quedan guardadas, fuera del plan.`;
+    ask('¿Cambiar tu plan?', why, 'Cambiar', go);
   }
 
   return (

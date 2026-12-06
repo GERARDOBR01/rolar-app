@@ -17,7 +17,8 @@ export * from './gym-log';
 //    cuánta técnica pide, cómo se anota y cómo se hace. Más los programas y los principios.
 // 6: siete para el jiu jitsu (decisión 0021): caminatas Zercher y con costal, rotación en landmine, arrastre de trineo,
 //    nórdico inverso, pies a la barra y zancada lateral. De 154 a 161.
-export const CATALOG_VERSION = 6;
+// 7: «Tres de gym y jiu jitsu» deja de ser una copia de empuje, jalón y pierna: agarre, cuello, cadera y menos volumen.
+export const CATALOG_VERSION = 7;
 
 /**
  * Hasta qué versión del catálogo conoce la voz (`since`). Los ejercicios que entraron después existen en toda la app,
