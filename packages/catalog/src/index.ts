@@ -254,8 +254,7 @@ export type Principle = z.infer<typeof Principle>;
 
 export const PRINCIPLES: Principle[] = z.array(Principle).parse(principlesData);
 
-// ============ ALIMENTOS =====
-
+// ============ ALIMENTOS ============
 // Para la comida (decisión 0030): lo más común en México, con sus valores por 100 g (o 100 ml) y una porción como se
 // sirve. Vienen de la base propia de Grind001 (del mismo autor), tomada de tablas públicas de composición: son
 // aproximados. Rolar no cuenta calorías: un alimento se vuelve porciones del SMAE (`portionsOfFood` en core).
@@ -280,7 +279,7 @@ export const Food = z
 export type Food = z.infer<typeof Food>;
 
 export const FOODS: Food[] = z.array(Food).parse(foodsData);
-=======
+
 // ============ PROGRAMAS DE LA NUBE ============
 // Los programas se pueden cambiar sin sacar otra versión de la app (decisión 0031): la tabla remote_programs trae
 // cambios (mismo id), nuevos (otro id) o escondidos (`hidden`). Lo que llega pasa por el mismo esquema que el libro y
