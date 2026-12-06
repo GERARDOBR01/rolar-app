@@ -51,6 +51,9 @@ create policy "remote_programs: quitar admins" on public.remote_programs
   for delete to authenticated using (exists (select 1 from public.app_admins a where a.user_id = (select auth.uid())));
 
 revoke insert, update, delete, truncate, references, trigger on public.remote_programs from anon;
+-- Quién publicó (updated_by) no se lee desde la app: solo el programa, si está escondido y cuándo cambió.
+revoke select on public.remote_programs from anon, authenticated;
+grant select (id, data, hidden, updated_at) on public.remote_programs to anon, authenticated;
 
 -- Quién lo cambió y cuándo los pone la base, no la app.
 create or replace function public.remote_programs_sello() returns trigger

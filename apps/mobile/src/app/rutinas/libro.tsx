@@ -1,16 +1,20 @@
 // Un programa del libro (decisión 0018): 18 rutinas completas para empezar. Los que van con tu meta y con donde entrenas
 // salen primero. «Usarlo» copia sus días como rutinas tuyas, en tu plan; desde ahí las editas como quieras.
+// Los programas pueden cambiar desde la nube sin otra versión de la app (decisión 0031). Quien es admin ve, además,
+// «Publicar tu plan en este programa»: lo que armó con el editor de siempre pasa a ser el programa para todos.
 import { PROGRAMS, type Program } from '@rolar/catalog';
-import { adoptProgram, exerciseName, programTemplates, summarizeSets, type TrainingGoal } from '@rolar/core';
+import { adoptProgram, exerciseName, programFromPlan, programTemplates, summarizeSets, type TrainingGoal } from '@rolar/core';
 import { randomUUID } from 'expo-crypto';
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/Icon';
 import { ask, BottomSheet, Button, Group, Muted } from '@/components/ui';
 import { readPrefs, type Prefs } from '@/lib/prefs';
+import { hideProgram, publishProgram, restoreProgram, useIsAdmin, usePrograms } from '@/lib/programs';
+import { errorMessage } from '@/lib/supabase';
 import { useSession } from '@/lib/session';
 import { useTemplates } from '@/lib/templates';
 import { makeStyles, space, type, useTheme } from '@/theme';
@@ -22,11 +26,11 @@ const GOAL: Record<TrainingGoal, Program['goal']> = { mat: 'combat', strength: '
 const PLACE: Record<NonNullable<Prefs['place']>, Program['equipment'][]> = { gym: ['gym', 'dumbbells', 'kettlebell', 'bodyweight'], dumbbells: ['dumbbells', 'bodyweight'], bodyweight: ['bodyweight'] };
 
 /** Primero lo que va con tu meta y se puede hacer donde entrenas; luego, lo que se puede hacer ahí; al final, lo demás. */
-function ranked(prefs: Prefs): Program[] {
+function ranked(prefs: Prefs, programs: Program[]): Program[] {
   const goal = prefs.goal ? GOAL[prefs.goal] : null;
   const can = prefs.place ? PLACE[prefs.place] : null;
   const score = (p: Program) => (can && !can.includes(p.equipment) ? 0 : 2) + (goal === p.goal ? 1 : 0);
-  return [...PROGRAMS].sort((a, b) => score(b) - score(a));
+  return [...programs].sort((a, b) => score(b) - score(a));
 }
 
 const meta = (p: Program) => [`${p.plan.perWeek.gym} de gym`, p.plan.perWeek.combat ? `${p.plan.perWeek.combat} de combate` : null, LEVEL[p.level], EQUIPMENT[p.equipment]].filter(Boolean).join(' · ');
@@ -37,8 +41,46 @@ export default function Libro() {
   const insets = useSafeAreaInsets();
   const userId = useSession().session!.user.id;
   const routines = useTemplates();
-  const [programs] = useState(() => ranked(readPrefs(userId)));
+  const cloud = usePrograms();
+  const [prefs] = useState(() => readPrefs(userId));
+  const admin = useIsAdmin();
+  // Quien es admin también ve los escondidos, al final, para poder regresarlos.
+  const hiddenIds = useMemo(() => new Set(cloud.remote.filter((r) => r.hidden).map((r) => r.id)), [cloud.remote]);
+  const programs = useMemo(
+    () => [...ranked(prefs, cloud.programs), ...(admin ? PROGRAMS.filter((p) => hiddenIds.has(p.id)) : [])],
+    [prefs, cloud.programs, admin, hiddenIds],
+  );
   const [shown, setShown] = useState<Program | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const changedInCloud = !!shown && cloud.remote.some((r) => r.id === shown.id);
+
+  /** Solo admin: sube, esconde o regresa un programa para todos, y relee la lista. */
+  async function forEveryone(work: () => Promise<void>) {
+    setBusy(true);
+    setProblem(null);
+    try {
+      await work();
+      await cloud.reload();
+      setShown(null);
+    } catch (e) {
+      setProblem(await errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function publishPlan(p: Program) {
+    const plan = routines.templates.filter((t) => t.in_plan);
+    if (!plan.length) return setProblem('Tu plan está vacío: usa este programa, cámbialo con el editor y vuelve aquí.');
+    const next = programFromPlan(p, plan);
+    ask(
+      '¿Publicar para todos?',
+      `«${p.name}» queda con las ${plan.length} rutinas de tu plan. Le llega a todos al abrir el libro.`,
+      'Publicar',
+      () => void forEveryone(() => publishProgram(next)),
+    );
+  }
 
   function adopt(p: Program) {
     const ts = programTemplates(p, { newId: () => randomUUID(), savedAt: new Date().toISOString() });
@@ -65,7 +107,7 @@ export default function Libro() {
             <Pressable key={p.id} accessibilityRole="button" onPress={() => setShown(p)} style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
               <View style={styles.grow}>
                 <Text style={styles.name}>{p.name}</Text>
-                <Text style={styles.detail}>{meta(p)}</Text>
+                <Text style={styles.detail}>{hiddenIds.has(p.id) ? `Escondido para todos · ${meta(p)}` : meta(p)}</Text>
                 <Text style={styles.blurb}>{p.blurb}</Text>
               </View>
               <Icon name="right" color={color.faint} size={17} width={2.4} />
@@ -93,6 +135,17 @@ export default function Libro() {
             )}
             <Text style={styles.detail}>{shown.progression}</Text>
             <Button label="Usar este programa" onPress={() => adopt(shown)} />
+            {admin && (
+              <View style={styles.admin}>
+                <Text style={styles.dayName}>Para todos</Text>
+                <Button variant="secondary" label="Publicar tu plan en este programa" disabled={busy} onPress={() => publishPlan(shown)} />
+                {changedInCloud && (
+                  <Button variant="secondary" label="Volver al de la app" disabled={busy} onPress={() => ask('¿Volver al de la app?', 'Se quita lo publicado.', 'Volver', () => void forEveryone(() => restoreProgram(shown.id)))} />
+                )}
+                {!hiddenIds.has(shown.id) && <Button variant="ghost" label="Esconder para todos" disabled={busy} onPress={() => ask('¿Esconderlo para todos?', 'Ya no sale en el libro de nadie. Tú lo sigues viendo al final, para regresarlo con «Volver al de la app».', 'Esconder', () => void forEveryone(() => hideProgram(shown.id)))} />}
+                {problem && <Muted>{problem}</Muted>}
+              </View>
+            )}
           </ScrollView>
         )}
       </BottomSheet>
@@ -114,5 +167,6 @@ const useStyles = makeStyles(({ color }) => ({
   sheetScroll: { flexGrow: 0 },
   sheet: { gap: space.md, paddingBottom: space.md },
   day: { gap: 2 },
+  admin: { gap: space.sm, paddingTop: space.md },
   dayName: { ...type.headline, color: color.text },
 }));
