@@ -11,6 +11,7 @@
       "icon": "./assets/images/icon.png"
     },
     "android": {
+      "allowBackup": false,
       "adaptiveIcon": {
         "backgroundColor": "#4A3DEB",
         "foregroundImage": "./assets/images/android-icon-foreground.png",

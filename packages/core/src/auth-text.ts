@@ -10,6 +10,13 @@ export interface AuthProblem {
   message?: string;
 }
 
+/**
+ * El largo mínimo de una contraseña nueva (crear cuenta o cambiarla). Igual que en Supabase > Authentication > Email.
+ * Para entrar basta la de siempre: quien la puso de 6 antes de subir el mínimo sigue entrando.
+ */
+export const MIN_PASSWORD = 8;
+export const OLD_MIN_PASSWORD = 6;
+
 const BY_CODE = {
   invalid_credentials: 'El correo o la contraseña no coinciden.',
   email_not_confirmed: 'Falta confirmar tu correo: abre el enlace que te mandamos.',

@@ -2,7 +2,7 @@
 // Con la confirmación de correo de Supabase activa, crear la cuenta manda un enlace: al abrirlo la cuenta queda
 // confirmada (la página dice «Tu cuenta quedó confirmada») y ya se puede entrar aquí. Si no llegó, se manda otra vez.
 // Para que el correo llegue a cualquiera hace falta un SMTP propio en Supabase (decisión 0019).
-import { needsConfirmation } from '@rolar/core';
+import { MIN_PASSWORD, needsConfirmation, OLD_MIN_PASSWORD } from '@rolar/core';
 import * as Linking from 'expo-linking';
 import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, Text, useWindowDimensions, View } from 'react-native';
@@ -33,7 +33,8 @@ export default function Entrar() {
   // Crear cuenta pide aceptar que se guarden datos de salud (lib/consent.ts).
   const [consent, setConsent] = useState(false);
 
-  const canSend = email.includes('@') && password.length >= 6 && supabaseConfigured && (mode !== 'crear' || consent);
+  const minimum = mode === 'crear' ? MIN_PASSWORD : OLD_MIN_PASSWORD;
+  const canSend = email.includes('@') && password.length >= minimum && supabaseConfigured && (mode !== 'crear' || consent);
 
   async function send() {
     setBusy(true);
@@ -127,7 +128,7 @@ export default function Entrar() {
           )}
           <Field placeholder="Correo" autoCapitalize="none" autoComplete="email" keyboardType="email-address" value={email} onChangeText={setEmail} />
           <Field
-            placeholder="Contraseña (6 o más)"
+            placeholder={mode === 'crear' ? `Contraseña (${MIN_PASSWORD} o más)` : 'Contraseña'}
             secureTextEntry
             autoComplete={mode === 'crear' ? 'new-password' : 'current-password'}
             value={password}
