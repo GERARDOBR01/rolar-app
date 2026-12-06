@@ -49,6 +49,12 @@ jobs:
       - run: npm ci
       - run: npx expo prebuild --platform android --no-install
         working-directory: apps/mobile
+      - name: Sin actualizaciones de la nube
+        # Esta compilación prueba el código de esta rama: no debe bajar lo publicado en producción.
+        working-directory: apps/mobile/android
+        run: |
+          sed -i 's/"expo.modules.updates.ENABLED" android:value="true"/"expo.modules.updates.ENABLED" android:value="false"/' app/src/main/AndroidManifest.xml
+          grep -q '"expo.modules.updates.ENABLED" android:value="false"' app/src/main/AndroidManifest.xml
       - run: ./gradlew assembleRelease -PreactNativeArchitectures=x86_64
         working-directory: apps/mobile/android
       - name: Dejar solo el APK

@@ -58,6 +58,14 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       - run: npm ci
       # El proyecto nativo se genera aquí y no va al repo (ver .gitignore).
+      - name: Versión nativa (fingerprint)
+        # La misma huella que calcula `eas update` en ota.yml, antes de generar android/: así el APK y las
+        # actualizaciones coinciden aunque aquí se toque build.gradle (decisión 0032).
+        working-directory: apps/mobile
+        run: |
+          rv=$(npx expo-updates runtimeversion:resolve --platform android | tail -1 | node -pe 'JSON.parse(require("fs").readFileSync(0,"utf8")).runtimeVersion')
+          echo "EXPO_UPDATES_FINGERPRINT_OVERRIDE=$rv" >> "$GITHUB_ENV"
+          echo "Versión nativa: \`$rv\`" >> "$GITHUB_STEP_SUMMARY"
       - run: npx expo prebuild --platform android --no-install
         working-directory: apps/mobile
       - name: Número de versión

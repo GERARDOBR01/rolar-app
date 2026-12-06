@@ -92,8 +92,22 @@
         "asyncRoutes": {
           "web": true
         }
+      },
+      "eas": {
+        "projectId": "949ead2b-1c8f-4f8a-81f9-7e7b57ac9d21"
       }
     },
-    "owner": "gerardobr"
+    "owner": "gerardobr",
+    "runtimeVersion": {
+      "policy": "fingerprint"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/949ead2b-1c8f-4f8a-81f9-7e7b57ac9d21",
+      "requestHeaders": {
+        "expo-channel-name": "production"
+      },
+      "checkAutomatically": "ON_LOAD",
+      "fallbackToCacheTimeout": 0
+    }
   }
 }
