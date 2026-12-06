@@ -16,12 +16,10 @@ export interface Scene {
 export const SCENE_BOX = { width: 390, height: 400 };
 
 export const SCENES: readonly Scene[] = [
-  { id: 'japon', kind: 'bjj', name: 'Japón', ground: 368, x: 196, image: require('../../assets/escenas/japon.webp') },
-  { id: 'brasil', kind: 'bjj', name: 'Brasil', ground: 368, x: 200, image: require('../../assets/escenas/brasil.webp') },
-  { id: 'california', kind: 'bjj', name: 'California', ground: 366, x: 118, image: require('../../assets/escenas/california.webp') },
-  { id: 'playa', kind: 'gym', name: 'Playa', ground: 372, x: 200, image: require('../../assets/escenas/playa.webp') },
-  { id: 'miami', kind: 'gym', name: 'Miami', ground: 370, x: 214, image: require('../../assets/escenas/miami.webp') },
-  { id: 'azotea', kind: 'gym', name: 'Azotea', ground: 372, x: 196, image: require('../../assets/escenas/azotea.webp') },
+  { id: 'academia', kind: 'bjj', name: 'Academia', ground: 368, x: 196, image: require('../../assets/escenas/academia.webp') },
+  { id: 'tatami', kind: 'bjj', name: 'Tatami', ground: 368, x: 196, image: require('../../assets/escenas/tatami.webp') },
+  { id: 'hierro', kind: 'gym', name: 'Hierro', ground: 370, x: 196, image: require('../../assets/escenas/hierro.webp') },
+  { id: 'sotano', kind: 'gym', name: 'Sótano', ground: 370, x: 196, image: require('../../assets/escenas/sotano.webp') },
   { id: 'lago', kind: 'rest', name: 'Lago', ground: 370, x: 160, image: require('../../assets/escenas/lago.webp') },
   { id: 'hamaca', kind: 'rest', name: 'Hamaca', ground: 372, x: 210, image: require('../../assets/escenas/hamaca.webp') },
 ];

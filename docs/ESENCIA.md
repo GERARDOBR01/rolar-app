@@ -82,8 +82,9 @@ Como una buena app de iOS hecha de papel, con algo suyo: **un lugar impreso cada
 juego de peleas de los 90 ([decisión 0029](decisions/0029-lugares-y-monitos.md)).
 
 - **Los lugares** (`components/Scene.tsx`, `figures/scenes.ts`). Escenas impresas a dos tintas sobre papel, con trama y
-  grano: la morada de Rolar y una del lugar. Jiu jitsu en Japón, Brasil o California; gym en la playa, Miami o una
-  azotea; descanso en el lago o la hamaca. Cada día que sale un tipo de lugar, el siguiente de ese tipo (`nextScene`). En Hoy van arriba, a todo lo ancho.
+  grano: la morada de Rolar y una del lugar. Jiu jitsu adentro de la academia (tatami, cintas, trofeos, dummy) de día o
+  de noche; gym en el hierro o el sótano, oscuros y de la vieja escuela ([decisión 0033](decisions/0033-interiores.md));
+  descanso en el lago o la hamaca. Cada día que sale un tipo de lugar, el siguiente de ese tipo (`nextScene`). En Hoy van arriba, a todo lo ancho.
 - **Tu monito** (`components/Sprite.tsx`, `figures/sprites.ts`). Pixel art de frente, uno por tipo de día: press con
   mancuernas, colgado de la barra, sentadilla, descanso con toalla y, en jiu jitsu, de kimono en guardia **con tu cinta**.
   No intenta ser humano: cabeza, manos y pies grandes, contorno de un pixel. Deslizar en Hoy enseña el de la otra opción.

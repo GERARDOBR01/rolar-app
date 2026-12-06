@@ -60,7 +60,7 @@ export const LOOK_OPTIONS: { value: Look; label: string }[] = [
   { value: 'emblema', label: 'Emblema' },
 ];
 export const LOOK_HELP: Record<Look, string> = {
-  lugares: 'Cada día un lugar impreso: Japón, Brasil o California si ruedas; la playa, Miami o una azotea si vas al gym.',
+  lugares: 'Cada día un lugar impreso: la academia o el tatami si ruedas; el hierro o el sótano si vas al gym.',
   atardecer: 'Tu monito en un disco con el sol y el papel impreso.',
   emblema: 'Tu monito en el disco, con el color de qué tan cerca está el tapete.',
 };

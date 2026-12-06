@@ -12,7 +12,11 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createRequire } from 'node:module';
 
 import { spriteSvg, SPRITES } from '../monito/sprites.mjs';
-import { H, SCENES, SUNSET, W } from './lugares.mjs';
+import { INTERIORS } from './interiores.mjs';
+import { H, SCENES as OUTSIDE, SUNSET, W } from './lugares.mjs';
+
+// Jiu jitsu y gym, adentro (decisión 0033); el descanso, afuera.
+const SCENES = [...INTERIORS, ...OUTSIDE];
 
 const AQUI = path.dirname(fileURLToPath(import.meta.url));
 const RAIZ = path.resolve(AQUI, '../..');
