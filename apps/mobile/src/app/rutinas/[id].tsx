@@ -7,6 +7,7 @@ import {
   removeExercise,
   removeSet,
   replaceExercise,
+  sameRoutine,
   sessionFocus,
   setPerSide,
   setUnit,
@@ -132,8 +133,8 @@ export default function Rutina() {
       ...(original ?? { source: 'mine' as const, used_at: null }),
       id: original?.id ?? randomUUID(),
       name: name.trim() || templateName(exercises),
-      // Si le cambiaste los ejercicios, su día (empuje, jalón o pierna) sale de lo que trae ahora.
-      focus: sessionFocus(exercises) ?? original?.focus ?? null,
+      // Su día (empuje, jalón o pierna) se queda; solo si le cambiaste los ejercicios sale de lo que trae ahora.
+      focus: original && sameRoutine([original], { exercises }) ? original.focus : (sessionFocus(exercises) ?? original?.focus ?? null),
       exercises,
       saved_at: new Date().toISOString(),
       in_plan: inPlan,

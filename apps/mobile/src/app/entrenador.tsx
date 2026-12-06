@@ -15,7 +15,8 @@ import { useDictation } from '@/lib/dictation';
 import { dayKey } from '@/lib/draft';
 import { dayContext, fetchDay, withPending, type PainRow } from '@/lib/history';
 import { useOutbox } from '@/lib/outbox';
-import { readPrefs } from '@/lib/prefs';
+import { endDay, withCheck } from '@/lib/pains';
+import { readPrefs, usePrefs } from '@/lib/prefs';
 import { ENERGY } from '@/lib/profile-options';
 import { useSession } from '@/lib/session';
 import { supabase, timeoutSignal } from '@/lib/supabase';
@@ -44,6 +45,7 @@ export default function Entrenador() {
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<{ plan: CoachPlan; byRules: boolean; at: number } | null>(null);
   const [pick, setPick] = useState(0);
+  const [, changePrefs] = usePrefs();
 
   // Una frase dictada se suma a lo escrito; se apaga sola al terminar.
   const dictation = useDictation(
@@ -64,7 +66,7 @@ export default function Entrenador() {
     const cloud = await askCloud(text.trim(), today);
     const read = cloud ?? readByRules(text, today);
     const prefs = readPrefs(userId);
-    const ctx = dayContext(data, now, { schedule: prefs.bjj, answered: prefs.bjjAnswered });
+    const ctx = dayContext(data, now, { schedule: prefs.bjj, answered: prefs.bjjAnswered }, prefs.painChecks);
     setResult({ plan: coachPlan(ctx, read), byRules: !cloud, at: now.getTime() });
     setPick(0);
     setBusy(false);
@@ -81,9 +83,13 @@ export default function Entrenador() {
         outbox.put('bjj_session', `bjj:${id}`, { id, performed_at: op.at, kind: op.bjj, duration_min: op.minutes, rpe: op.rpe, note: null });
       } else {
         const open = data?.pains.find((p) => p.joint === op.joint);
+        const checks = readPrefs(userId).painChecks;
         if (op.level === 0) {
-          if (open) outbox.put('pain', `pain:${open.id}`, { ...open, ended_on: open.started_on > today ? open.started_on : today });
+          // Como en Hoy y en Dolores: si hacía días que no decías que seguía, se quita el último día que se supo.
+          if (open) outbox.put('pain', `pain:${open.id}`, { ...open, ended_on: endDay(open, checks, today) });
         } else {
+          // Contar que sigue doliendo también es decir que sigue.
+          if (open) changePrefs({ painChecks: withCheck(checks, open.id, today, (data?.pains ?? []).map((p) => p.id)) });
           const row: PainRow = open ? { ...open, level: op.level } : { id: randomUUID(), joint: op.joint, level: op.level, started_on: today, ended_on: null };
           outbox.put('pain', `pain:${row.id}`, row);
         }

@@ -50,12 +50,18 @@ const NOISE = [
   /\([^)]*\)|\[[^\]]*\]/g,
   /\b(?:por|cada)\s+(?:pierna|brazo|lado|mano|uno)s?\b/gi,
   /\b[cp]\/\s*(?:pierna|brazo|lado|mano|u)s?\b/gi,
-  /\b(?:alternad[oa]s?|alterno)\b/gi,
   /\b(?:descanso|desc\.?|rest)\s*:?\s*\d[\d:'".,]*\s*(?:s|seg|segundos|min|minutos)?(?=\s|$)/gi,
   /\b(?:rir|rpe)\s*\d+(?:[.,]\d)?\b/gi,
   /\btempo\s*[\d-]+/gi,
 ];
 const unnoise = (s: string) => NOISE.reduce((acc, re) => acc.replace(re, ' '), s).replace(/\s+/g, ' ').trim();
+// «Alterno» o «alternado» en el gym es con una mancuerna en cada mano («curl alternado» = curl con mancuernas).
+const ALTERNATING = /\b(?:alternad[oa]s?|altern[oa]s?)\b/i;
+function alternating(s: string): string {
+  if (!ALTERNATING.test(s)) return s;
+  const out = s.replace(ALTERNATING, /mancuerna/i.test(s) ? ' ' : ' con mancuerna ');
+  return out.replace(/\s+/g, ' ').trim();
+}
 
 // Cómo se dice en el gym y el catálogo entiende otra cosa. «Sentadilla libre» es con barra, no sin peso (el alias de
 // sentadilla sin peso es de la voz y no se cambia aquí: la voz se midió así).
@@ -77,10 +83,14 @@ const TERMS = EXERCISES.map((e) => ({ id: e.id, terms: [e.names.es, e.names.en, 
  * (al menos la mitad de las de ambos). Null si nada se parece lo suficiente.
  */
 export function matchExercise(raw: string): { id: string; guess: boolean } | null {
-  const name = unnoise(raw) || raw;
+  const name = alternating(unnoise(raw) || raw);
   const slang = SLANG.find(([re]) => re.test(normalizeTerm(name)));
   if (slang) return { id: slang[1], guess: false };
-  const exact = exactExercise(name);
+  // Luego el nombre tal cual: un alias puede traer lo que de otro modo sería ruido («curl alterno»).
+  const asWritten = exactExercise(raw.trim());
+  if (asWritten) return { id: asWritten, guess: false };
+  // Exacto con «con mancuerna»; si no, sin «alterno» («curl martillo alterno» es el curl martillo).
+  const exact = exactExercise(name) ?? exactExercise(unnoise(raw).replace(ALTERNATING, ' ').replace(/\s+/g, ' ').trim());
   if (exact) return { id: exact, guess: false };
   const mine = words(name);
   if (!mine.length) return null;

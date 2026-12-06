@@ -1,7 +1,7 @@
 // Un programa del libro (decisión 0018): 18 rutinas completas para empezar. Los que van con tu meta y con donde entrenas
 // salen primero. «Usarlo» copia sus días como rutinas tuyas, en tu plan; desde ahí las editas como quieras.
 import { PROGRAMS, type Program } from '@rolar/catalog';
-import { exerciseName, programTemplates, sameRoutine, summarizeSets, type TrainingGoal } from '@rolar/core';
+import { exerciseName, programTemplates, summarizeSets, type TrainingGoal } from '@rolar/core';
 import { randomUUID } from 'expo-crypto';
 import { router } from 'expo-router';
 import { useState } from 'react';
@@ -12,7 +12,7 @@ import { Icon } from '@/components/Icon';
 import { ask, BottomSheet, Button, Group, Muted } from '@/components/ui';
 import { readPrefs, type Prefs } from '@/lib/prefs';
 import { useSession } from '@/lib/session';
-import { readTemplates, useTemplates } from '@/lib/templates';
+import { useTemplates } from '@/lib/templates';
 import { makeStyles, space, type, useTheme } from '@/theme';
 
 const LEVEL: Record<Program['level'], string> = { beginner: 'Para empezar', intermediate: 'Intermedio', advanced: 'Avanzado' };
@@ -44,11 +44,8 @@ export default function Libro() {
     const ts = programTemplates(p, { newId: () => randomUUID(), savedAt: new Date().toISOString() });
     const inPlan = routines.templates.filter((t) => t.in_plan);
     const go = () => {
-      // Usar otra vez el mismo programa no lo duplica: las copias sin cambios del libro se cambian por las nuevas.
-      for (const t of routines.templates) if (t.source === 'book' && ts.some((n) => sameRoutine([t], n) && n.name === t.name)) routines.remove(t.id);
-      // Las de tu plan anterior se quedan guardadas, fuera del plan: nada se borra.
-      for (const t of readTemplates(userId).filter((x) => x.in_plan)) routines.put({ ...t, in_plan: false });
-      routines.add(ts);
+      // Las de tu plan anterior se quedan guardadas, fuera del plan; usar otra vez el mismo programa no lo duplica.
+      routines.adopt(ts);
       setShown(null);
       router.back();
     };

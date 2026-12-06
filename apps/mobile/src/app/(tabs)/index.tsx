@@ -17,6 +17,7 @@ import {
   FOCUS,
   healthNotice,
   isMatDay,
+  dayMonth,
   JOINT,
   localDate,
   longDate,
@@ -26,7 +27,7 @@ import {
   nearness,
   parseBjjNote,
   nextInPlan,
-  painUnsure,
+  painToRecheck,
   progressOf,
   recommend,
   sceneKind,
@@ -203,10 +204,7 @@ export default function Hoy() {
   }
 
   // Un dolor que anotaste hace días y no has vuelto a confirmar: se pregunta si sigue (el más viejo primero).
-  const unsurePain =
-    data?.pains
-      .filter((p) => painUnsure({ since: p.started_on, checked: mine.painChecks[p.id] }, today))
-      .sort((a, b) => a.started_on.localeCompare(b.started_on))[0] ?? null;
+  const unsurePain = data ? painToRecheck(data.pains, mine.painChecks, today) : null;
 
   function answerPain(still: boolean) {
     if (!unsurePain || !data) return;
@@ -405,8 +403,6 @@ function useHero(extra = 0) {
 const JOINTS = Object.keys(JOINT) as Joint[];
 
 /** «27/11». */
-const dayMonth = (date: string) => `${Number(date.slice(8))}/${Number(date.slice(5, 7))}`;
-
 /** Lo que va debajo de la escena de los lugares (semana, título, por qué y botones), para que el botón no se esconda. */
 const BELOW_SCENE = 400;
 /** Lo mínimo de escena debajo de la barra de estado: la fecha, el «Hoy» y el monito. */

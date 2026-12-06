@@ -8,6 +8,7 @@ import { PROGRAMS } from '@rolar/catalog';
 import { catalogItem, sessionFocus } from './body';
 import {
   addTemplates,
+  adoptProgram,
   MAX_TEMPLATES,
   moveTemplate,
   nextInPlan,
@@ -201,6 +202,25 @@ describe('las rutinas del libro', () => {
         if (t.focus) expect(sessionFocus(t.exercises), `${p.id}/${t.name}`).toBe(t.focus);
       }
     }
+  });
+
+  it('usar otra vez el mismo programa cambia solo las copias idénticas; la que editaste se queda, fuera del plan', () => {
+    const ppl = PROGRAMS.find((p) => p.id === 'ppl_bjj')!;
+    let n = 0;
+    const newId = () => `t${n++}`;
+    const first = adoptProgram([], programTemplates(ppl, { newId, savedAt: '2026-11-26T10:00:00Z' }));
+    // Usaste el empuje, y al jalón le cambiaste las reps de las dominadas.
+    const used = first.map((t, k) =>
+      k === 0 ? { ...t, used_at: '2026-11-27' } : k === 1 ? { ...t, exercises: t.exercises.map((e, i) => (i === 0 ? { ...e, sets: e.sets.map(() => ({ reps: 5 })) } : e)) } : t,
+    );
+    const again = adoptProgram(used, programTemplates(ppl, { newId, savedAt: '2026-12-05T10:00:00Z' }));
+    expect(again).toHaveLength(4);
+    const plan = again.filter((t) => t.in_plan);
+    expect(plan.map((t) => t.name)).toEqual(['Empuje y hombro sano', 'Jalón y agarre', 'Pierna y cadera']);
+    expect(plan[0]!.used_at).toBe('2026-11-27');
+    const edited = again.find((t) => !t.in_plan)!;
+    expect(edited.id).toBe('t1');
+    expect(edited.exercises[0]!.sets[0]).toEqual({ reps: 5 });
   });
 
   it('todos los programas se pueden usar: cada día con ejercicios del catálogo', () => {

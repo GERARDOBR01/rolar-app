@@ -101,6 +101,13 @@ describe('lo que acompaña al nombre no lo confunde', () => {
     expect(ids('Sentadillas libres 4x8')).toEqual(['back_squat']);
   });
 
+  it('«alterno» es con mancuernas, y un alias que lo trae se respeta', () => {
+    expect(matchExercise('Curl alterno')).toEqual({ id: 'dumbbell_curl', guess: false });
+    expect(matchExercise('Curl alternado')).toEqual({ id: 'dumbbell_curl', guess: false });
+    expect(matchExercise('Remo alterno')).toEqual({ id: 'dumbbell_row', guess: false });
+    expect(matchExercise('Curl martillo alterno')).toEqual({ id: 'hammer_curl', guess: false });
+  });
+
   it('una rutina típica de entrenador, entera', () => {
     const r = readRoutineText(`DIA 2 ESPALDA/BICEPS
 - Dominadas 4 series de 8

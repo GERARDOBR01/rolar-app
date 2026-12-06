@@ -31,6 +31,15 @@ export interface PainEntry extends PainSpan {
 }
 
 /** Un dolor que lleva esto o más abierto merece que lo vea un profesional (principio `pain` del libro). */
+/**
+ * El dolor abierto por el que toca preguntar «¿Te sigue doliendo?»: de los que hace rato no confirmas, el más viejo.
+ * `checks` son los días en que dijiste que seguía, por id. Null si no toca preguntar por ninguno.
+ */
+export function painToRecheck<T extends { id: string; started_on: string }>(open: T[], checks: Record<string, string>, today: string): T | null {
+  const unsure = open.filter((p) => painUnsure({ since: p.started_on, checked: checks[p.id] ?? null }, today));
+  return unsure.sort((a, b) => a.started_on.localeCompare(b.started_on))[0] ?? null;
+}
+
 export const LONG_PAIN_DAYS = 7;
 
 /** Tus dolores, los abiertos primero y luego del más reciente al más viejo, con cuántos días duraron. */

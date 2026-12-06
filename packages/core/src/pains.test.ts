@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { LONG_PAIN_DAYS, painHistory, painPatterns, patternLine } from './pains';
+import { LONG_PAIN_DAYS, painHistory, painPatterns, painToRecheck, patternLine } from './pains';
 
 const TODAY = '2026-11-26';
 
@@ -59,5 +59,21 @@ describe('painPatterns', () => {
     const [knee, shoulder] = painPatterns(spans, TODAY);
     expect(patternLine(knee!)).toBe('La rodilla, 2 veces en 90 días (15 días en total).');
     expect(patternLine(shoulder!)).toBe('El hombro lleva 17 días.');
+  });
+});
+
+describe('painToRecheck', () => {
+  const TODAY = '2026-12-15';
+  const back = { id: 'a', started_on: '2026-12-07' };
+  const knee = { id: 'b', started_on: '2026-12-10' };
+  const fresh = { id: 'c', started_on: '2026-12-14' };
+
+  it('pregunta por el más viejo de los que hace rato no confirmas', () => {
+    expect(painToRecheck([knee, back, fresh], {}, TODAY)).toBe(back);
+  });
+
+  it('el que dijiste que sigue hace poco no se pregunta; uno anotado ayer tampoco', () => {
+    expect(painToRecheck([back, knee], { a: '2026-12-14' }, TODAY)).toBe(knee);
+    expect(painToRecheck([fresh], {}, TODAY)).toBeNull();
   });
 });

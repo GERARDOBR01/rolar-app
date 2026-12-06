@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { addDays, capitalize, daysBetween, futureDay, localDate, longDate, monthTitle, relativeDay, sameWeek, shortDay, weekMarks, weekStart } from './dates';
+import { addDays, capitalize, dayMonth, daysBetween, futureDay, localDate, longDate, monthTitle, relativeDay, sameWeek, shortDay, weekMarks, weekStart } from './dates';
 
 // 2026-11-11 es miércoles.
 const TODAY = '2026-11-11';
@@ -81,5 +81,12 @@ describe('el mes como título', () => {
   it('con el año solo si no es el de hoy', () => {
     expect(monthTitle('2026-11', TODAY)).toBe('Noviembre');
     expect(monthTitle('2025-12', TODAY)).toBe('Diciembre de 2025');
+  });
+});
+
+describe('dayMonth', () => {
+  it('día y mes, sin ceros', () => {
+    expect(dayMonth('2026-12-05')).toBe('5/12');
+    expect(dayMonth('2026-01-31')).toBe('31/1');
   });
 });

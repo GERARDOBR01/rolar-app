@@ -6,6 +6,7 @@
 //   Ejercicios  tus semanas y la mejor marca de cada ejercicio, que se abre para ver su historia.
 // Lo que aún espera en el buzón se ve igual, marcado como «por subir». Funciona sin señal.
 import {
+  dayMonth,
   activityTitle,
   addDays,
   badges as earnedBadges,
@@ -86,7 +87,6 @@ const VIEWS: { value: View3; label: string }[] = [
   { value: 'exercises', label: 'Ejercicios' },
 ];
 
-const dayMonth = (date: string) => `${Number(date.slice(8))}/${Number(date.slice(5, 7))}`;
 const times = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 function open(item: HistoryItem) {
@@ -345,7 +345,6 @@ function Cuerpo({
   );
 }
 
-const dayMonthOf = (date: string) => `${Number(date.slice(8))}/${Number(date.slice(5, 7))}`;
 /** Cuántos dolores se muestran: los más recientes. */
 const PAIN_ROWS = 20;
 
@@ -371,10 +370,10 @@ function Dolores({ pains, today, onEnd }: { pains: PainRow[]; today: string; onE
     >
       {history.map((p) => {
         const when = p.unsure
-          ? `Anotado el ${dayMonthOf(p.started_on)} · ¿sigue? Tócalo si ya no`
+          ? `Anotado el ${dayMonth(p.started_on)} · ¿sigue? Tócalo si ya no`
           : p.open
-          ? `Desde el ${dayMonthOf(p.started_on)} · ${p.days} ${p.days === 1 ? 'día' : 'días'}`
-          : `${p.started_on === p.ended_on ? `El ${dayMonthOf(p.started_on)}` : `Del ${dayMonthOf(p.started_on)} al ${dayMonthOf(p.ended_on ?? today)}`} · ${p.days} ${p.days === 1 ? 'día' : 'días'}`;
+          ? `Desde el ${dayMonth(p.started_on)} · ${p.days} ${p.days === 1 ? 'día' : 'días'}`
+          : `${p.started_on === p.ended_on ? `El ${dayMonth(p.started_on)}` : `Del ${dayMonth(p.started_on)} al ${dayMonth(p.ended_on ?? today)}`} · ${p.days} ${p.days === 1 ? 'día' : 'días'}`;
         return (
           <Pressable
             key={p.id}
