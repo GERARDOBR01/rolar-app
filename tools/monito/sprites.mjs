@@ -40,15 +40,30 @@ function face(cx, mood) {
   const mouth = mood === 'firme' ? [[cx - 1, 13], [cx, 13]] : [[cx - 2, 13], [cx - 1, 14], [cx, 14], [cx + 1, 13]];
   return [...eyes, ...brows.map(([x, y]) => [x, y, OUTLINE]), ...mouth.map(([x, y]) => [x, y, SKIN_SHADE])];
 }
-/** Playera sin mangas y short, con el cuello en V. `top`: hombros; `waist`: dónde empieza el short. */
+/**
+ * Playera sin mangas y short, con el cuello en V. `top`: hombros; `waist`: dónde empieza el short.
+ * En V: hombros anchos, cintura angosta y el short apenas más ancho que la cadera (antes era el doble que la cintura
+ * y la cadera se veía más grande que todo el cuerpo). Trapecios que bajan del cuello y una franja al lado del short.
+ */
 function gymBody(cx, { top = 18, waist = 32, hem = 44, chest = 12 } = {}) {
+  const hip = 8.5;
+  const shorts = poly([[cx - hip, waist], [cx + hip, waist], [cx + hip + 1.5, hem], [cx + 1, hem], [cx, hem - 3], [cx - 1, hem], [cx - hip - 1.5, hem]]);
   return [
-    { mat: 'shorts', test: poly([[cx - 12, waist], [cx + 12, waist], [cx + 13, hem], [cx + 1, hem], [cx, hem - 3], [cx - 1, hem], [cx - 13, hem]]), group: 'shorts' },
-    { mat: 'skin', test: rect(cx - 2, 13, cx + 1, top), group: 'neck' },
-    { mat: 'skin', test: poly([[cx - chest, top], [cx + chest, top], [cx + 7, waist + 1], [cx - 7, waist + 1]]), group: 'torso' },
-    { mat: 'tank', test: poly([[cx - 6, top], [cx - 3, top], [cx, top + 4], [cx + 3, top], [cx + 6, top], [cx + 7, waist + 1], [cx - 7, waist + 1]]), group: 'tank', noLine: true },
+    { mat: 'shorts', test: shorts, group: 'shorts' },
+    { mat: 'band', test: and(shorts, (x, y) => (x === Math.floor(cx - hip - 0.5 + ((y - waist) * 1.5) / (hem - waist)) + 1 || x === Math.ceil(cx + hip - 0.5 + ((y - waist) * 1.5) / (hem - waist)) - 1) && y > waist), group: 'shorts', noLine: true },
+    { mat: 'skin', test: poly([[cx - 2, 13], [cx + 2, 13], [cx + 6, top], [cx - 6, top]]), group: 'neck' },
+    { mat: 'skin', test: poly([[cx - chest, top + 1], [cx - chest + 3, top - 1], [cx + chest - 3, top - 1], [cx + chest, top + 1], [cx + 7.5, waist + 1], [cx - 7.5, waist + 1]]), group: 'torso' },
+    { mat: 'tank', test: poly([[cx - 6, top - 1], [cx - 3, top - 1], [cx, top + 4], [cx + 3, top - 1], [cx + 6, top - 1], [cx + 7.5, waist + 1], [cx - 7.5, waist + 1]]), group: 'tank', noLine: true },
   ];
 }
+
+/** Una pierna con muslo y pantorrilla: de la cadera a la rodilla y de la rodilla al tobillo. */
+const leg = (hip, knee, ankle, thigh = 8.5) => (x, y) => bone(hip, knee, thigh, 6.5)(x, y) || bone(knee, ankle, 6.5, 4.6)(x, y) || ell(knee[0] + (ankle[0] - knee[0]) * 0.3, knee[1] + (ankle[1] - knee[1]) * 0.3, 3.6, 3)(x, y);
+/** Un tenis: el zapato y su suela. */
+const shoe = (cx, cy) => [
+  { mat: 'shoe', test: and(ell(cx, cy, 4.8, 2.8), (x, y) => y < Math.round(cy) + 1), group: 'foot' },
+  { mat: 'band', test: and(ell(cx, cy, 4.8, 2.8), (x, y) => y >= Math.round(cy) + 1), group: 'foot', noLine: true, noHi: true },
+];
 const pair = (w, part) => [part, { ...part, test: mirror(w, part.test), group: part.group ? `${part.group}-r` : undefined }];
 
 // ── Jiu jitsu: el de kimono en guardia ──────────────────────────────────────
@@ -79,8 +94,8 @@ function push() {
     group: 'iron',
   });
   const parts = [
-    ...pair(w, { mat: 'shoe', test: ell(16.5 + d, 55, 4.8, 2.6), group: 'foot' }),
-    ...pair(w, { mat: 'skin', test: bone([19 + d, 41], [17 + d, 53], 7.5, 5.5), group: 'leg' }),
+    ...shoe(16.5 + d, 55).flatMap((p) => pair(w, p)),
+    ...pair(w, { mat: 'skin', test: leg([20 + d, 41], [18.5 + d, 47], [17.5 + d, 53]), group: 'leg' }),
     ...gymBody(cx, { chest: 12 }),
     { mat: 'band', test: rect(cx - 8, 31, cx + 7, 33), group: 'belt' },
     dumbbell(7.5 + d),
@@ -97,8 +112,8 @@ function pull() {
   const w = 46, cx = 23;
   const parts = [
     { mat: 'iron', test: (x, y) => rect(2, 4, w - 3, 6)(x, y), group: 'bar' },
-    ...pair(w, { mat: 'shoe', test: ell(cx - 4.5, 55, 3.6, 2.6), group: 'foot' }),
-    ...pair(w, { mat: 'skin', test: bone([cx - 5, 44], [cx - 4.5, 54], 7, 5.2), group: 'leg' }),
+    ...shoe(cx - 4.5, 55).flatMap((p) => pair(w, { ...p, test: and(p.test, ell(cx - 4.5, 55, 3.8, 2.8)) })),
+    ...pair(w, { mat: 'skin', test: leg([cx - 5, 44], [cx - 4.8, 49], [cx - 4.5, 54], 7.5), group: 'leg' }),
     ...gymBody(cx, { top: 21, waist: 34, hem: 45, chest: 11 }),
     ...pair(w, { mat: 'skin', test: (x, y) => bone([cx - 10, 23], [cx - 12, 13], 8.5, 7)(x, y) || bone([cx - 12, 13], [cx - 11, 5.5], 7, 6)(x, y), group: 'arm' }),
     ...pair(w, { mat: 'skin', test: ell(cx - 10.5, 5.5, 3.4, 3.2), group: 'fist' }),
@@ -113,11 +128,11 @@ function legs() {
   const parts = [
     { mat: 'iron', test: (x, y) => rect(2, 13, 6, 27)(x, y) || rect(w - 7, 13, w - 3, 27)(x, y) || rect(7, 15, 8, 25)(x, y) || rect(w - 9, 15, w - 8, 25)(x, y), group: 'plates' },
     { mat: 'iron', test: rect(6, 19, w - 7, 21), group: 'bar' },
-    ...pair(w, { mat: 'shoe', test: ell(cx - 13, 55, 4.8, 2.6), group: 'foot' }),
-    ...pair(w, { mat: 'skin', test: (x, y) => bone([cx - 6, 38], [cx - 14, 45], 8.5, 7.5)(x, y) || bone([cx - 14, 45], [cx - 13, 54], 7, 5.5)(x, y), group: 'leg' }),
-    { mat: 'shorts', test: poly([[cx - 11, 31], [cx + 11, 31], [cx + 14, 41], [cx + 2, 40], [cx, 37], [cx - 2, 40], [cx - 14, 41]]), group: 'shorts' },
+    ...shoe(cx - 13, 55).flatMap((p) => pair(w, p)),
+    ...pair(w, { mat: 'skin', test: (x, y) => bone([cx - 6, 38], [cx - 14, 45], 9, 7.5)(x, y) || bone([cx - 14, 45], [cx - 13, 54], 7, 4.8)(x, y) || ell(cx - 14.2, 48, 3.8, 3)(x, y), group: 'leg' }),
+    { mat: 'shorts', test: poly([[cx - 9, 31], [cx + 9, 31], [cx + 12, 40], [cx + 2, 40], [cx, 37], [cx - 2, 40], [cx - 12, 40]]), group: 'shorts' },
     { mat: 'skin', test: rect(cx - 2, 13, cx + 1, 18), group: 'neck' },
-    { mat: 'skin', test: poly([[cx - 12, 18], [cx + 12, 18], [cx + 8, 32], [cx - 8, 32]]), group: 'torso' },
+    { mat: 'skin', test: poly([[cx - 12, 19], [cx - 9, 17], [cx + 9, 17], [cx + 12, 19], [cx + 7.5, 32], [cx - 7.5, 32]]), group: 'torso' },
     { mat: 'tank', test: poly([[cx - 6, 18], [cx - 3, 18], [cx, 22], [cx + 3, 18], [cx + 6, 18], [cx + 8, 32], [cx - 8, 32]]), group: 'tank', noLine: true },
     ...pair(w, { mat: 'skin', test: (x, y) => bone([cx - 11, 21], [cx - 16, 29], 8, 7)(x, y) || bone([cx - 16, 29], [cx - 14, 21], 6.5, 6)(x, y), group: 'arm' }),
     ...pair(w, { mat: 'skin', test: ell(cx - 14, 20, 3.4, 3.4), group: 'fist' }),
@@ -130,8 +145,8 @@ function legs() {
 function rest() {
   const w = 42, cx = 21;
   const parts = [
-    ...pair(w, { mat: 'shoe', test: ell(cx - 5.5, 55, 4.6, 2.6), group: 'foot' }),
-    ...pair(w, { mat: 'skin', test: bone([cx - 4.5, 42], [cx - 5, 54], 7, 5.2), group: 'leg' }),
+    ...shoe(cx - 5.5, 55).flatMap((p) => pair(w, p)),
+    ...pair(w, { mat: 'skin', test: leg([cx - 4.5, 42], [cx - 4.8, 48], [cx - 5, 54], 7.5), group: 'leg' }),
     ...gymBody(cx, { chest: 11 }),
     { mat: 'skin', test: (x, y) => bone([cx - 10, 20], [cx - 12, 30], 8, 6.5)(x, y) || bone([cx - 12, 30], [cx - 11, 38], 6.5, 5.5)(x, y), group: 'arm-l' },
     { mat: 'skin', test: ell(cx - 11, 39.5, 3.3, 3.3), group: 'arm-l' },
