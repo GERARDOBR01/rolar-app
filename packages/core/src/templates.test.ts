@@ -223,6 +223,18 @@ describe('las rutinas del libro', () => {
     expect(edited.exercises[0]!.sets[0]).toEqual({ reps: 5 });
   });
 
+  it('una copia que volvió de la nube (con las llaves en otro orden) sigue contando como idéntica', () => {
+    const ppl = PROGRAMS.find((p) => p.id === 'ppl_bjj')!;
+    let n = 0;
+    const newId = () => `t${n++}`;
+    const first = adoptProgram([], programTemplates(ppl, { newId, savedAt: '2026-11-26T10:00:00Z' }));
+    // jsonb guarda las llaves ordenadas a su modo: «sets» antes que «exercise_id».
+    const fromCloud = first.map((t) => ({ ...t, exercises: t.exercises.map((e) => ({ sets: e.sets, exercise_id: e.exercise_id })) }));
+    const again = adoptProgram(fromCloud, programTemplates(ppl, { newId, savedAt: '2026-12-05T10:00:00Z' }));
+    expect(again).toHaveLength(3);
+    expect(again.every((t) => t.in_plan)).toBe(true);
+  });
+
   it('todos los programas se pueden usar: cada día con ejercicios del catálogo', () => {
     for (const p of PROGRAMS) {
       const ts = programTemplates(p, { newId: () => 'x', savedAt: '' });

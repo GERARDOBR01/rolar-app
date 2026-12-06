@@ -109,12 +109,21 @@ export const addTemplates = (list: Template[], ts: Template[]): Template[] => ts
 export const removeTemplate = (list: Template[], id: string): Template[] => list.filter((t) => t.id !== id);
 
 /**
+ * El texto de un valor con las llaves en orden: la nube (jsonb) las guarda en otro, y lo idéntico debe seguir siéndolo.
+ * Lo que vale undefined no cuenta (al subir y bajar se pierde).
+ */
+const canonical = (v: unknown): string =>
+  JSON.stringify(v, (_, x: unknown) =>
+    x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) : x,
+  );
+
+/**
  * Usar un programa del libro: sus días entran a tu plan, al final, y las que estaban en tu plan se quedan guardadas, fuera
  * de él. Usar otra vez el mismo programa no lo duplica: una copia del libro idéntica (mismo nombre, mismos ejercicios y
  * mismas series) se cambia por la nueva, que hereda cuándo la usaste. Si le cambiaste algo, se queda: nada tuyo se borra.
  */
 export function adoptProgram(list: Template[], ts: Template[]): Template[] {
-  const same = (a: Template, b: Template) => a.name === b.name && JSON.stringify(a.exercises) === JSON.stringify(b.exercises);
+  const same = (a: Template, b: Template) => a.name === b.name && canonical(a.exercises) === canonical(b.exercises);
   const replaced = new Set<string>();
   const fresh = ts.map((n) => {
     const old = list.find((t) => t.source === 'book' && !replaced.has(t.id) && same(t, n));
