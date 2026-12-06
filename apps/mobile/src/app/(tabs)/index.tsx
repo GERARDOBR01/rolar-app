@@ -13,7 +13,6 @@ import {
   capitalize,
   closingLine,
   dateOf,
-  divisionById,
   exerciseList,
   FOCUS,
   foodPlan,
@@ -33,7 +32,9 @@ import {
   progressOf,
   recommend,
   sceneKind,
+  rulesetOf,
   sessionFocus,
+  thousands,
   trainingFor,
   weekStamps,
   weighInLines,
@@ -78,9 +79,6 @@ import { useTemplates } from '@/lib/templates';
 import { describe, type Upload } from '@/lib/upload-steps';
 import { useUploads } from '@/lib/uploads';
 import { font, makeStyles, posterSize, sceneColors, space, toneOf, type, useTheme, type Tone } from '@/theme';
-
-/** 2600 → «2,600». */
-const thousands = (n: number) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 
 /** La hora de un día local como ISO, para anotar algo de ayer sin hora. */
 function atLocal(date: string, hour: number): string {
@@ -203,7 +201,7 @@ export default function Hoy() {
   // En campamento, la primera línea del plan del pesaje va bajo la comida.
   const campLine =
     food?.camp && data?.tournamentOn
-      ? (weighInLines(food.camp, { unit: mine.unit, tournamentOn: data.tournamentOn, today, ruleset: divisionById(mine.athlete.division)?.ruleset ?? null })[0] ?? null)
+      ? (weighInLines(food.camp, { unit: mine.unit, tournamentOn: data.tournamentOn, today, ruleset: rulesetOf(mine.athlete) })[0] ?? null)
       : null;
 
   const plan = { nextBjj: ctx?.nextBjj ?? null, schedule: mine.bjj };
@@ -411,11 +409,10 @@ export default function Hoy() {
                 value={routineCount(routines.templates.filter((t) => t.in_plan).length, routines.templates.length)}
                 onPress={() => router.push('/rutinas')}
               />
-              <LinkRow
-                label="Comida de hoy"
-                value={food ? `${thousands(food.targets.kcal)} kcal · ${food.targets.protein} g de proteína` : 'Empieza con tu peso'}
-                onPress={() => router.push(food ? '/comida' : '/atleta')}
-              />
+              {/* Solo si ya te pesaste: la comida es ayuda, no se le pide a quien no la usa (decisión 0030). */}
+              {food && (
+                <LinkRow label="Comida de hoy" value={`${thousands(food.targets.kcal)} kcal · ${food.targets.protein} g de proteína`} onPress={() => router.push('/comida')} />
+              )}
             </Group>
             {campLine && <Muted style={styles.campLine}>{campLine}</Muted>}
           </View>

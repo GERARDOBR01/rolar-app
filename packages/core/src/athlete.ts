@@ -20,6 +20,8 @@ export interface AthleteProfile {
   division: string | null;
   /** El límite, si tu torneo usa otro: en kilos. */
   custom_limit_kg: number | null;
+  /** Las reglas de ese límite propio (con kimono se pesa con él puesto). Null en las categorías de la lista. */
+  custom_ruleset?: Ruleset | null;
   /** Lo que quieres con tu peso cuando no hay torneo. */
   weight_goal: WeightGoal;
 }
@@ -34,6 +36,7 @@ export const EMPTY_ATHLETE: AthleteProfile = {
   sex: null,
   division: null,
   custom_limit_kg: null,
+  custom_ruleset: null,
   weight_goal: 'keep',
 };
 
@@ -169,11 +172,27 @@ export function limitOf(p: Pick<AthleteProfile, 'division' | 'custom_limit_kg'>)
   return divisionById(p.division)?.limit_kg ?? null;
 }
 
-/** El peso de tu cuerpo que da el límite: con kimono, el límite menos el kimono. */
-export function bodyLimitOf(p: Pick<AthleteProfile, 'division' | 'custom_limit_kg'>): number | null {
+/** Las reglas con las que compites: las de tu categoría o las de tu límite propio. Null si no compites. */
+export function rulesetOf(p: Pick<AthleteProfile, 'division' | 'custom_ruleset'>): Ruleset | null {
+  if (p.division === 'custom') return p.custom_ruleset ?? null;
+  return divisionById(p.division)?.ruleset ?? null;
+}
+
+/** El peso de tu cuerpo que da el límite: con kimono, el límite menos el kimono (también en un límite propio). */
+export function bodyLimitOf(p: Pick<AthleteProfile, 'division' | 'custom_limit_kg' | 'custom_ruleset'>): number | null {
   const limit = limitOf(p);
   if (limit === null) return null;
-  return divisionById(p.division)?.ruleset === 'gi' ? round1(limit - GI_KG) : limit;
+  return rulesetOf(p) === 'gi' ? round1(limit - GI_KG) : limit;
+}
+
+/**
+ * La categoría de la lista en la que caes hoy con tu tendencia, en tus reglas. Null si no compites, si nunca te has
+ * pesado o si tu límite es propio.
+ */
+export function divisionNow(p: Pick<AthleteProfile, 'division' | 'custom_ruleset' | 'sex'>, trendKg: number | null): Division | null {
+  const ruleset = rulesetOf(p);
+  if (trendKg === null || ruleset === null || p.division === 'custom') return null;
+  return divisionForWeight(trendKg, p.sex, ruleset);
 }
 
 /** La categoría en la que caes con un peso (del cuerpo), en las reglas de tu categoría. */
@@ -300,7 +319,13 @@ export interface AthleteDay {
  * Junta lo del teléfono con lo de la nube, día por día: gana lo más nuevo, salvo los días que aún esperan en el buzón
  * (esos son del teléfono, aunque la nube parezca más nueva).
  */
-export function mergeAthleteDays(phone: AthleteDay[], cloud: AthleteDay[], waiting: Set<string>): { days: AthleteDay[]; push: AthleteDay[] } {
+export function mergeAthleteDays(
+  phone: AthleteDay[],
+  cloud: AthleteDay[],
+  waiting: Set<string>,
+  /** Desde qué día se leyó la nube: lo de antes no vino, pero no se perdió; no se vuelve a subir. */
+  since = '',
+): { days: AthleteDay[]; push: AthleteDay[] } {
   const byDay = new Map(phone.map((d) => [d.day, d]));
   const push: AthleteDay[] = [];
   const cloudDays = new Set<string>();
@@ -311,7 +336,7 @@ export function mergeAthleteDays(phone: AthleteDay[], cloud: AthleteDay[], waiti
     else if (p.updated_at > c.updated_at && !waiting.has(c.day)) push.push(p);
   }
   // Lo que solo está en el teléfono y no espera en el buzón se perdió en el camino: se sube otra vez.
-  for (const p of phone) if (!cloudDays.has(p.day) && !waiting.has(p.day)) push.push(p);
+  for (const p of phone) if (p.day >= since && !cloudDays.has(p.day) && !waiting.has(p.day)) push.push(p);
   return { days: [...byDay.values()].sort((a, b) => (a.day < b.day ? -1 : 1)), push };
 }
 

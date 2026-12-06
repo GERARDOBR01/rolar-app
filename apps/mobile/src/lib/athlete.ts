@@ -57,7 +57,7 @@ export function useAthleteSync() {
         .abortSignal(timeoutSignal());
       if (cancelled || error) return;
       const waiting = new Set(outboxRef.current.entries.filter((e) => e.kind === 'athlete_day').map((e) => (e.payload as AthleteDay).day));
-      const { days, push } = mergeAthleteDays(readAthleteDays(userId), (data ?? []) as AthleteDay[], waiting);
+      const { days, push } = mergeAthleteDays(readAthleteDays(userId), (data ?? []) as AthleteDay[], waiting, since);
       write(userId, days);
       for (const d of push) outboxRef.current.put('athlete_day', outboxKey(d.day), d);
     })();

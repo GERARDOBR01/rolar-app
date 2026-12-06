@@ -178,6 +178,9 @@ export function portionsFor(t: Macros): Required<Portions> {
   return p;
 }
 
+/** 2600 → «2,600»: kcal y gramos en pantalla. */
+export const thousands = (n: number) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+
 /** Lo que dan unas porciones. */
 export function macrosOf(portions: Portions): Macros {
   const out: Macros = { kcal: 0, protein: 0, carbs: 0, fat: 0 };

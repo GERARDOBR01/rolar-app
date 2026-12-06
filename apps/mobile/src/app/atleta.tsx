@@ -8,7 +8,7 @@ import {
   currentTrend,
   dayEnergy,
   dayMonth,
-  divisionById,
+  divisionNow,
   divisionsFor,
   kgIn,
   latestMeasures,
@@ -18,6 +18,7 @@ import {
   MEASURES,
   navyBodyFat,
   RULESET_NAME,
+  rulesetOf,
   toKg,
   validWeight,
   weekday,
@@ -49,7 +50,7 @@ import { fetchDay, withPending } from '@/lib/history';
 import { useOutbox } from '@/lib/outbox';
 import { usePrefs } from '@/lib/prefs';
 import { useSession } from '@/lib/session';
-import { makeStyles, space, type } from '@/theme';
+import { makeStyles, radius, space, type } from '@/theme';
 
 const SEXES: { value: Sex | 'none'; label: string }[] = [
   { value: 'male', label: 'Hombre' },
@@ -81,7 +82,7 @@ export default function Atleta() {
   const [span, setSpan] = useState(30);
   const [asking, setAsking] = useState<NumberAsk | null>(null);
   // La categoría elegida en «Reglas» antes de elegir la categoría: así la lista ya es la de esas reglas.
-  const [rules, setRules] = useState<Ruleset | 'none'>(() => divisionById(a.division)?.ruleset ?? (a.division === 'custom' ? 'gi' : 'none'));
+  const [rules, setRules] = useState<Ruleset | 'none'>(() => rulesetOf(a) ?? 'none');
 
   const setAthlete = (patch: Partial<AthleteProfile>) => change({ athlete: { ...a, ...patch } });
   const show = (kg: number) => `${kgIn(kg, unit)} ${unit}`;
@@ -101,7 +102,7 @@ export default function Atleta() {
     if (now === null || !tournamentOn) return [];
     const energy = dayEnergy(now, a, today, [{ kind: 'bjj', minutes: BJJ_MINUTES }]);
     const plan = weighInPlan({ profile: a, trend, tournamentOn, today, energy });
-    return plan ? weighInLines(plan, { unit, tournamentOn, today, ruleset: divisionById(a.division)?.ruleset ?? null }) : [];
+    return plan ? weighInLines(plan, { unit, tournamentOn, today, ruleset: rulesetOf(a) }) : [];
   }, [now, tournamentOn, a, today, trend, unit]);
 
   const askWeight = (dayKey_: string, current: number | undefined) =>
@@ -133,12 +134,13 @@ export default function Atleta() {
 
   const shown = trend.slice(-span);
   const weighIns = weighInsOf(athlete.days).slice(-8).reverse();
-  const division = divisionById(a.division);
+  // Con tu tendencia de hoy, en tus reglas (si tu categoría es de la lista).
+  const fallsIn = divisionNow(a, now);
   const divisionOptions =
     rules === 'none'
       ? []
       : [
-          ...divisionsFor(a.sex, rules).map((d) => ({ value: d.id, label: d.limit_kg === null ? `${d.name} · sin límite` : `${d.name} · hasta ${show(d.limit_kg)}` })),
+          ...divisionsFor(a.sex, rules).map((d) => ({ value: d.id, label: `${d.name}${a.sex === null && d.sex ? (d.sex === 'male' ? ' (hombres)' : ' (mujeres)') : ''} · ${d.limit_kg === null ? 'sin límite' : `hasta ${show(d.limit_kg)}`}` })),
           { value: 'custom', label: 'Otro límite' },
         ];
 
@@ -235,20 +237,25 @@ export default function Atleta() {
               value={a.division}
               empty="Elegir"
               onChange={(id) => {
-                if (id !== 'custom') return setAthlete({ division: id });
+                if (id !== 'custom') return setAthlete({ division: id, custom_ruleset: null });
                 setAsking({
                   title: 'Tu límite',
-                  unit: 'kg',
-                  value: a.custom_limit_kg ?? undefined,
-                  min: LIMITS.weight_kg[0],
-                  max: LIMITS.weight_kg[1],
-                  help: 'El peso máximo de tu categoría en tu torneo, como lo pesan ahí.',
-                  onSave: (n) => setAthlete({ division: 'custom', custom_limit_kg: n }),
+                  unit,
+                  value: a.custom_limit_kg !== null ? kgIn(a.custom_limit_kg, unit) : undefined,
+                  min: Math.round(kgIn(LIMITS.weight_kg[0], unit)),
+                  max: Math.round(kgIn(LIMITS.weight_kg[1], unit)),
+                  help: rules === 'gi' ? 'El peso máximo de tu categoría en tu torneo, con el kimono puesto.' : 'El peso máximo de tu categoría en tu torneo, como lo pesan ahí.',
+                  onSave: (n) => setAthlete({ division: 'custom', custom_limit_kg: Math.round(toKg(n, unit) * 10) / 10, custom_ruleset: rules }),
                 });
               }}
             />
           )}
-          {division?.ruleset === 'gi' && <Muted style={styles.note}>Con kimono te pesan con él puesto, justo antes de tu primera lucha: tu cuerpo tiene que dar unos 2 kg menos.</Muted>}
+          {fallsIn && (
+            <Muted style={styles.note}>
+              {fallsIn.id === a.division ? `Con tu tendencia de hoy das ${fallsIn.name.toLowerCase()}.` : `Con tu tendencia de hoy caes en ${fallsIn.name.toLowerCase()}.`}
+            </Muted>
+          )}
+          {rulesetOf(a) === 'gi' && <Muted style={styles.note}>Con kimono te pesan con él puesto, justo antes de tu primera lucha: tu cuerpo tiene que dar unos 2 kg menos.</Muted>}
         </Group>
 
         <Group title="Tus medidas" note="Una vez a la semana basta, con cinta y en el mismo lugar. Lo que mides hoy se guarda en hoy.">
@@ -318,7 +325,7 @@ const useStyles = makeStyles(({ color }) => ({
   kicker: { ...type.kicker, color: color.muted },
   big: { ...type.poster, color: color.text, textTransform: 'none', fontVariant: ['tabular-nums'] },
   bigUnit: { ...type.heading, color: color.muted, letterSpacing: 0 },
-  chartBox: { gap: space.md, borderRadius: 20, backgroundColor: color.cell, paddingVertical: space.md },
+  chartBox: { gap: space.md, borderRadius: radius.lg, backgroundColor: color.cell, paddingVertical: space.md },
   lead: { ...type.headline, color: color.text },
   line: { ...type.sub, color: color.muted, paddingTop: space.xs },
   note: { paddingHorizontal: space.lg + 2, paddingBottom: space.md },

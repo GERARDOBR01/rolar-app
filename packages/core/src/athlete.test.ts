@@ -7,6 +7,7 @@ import {
   DIVISIONS,
   divisionById,
   divisionForWeight,
+  divisionNow,
   divisionsFor,
   kgIn,
   latestMeasures,
@@ -14,6 +15,7 @@ import {
   limitOf,
   navyBodyFat,
   relativeStrength,
+  rulesetOf,
   toKg,
   weeklyRate,
   weighInsOf,
@@ -140,5 +142,30 @@ describe('fuerza por tu peso', () => {
     expect(relativeStrength(null, 80)).toBeNull();
     expect(relativeStrength(100, null)).toBeNull();
     expect(relativeStrength(100, 5)).toBeNull();
+  });
+});
+
+describe('límite propio y la categoría de hoy', () => {
+  it('un límite propio con kimono también resta el kimono', () => {
+    expect(bodyLimitOf({ division: 'custom', custom_limit_kg: 80, custom_ruleset: 'gi' })).toBe(78);
+    expect(bodyLimitOf({ division: 'custom', custom_limit_kg: 80, custom_ruleset: 'nogi' })).toBe(80);
+    expect(rulesetOf({ division: 'custom', custom_ruleset: 'mma' })).toBe('mma');
+    expect(rulesetOf({ division: 'gi_m_ligero' })).toBe('gi');
+    expect(rulesetOf({ division: null })).toBeNull();
+  });
+  it('en qué categoría caes con tu tendencia', () => {
+    expect(divisionNow({ division: 'gi_m_ligero', sex: 'male' }, 75)?.name).toBe('Medio');
+    expect(divisionNow({ division: 'gi_m_ligero', sex: 'male' }, 73)?.name).toBe('Ligero');
+    expect(divisionNow({ division: 'gi_m_ligero', sex: 'male' }, null)).toBeNull();
+    expect(divisionNow({ division: 'custom', custom_ruleset: 'gi', sex: 'male' }, 75)).toBeNull();
+  });
+});
+
+describe('juntar días: lo viejo no se vuelve a subir', () => {
+  it('un día del teléfono anterior a la ventana leída no se sube', () => {
+    const old = { day: '2025-01-01', body: { weight_kg: 80 }, food: {}, updated_at: '2025-01-01T08:00:00Z' };
+    const fresh = { day: '2026-12-01', body: { weight_kg: 79 }, food: {}, updated_at: '2026-12-01T08:00:00Z' };
+    const { push } = mergeAthleteDays([old, fresh], [], new Set(), '2025-11-01');
+    expect(push.map((d) => d.day)).toEqual(['2026-12-01']);
   });
 });

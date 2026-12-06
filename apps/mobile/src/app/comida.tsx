@@ -9,6 +9,7 @@ import {
   FOOD_GROUPS,
   foodDayName,
   foodPlan,
+  thousands,
   isMatDay,
   learnedEnergy,
   localDate,
@@ -122,8 +123,8 @@ export default function Comida() {
         <View style={styles.head}>
           <Text style={styles.kicker}>{foodDayName(training)}{targets.camp ? ' · campamento' : ''}</Text>
           <Text style={styles.big}>
-            {fmt(eaten.kcal)}
-            <Text style={styles.of}> de {fmt(targets.kcal)} kcal</Text>
+            {thousands(eaten.kcal)}
+            <Text style={styles.of}> de {thousands(targets.kcal)} kcal</Text>
           </Text>
           <View style={styles.bars}>
             <Bar label="Proteína" now={eaten.protein} goal={targets.protein} color={color.accent} />
@@ -174,7 +175,7 @@ export default function Comida() {
 
         <GroupBox style={styles.notes}>
           {learned !== null ? (
-            <Muted>Con lo que anotaste estas 3 semanas y tu báscula, gastas unas {fmt(learned)} kcal al día.</Muted>
+            <Muted>Con lo que anotaste estas 3 semanas y tu báscula, gastas unas {thousands(learned)} kcal al día.</Muted>
           ) : (
             <Muted>Anota tu comida y tu peso dos semanas y Rolar aprende cuánto gastas de verdad.</Muted>
           )}
@@ -202,7 +203,6 @@ export default function Comida() {
   );
 }
 
-const fmt = (n: number) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 
 function Bar({ label, now, goal, color }: { label: string; now: number; goal: number; color: string }) {
   const styles = useStyles();
@@ -236,7 +236,7 @@ const useStyles = makeStyles(({ color }) => ({
   big: { ...type.title, color: color.text, fontVariant: ['tabular-nums'] },
   of: { ...type.headline, color: color.muted },
   bars: { gap: space.sm },
-  bar: { gap: 4 },
+  bar: { gap: space.xs },
   barHead: { flexDirection: 'row', justifyContent: 'space-between' },
   barLabel: { ...type.small, color: color.text },
   barValue: { ...type.small, color: color.muted, fontVariant: ['tabular-nums'] },

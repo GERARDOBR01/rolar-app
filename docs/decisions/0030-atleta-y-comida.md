@@ -21,12 +21,14 @@
   día (`trainingFor` + `dayTargets`): más en día de jiu jitsu, menos en descanso. Proteína por kilo según tu meta.
   Un buscador de alimentos (162, de la base propia de Grind001) vuelve un alimento en porciones (`portionsOfFood`):
   el carbohidrato dice el grupo, la proteína y la grasa que sobran se suman aparte. Con 14 días de comida y báscula,
-  Rolar aprende cuánto gastas de verdad (`learnedEnergy`).
+  Rolar te dice cuánto gastas de verdad (`learnedEnergy`); por ahora se muestra y no mueve la meta del día (eso
+  necesita saber qué entrenaste cada uno de esos días: queda para después).
 - **Qué hace Rolar con los datos:**
   - Hoy: «Comida de hoy · 2,600 kcal · 150 g de proteína» bajo tus rutinas, y en campamento la primera línea del plan
     del pesaje (`foodPlan`, la misma cuenta que Comida).
   - La ficha de cada ejercicio: tu 1RM estimado por tu peso («1.5×», `relativeStrength`).
-  - La categoría en la que caes con tu tendencia.
+  - La categoría en la que caes con tu tendencia (`divisionNow`), en Atleta.
+  - Un límite propio guarda también sus reglas (`custom_ruleset`): con kimono resta el kimono y avisa de no recortar agua.
 - **La bienvenida** suma «Tu cuerpo», opcional (peso, altura, año, sexo). No sube `WELCOME_VERSION`: nadie la contesta
   otra vez por esto.
 - **Datos:** tabla `athlete_days` (un renglón por día: `body` y `food` en JSON con tope de tamaño, RLS por usuario,
@@ -39,6 +41,9 @@
 barras, recetas, contar calorías a mano, ayuno, suplementos más allá de la lista de alimentos.
 
 **Consecuencias.**
+- Los alimentos no suben `CATALOG_VERSION`: lo que se guarda son porciones, nunca ids de alimentos, así que cambiar la
+  lista no cambia nada de lo anotado. Sus ids pueden cambiar.
+- En Hoy, «Comida de hoy» solo sale si ya te pesaste: a quien no usa la comida no se le pide.
 - La lógica vive en `packages/core` (`athlete.ts`, `nutrition.ts`, `weigh-in.ts`) con pruebas; las pantallas solo
   pintan. Los alimentos son datos validados en `packages/catalog/data/foods.json`.
 - Los valores de los alimentos son aproximados; la proteína se cuenta por sus gramos, así que en lo muy magro (atún,

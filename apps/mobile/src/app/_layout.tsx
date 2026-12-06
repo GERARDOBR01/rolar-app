@@ -65,7 +65,7 @@ function Gate() {
   return (
     <UploadsProvider key={session?.user.id ?? 'sin-sesion'} userId={session?.user.id ?? null}>
       <OutboxProvider key={session?.user.id ?? 'sin-sesion'} userId={session?.user.id ?? null}>
-        <RoutinesSync />
+        <CloudSync />
         <Stack
           screenOptions={{
             headerStyle: { backgroundColor: color.grouped },
@@ -110,8 +110,9 @@ function Gate() {
   );
 }
 
-// Tus rutinas con la nube (lib/templates.ts): va dentro del buzón, que es por donde suben.
-function RoutinesSync() {
+// Tus rutinas y tus días de atleta con la nube (lib/templates.ts y lib/athlete.ts): va dentro del buzón, que es por
+// donde suben.
+function CloudSync() {
   useRoutinesSync();
   useAthleteSync();
   return null;
