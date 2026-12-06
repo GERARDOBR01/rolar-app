@@ -77,7 +77,8 @@ adb logcat -c
 dia 2026-12-01; hay "Jiu jitsu"; hay "Anotar jiu jitsu"; foto hoy-martes-jiu-jitsu; j1=$(lugar)
 dia 2026-12-03; hay "Jiu jitsu"; foto hoy-jueves-jiu-jitsu; j2=$(lugar)
 dia 2026-12-08; hay "Jiu jitsu"; foto hoy-martes-otro-lugar; j3=$(lugar)
-distintos "$j1" "$j2" "martes y jueves"; distintos "$j2" "$j3" "jueves y martes"; distintos "$j1" "$j3" "tres días de jiu jitsu"
+# Dos lugares por tipo (decisión 0033): días seguidos del mismo tipo nunca repiten; el tercero vuelve al primero.
+distintos "$j1" "$j2" "martes y jueves"; distintos "$j2" "$j3" "jueves y martes"; [ "$j1" = "$j3" ] || { echo "::error::Con dos lugares, el tercer día de jiu jitsu debía volver al primero: «$j1» y «$j3»."; exit 1; }
 dia 2026-12-04; hay "Ver la hoja"; foto hoy-viernes-gym; g1=$(lugar)
 dia 2026-12-07; hay "Ver la hoja"; foto hoy-lunes-gym; g2=$(lugar)
 distintos "$g1" "$g2" "viernes y lunes de gym"
