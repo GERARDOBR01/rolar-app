@@ -1,16 +1,14 @@
 // Comida (decisión 0030): lo que toca comer hoy y lo que llevas, en porciones del SMAE. La meta cambia con el día, como
-// el gym: más en día de jiu jitsu, menos en descanso. Un toque suma una porción; no se cuentan calorías ni se busca en
-// una lista de alimentos. Si tienes torneo y categoría, manda el plan para llegar a tu peso (weigh-in.ts).
+// el gym: más en día de jiu jitsu, menos en descanso. Un toque suma una porción, o buscas el alimento y Rolar lo vuelve
+// porciones. No se cuentan calorías a mano. Si tienes torneo y categoría, manda el plan para llegar a tu peso (weigh-in.ts).
 import {
   addDays,
+  addPortions,
   capitalize,
   currentTrend,
-  dateOf,
-  dayEnergy,
-  dayMonth,
-  dayTargets,
   FOOD_GROUPS,
   foodDayName,
+  foodPlan,
   isMatDay,
   learnedEnergy,
   localDate,
@@ -19,7 +17,6 @@ import {
   relativeDay,
   trainingFor,
   waterGlasses,
-  weighInPlan,
   weighInsOf,
   weightTrend,
   type FoodEntry,
@@ -31,6 +28,7 @@ import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { FoodSearch } from '@/components/FoodSearch';
 import { BottomSheet, Button, Group, GroupBox, Muted, RoundButton } from '@/components/ui';
 import { useAthleteDays } from '@/lib/athlete';
 import { useCached } from '@/lib/cache';
@@ -56,6 +54,7 @@ export default function Comida() {
   const today = localDate(new Date());
   const [day, setDay] = useState(today);
   const [about, setAbout] = useState<GroupInfo | null>(null);
+  const [searching, setSearching] = useState(false);
 
   const trend = useMemo(() => weightTrend(weighInsOf(athlete.days), today), [athlete.days, today]);
   const kg = currentTrend(trend);
@@ -82,15 +81,9 @@ export default function Comida() {
     return { portions: (f?.portions ?? {}) as FoodEntry['portions'], ...(f?.water_glasses !== undefined ? { water_glasses: f.water_glasses } : {}) };
   }, [athlete.days, day]);
 
-  // La meta del día: con torneo y categoría, lo que pide el plan del pesaje; si no, tu meta con tu peso.
-  const targets = useMemo(() => {
-    if (kg === null) return null;
-    const energy = dayEnergy(kg, a, today, training);
-    const plan = data?.tournamentOn ? weighInPlan({ profile: a, trend, tournamentOn: data.tournamentOn, today, energy }) : null;
-    if (plan && plan.status !== 'made') return { ...dayTargets({ kg, profile: a, today, training, goal: 'lose', kcal: energy - plan.deficit }), camp: true };
-    if (plan) return { ...dayTargets({ kg, profile: a, today, training, goal: 'keep' }), camp: true };
-    return { ...dayTargets({ kg, profile: a, today, training }), camp: false };
-  }, [kg, a, today, training, data?.tournamentOn, trend]);
+  // La meta del día (la misma cuenta que en Hoy): con torneo y categoría manda el plan del pesaje; si no, tu meta.
+  const food = useMemo(() => foodPlan({ profile: a, trend, today, training, tournamentOn: data?.tournamentOn ?? null }), [a, trend, today, training, data?.tournamentOn]);
+  const targets = food ? { ...food.targets, camp: !!food.camp } : null;
   const portions = targets ? portionsFor(targets) : null;
   const eaten = macrosOf(entry.portions);
   const water = kg === null ? null : waterGlasses(kg, training);
@@ -139,6 +132,8 @@ export default function Comida() {
           </View>
         </View>
 
+        <Button label="Buscar alimento" variant="secondary" onPress={() => setSearching(true)} />
+
         <Group title="Porciones" note="Toca el nombre para ver qué es una porción. En día de jiu jitsu tocan más cereales: es la gasolina del tapete.">
           {FOOD_GROUPS.map((g) => {
             const goal = portions[g.id];
@@ -186,6 +181,8 @@ export default function Comida() {
           <Muted>Es una guía para entrenar, no un plan médico. Si tienes una condición de salud, sigue a tu nutriólogo.</Muted>
         </GroupBox>
       </ScrollView>
+
+      <FoodSearch visible={searching} onClose={() => setSearching(false)} onAdd={(p) => athlete.putFood(day, { ...entry, portions: addPortions(entry.portions, p) })} />
 
       <BottomSheet visible={!!about} title={about ? `Una porción de ${about.name.toLowerCase()}` : ''} onClose={() => setAbout(null)}>
         {about && (

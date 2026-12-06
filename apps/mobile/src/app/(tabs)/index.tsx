@@ -13,8 +13,10 @@ import {
   capitalize,
   closingLine,
   dateOf,
+  divisionById,
   exerciseList,
   FOCUS,
+  foodPlan,
   healthNotice,
   isMatDay,
   dayMonth,
@@ -32,7 +34,11 @@ import {
   recommend,
   sceneKind,
   sessionFocus,
+  trainingFor,
   weekStamps,
+  weighInLines,
+  weighInsOf,
+  weightTrend,
   withPlan,
   type Activity,
   type Belt,
@@ -59,6 +65,7 @@ import { FIGURE_BOX, type Pose } from '@/figures';
 import { SCENE_BOX } from '@/figures/scenes';
 import { ENERGY } from '@/lib/profile-options';
 import { endDay, putPain, withCheck } from '@/lib/pains';
+import { useAthleteDays } from '@/lib/athlete';
 import { useCached } from '@/lib/cache';
 import { dayKey, readDraft } from '@/lib/draft';
 import { dayContext, fetchDay, toLogged, withPending, type PainRow, type PendingParse } from '@/lib/history';
@@ -71,6 +78,9 @@ import { useTemplates } from '@/lib/templates';
 import { describe, type Upload } from '@/lib/upload-steps';
 import { useUploads } from '@/lib/uploads';
 import { font, makeStyles, posterSize, sceneColors, space, toneOf, type, useTheme, type Tone } from '@/theme';
+
+/** 2600 → «2,600». */
+const thousands = (n: number) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 
 /** La hora de un día local como ISO, para anotar algo de ayer sin hora. */
 function atLocal(date: string, hour: number): string {
@@ -175,6 +185,26 @@ export default function Hoy() {
   const shown = shownOptions.length ? shownOptions[pick % shownOptions.length]! : null;
   const matDay = !!ctx && isMatDay(ctx.nextBjj, ctx.activities, today);
   const toReview = data?.toReview ?? [];
+  // Lo que toca comer hoy (decisión 0030): la misma cuenta que Comida, con lo que te toca entrenar. Sin peso, nada.
+  const athlete = useAthleteDays();
+  const weights = useMemo(() => weightTrend(weighInsOf(athlete.days), today), [athlete.days, today]);
+  const food = useMemo(() => {
+    if (!ctx) return null;
+    const training = trainingFor({
+      activities: ctx.activities,
+      day: today,
+      dateOf: (at) => localDate(new Date(at)),
+      matDay,
+      gymDays: mine.gymDays,
+      gymMinutes: mine.minutes,
+    });
+    return foodPlan({ profile: mine.athlete, trend: weights, today, training, tournamentOn: data?.tournamentOn ?? null });
+  }, [ctx, today, matDay, mine.gymDays, mine.minutes, mine.athlete, weights, data?.tournamentOn]);
+  // En campamento, la primera línea del plan del pesaje va bajo la comida.
+  const campLine =
+    food?.camp && data?.tournamentOn
+      ? (weighInLines(food.camp, { unit: mine.unit, tournamentOn: data.tournamentOn, today, ruleset: divisionById(mine.athlete.division)?.ruleset ?? null })[0] ?? null)
+      : null;
 
   const plan = { nextBjj: ctx?.nextBjj ?? null, schedule: mine.bjj };
   const near = ctx ? nearness(today, matDays(ctx.activities, plan, today, addDays(today, -2), addDays(today, 2))) : 0.5;
@@ -381,7 +411,13 @@ export default function Hoy() {
                 value={routineCount(routines.templates.filter((t) => t.in_plan).length, routines.templates.length)}
                 onPress={() => router.push('/rutinas')}
               />
+              <LinkRow
+                label="Comida de hoy"
+                value={food ? `${thousands(food.targets.kcal)} kcal · ${food.targets.protein} g de proteína` : 'Empieza con tu peso'}
+                onPress={() => router.push(food ? '/comida' : '/atleta')}
+              />
             </Group>
+            {campLine && <Muted style={styles.campLine}>{campLine}</Muted>}
           </View>
         )}
       </ScrollView>
@@ -822,4 +858,5 @@ const useStyles = makeStyles(({ color }) => ({
   also: { marginTop: space.lg },
   routines: { paddingHorizontal: space.lg, paddingTop: space.xxl },
   routineGroup: { backgroundColor: color.card, borderRadius: 30, paddingTop: space.lg, paddingBottom: space.md },
+  campLine: { paddingHorizontal: space.lg, paddingTop: space.sm },
 }));

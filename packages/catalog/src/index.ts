@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import exercisesData from '../data/exercises.json';
+import foodsData from '../data/foods.json';
 import gymTermsData from '../data/gym-terms.json';
 import principlesData from '../data/principles.json';
 import programsData from '../data/programs.json';
@@ -252,3 +253,29 @@ export const Principle = z.object({ id: z.string().regex(/^[a-z0-9_]+$/), title:
 export type Principle = z.infer<typeof Principle>;
 
 export const PRINCIPLES: Principle[] = z.array(Principle).parse(principlesData);
+
+// ============ ALIMENTOS ============
+// Para la comida (decisión 0030): lo más común en México, con sus valores por 100 g (o 100 ml) y una porción como se
+// sirve. Vienen de la base propia de Grind001 (del mismo autor), tomada de tablas públicas de composición: son
+// aproximados. Rolar no cuenta calorías: un alimento se vuelve porciones del SMAE (`portionsOfFood` en core).
+
+export const FoodCategory = z.enum(['protein', 'dairy', 'cereal', 'legume', 'fruit', 'vegetable', 'fat', 'drink', 'sweet', 'dish', 'supplement', 'other']);
+export type FoodCategory = z.infer<typeof FoodCategory>;
+
+export const Food = z
+  .object({
+    id: z.string().regex(/^[a-z0-9_]+$/),
+    name: z.string().min(1),
+    kcal: z.number().min(0).max(900),
+    protein: z.number().min(0).max(100),
+    carbs: z.number().min(0).max(100),
+    fat: z.number().min(0).max(100),
+    /** Lo que pesa la porción de `serving`, en gramos (o ml). */
+    serving_g: z.number().positive().max(1000),
+    serving: z.string().min(1),
+    category: FoodCategory,
+  })
+  .strict();
+export type Food = z.infer<typeof Food>;
+
+export const FOODS: Food[] = z.array(Food).parse(foodsData);

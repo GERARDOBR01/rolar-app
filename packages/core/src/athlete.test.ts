@@ -13,6 +13,7 @@ import {
   mergeAthleteDays,
   limitOf,
   navyBodyFat,
+  relativeStrength,
   toKg,
   weeklyRate,
   weighInsOf,
@@ -127,5 +128,17 @@ describe('tus días: teléfono y nube', () => {
       { day: '2026-12-01', kg: 80 },
       { day: '2026-12-03', kg: 79 },
     ]);
+  });
+});
+
+describe('fuerza por tu peso', () => {
+  it('el 1RM entre tu tendencia, con un decimal', () => {
+    expect(relativeStrength(120, 80)).toBe(1.5);
+    expect(relativeStrength(100, 76)).toBe(1.3);
+  });
+  it('sin récord o sin peso: nada', () => {
+    expect(relativeStrength(null, 80)).toBeNull();
+    expect(relativeStrength(100, null)).toBeNull();
+    expect(relativeStrength(100, 5)).toBeNull();
   });
 });

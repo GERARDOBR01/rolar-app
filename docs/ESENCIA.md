@@ -119,6 +119,13 @@ Desde el 27-nov-2026 sí hay recompensas, porque abrir la app también debe dar 
 - **Sin castigo.** Si la racha se corta no hay regaño: se ve tu mejor racha.
 - Siguen sin signos de admiración ni emojis: «Récord: 105 kg en sentadilla.», no «¡Nuevo récord! 🎉».
 
+## Tu cuerpo y lo que comes (decisión 0030)
+
+Ayuda, no el centro. Lo que define a Rolar es el entreno que se acomoda a tu tapete y a lo que te duele. El peso y la
+comida están para que ese entreno rinda: la meta del día cambia con tu jiu jitsu, se lee la tendencia y no el pesaje del
+día, y si compites, Rolar te lleva a tu categoría sin cortar agua o te dice la de arriba. Nada de contar calorías a mano:
+porciones, como un nutriólogo en México. Todo es opcional.
+
 ## Lo que Rolar no hace
 
 - Puntos, confeti ni rankings.

@@ -269,6 +269,15 @@ export function latestMeasures(days: { day: string; body?: BodyEntry }[]): Parti
   return out;
 }
 
+/**
+ * Tu fuerza contra tu peso: el 1RM estimado entre tu tendencia, con un decimal (1.5 es «vez y media tu peso»). En el
+ * tapete eso es lo que cuenta: mover tu cuerpo y el de alguien de tu categoría. Null si falta uno de los dos.
+ */
+export function relativeStrength(oneRmKg: number | null, bodyKg: number | null): number | null {
+  if (!oneRmKg || !bodyKg || oneRmKg <= 0 || !validWeight(bodyKg)) return null;
+  return round1(oneRmKg / bodyKg);
+}
+
 export const round1 = (n: number) => Math.round(n * 10) / 10;
 export const round2 = (n: number) => Math.round(n * 100) / 100;
 

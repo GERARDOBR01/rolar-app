@@ -1,6 +1,6 @@
 // Una hoja para anotar un número (tu peso, una medida, tu altura): el campo, la unidad, Guardar y, si ya había uno,
 // Quitar. Lo que está fuera de rango no se guarda y dice por qué, en una línea.
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Text, View } from 'react-native';
 
 import { BottomSheet, Button, Field, Muted, numText, parseNum } from '@/components/ui';
@@ -24,10 +24,13 @@ export function NumberSheet({ ask, onClose }: { ask: NumberAsk | null; onClose: 
   const styles = useStyles();
   const [text, setText] = useState('');
   const [problem, setProblem] = useState<string | null>(null);
-  useEffect(() => {
+  // Cada pregunta nueva empieza con su valor (se ajusta al pintar, no en un efecto).
+  const [shown, setShown] = useState<NumberAsk | null>(null);
+  if (shown !== ask) {
+    setShown(ask);
     setText(numText(ask?.value));
     setProblem(null);
-  }, [ask]);
+  }
 
   function save() {
     if (!ask) return;

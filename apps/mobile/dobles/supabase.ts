@@ -93,7 +93,7 @@ let user = {
   created_at: at(addDays(today, -60), 12),
   user_metadata: {
     health_consent_at: at(addDays(today, -60), 12),
-    health_consent_version: 1,
+    health_consent_version: 2,
     prefs: {
       at: Date.now(),
       prefs: { onboarded: true, welcome: 2, belt: 'blue', mode: 'sheet', gymDays: [1, 3, 5], bjj: { days: [2, 4], kind: 'mixed' } },

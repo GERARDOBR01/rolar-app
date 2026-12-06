@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 
 import { addDays } from './dates';
 import { EMPTY_ATHLETE, weightTrend, type AthleteProfile } from './athlete';
-import { dayEnergy, dayTargets, foodDayName, foodLogged, trainingFor, learnedEnergy, macrosOf, portionsFor, restingEnergy, waterGlasses, type FoodEntry } from './nutrition';
+import { FOODS } from '@rolar/catalog';
+
+import { addPortions, dayEnergy, dayTargets, foodDayName, foodLogged, trainingFor, learnedEnergy, macrosOf, portionsFor, portionsOfFood, restingEnergy, searchFoods, waterGlasses, type FoodEntry } from './nutrition';
 
 const ME: AthleteProfile = { ...EMPTY_ATHLETE, height_cm: 178, born_year: 1996, sex: 'male' };
 const TODAY = '2026-12-06';
@@ -94,5 +96,49 @@ describe('qué entrenas el día', () => {
     expect(trainingFor({ ...base, day: '2026-12-06', activities: [], matDay: false })).toEqual([]);
     expect(foodDayName([])).toBe('Descanso');
     expect(foodDayName([{ kind: 'bjj', minutes: 90 }])).toBe('Día de jiu jitsu');
+  });
+});
+
+describe('de un alimento a porciones', () => {
+  const food = (id: string) => FOODS.find((f) => f.id === id)!;
+  const serving = (id: string) => portionsOfFood(food(id), food(id).serving_g);
+
+  it('los de siempre dan lo que diría un nutriólogo', () => {
+    expect(serving('pechuga')).toEqual({ proteina: 5.5 });
+    expect(serving('huevo')).toEqual({ proteina: 1, grasas: 0.5 });
+    expect(serving('tacopastor')).toEqual({ cereales: 1, proteina: 1, grasas: 1 });
+    expect(serving('leche')).toMatchObject({ lacteos: 1 });
+    expect(serving('creatina')).toEqual({});
+    expect(serving('elote')).toMatchObject({ cereales: expect.any(Number) });
+  });
+
+  it('la tortilla es un cereal y el frijol una leguminosa', () => {
+    const tortilla = FOODS.find((f) => /tortilla de ma[ií]z/i.test(f.name));
+    if (tortilla) expect(portionsOfFood(tortilla, tortilla.serving_g)).toMatchObject({ cereales: 1 });
+    for (const f of FOODS.filter((x) => x.category === 'legume' && x.carbs >= x.protein && (x.carbs * x.serving_g) / 100 >= 10)) expect(Object.keys(portionsOfFood(f, f.serving_g)), f.id).toContain('leguminosas');
+  });
+
+  // La proteína se cuenta por sus gramos (lo que importa): en lo muy magro, el equivalente del SMAE (55 kcal) da más
+  // energía de la que hay. Por eso el margen es ancho.
+  it('cada alimento da porciones cercanas a su energía (salvo lo que no tiene)', () => {
+    for (const f of FOODS) {
+      const p = portionsOfFood(f, f.serving_g);
+      const kcal = (f.kcal * f.serving_g) / 100;
+      if (kcal < 30) continue;
+      const got = macrosOf(p).kcal;
+      expect(got, `${f.id}: ${kcal} kcal → ${JSON.stringify(p)}`).toBeGreaterThan(kcal * 0.35);
+      expect(got, `${f.id}: ${kcal} kcal → ${JSON.stringify(p)}`).toBeLessThan(kcal * 2);
+    }
+  });
+
+  it('sumar porciones respeta el tope', () => {
+    expect(addPortions({ cereales: 2 }, { cereales: 1, proteina: 0.5 })).toEqual({ cereales: 3, proteina: 0.5 });
+    expect(addPortions({ cereales: 29.5 }, { cereales: 3 })).toEqual({ cereales: 30 });
+  });
+
+  it('se busca sin acentos y primero lo que empieza igual', () => {
+    expect(searchFoods(FOODS, 'platano').length).toBeGreaterThan(0);
+    expect(searchFoods(FOODS, 'taco')[0]!.name.toLowerCase().startsWith('taco')).toBe(true);
+    expect(searchFoods(FOODS, '   ')).toEqual([]);
   });
 });

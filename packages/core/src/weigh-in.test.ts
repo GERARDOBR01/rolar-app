@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { addDays } from './dates';
 import { EMPTY_ATHLETE, weightTrend, type AthleteProfile } from './athlete';
-import { divisionAbove, weighInLines, weighInPlan } from './weigh-in';
+import { divisionAbove, foodPlan, weighInLines, weighInPlan } from './weigh-in';
 
 const TODAY = '2026-12-06';
 const flat = (kg: number, n = 21) => weightTrend(Array.from({ length: n }, (_, i) => ({ day: addDays(TODAY, i - n + 1), kg })), TODAY);
@@ -63,5 +63,31 @@ describe('llegar a tu peso', () => {
     expect(divisionAbove({ division: 'mma_ligero', sex: null })?.name).toBe('Wélter');
     expect(divisionAbove({ division: 'gi_m_pesadisimo', sex: 'male' })).toBeNull();
     expect(divisionAbove({ division: 'custom', sex: 'male' })).toBeNull();
+  });
+});
+
+describe('lo que toca comer (Hoy y Comida)', () => {
+  const bjj = [{ kind: 'bjj' as const, minutes: 90 }];
+  it('sin pesajes no hay cuenta', () => {
+    expect(foodPlan({ profile: ME, trend: [], today: TODAY, training: bjj, tournamentOn: null })).toBeNull();
+  });
+  it('sin torneo: tu meta, y más en día de jiu jitsu que en descanso', () => {
+    const tapete = foodPlan({ profile: ME, trend: flat(76), today: TODAY, training: bjj, tournamentOn: null })!;
+    const descanso = foodPlan({ profile: ME, trend: flat(76), today: TODAY, training: [], tournamentOn: null })!;
+    expect(tapete.camp).toBeNull();
+    expect(tapete.targets.kcal).toBeGreaterThan(descanso.targets.kcal);
+  });
+  it('en campamento con kilos por bajar: menos que mantener, nunca menos que el reposo', () => {
+    const keep = foodPlan({ profile: { ...ME, division: null }, trend: flat(76), today: TODAY, training: bjj, tournamentOn: null })!;
+    const camp = foodPlan({ profile: ME, trend: flat(76), today: TODAY, training: bjj, tournamentOn: addDays(TODAY, 63) })!;
+    expect(camp.camp?.status).toBe('easy');
+    expect(camp.targets.kcal).toBeLessThan(keep.targets.kcal);
+    expect(camp.targets.protein).toBeGreaterThanOrEqual(keep.targets.protein);
+  });
+  it('si ya das el peso: mantener', () => {
+    const p = foodPlan({ profile: { ...ME, weight_goal: 'lose' }, trend: flat(73), today: TODAY, training: bjj, tournamentOn: addDays(TODAY, 30) })!;
+    expect(p.camp?.status).toBe('made');
+    const keep = foodPlan({ profile: { ...ME, division: null, weight_goal: 'keep' }, trend: flat(73), today: TODAY, training: bjj, tournamentOn: null })!;
+    expect(p.targets.kcal).toBe(keep.targets.kcal);
   });
 });

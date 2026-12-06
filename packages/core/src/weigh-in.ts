@@ -7,7 +7,7 @@
 // - Si no llegas sin riesgo, Rolar te dice la categoría de arriba en vez de apretarte más.
 import { bodyLimitOf, currentTrend, divisionById, divisionsFor, kgIn, round1, weeklyRate, type AthleteProfile, type Division, type TrendPoint } from './athlete';
 import { daysBetween, longDate } from './dates';
-import { KCAL_PER_KG } from './nutrition';
+import { dayEnergy, dayTargets, KCAL_PER_KG, type DayTraining, type Macros } from './nutrition';
 
 /** Lo más rápido que se baja por semana, como parte de tu peso. */
 export const MAX_WEEKLY_LOSS = 0.01;
@@ -112,4 +112,26 @@ export function weighInLines(plan: WeighInPlan, args: { unit: 'kg' | 'lb'; tourn
   }
   if (plan.daysLeft <= HOLD_DAYS && args.ruleset === 'gi') out.push('Te pesan con el kimono antes de tu primera lucha: no recortes agua.');
   return out.slice(0, 3);
+}
+
+/** Lo que toca comer un día y por qué: con torneo y categoría manda el plan del pesaje (`camp`); si no, tu meta. */
+export interface FoodPlan {
+  targets: Macros;
+  camp: WeighInPlan | null;
+}
+
+/**
+ * Lo que toca comer un día, lo mismo en Hoy que en Comida. Null si nunca te has pesado: sin peso no hay cuenta.
+ * En campamento: si aún falta bajar, la energía del día menos el déficit del plan (con la proteína de bajar); si ya das
+ * el peso, mantener.
+ */
+export function foodPlan(args: { profile: AthleteProfile; trend: TrendPoint[]; today: string; training: DayTraining[]; tournamentOn: string | null }): FoodPlan | null {
+  const kg = currentTrend(args.trend);
+  if (kg === null) return null;
+  const { profile, today, training } = args;
+  const energy = dayEnergy(kg, profile, today, training);
+  const camp = args.tournamentOn ? weighInPlan({ profile, trend: args.trend, tournamentOn: args.tournamentOn, today, energy }) : null;
+  if (camp && camp.status !== 'made') return { targets: dayTargets({ kg, profile, today, training, goal: 'lose', kcal: energy - camp.deficit }), camp };
+  if (camp) return { targets: dayTargets({ kg, profile, today, training, goal: 'keep' }), camp };
+  return { targets: dayTargets({ kg, profile, today, training }), camp: null };
 }

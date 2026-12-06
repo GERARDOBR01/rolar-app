@@ -77,11 +77,13 @@ export interface AthleteDaysState {
 
 export function useAthleteDays(): AthleteDaysState {
   const userId = useSession().session?.user.id;
-  const [days, setDays] = useState(() => readAthleteDays(userId));
+  const [read, setRead] = useState(() => ({ userId, days: readAthleteDays(userId) }));
+  // Otra cuenta: se lee al pintar (no en un efecto, para no pintar dos veces).
+  if (read.userId !== userId) setRead({ userId, days: readAthleteDays(userId) });
+  const days = read.days;
   useEffect(() => {
     if (!userId) return;
-    setDays(readAthleteDays(userId));
-    return subscribe(key(userId), () => setDays(readAthleteDays(userId)));
+    return subscribe(key(userId), () => setRead({ userId, days: readAthleteDays(userId) }));
   }, [userId]);
   const putBody = useCallback(
     (day: string, patch: Partial<Record<keyof BodyEntry, number | undefined>>) => {

@@ -9,6 +9,8 @@
 // 4. Tu meta: bajar quita 20 %, subir suma 10 %; en campamento manda el plan del pesaje (weigh-in.ts).
 // 5. Proteína por kilo (2.2 al bajar, 2.0 al mantener, 1.8 al subir); grasa, 25 % de la energía; lo demás, carbohidrato.
 // Esto es una guía de entrenamiento, no un plan clínico: quien tenga una condición de salud, con su nutriólogo.
+import type { Food } from '@rolar/catalog';
+
 import { addDays, daysBetween } from './dates';
 import { ageOf, type AthleteProfile, type Sex, type WeightGoal } from './athlete';
 
@@ -250,4 +252,91 @@ export function foodDayName(training: DayTraining[]): string {
   const bjj = training.some((t) => t.kind === 'bjj');
   const gym = training.some((t) => t.kind === 'gym');
   return bjj && gym ? 'Gym y jiu jitsu' : bjj ? 'Día de jiu jitsu' : gym ? 'Día de gym' : 'Descanso';
+}
+
+// ── De un alimento a porciones ────────────────────────────────────────────────────────────────────────────────────
+// Como lo hace un nutriólogo con el SMAE: el carbohidrato dice el grupo de la base (cereal, fruta, verdura, lácteo,
+// azúcar), la proteína que sobra es proteína y la grasa que sobra es grasa. Medias porciones, nada más fino: es una guía.
+
+const half = (n: number) => Math.round(n * 2) / 2;
+
+/** El grupo que pone el carbohidrato, según la categoría. Null: el carbohidrato de ese alimento no cuenta. */
+function carbGroup(f: Food, protein: number, carbs: number): FoodGroup | null {
+  switch (f.category) {
+    case 'fruit':
+      return 'frutas';
+    case 'vegetable':
+      // Elote, papa y camote se cuentan como cereal en el SMAE: tienen el almidón de uno.
+      return f.carbs >= 12 ? 'cereales' : 'verduras';
+    case 'sweet':
+    case 'drink':
+      return 'azucares';
+    case 'dairy':
+      // El queso casi no tiene carbohidrato: cuenta como proteína, como en el SMAE.
+      return carbs >= protein * 0.5 ? 'lacteos' : null;
+    case 'fat':
+    case 'protein':
+      return null;
+    default:
+      return 'cereales';
+  }
+}
+
+/** Las porciones del SMAE que da un alimento en `grams` gramos (o ml). */
+export function portionsOfFood(f: Food, grams: number): Portions {
+  const k = Math.max(0, grams) / 100;
+  const m = { kcal: f.kcal * k, protein: f.protein * k, carbs: f.carbs * k, fat: f.fat * k };
+  const out: Portions = {};
+  const add = (g: FoodGroup, n: number) => {
+    const r = half(n);
+    if (r > 0) out[g] = (out[g] ?? 0) + r;
+  };
+  if (f.category === 'fat') {
+    add('grasas', m.fat / 5);
+    return out;
+  }
+  // El tofu y la soya texturizada casi no tienen almidón: son proteína, como en el SMAE.
+  if (f.category === 'legume' && f.carbs >= f.protein * 0.8) {
+    add('leguminosas', m.carbs / 20);
+  } else {
+    const g = carbGroup(f, m.protein, m.carbs);
+    if (g) add(g, m.carbs / (g === 'verduras' ? 4 : g === 'azucares' ? 10 : g === 'lacteos' ? 12 : 15));
+  }
+  // Lo que el grupo de la base ya trae de proteína y grasa no se cuenta dos veces.
+  const counted = macrosOf(out);
+  add('proteina', Math.max(0, m.protein - counted.protein) / 7);
+  const withProtein = macrosOf(out);
+  add('grasas', Math.max(0, m.fat - withProtein.fat) / 5);
+  // El alcohol no es carbohidrato ni grasa, pero sí energía: en bebidas, lo que sobra cuenta como azúcar.
+  if (f.category === 'drink') {
+    const unexplained = m.kcal - (m.protein * 4 + m.carbs * 4 + m.fat * 9);
+    if (unexplained > 40) add('azucares', unexplained / 40);
+  }
+  return out;
+}
+
+/** Suma porciones a las de un día. */
+export function addPortions(a: Portions, b: Portions): Portions {
+  const out: Portions = { ...a };
+  for (const [g, n] of Object.entries(b) as [FoodGroup, number][]) if (n) out[g] = Math.min(30, (out[g] ?? 0) + n);
+  return out;
+}
+
+/** Sin acentos ni mayúsculas, para buscar (las marcas que deja NFD van de U+0300 a U+036F). */
+const plain = (s: string) =>
+  s
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
+
+/** Busca alimentos por nombre, sin acentos: primero los que empiezan con lo escrito. */
+export function searchFoods(foods: Food[], query: string, limit = 8): Food[] {
+  const words = plain(query).split(/\s+/).filter(Boolean);
+  if (!words.length) return [];
+  const hits = foods.filter((f) => {
+    const n = plain(f.name);
+    return words.every((w) => n.includes(w));
+  });
+  const first = plain(query).trim();
+  return hits.sort((a, b) => Number(plain(b.name).startsWith(first)) - Number(plain(a.name).startsWith(first))).slice(0, limit);
 }

@@ -33,6 +33,11 @@ busca() {
   for _ in $(seq 1 6); do leer; python3 "$AQUI/ui.py" hay "$1" ui.xml && return 0; adb shell input swipe 540 1750 540 750 500; sleep 2; done
   echo "::error::No apareció «$1» ni bajando."; foto "falta"; exit 1
 }
+# Que un texto salga como parte de otro (p. ej. «kcal» en «2,600 kcal · 150 g de proteína»); espera hasta 20 s.
+contiene() {
+  for _ in $(seq 1 10); do leer; python3 "$AQUI/ui.py" contiene "$1" ui.xml && return 0; sleep 2; done
+  echo "::error::No apareció nada con «$1»."; foto "falta"; exit 1
+}
 # Que un texto NO salga (ni como parte de otro).
 nohay() { leer; if python3 "$AQUI/ui.py" contiene "$1" ui.xml; then echo "::error::Salió «$1» y no debía."; foto "sobra"; exit 1; fi; }
 # Escribe en el campo de texto enfocado, renglón por renglón (adb no escribe acentos: solo ASCII).
@@ -113,6 +118,14 @@ read -r x y < <(python3 "$AQUI/ui.py" campo 1 ui.xml); adb shell input tap "$x" 
 escribe "Zancadas 3x10 por pierna" "Sentadilla libre 5x5 100kg" "Remo con mancuerna 3x12 c/brazo" "Curl alterno 3x12"
 atras; toca "Leer la rutina"; hay "Desplantes"; hay "Sentadilla con barra"; hay "Remo con mancuerna"; busca "Curl con mancuernas"; foto pegar-leida
 busca "Guardar en tu plan"; toca "Guardar en tu plan"; busca "Rutina 1"; foto rutinas-con-la-pegada
+# ── Atleta y comida (decisión 0030): la comida del día en Hoy, buscar un alimento y sumarlo, la tendencia del peso ──
+dia 2026-12-02; busca "Comida de hoy"; contiene "kcal"; foto hoy-comida
+toca "Comida de hoy"; hay "Porciones"; contiene "de proteína"; foto comida
+toca "Buscar alimento"; sleep 1; escribe "tortilla"; hay "Tortilla de maiz"; foto buscar-alimento
+toca "Tortilla de maiz"; hay "Sumar"; toca "2"; contiene "cereales"; foto alimento-porciones
+toca "Sumar"; sleep 2; hay "Porciones"; foto comida-sumada; atras
+toca "Tú"; busca "Peso y medidas"; toca "Peso y medidas"; hay "Tu tendencia"; contiene "por semana"; foto atleta
+busca "Tus pesajes"; foto atleta-pesajes; atras; toca "Hoy"
 # De vuelta al martes de jiu jitsu, como esperan los estilos de abajo.
 dia 2026-12-01
 
