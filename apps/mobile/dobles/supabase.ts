@@ -53,13 +53,17 @@ function seed(): Record<string, Row[]> {
     if (day === 1 || day === 3 || day === 5) gym.push(gymSession(date, focus[k++ % 3]!));
     if (day === 2 || day === 4) bjj.push({ id: id('bjj'), performed_at: at(date, 20), kind: 'mixed', duration_min: 75, rpe: 7, note: null });
   }
+  // El día de los fallos que viste en el teléfono (martes 15 de diciembre, tools/prueba/recorrido.sh): un jiu jitsu marcado
+  // a mano que ya pasó (antes tapaba el de hoy y Hoy proponía gym) y la espalda anotada una sola vez hace 8 días (antes
+  // decía «Llevas 9 días»; ahora pregunta si sigue).
+  const fallos = today === ESCENA_FALLOS;
   return {
     gym_sessions: gym.reverse(),
     bjj_sessions: bjj.reverse(),
     parses: [],
-    profiles: [{ user_id: USER_ID, next_bjj_on: null, next_bjj_kind: null, tournament_on: null }],
+    profiles: [{ user_id: USER_ID, next_bjj_on: fallos ? addDays(today, -5) : null, next_bjj_kind: fallos ? 'sparring' : null, tournament_on: null }],
     checkins: [],
-    pains: [],
+    pains: fallos ? [{ id: id('pain'), user_id: USER_ID, joint: 'lower_back', level: 2, started_on: addDays(today, -8), ended_on: null }] : [],
     user_exercises: [],
     user_routines: [],
     recordings: [],
@@ -67,6 +71,8 @@ function seed(): Record<string, Row[]> {
 }
 
 const USER_ID = '00000000-0000-4000-8000-000000000001';
+/** El día en que el recorrido revisa los fallos del 5 de diciembre (un martes, día de jiu jitsu). */
+const ESCENA_FALLOS = '2026-12-15';
 const tables = seed();
 
 let user = {

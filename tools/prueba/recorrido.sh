@@ -28,6 +28,15 @@ toca() {
   viva "después de tocar «$1»"
 }
 atras() { adb shell input keyevent 4; sleep 2; }
+# Baja la pantalla (o la hoja que sube) hasta que aparezca un texto; hasta 6 veces.
+busca() {
+  for _ in $(seq 1 6); do leer; python3 "$AQUI/ui.py" hay "$1" ui.xml && return 0; adb shell input swipe 540 1750 540 750 500; sleep 2; done
+  echo "::error::No apareció «$1» ni bajando."; foto "falta"; exit 1
+}
+# Que un texto NO salga (ni como parte de otro).
+nohay() { leer; if python3 "$AQUI/ui.py" contiene "$1" ui.xml; then echo "::error::Salió «$1» y no debía."; foto "sobra"; exit 1; fi; }
+# Escribe en el campo de texto enfocado, renglón por renglón (adb no escribe acentos: solo ASCII).
+escribe() { local first=1; for line in "$@"; do [ $first = 1 ] || adb shell input keyevent 66; first=0; adb shell input text "${line// /%s}"; done; sleep 1; }
 # El lugar que se ve («Lugar: Miami»), y que dos días del mismo tipo no lo repitan.
 lugar() { leer; python3 "$AQUI/ui.py" empieza "Lugar:" ui.xml || true; }
 distintos() { [ -n "$1" ] && [ "$1" != "$2" ] || { echo "::error::Se repitió el lugar ($3): «$1» y «$2»."; exit 1; }; }
@@ -88,6 +97,24 @@ toca "Listo"; hay "Listo"; foto hoy-listo
 # ── Diario y jiu jitsu ──
 toca "Diario"; hay "Sesiones"; foto diario
 dia 2026-12-01; toca "Anotar jiu jitsu"; hay "Qué fue"; foto anotar-jiu-jitsu; atras
+
+# ── Lo que se vio en el teléfono el 5 de diciembre (escena del doble: martes 15) ──
+# Un jiu jitsu marcado que ya pasó no tapa el de hoy; la espalda anotada hace 8 días pregunta si sigue y no cuenta días.
+dia 2026-12-15; hay "Jiu jitsu"; hay "Anotar jiu jitsu"; busca "¿Te sigue doliendo la espalda baja?"; nohay "Llevas"; foto fallos-jiu-jitsu-y-dolor
+toca "Ya no"; sleep 2; nohay "Te sigue doliendo"; foto dolor-ya-no
+
+# ── Tus rutinas: un programa del libro, abrir una y pegar la de tu entrenador ──
+dia 2026-12-02; busca "Tus rutinas"; toca "Tus rutinas"; hay "Un programa del libro"; foto rutinas-vacio
+toca "Un programa del libro"; busca "Tres de gym y jiu jitsu"; toca "Tres de gym y jiu jitsu"; hay "Empuje y hombro sano"; foto libro-programa
+busca "Usar este programa"; toca "Usar este programa"; hay "Tu plan"; hay "Jalón y agarre"; foto rutinas-plan
+toca "Jalón y agarre"; hay "Empezar"; foto rutina-editor; atras
+toca "La de tu entrenador"; hay "Leer la rutina"
+read -r x y < <(python3 "$AQUI/ui.py" campo 1 ui.xml); adb shell input tap "$x" "$y"; sleep 1
+escribe "Zancadas 3x10 por pierna" "Sentadilla libre 5x5 100kg" "Remo con mancuerna 3x12 c/brazo"
+atras; toca "Leer la rutina"; hay "Desplantes"; hay "Sentadilla con barra"; hay "Remo con mancuerna"; foto pegar-leida
+busca "Guardar en tu plan"; toca "Guardar en tu plan"; busca "Rutina 1"; foto rutinas-con-la-pegada
+# De vuelta al martes de jiu jitsu, como esperan los estilos de abajo.
+dia 2026-12-01
 
 # ── Los tres estilos: Lugares, Atardecer y Emblema ──
 toca "Tú"; hay "Estilo"; foto tu
