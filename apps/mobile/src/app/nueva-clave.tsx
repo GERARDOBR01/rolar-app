@@ -1,6 +1,7 @@
 // Poner una contraseña nueva: desde Tú, con la sesión abierta, o desde el correo de «Olvidé mi contraseña».
 // El correo abre rolar://nueva-clave#access_token=…&refresh_token=…&type=recovery: con eso se abre la sesión aquí.
 // Para que el correo traiga a la app, Supabase debe permitir rolar://** (Authentication > URL Configuration).
+import { MIN_PASSWORD } from '@rolar/core';
 import * as Linking from 'expo-linking';
 import { router } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
@@ -65,7 +66,7 @@ export default function NuevaClave() {
   return (
     <View style={styles.screen}>
       <Title>Contraseña nueva</Title>
-      <Body style={styles.lead}>Para {session.user.email}. Con 6 caracteres o más.</Body>
+      <Body style={styles.lead}>Para {session.user.email}. Con {MIN_PASSWORD} caracteres o más.</Body>
       <Field
         placeholder="Contraseña nueva"
         secureTextEntry
@@ -73,10 +74,10 @@ export default function NuevaClave() {
         autoFocus
         value={password}
         onChangeText={setPassword}
-        onSubmitEditing={() => password.length >= 6 && save()}
+        onSubmitEditing={() => password.length >= MIN_PASSWORD && save()}
       />
       {message && <Text style={styles.error}>{message}</Text>}
-      <Button label="Guardar" onPress={save} disabled={password.length < 6} busy={busy} />
+      <Button label="Guardar" onPress={save} disabled={password.length < MIN_PASSWORD} busy={busy} />
       {!fromLink && <Button variant="ghost" label="Cancelar" onPress={leave} />}
     </View>
   );
