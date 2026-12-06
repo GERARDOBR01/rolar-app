@@ -26,6 +26,7 @@ import {
   nearness,
   parseBjjNote,
   nextInPlan,
+  painUnsure,
   progressOf,
   recommend,
   sceneKind,
@@ -56,7 +57,7 @@ import { ask, BottomSheet, Button, Card, Group, LinkRow, Muted, SelectList, Stat
 import { FIGURE_BOX, type Pose } from '@/figures';
 import { SCENE_BOX } from '@/figures/scenes';
 import { ENERGY } from '@/lib/profile-options';
-import { putPain } from '@/lib/pains';
+import { endDay, putPain, withCheck } from '@/lib/pains';
 import { useCached } from '@/lib/cache';
 import { dayKey, readDraft } from '@/lib/draft';
 import { dayContext, fetchDay, toLogged, withPending, type PainRow, type PendingParse } from '@/lib/history';
@@ -156,15 +157,15 @@ export default function Hoy() {
   const ctx = useMemo(() => {
     if (!data) return null;
     // Y tus días de gym (bienvenida o Tú): un día que no es de gym va a descanso.
-    const base = dayContext(data, new Date(now), { schedule: mine.bjj, answered: mine.bjjAnswered });
+    const base = dayContext(data, new Date(now), { schedule: mine.bjj, answered: mine.bjjAnswered }, mine.painChecks);
     // Lo que tú digas manda; si no dijiste nada, lo que dice tu cuerpo.
     return { ...base, energy: base.energy ?? body?.energy ?? null, gymDays: mine.gymDays };
-  }, [data, now, mine.bjj, mine.bjjAnswered, mine.gymDays, body]);
+  }, [data, now, mine.bjj, mine.bjjAnswered, mine.gymDays, mine.painChecks, body]);
   const bodySays = body && !data?.energy[today] ? body : null;
   // Si tienes rutinas en tu plan, la que sigue toma el lugar del gym (decisión 0018).
   const options = useMemo(() => (ctx ? withPlan(recommend(ctx), nextInPlan(routines.templates, ctx.pains), ctx.pains) : []), [ctx, routines.templates]);
   const notice = ctx ? healthNotice({ activities: ctx.activities, pains: ctx.pains, today }) : null;
-  const askBjj = ctx ? bjjToConfirm(ctx.nextBjj, ctx.activities, today) : null;
+  const askBjj = ctx ? bjjToConfirm(ctx.askBjj ?? null, ctx.activities, today) : null;
   const doneToday = ctx?.activities.filter((a) => dateOf(a) === today) ?? [];
   // Ya fuiste a jiu jitsu y quieres gym también: solo las opciones de gym (vienen suaves, ver recommend).
   const [alsoGym, setAlsoGym] = useState(false);
@@ -194,10 +195,30 @@ export default function Hoy() {
         note: null,
       });
     }
-    outbox.put('next_bjj', 'next_bjj', { next_bjj_on: null, next_bjj_kind: null });
+    // Si era el que marcaste a mano, se borra; uno que marcaste para después se queda.
+    if (data?.nextBjj?.date === askBjj.date) outbox.put('next_bjj', 'next_bjj', { next_bjj_on: null, next_bjj_kind: null });
     // Si era de tus días fijos, ya no se vuelve a preguntar.
     change({ bjjAnswered: askBjj.date });
     setMine((p) => ({ ...p, bjjAnswered: askBjj.date }));
+  }
+
+  // Un dolor que anotaste hace días y no has vuelto a confirmar: se pregunta si sigue (el más viejo primero).
+  const unsurePain =
+    data?.pains
+      .filter((p) => painUnsure({ since: p.started_on, checked: mine.painChecks[p.id] }, today))
+      .sort((a, b) => a.started_on.localeCompare(b.started_on))[0] ?? null;
+
+  function answerPain(still: boolean) {
+    if (!unsurePain || !data) return;
+    if (still) {
+      const painChecks = withCheck(mine.painChecks, unsurePain.id, today, data.pains.map((p) => p.id));
+      change({ painChecks });
+      setMine((p) => ({ ...p, painChecks }));
+    } else {
+      // Se quitó en algún momento desde la última vez que se supo: se cierra ese día, sin inventar días de dolor.
+      putPain(outbox.put, unsurePain, unsurePain.joint, 0, today, endDay(unsurePain, mine.painChecks, today));
+    }
+    setPick(0);
   }
 
   const finishedToday = !draft && doneToday.length > 0 && !!data && !alsoGym;
@@ -281,6 +302,18 @@ export default function Hoy() {
               {uploading[0]!.last_error && <Button variant="secondary" label="Reintentar ahora" onPress={retryNow} style={styles.small} />}
             </Card>
           ) : null}
+          {unsurePain && (
+            <Card>
+              <Text style={styles.cardTitle}>¿Te sigue doliendo {JOINT[unsurePain.joint].the}?</Text>
+              <Muted>
+                Lo anotaste el {dayMonth(unsurePain.started_on)}. Mientras no digas, la rutina sigue sin lo que {JOINT[unsurePain.joint].it} carga.
+              </Muted>
+              <View style={styles.actions}>
+                <Button label="Sigue" onPress={() => answerPain(true)} style={styles.small} />
+                <Button variant="secondary" label="Ya no" onPress={() => answerPain(false)} style={styles.small} />
+              </View>
+            </Card>
+          )}
           {askBjj && (
             <Card>
               <Text style={styles.cardTitle}>{capitalize(askBjj.question)}</Text>
@@ -335,7 +368,8 @@ export default function Hoy() {
             pains={data?.pains ?? []}
             onPain={(joint, on) => {
               // «Duele» aparta lo que carga esa zona; la recomendación se rehace con el buzón encima, al momento.
-              putPain(outbox.put, data?.pains.find((p) => p.joint === joint), joint, on ? 2 : 0, today);
+              const row = data?.pains.find((p) => p.joint === joint);
+              putPain(outbox.put, row, joint, on ? 2 : 0, today, row ? endDay(row, mine.painChecks, today) : today);
               setPick(0);
             }}
           />
@@ -369,6 +403,9 @@ function useHero(extra = 0) {
 }
 
 const JOINTS = Object.keys(JOINT) as Joint[];
+
+/** «27/11». */
+const dayMonth = (date: string) => `${Number(date.slice(8))}/${Number(date.slice(5, 7))}`;
 
 /** Lo que va debajo de la escena de los lugares (semana, título, por qué y botones), para que el botón no se esconda. */
 const BELOW_SCENE = 400;
@@ -496,7 +533,8 @@ function Today({
                 router.push({
                   pathname: '/entreno',
                   params: option.template
-                    ? { rutina: option.template, suave: option.kind === 'light' ? '1' : '0' }
+                    ? // Con su día: si la rutina ya no está en el teléfono, sale la de ese día en vez de una hoja vacía.
+                      { rutina: option.template, focus: option.focus, suave: option.kind === 'light' ? '1' : '0' }
                     : { focus: option.focus ?? 'push', suave: option.kind === 'light' ? '1' : '0' },
                 })
               }

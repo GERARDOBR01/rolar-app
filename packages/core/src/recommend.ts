@@ -24,7 +24,10 @@ export interface DayContext {
   /** La fecha local de `now`, YYYY-MM-DD. */
   today: string;
   activities: Activity[];
+  /** El próximo jiu jitsu, hoy o después. */
   nextBjj: NextBjj | null;
+  /** El que ya pasó y no se anotó: Hoy pregunta «¿Fuiste ayer?» (`bjjToAsk`). No cambia lo que toca. */
+  askBjj?: NextBjj | null;
   energy: Energy | null;
   pains: Pain[];
   /**

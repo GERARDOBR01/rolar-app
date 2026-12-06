@@ -12,7 +12,8 @@ import { readCache } from '@/lib/cache';
 import { dayKey } from '@/lib/draft';
 import { withPending, type DayData, type PainRow } from '@/lib/history';
 import { useOutbox } from '@/lib/outbox';
-import { putPain } from '@/lib/pains';
+import { endDay, putPain, withCheck } from '@/lib/pains';
+import { usePrefs } from '@/lib/prefs';
 import { useSession } from '@/lib/session';
 import { makeStyles, space } from '@/theme';
 
@@ -35,8 +36,13 @@ export default function Dolores() {
   const pains = [...base.filter((p) => !(p.joint in mine)), ...Object.values(mine).filter((p): p is PainRow => !!p)];
   const today = localDate(new Date());
 
+  const [prefs, change] = usePrefs();
+
   function set(joint: Joint, level: PainLevel | 0) {
-    const row = putPain(outbox.put, pains.find((p) => p.joint === joint), joint, level, today);
+    const open = pains.find((p) => p.joint === joint);
+    const row = putPain(outbox.put, open, joint, level, today, open ? endDay(open, prefs.painChecks, today) : today);
+    // Cambiar el nivel de uno que ya estaba también dice que sigue.
+    if (row && open) change({ painChecks: withCheck(prefs.painChecks, row.id, today, pains.map((p) => p.id)) });
     setMine((m) => ({ ...m, [joint]: row }));
   }
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { addDays } from './dates';
-import { avoidedJoints, hardInARow, healthNotice, loadSpike, type Pain } from './health';
+import { avoidedJoints, hardInARow, healthNotice, loadSpike, painLastKnown, painUnsure, type Pain } from './health';
 import { bjj, LEG_DAY, PULL_DAY, PUSH_DAY, TODAY } from './test-helpers';
 
 const pain = (joint: Pain['joint'], level: Pain['level'], ago = 0): Pain => ({ joint, level, since: addDays(TODAY, -ago) });
@@ -14,11 +14,21 @@ describe('healthNotice', () => {
     expect(healthNotice({ activities: [], pains: [pain('shoulder', 3)], today: TODAY })).toContain('nada que lo cargue');
   });
 
-  it('el mismo dolor una semana o más', () => {
-    expect(healthNotice({ activities: [], pains: [pain('hand', 1, 6)], today: TODAY })).toBe(
+  it('el mismo dolor una semana o más, si dijiste hace poco que sigue', () => {
+    const still = (ago: number, checkedAgo: number): Pain => ({ ...pain('hand', 1, ago), checked: addDays(TODAY, -checkedAgo) });
+    expect(healthNotice({ activities: [], pains: [still(6, 1)], today: TODAY })).toBe(
       'Llevas 7 días con la mano así. Vale la pena que lo vea un profesional.',
     );
-    expect(healthNotice({ activities: [], pains: [pain('hand', 1, 5)], today: TODAY })).toBeNull();
+    expect(healthNotice({ activities: [], pains: [still(5, 0)], today: TODAY })).toBeNull();
+  });
+
+  it('un dolor que anotaste una vez y no volviste a confirmar no suma días', () => {
+    // Lo dijiste hace 7 días y nunca más: no se sabe si sigue. Hoy pregunta; no se inventa «Llevas 8 días».
+    expect(healthNotice({ activities: [], pains: [pain('lower_back', 2, 7)], today: TODAY })).toBeNull();
+    expect(painUnsure(pain('lower_back', 2, 7), TODAY)).toBe(true);
+    expect(painUnsure(pain('lower_back', 2, 2), TODAY)).toBe(false);
+    expect(painUnsure({ ...pain('lower_back', 2, 7), checked: addDays(TODAY, -1) }, TODAY)).toBe(false);
+    expect(painLastKnown({ since: '2026-11-01', checked: '2026-10-30' })).toBe('2026-11-01');
   });
 
   it('dos sesiones seguidas al 9 o más', () => {

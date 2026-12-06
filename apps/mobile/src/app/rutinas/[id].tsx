@@ -7,6 +7,7 @@ import {
   removeExercise,
   removeSet,
   replaceExercise,
+  sessionFocus,
   setPerSide,
   setUnit,
   startingSetsFor,
@@ -25,6 +26,7 @@ import { ExerciseLine } from '@/components/LogEditor';
 import { ask, Button, Choice, Field, Group, GroupBox, Muted } from '@/components/ui';
 import { readPrefs } from '@/lib/prefs';
 import { useSession } from '@/lib/session';
+import { startRoutine } from '@/lib/start';
 import { readTemplates, useTemplates } from '@/lib/templates';
 import { makeStyles, space, type } from '@/theme';
 
@@ -130,7 +132,8 @@ export default function Rutina() {
       ...(original ?? { source: 'mine' as const, used_at: null }),
       id: original?.id ?? randomUUID(),
       name: name.trim() || templateName(exercises),
-      focus: original?.focus ?? null,
+      // Si le cambiaste los ejercicios, su día (empuje, jalón o pierna) sale de lo que trae ahora.
+      focus: sessionFocus(exercises) ?? original?.focus ?? null,
       exercises,
       saved_at: new Date().toISOString(),
       in_plan: inPlan,
@@ -258,14 +261,13 @@ export default function Rutina() {
           {original && (
             <Button
               variant="secondary"
-              label="Guardar y empezar"
+              label={dirty ? 'Guardar y empezar' : 'Empezar'}
               onPress={() => {
-                const t = save();
-                if (t)
-                  router.replace({
-                    pathname: '/entreno',
-                    params: { rutina: t.id, suave: '0' },
-                  });
+                const t = dirty ? save() : original;
+                if (t) {
+                  leaving.current = true;
+                  startRoutine(userId, t.id, 'replace');
+                }
               }}
             />
           )}

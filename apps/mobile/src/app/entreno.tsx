@@ -50,6 +50,7 @@ import {
   setUnit,
   sizeForMinutes,
   summarizeSets,
+  sameRoutine,
   templateFromLog,
   toggleDone,
   type Draft,
@@ -404,8 +405,10 @@ export default function Entreno() {
   function saveRoutine() {
     const t = templateFromLog(draft!.log, { id: randomUUID(), focus: draft!.focus, savedAt: new Date().toISOString() });
     if (!t) return setProblems(['Agrega al menos un ejercicio con una serie para guardarlo como rutina.']);
+    // Si ya la tenías (mismos ejercicios, mismo orden), se actualiza esa: no se duplica ni sale de tu plan.
+    const had = sameRoutine(routines.templates, t);
     routines.save(t);
-    setSavedAs(t.name);
+    setSavedAs(had ? `Ya la tenías como «${had.name}»: quedó con estas series.` : `Guardada como «${t.name}». La encuentras en Tus rutinas.`);
   }
 
   function discard() {
@@ -525,7 +528,7 @@ export default function Entreno() {
             {draft.log.exercises.length > 0 && (
               <>
                 <Button variant="ghost" label="Guardar como rutina" onPress={saveRoutine} />
-                {savedAs && <Muted>Guardada como «{savedAs}». La encuentras en Tus rutinas.</Muted>}
+                {savedAs && <Muted>{savedAs}</Muted>}
               </>
             )}
           </View>

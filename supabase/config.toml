@@ -245,6 +245,15 @@ otp_expiry = 3600
 # admin_email = "admin@email.com"
 # sender_name = "Admin"
 
+# Los correos de Rolar (en la nube se pegan a mano en Authentication > Emails; ver docs/correos.md).
+[auth.email.template.confirmation]
+subject = "Confirma tu cuenta de Rolar"
+content_path = "./supabase/templates/confirmar.html"
+
+[auth.email.template.recovery]
+subject = "Tu nueva contraseña de Rolar"
+content_path = "./supabase/templates/nueva-clave.html"
+
 # Uncomment to customize email template
 # [auth.email.template.invite]
 # subject = "You have been invited"

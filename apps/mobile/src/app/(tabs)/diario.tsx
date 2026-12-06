@@ -72,7 +72,7 @@ import {
   type HistoryItem,
   type PainRow,
 } from '@/lib/history';
-import { putPain } from '@/lib/pains';
+import { endDay, putPain } from '@/lib/pains';
 import { scheduleSundayLetter } from '@/lib/notify';
 import { useOutbox } from '@/lib/outbox';
 import { usePrefs } from '@/lib/prefs';
@@ -148,9 +148,15 @@ export default function Diario() {
   const mats = useMemo(() => matDays(activities ?? [], plan, today, '2000-01-01', addDays(today, 2)), [activities, plan, today]);
   const weeks = useMemo(() => (activities ? weeklyCounts(activities, today, 8) : null), [activities, today]);
   // Todos tus dolores, también los cerrados, con lo del buzón encima.
-  const pains = useMemo(() => painsWithPending(data?.pains ?? [], outbox.entries), [data, outbox.entries]);
+  // Los abiertos, con el último día en que dijiste que siguen: así no cuentan días que no se saben.
+  const pains = useMemo(
+    () => painsWithPending(data?.pains ?? [], outbox.entries).map((p) => (p.ended_on ? p : { ...p, checked_on: prefs.painChecks[p.id] ?? null })),
+    [data, outbox.entries, prefs.painChecks],
+  );
   const endPain = (row: PainRow) =>
-    ask(`¿Ya no te duele ${JOINT[row.joint].the}?`, 'Vuelve a entrar en tu rutina lo que lo carga.', 'Ya no duele', () => putPain(outbox.put, row, row.joint, 0, today));
+    ask(`¿Ya no te duele ${JOINT[row.joint].the}?`, 'Vuelve a entrar en tu rutina lo que lo carga.', 'Ya no duele', () =>
+      putPain(outbox.put, row, row.joint, 0, today, endDay(row, prefs.painChecks, today)),
+    );
   const thisWeek = weeks?.at(-1);
   // Tu racha y tus insignias (decisión 0022): del mismo historial, nada se guarda aparte.
   const streak = useMemo(() => (activities ? weekStreak(activities, today) : null), [activities, today]);
@@ -364,7 +370,9 @@ function Dolores({ pains, today, onEnd }: { pains: PainRow[]; today: string; onE
       note={[...patterns.map((g) => patternLine(g)), 'Rolar no diagnostica: si algo dura más de una semana, que lo vea un profesional.'].join(' ')}
     >
       {history.map((p) => {
-        const when = p.open
+        const when = p.unsure
+          ? `Anotado el ${dayMonthOf(p.started_on)} · ¿sigue? Tócalo si ya no`
+          : p.open
           ? `Desde el ${dayMonthOf(p.started_on)} · ${p.days} ${p.days === 1 ? 'día' : 'días'}`
           : `${p.started_on === p.ended_on ? `El ${dayMonthOf(p.started_on)}` : `Del ${dayMonthOf(p.started_on)} al ${dayMonthOf(p.ended_on ?? today)}`} · ${p.days} ${p.days === 1 ? 'día' : 'días'}`;
         return (

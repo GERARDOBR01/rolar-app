@@ -5,7 +5,7 @@ import type { Joint } from '@rolar/catalog';
 
 import { JOINT } from './body';
 import { capitalize, daysBetween } from './dates';
-import type { PainLevel } from './health';
+import { painLastKnown, painUnsure, type PainLevel } from './health';
 
 export interface PainSpan {
   joint: Joint;
@@ -14,13 +14,20 @@ export interface PainSpan {
   started_on: string;
   /** YYYY-MM-DD, o null si sigue. */
   ended_on: string | null;
+  /** El último día en que dijiste que sigue (se guarda en tu cuenta, no en la tabla). */
+  checked_on?: string | null;
 }
 
 export interface PainEntry extends PainSpan {
   /** Si sigue abierto. */
   open: boolean;
-  /** Cuántos días: de que empezó a que se quitó (o a hoy), contando los dos. */
+  /**
+   * Cuántos días: de que empezó a que se quitó, contando los dos. Si sigue abierto, hasta hoy, salvo que hace rato no
+   * digas si sigue (`unsure`): entonces hasta el último día que se supo.
+   */
   days: number;
+  /** Abierto y sin confirmar hace `PAIN_RECHECK_DAYS` o más: Hoy pregunta si sigue. */
+  unsure: boolean;
 }
 
 /** Un dolor que lleva esto o más abierto merece que lo vea un profesional (principio `pain` del libro). */
@@ -31,8 +38,10 @@ export function painHistory<T extends PainSpan>(spans: T[], today: string): (T &
   return spans
     .map((p) => {
       const open = p.ended_on === null;
-      const end = open ? today : p.ended_on!;
-      return { ...p, open, days: Math.max(1, daysBetween(p.started_on, end < p.started_on ? p.started_on : end) + 1) };
+      const known = { since: p.started_on, checked: p.checked_on ?? null };
+      const unsure = open && painUnsure(known, today);
+      const end = !open ? p.ended_on! : unsure ? painLastKnown(known) : today;
+      return { ...p, open, unsure, days: Math.max(1, daysBetween(p.started_on, end < p.started_on ? p.started_on : end) + 1) };
     })
     .sort((a, b) => Number(b.open) - Number(a.open) || b.started_on.localeCompare(a.started_on));
 }
@@ -49,7 +58,7 @@ export function painPatterns(spans: PainSpan[], today: string, days = 90): { joi
     const g = by.get(p.joint) ?? { joint: p.joint, times: 0, days: 0, open: false };
     g.times++;
     g.days += p.days;
-    g.open ||= p.open && p.days >= LONG_PAIN_DAYS;
+    g.open ||= p.open && !p.unsure && p.days >= LONG_PAIN_DAYS;
     by.set(p.joint, g);
   }
   return [...by.values()].filter((g) => g.times >= 2 || g.open).sort((a, b) => b.times - a.times || b.days - a.days);

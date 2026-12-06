@@ -21,6 +21,13 @@ describe('painHistory', () => {
     ]);
   });
 
+  it('un dolor abierto que no confirmas cuenta hasta el último día que se supo, no hasta hoy', () => {
+    const [once] = painHistory([{ joint: 'lower_back', level: 2, started_on: '2026-11-19', ended_on: null }], TODAY);
+    expect(once).toMatchObject({ open: true, unsure: true, days: 1 });
+    const [said] = painHistory([{ joint: 'lower_back', level: 2, started_on: '2026-11-19', ended_on: null, checked_on: '2026-11-25' }], TODAY);
+    expect(said).toMatchObject({ open: true, unsure: false, days: 8 });
+  });
+
   it('una fecha de fin antes del inicio (mal puesta) cuenta un día, no negativo', () => {
     expect(painHistory([{ joint: 'knee', level: 2, started_on: '2026-11-20', ended_on: '2026-11-19' }], TODAY)[0]!.days).toBe(1);
   });
@@ -31,7 +38,7 @@ describe('painPatterns', () => {
     { joint: 'knee' as const, level: 2 as const, started_on: '2026-09-10', ended_on: '2026-09-14' },
     { joint: 'knee' as const, level: 2 as const, started_on: '2026-11-03', ended_on: '2026-11-12' },
     { joint: 'knee' as const, level: 2 as const, started_on: '2025-01-03', ended_on: '2025-01-05' },
-    { joint: 'shoulder' as const, level: 2 as const, started_on: '2026-11-10', ended_on: null },
+    { joint: 'shoulder' as const, level: 2 as const, started_on: '2026-11-10', ended_on: null, checked_on: '2026-11-25' },
     { joint: 'hand' as const, level: 1 as const, started_on: '2026-11-25', ended_on: null },
   ];
 
@@ -41,6 +48,11 @@ describe('painPatterns', () => {
     expect(p[0]).toMatchObject({ times: 2, days: 15 });
     expect(p[1]!.open).toBe(true);
     expect(p[1]!.days).toBeGreaterThanOrEqual(LONG_PAIN_DAYS);
+  });
+
+  it('lo abierto que no confirmas no cuenta como «lleva una semana»', () => {
+    const once = [{ joint: 'lower_back' as const, level: 2 as const, started_on: '2026-11-10', ended_on: null }];
+    expect(painPatterns(once, TODAY)).toEqual([]);
   });
 
   it('en palabras', () => {

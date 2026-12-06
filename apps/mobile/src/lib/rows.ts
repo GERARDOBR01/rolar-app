@@ -4,6 +4,7 @@
 import type { BodyRegion, GymLog, GymSet, Joint } from '@rolar/catalog';
 import {
   localDate,
+  bjjToAsk,
   scheduledBjj,
   type Activity,
   type BjjKind,
@@ -279,23 +280,30 @@ export function activitiesOf(d: Pick<DayData, 'gym' | 'bjj'>): Activity[] {
   return [...gym, ...bjj];
 }
 
-export const painsOf = (d: Pick<DayData, 'pains'>): Pain[] =>
-  d.pains.map((p) => ({ joint: p.joint, level: p.level, since: p.started_on }));
+/** Tus dolores abiertos para las reglas, con el último día en que dijiste que siguen (`checks`, por id). */
+export const painsOf = (d: Pick<DayData, 'pains'>, checks: Record<string, string> = {}): Pain[] =>
+  d.pains.map((p) => ({ joint: p.joint, level: p.level, since: p.started_on, checked: checks[p.id] ?? null }));
 
 /**
- * Todo lo que necesita `recommend` para hoy. Con tus días fijos de jiu jitsu (Tú), el próximo sale de ahí
- * si no marcaste otro (`scheduledBjj`).
+ * Todo lo que necesita `recommend` para hoy. El próximo jiu jitsu es el que llegue primero entre el que marcaste y tus
+ * días fijos (Tú), hoy incluido (`scheduledBjj`); el que ya pasó sin anotar va aparte, para preguntar (`bjjToAsk`).
  */
-export function dayContext(d: DayData, now: Date, bjj?: { schedule: BjjSchedule | null; answered: string | null }): DayContext {
+export function dayContext(
+  d: DayData,
+  now: Date,
+  bjj?: { schedule: BjjSchedule | null; answered: string | null },
+  painChecks?: Record<string, string>,
+): DayContext {
   const today = localDate(now);
   const activities = activitiesOf(d);
   return {
     now: now.getTime(),
     today,
     activities,
-    nextBjj: bjj ? scheduledBjj(d.nextBjj, bjj.schedule, activities, today, bjj.answered) : d.nextBjj,
+    nextBjj: scheduledBjj(d.nextBjj, bjj?.schedule, activities, today),
+    askBjj: bjjToAsk(d.nextBjj, bjj?.schedule, activities, today, bjj?.answered),
     energy: d.energy[today] ?? null,
-    pains: painsOf(d),
+    pains: painsOf(d, painChecks),
     tournamentOn: d.tournamentOn ?? null,
   };
 }

@@ -59,13 +59,38 @@ export function templateFromLog(log: GymLog, opts: { id: string; focus: Focus | 
   return { id: opts.id, name, focus: opts.focus, exercises, saved_at: opts.savedAt };
 }
 
+const exerciseKey = (x: Pick<Template, 'exercises'>) => x.exercises.map((e) => e.exercise_id).join(',');
+
+/** La rutina guardada con los mismos ejercicios en el mismo orden, si la hay. */
+export const sameRoutine = (list: Template[], t: Pick<Template, 'exercises'>): Template | undefined =>
+  list.find((x) => exerciseKey(x) === exerciseKey(t));
+
+/**
+ * Por encima del tope se van las más viejas que solo están guardadas; las de tu plan no se tocan. Antes se cortaba la
+ * lista por un extremo y se podía ir una de tu plan sin avisar.
+ */
+function capped(list: Template[]): Template[] {
+  if (list.length <= MAX_TEMPLATES) return list;
+  const extra = list.length - MAX_TEMPLATES;
+  const out = new Set(
+    list
+      .filter((t) => !t.in_plan)
+      .sort((a, b) => a.saved_at.localeCompare(b.saved_at))
+      .slice(0, extra)
+      .map((t) => t.id),
+  );
+  return list.filter((t) => !out.has(t.id));
+}
+
 /**
  * «Guardar como rutina» al terminar un entreno: la pone primero. Si ya había una con los mismos ejercicios en el mismo
- * orden, la reemplaza (guardar dos veces el mismo día no la duplica).
+ * orden, esa se actualiza en su lugar con las series nuevas: conserva su nombre, si va en tu plan y de dónde salió
+ * (antes se borraba y la de tu plan se salía del plan).
  */
 export function saveTemplate(list: Template[], t: Template): Template[] {
-  const key = (x: Template) => x.exercises.map((e) => e.exercise_id).join(',');
-  return [t, ...list.filter((x) => x.id !== t.id && key(x) !== key(t))].slice(0, MAX_TEMPLATES);
+  const same = list.find((x) => x.id === t.id) ?? sameRoutine(list, t);
+  if (same) return list.map((x) => (x.id === same.id ? { ...same, exercises: t.exercises, saved_at: t.saved_at } : x));
+  return capped([t, ...list]);
 }
 
 /**
@@ -75,7 +100,7 @@ export function saveTemplate(list: Template[], t: Template): Template[] {
 export function putTemplate(list: Template[], t: Template): Template[] {
   const i = list.findIndex((x) => x.id === t.id);
   if (i >= 0) return list.map((x, k) => (k === i ? t : x));
-  return [...list, t].slice(-MAX_TEMPLATES);
+  return capped([...list, t]);
 }
 
 /** Varias nuevas de una vez (las del libro o las de tu entrenador), al final y en su orden. */
@@ -83,11 +108,17 @@ export const addTemplates = (list: Template[], ts: Template[]): Template[] => ts
 
 export const removeTemplate = (list: Template[], id: string): Template[] => list.filter((t) => t.id !== id);
 
-/** Sube (-1) o baja (+1) una rutina en la lista: es el orden de tu plan. */
+/**
+ * Sube (-1) o baja (+1) una rutina entre las de su grupo (tu plan o las guardadas): es el orden de tu plan. Se cambia
+ * con la vecina de su mismo grupo; antes, con una guardada en medio, la flecha no hacía nada.
+ */
 export function moveTemplate(list: Template[], id: string, dir: -1 | 1): Template[] {
   const i = list.findIndex((t) => t.id === id);
-  const j = i + dir;
-  if (i < 0 || j < 0 || j >= list.length) return list;
+  if (i < 0) return list;
+  const group = !!list[i]!.in_plan;
+  let j = i + dir;
+  while (j >= 0 && j < list.length && !!list[j]!.in_plan !== group) j += dir;
+  if (j < 0 || j >= list.length) return list;
   const next = [...list];
   [next[i], next[j]] = [next[j]!, next[i]!];
   return next;
