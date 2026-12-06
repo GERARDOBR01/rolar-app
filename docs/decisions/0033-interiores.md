@@ -19,6 +19,9 @@ afuera (lago y hamaca).
   - Gym: **Hierro** (pared de ladrillo, foco colgante, rack con la barra cargada, cadena, árbol de discos, mancuernas,
     gis en el aire) y **Sótano** (costal, espejo, banca, pesas rusas, «UNA MÁS» en la pared).
   - Sin marcas, sin gyms ni personas reales.
+- **Escenas oscuras.** Tatami, Hierro y Sótano son de noche. El build mide cada imagen ya pintada: el color de su orilla
+  de arriba (`top`, la franja de la hora) y si en el rincón del título se lee mejor el papel que la tinta (`dark`). Hoy
+  pone la fecha, el título y la hora del color que se lee. Ese rincón (x < 240, y < 165) va vacío en todas.
 - Se quedó la imprenta y no el pixel art para los fondos: con monitos en pixel art encima, un fondo también en pixel
   competía con ellos, y así no se rehace lo demás (sellos, atardecer).
 

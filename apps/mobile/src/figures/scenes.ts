@@ -9,6 +9,10 @@ export interface Scene {
   name: string;
   ground: number;
   x: number;
+  /** El color de la orilla de arriba, medido en la imagen: la franja de la hora va de ese color. */
+  top: string;
+  /** Si el rincón donde Hoy escribe la fecha y el título es oscuro: el texto va claro. */
+  dark: boolean;
   /** La imagen empaquetada en la app (lo que devuelve `require`). */
   image: number;
 }
@@ -16,12 +20,12 @@ export interface Scene {
 export const SCENE_BOX = { width: 390, height: 400 };
 
 export const SCENES: readonly Scene[] = [
-  { id: 'academia', kind: 'bjj', name: 'Academia', ground: 368, x: 196, image: require('../../assets/escenas/academia.webp') },
-  { id: 'tatami', kind: 'bjj', name: 'Tatami', ground: 368, x: 196, image: require('../../assets/escenas/tatami.webp') },
-  { id: 'hierro', kind: 'gym', name: 'Hierro', ground: 370, x: 196, image: require('../../assets/escenas/hierro.webp') },
-  { id: 'sotano', kind: 'gym', name: 'Sótano', ground: 370, x: 196, image: require('../../assets/escenas/sotano.webp') },
-  { id: 'lago', kind: 'rest', name: 'Lago', ground: 370, x: 160, image: require('../../assets/escenas/lago.webp') },
-  { id: 'hamaca', kind: 'rest', name: 'Hamaca', ground: 372, x: 210, image: require('../../assets/escenas/hamaca.webp') },
+  { id: 'academia', kind: 'bjj', name: 'Academia', ground: 368, x: 196, top: '#E9E0D1', dark: false, image: require('../../assets/escenas/academia.webp') },
+  { id: 'tatami', kind: 'bjj', name: 'Tatami', ground: 368, x: 196, top: '#413560', dark: true, image: require('../../assets/escenas/tatami.webp') },
+  { id: 'hierro', kind: 'gym', name: 'Hierro', ground: 370, x: 196, top: '#382C61', dark: true, image: require('../../assets/escenas/hierro.webp') },
+  { id: 'sotano', kind: 'gym', name: 'Sótano', ground: 370, x: 196, top: '#281F48', dark: true, image: require('../../assets/escenas/sotano.webp') },
+  { id: 'lago', kind: 'rest', name: 'Lago', ground: 370, x: 160, top: '#E9E0D1', dark: false, image: require('../../assets/escenas/lago.webp') },
+  { id: 'hamaca', kind: 'rest', name: 'Hamaca', ground: 372, x: 210, top: '#E9E0D1', dark: false, image: require('../../assets/escenas/hamaca.webp') },
 ];
 
 /** El atardecer en un disco, para el estilo «Atardecer»: cuadrado de `size`. */

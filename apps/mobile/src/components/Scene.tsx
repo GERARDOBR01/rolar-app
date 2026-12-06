@@ -99,8 +99,8 @@ export function SceneHero({
     pager.current?.scrollTo({ x: at * width, animated: true });
   }, [at, width]);
   return (
-    // El papel de fondo: mientras llega la escena, y en oscuro, la fecha en tinta se sigue leyendo.
-    <View style={{ width, height, overflow: 'hidden', backgroundColor: sceneColors.paper }}>
+    // El fondo, del color de la orilla de la escena (o el papel si no hay): mientras llega la imagen, la fecha se sigue leyendo.
+    <View style={{ width, height, overflow: 'hidden', backgroundColor: scene?.top ?? sceneColors.paper }}>
       {scene && <Backdrop scene={scene} width={width} height={height} />}
       <ScrollView
         ref={pager}

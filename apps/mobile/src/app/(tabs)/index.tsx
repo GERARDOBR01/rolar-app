@@ -128,15 +128,6 @@ export default function Hoy() {
       if (finished >= 0 && outbox.delivered >= 0) load();
     }, [load, finished, outbox.delivered, userId, reloadRoutines]),
   );
-  // Sobre el papel de la escena, la hora y la batería van oscuras, también en modo oscuro. Al salir, como siempre.
-  useFocusEffect(
-    useCallback(() => {
-      if (!lugares) return;
-      setStatusBarStyle('dark');
-      return () => setStatusBarStyle('auto');
-    }, [lugares]),
-  );
-
   // Para que «reintento en 30 s» avance solo.
   useEffect(() => {
     if (!uploading.length) return;
@@ -265,6 +256,17 @@ export default function Hoy() {
   // Entera si cabe; si no, se recorta el cielo para que el botón no quede tan abajo (nunca menos que la fecha y el monito).
   const fullScene = (screen.width * SCENE_BOX.height) / SCENE_BOX.width;
   const heroHeight = Math.round(Math.min(fullScene, Math.max(screen.height - room - BELOW_SCENE, insets.top + MIN_SCENE)));
+  // Sobre la escena, la hora y el título van del color que más se lee en ella (`dark`, medido al generarla), también en
+  // modo oscuro. Al salir, como siempre.
+  const onDark = Boolean(lugares && scene?.dark);
+  useFocusEffect(
+    useCallback(() => {
+      if (!lugares) return;
+      setStatusBarStyle(onDark ? 'light' : 'dark');
+      return () => setStatusBarStyle('auto');
+    }, [lugares, onDark]),
+  );
+  const sceneInk = { color: onDark ? sceneColors.paper : sceneColors.ink };
 
   return (
     <View style={styles.screen}>
@@ -284,8 +286,8 @@ export default function Hoy() {
               height={heroHeight}
               header={
                 <View style={[styles.head, { paddingTop: insets.top + space.lg }]}>
-                  <Text style={styles.sceneDate}>{longDate(today)}</Text>
-                  <Text accessibilityRole="header" style={styles.sceneTitle}>
+                  <Text style={[styles.sceneDate, sceneInk]}>{longDate(today)}</Text>
+                  <Text accessibilityRole="header" style={[styles.sceneTitle, sceneInk]}>
                     {finishedToday ? 'Listo' : 'Hoy'}
                   </Text>
                 </View>
@@ -418,7 +420,7 @@ export default function Hoy() {
           </View>
         )}
       </ScrollView>
-      <StatusBand color={lugares ? sceneColors.paper : color.bg} />
+      <StatusBand color={lugares ? (scene?.top ?? sceneColors.paper) : color.bg} />
     </View>
   );
 }
