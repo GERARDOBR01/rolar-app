@@ -411,7 +411,7 @@ export default function Hoy() {
               />
               {/* Solo si ya te pesaste: la comida es ayuda, no se le pide a quien no la usa (decisión 0030). */}
               {food && (
-                <LinkRow label="Comida de hoy" value={`${thousands(food.targets.kcal)} kcal · ${food.targets.protein} g de proteína`} onPress={() => router.push('/comida')} />
+                <LinkRow label="Comida de hoy" value={`${thousands(food.targets.kcal)} kcal`} onPress={() => router.push('/comida')} />
               )}
             </Group>
             {campLine && <Muted style={styles.campLine}>{campLine}</Muted>}

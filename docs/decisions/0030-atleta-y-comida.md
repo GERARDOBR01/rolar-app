@@ -24,7 +24,7 @@
   Rolar te dice cuánto gastas de verdad (`learnedEnergy`); por ahora se muestra y no mueve la meta del día (eso
   necesita saber qué entrenaste cada uno de esos días: queda para después).
 - **Qué hace Rolar con los datos:**
-  - Hoy: «Comida de hoy · 2,600 kcal · 150 g de proteína» bajo tus rutinas, y en campamento la primera línea del plan
+  - Hoy: «Comida de hoy · 2,600 kcal» bajo tus rutinas (la proteína y lo demás, en Comida), y en campamento la primera línea del plan
     del pesaje (`foodPlan`, la misma cuenta que Comida).
   - La ficha de cada ejercicio: tu 1RM estimado por tu peso («1.5×», `relativeStrength`).
   - La categoría en la que caes con tu tendencia (`divisionNow`), en Atleta.
