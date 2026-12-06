@@ -245,3 +245,44 @@ export function withPlan(options: DayOption[], next: Template | null, pains: Pai
   return options[0]!.focus ? [option, ...rest] : [...rest, option];
 }
 
+
+/**
+ * Tu plan como un programa del libro (decisión 0031): lo que el dueño arma con el editor de siempre se publica para
+ * todos. Los días de gym del programa se cambian, en orden, por tus rutinas; los de combate se quedan donde estaban; si
+ * traes más rutinas, van al final, y si traes menos, sobran días de gym. Lo demás del programa (nombre, para quién, por
+ * qué) no cambia. El resultado se valida antes de subirlo (validProgram en el catálogo).
+ */
+export function programFromPlan(program: Program, plan: Template[]): Program {
+  const gym = plan
+    .filter((t) => t.exercises.length > 0)
+    .map((t) => ({
+      focus: t.focus,
+      name: t.name,
+      exercises: t.exercises.map((e) => {
+        const first = e.sets.find((s) => s.reps !== undefined || s.duration_s !== undefined);
+        const sets = Math.min(10, Math.max(1, e.sets.length));
+        return first?.duration_s !== undefined && first.reps === undefined
+          ? { exercise_id: e.exercise_id, sets, seconds: Math.min(600, Math.max(5, Math.round(first.duration_s))) }
+          : { exercise_id: e.exercise_id, sets, reps: Math.min(100, Math.max(1, Math.round(first?.reps ?? 10))) };
+      }),
+    }));
+  // Un día que cambia conserva su id; uno nuevo toma el de su enfoque (o «dia_N») sin chocar con otro.
+  const taken = new Set(program.plan.days.map((d) => d.id));
+  const freshId = (focus: string | null, n: number) => {
+    let id = focus ?? `dia_${n}`;
+    for (let k = 2; taken.has(id); k++) id = `${focus ?? 'dia'}_${n}_${k}`;
+    taken.add(id);
+    return id;
+  };
+  const days: Program['plan']['days'] = [];
+  let next = 0;
+  for (const d of program.plan.days) {
+    if (d.type !== 'gym') days.push(d);
+    else if (next < gym.length) days.push({ type: 'gym', id: d.id, name: gym[next]!.name, exercises: gym[next++]!.exercises });
+  }
+  for (const g of gym.slice(next)) days.push({ type: 'gym', id: freshId(g.focus, days.length + 1), name: g.name, exercises: g.exercises });
+  // Cuántas veces por semana: igual si son los mismos días; si cambian, en proporción (dos rutinas 4 veces → tres, 6).
+  const before = program.plan.days.filter((d) => d.type === 'gym').length;
+  const perWeek = gym.length === before ? program.plan.perWeek.gym : Math.min(7, Math.max(gym.length, Math.round((program.plan.perWeek.gym * gym.length) / Math.max(1, before))));
+  return { ...program, plan: { ...program.plan, perWeek: { ...program.plan.perWeek, gym: perWeek }, days } };
+}

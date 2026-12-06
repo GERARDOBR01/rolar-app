@@ -279,3 +279,42 @@ export const Food = z
 export type Food = z.infer<typeof Food>;
 
 export const FOODS: Food[] = z.array(Food).parse(foodsData);
+
+// ============ PROGRAMAS DE LA NUBE ============
+// Los programas se pueden cambiar sin sacar otra versión de la app (decisión 0031): la tabla remote_programs trae
+// cambios (mismo id), nuevos (otro id) o escondidos (`hidden`). Lo que llega pasa por el mismo esquema que el libro y
+// sus ejercicios tienen que existir en este catálogo; si no, se ignora y queda el de la app.
+
+export interface RemoteProgram {
+  id: string;
+  data: unknown;
+  hidden: boolean;
+}
+
+/** Un programa que llegó de la nube, si está bien escrito y todos sus ejercicios existen. Si no, null. */
+export function validProgram(id: string, data: unknown): Program | null {
+  const parsed = Program.safeParse(data);
+  if (!parsed.success || parsed.data.id !== id) return null;
+  const days = parsed.data.plan.days;
+  if (new Set(days.map((d) => d.id)).size !== days.length) return null;
+  for (const d of days) if (d.type === 'gym' && !d.exercises.every((e) => isExerciseId(e.exercise_id))) return null;
+  return parsed.data;
+}
+
+/**
+ * Los programas que se ven: los de la app con los de la nube encima. Un id que ya existe se cambia en su lugar; uno
+ * nuevo va al final; `hidden` lo quita. Lo mal escrito se ignora.
+ */
+export function mergePrograms(bundled: Program[], remote: RemoteProgram[]): Program[] {
+  const hidden = new Set(remote.filter((r) => r.hidden).map((r) => r.id));
+  const fresh = new Map<string, Program>();
+  for (const r of remote) {
+    if (r.hidden) continue;
+    const p = validProgram(r.id, r.data);
+    if (p) fresh.set(p.id, p);
+  }
+  const out = bundled.filter((p) => !hidden.has(p.id)).map((p) => fresh.get(p.id) ?? p);
+  const known = new Set(bundled.map((p) => p.id));
+  for (const p of fresh.values()) if (!known.has(p.id)) out.push(p);
+  return out;
+}
