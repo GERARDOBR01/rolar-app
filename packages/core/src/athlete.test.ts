@@ -10,10 +10,12 @@ import {
   divisionsFor,
   kgIn,
   latestMeasures,
+  mergeAthleteDays,
   limitOf,
   navyBodyFat,
   toKg,
   weeklyRate,
+  weighInsOf,
   weightTrend,
   type WeighIn,
 } from './athlete';
@@ -103,5 +105,27 @@ describe('lo demás', () => {
   it('kilos y libras', () => {
     expect(kgIn(80, 'lb')).toBe(176.4);
     expect(toKg(176.4, 'lb')).toBeCloseTo(80, 1);
+  });
+});
+
+describe('tus días: teléfono y nube', () => {
+  const day = (d: string, at: string, kg: number) => ({ day: d, body: { weight_kg: kg }, food: {}, updated_at: at });
+
+  it('gana lo más nuevo; lo que espera en el buzón es del teléfono', () => {
+    const phone = [day('2026-12-01', '2026-12-01T08:00:00Z', 80), day('2026-12-02', '2026-12-02T09:00:00Z', 79.8)];
+    const cloud = [day('2026-12-01', '2026-12-01T10:00:00Z', 80.2), day('2026-12-02', '2026-12-02T10:00:00Z', 79.5)];
+    const { days, push } = mergeAthleteDays(phone, cloud, new Set(['2026-12-02']));
+    expect(days.map((d) => d.body.weight_kg)).toEqual([80.2, 79.8]);
+    expect(push).toEqual([]);
+  });
+
+  it('lo que solo está aquí y no espera se sube otra vez; lo de la nube llega', () => {
+    const { days, push } = mergeAthleteDays([day('2026-12-03', '2026-12-03T08:00:00Z', 79)], [day('2026-12-01', '2026-12-01T08:00:00Z', 80)], new Set());
+    expect(days.map((d) => d.day)).toEqual(['2026-12-01', '2026-12-03']);
+    expect(push.map((d) => d.day)).toEqual(['2026-12-03']);
+    expect(weighInsOf(days)).toEqual([
+      { day: '2026-12-01', kg: 80 },
+      { day: '2026-12-03', kg: 79 },
+    ]);
   });
 });

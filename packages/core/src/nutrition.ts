@@ -197,7 +197,7 @@ export function waterGlasses(kg: number, training: DayTraining[]): number {
 }
 
 /** Días con comida anotada: lo mínimo para que cuente es haber anotado algo de tres grupos. */
-export const foodLogged = (f: FoodEntry | undefined): boolean => !!f && Object.values(f.portions).filter((n) => (n ?? 0) > 0).length >= 3;
+export const foodLogged = (f: Partial<FoodEntry> | undefined): boolean => !!f?.portions && Object.values(f.portions).filter((n) => (n ?? 0) > 0).length >= 3;
 
 /** Kcal por kilo de cambio de peso: lo que se usa para pasar de la báscula a la energía. */
 export const KCAL_PER_KG = 7700;
@@ -207,14 +207,47 @@ export const KCAL_PER_KG = 7700;
  * aprenden de ti): si comiste 2,500 al día y tu tendencia no se movió, gastas 2,500. Necesita 14 días con comida
  * anotada en las últimas 3 semanas y la tendencia de esos días; si no, null.
  */
-export function learnedEnergy(days: { day: string; food?: FoodEntry }[], trend: { day: string; trend: number }[], today: string, window = 21): number | null {
+export function learnedEnergy(days: { day: string; food?: Partial<FoodEntry> }[], trend: { day: string; trend: number }[], today: string, window = 21): number | null {
   const from = trend.find((t) => t.day >= addDays(today, -window + 1));
   const to = trend[trend.length - 1];
   if (!from || !to || from.day === to.day) return null;
-  const eaten = days.filter((d) => d.day >= from.day && d.day <= to.day && foodLogged(d.food)).map((d) => macrosOf(d.food!.portions).kcal);
+  const eaten = days.filter((d) => d.day >= from.day && d.day <= to.day && foodLogged(d.food)).map((d) => macrosOf(d.food!.portions!).kcal);
   if (eaten.length < 14) return null;
   const span = daysBetween(from.day, to.day);
   const avg = eaten.reduce((a, b) => a + b, 0) / eaten.length;
   return Math.round((avg - ((to.trend - from.trend) * KCAL_PER_KG) / span) / 10) * 10;
 }
 
+
+/** Minutos de partida si no se dijeron: una clase de jiu jitsu y una sesión de gym. */
+export const BJJ_MINUTES = 90;
+export const GYM_MINUTES = 60;
+
+/**
+ * Lo que entrenas un día, para la cuenta de la comida: lo que ya anotaste ese día; si no hay nada, lo que te toca
+ * (jiu jitsu si es tu día de tapete; gym si es uno de tus días de gym). Un descanso es una lista vacía.
+ */
+export function trainingFor(args: {
+  activities: { type: 'gym' | 'bjj'; at: string; minutes?: number }[];
+  day: string;
+  /** La fecha local de un instante (para no depender aquí de la zona del teléfono). */
+  dateOf: (at: string) => string;
+  matDay: boolean;
+  gymDays: number[] | null;
+  gymMinutes: number | null;
+}): DayTraining[] {
+  const done = args.activities.filter((a) => args.dateOf(a.at) === args.day);
+  if (done.length) return done.map((a) => ({ kind: a.type, minutes: a.minutes ?? (a.type === 'bjj' ? BJJ_MINUTES : GYM_MINUTES) }));
+  const out: DayTraining[] = [];
+  if (args.matDay) out.push({ kind: 'bjj', minutes: BJJ_MINUTES });
+  const weekday = new Date(`${args.day}T12:00:00Z`).getUTCDay();
+  if (args.gymDays?.includes(weekday)) out.push({ kind: 'gym', minutes: args.gymMinutes ?? GYM_MINUTES });
+  return out;
+}
+
+/** Cómo se llama el día para la comida: «Día de jiu jitsu», «Día de gym», «Gym y jiu jitsu» o «Descanso». */
+export function foodDayName(training: DayTraining[]): string {
+  const bjj = training.some((t) => t.kind === 'bjj');
+  const gym = training.some((t) => t.kind === 'gym');
+  return bjj && gym ? 'Gym y jiu jitsu' : bjj ? 'Día de jiu jitsu' : gym ? 'Día de gym' : 'Descanso';
+}

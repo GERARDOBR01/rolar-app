@@ -58,6 +58,8 @@ function depsFor(userId: string): OutboxDeps {
           return check((await supabase.from('user_exercises').upsert({ ...(p as OutboxPayloads['user_exercise']), user_id: userId }, { onConflict: 'user_id,id' })).error);
         case 'routines':
           return check((await supabase.from('user_routines').upsert({ ...(p as OutboxPayloads['routines']), user_id: userId }, { onConflict: 'user_id' })).error);
+        case 'athlete_day':
+          return check((await supabase.from('athlete_days').upsert({ ...(p as OutboxPayloads['athlete_day']), user_id: userId }, { onConflict: 'user_id,day' })).error);
         case 'delete': {
           // Borrar lo que ya no está no es un error: repetirlo no hace daño.
           const d = p as OutboxPayloads['delete'];

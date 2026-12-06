@@ -4,6 +4,7 @@
 // El peso de un día miente: agua, sal, comida en la panza. Por eso se lee la tendencia, un promedio que se mueve poco a
 // poco (cada día cuenta 10 %), como hacen las apps serias de peso. Lo que dice Rolar sale de la tendencia, no del día.
 import { addDays, daysBetween } from './dates';
+import type { FoodEntry } from './nutrition';
 
 export type Sex = 'male' | 'female';
 
@@ -275,3 +276,36 @@ export const round2 = (n: number) => Math.round(n * 100) / 100;
 export const kgIn = (kg: number, unit: 'kg' | 'lb') => (unit === 'kg' ? round1(kg) : round1(kg * 2.20462));
 /** De la unidad que usas a kilos. */
 export const toKg = (n: number, unit: 'kg' | 'lb') => (unit === 'kg' ? n : n / 2.20462);
+
+// ── Tus días guardados ────────────────────────────────────────────────────────────────────────────────────────────
+
+/** Un día de atleta como se guarda (athlete_days): lo medido, lo comido y cuándo cambió. */
+export interface AthleteDay {
+  day: string;
+  body: BodyEntry;
+  food: Partial<FoodEntry>;
+  updated_at: string;
+}
+
+/**
+ * Junta lo del teléfono con lo de la nube, día por día: gana lo más nuevo, salvo los días que aún esperan en el buzón
+ * (esos son del teléfono, aunque la nube parezca más nueva).
+ */
+export function mergeAthleteDays(phone: AthleteDay[], cloud: AthleteDay[], waiting: Set<string>): { days: AthleteDay[]; push: AthleteDay[] } {
+  const byDay = new Map(phone.map((d) => [d.day, d]));
+  const push: AthleteDay[] = [];
+  const cloudDays = new Set<string>();
+  for (const c of cloud) {
+    cloudDays.add(c.day);
+    const p = byDay.get(c.day);
+    if (!p || (!waiting.has(c.day) && c.updated_at > p.updated_at)) byDay.set(c.day, c);
+    else if (p.updated_at > c.updated_at && !waiting.has(c.day)) push.push(p);
+  }
+  // Lo que solo está en el teléfono y no espera en el buzón se perdió en el camino: se sube otra vez.
+  for (const p of phone) if (!cloudDays.has(p.day) && !waiting.has(p.day)) push.push(p);
+  return { days: [...byDay.values()].sort((a, b) => (a.day < b.day ? -1 : 1)), push };
+}
+
+/** Los pesajes de tus días, para la tendencia. */
+export const weighInsOf = (days: Pick<AthleteDay, 'day' | 'body'>[]): WeighIn[] =>
+  days.filter((d) => typeof d.body.weight_kg === 'number').map((d) => ({ day: d.day, kg: d.body.weight_kg! }));

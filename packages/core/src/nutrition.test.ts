@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { addDays } from './dates';
 import { EMPTY_ATHLETE, weightTrend, type AthleteProfile } from './athlete';
-import { dayEnergy, dayTargets, foodLogged, learnedEnergy, macrosOf, portionsFor, restingEnergy, waterGlasses, type FoodEntry } from './nutrition';
+import { dayEnergy, dayTargets, foodDayName, foodLogged, trainingFor, learnedEnergy, macrosOf, portionsFor, restingEnergy, waterGlasses, type FoodEntry } from './nutrition';
 
 const ME: AthleteProfile = { ...EMPTY_ATHLETE, height_cm: 178, born_year: 1996, sex: 'male' };
 const TODAY = '2026-12-06';
@@ -78,5 +78,21 @@ describe('lo que de verdad gastas', () => {
     const trend = weightTrend(days.map((d) => ({ day: d.day, kg: 80 })), TODAY);
     expect(learnedEnergy(days, trend, TODAY)).toBeNull();
     expect(foodLogged({ portions: { proteina: 2 } })).toBe(false);
+  });
+});
+
+describe('qué entrenas el día', () => {
+  const dateOf = (at: string) => at.slice(0, 10);
+  it('lo que anotaste manda; si no, lo que te toca', () => {
+    const base = { day: '2026-12-07', dateOf, gymDays: [1, 3, 5], gymMinutes: 45 };
+    expect(trainingFor({ ...base, activities: [], matDay: false })).toEqual([{ kind: 'gym', minutes: 45 }]);
+    expect(trainingFor({ ...base, activities: [], matDay: true })).toEqual([
+      { kind: 'bjj', minutes: 90 },
+      { kind: 'gym', minutes: 45 },
+    ]);
+    expect(trainingFor({ ...base, activities: [{ type: 'bjj', at: '2026-12-07T20:00:00Z', minutes: 75 }], matDay: true })).toEqual([{ kind: 'bjj', minutes: 75 }]);
+    expect(trainingFor({ ...base, day: '2026-12-06', activities: [], matDay: false })).toEqual([]);
+    expect(foodDayName([])).toBe('Descanso');
+    expect(foodDayName([{ kind: 'bjj', minutes: 90 }])).toBe('Día de jiu jitsu');
   });
 });

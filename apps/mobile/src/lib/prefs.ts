@@ -1,6 +1,6 @@
 // Tus preferencias: se guardan en el teléfono, por cuenta, y lo de cómo entrenas también en tu cuenta (prefs-cloud.ts),
 // para que al reinstalar o cambiar de teléfono no tengas que contestar la bienvenida otra vez.
-import { fitFor, styleFor, type Belt, type BjjSchedule, type Experience, type Fit, type Gear, type Place, type TrainingGoal, type TrainingStyle } from '@rolar/core';
+import { EMPTY_ATHLETE, fitFor, styleFor, type AthleteProfile, type Belt, type BjjSchedule, type Experience, type Fit, type Gear, type Place, type TrainingGoal, type TrainingStyle } from '@rolar/core';
 import type { User } from '@supabase/supabase-js';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useState, useSyncExternalStore } from 'react';
@@ -72,6 +72,8 @@ export interface Prefs {
    * sabe y pregunta «¿Sigue?» cuando hace rato que no dices. Solo los dolores abiertos.
    */
   painChecks: Record<string, string>;
+  /** Tus datos de atleta (Tú > Atleta, decisión 0030): altura, edad, categoría y qué quieres con tu peso. */
+  athlete: AthleteProfile;
 }
 
 // La hoja es lo normal (decisión 0014): el guiado se elige en la bienvenida o en Tú.
@@ -100,6 +102,7 @@ export const DEFAULT_PREFS: Prefs = {
   name: '',
   health: false,
   painChecks: {},
+  athlete: EMPTY_ATHLETE,
 };
 
 /** La bienvenida de ahora (decisión 0017). Súbelo si cambian las preguntas y todos deben contestarlas otra vez. */

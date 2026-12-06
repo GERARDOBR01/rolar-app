@@ -7,6 +7,7 @@ import {
   bjjToAsk,
   scheduledBjj,
   type Activity,
+  type AthleteDay,
   type BjjKind,
   type BjjSchedule,
   type DayContext,
@@ -93,6 +94,8 @@ export interface OutboxPayloads {
   user_exercise: UserExerciseRow;
   /** Tus rutinas, la lista entera (decisión 0020): con la misma llave, sube solo la última. */
   routines: { templates: Template[]; updated_at: string };
+  /** Un día de atleta entero (lo medido y lo comido): con la llave del día, sube solo lo último. */
+  athlete_day: AthleteDay;
 }
 
 /** Un ejercicio propio, como se guarda en user_exercises. */
