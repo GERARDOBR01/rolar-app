@@ -4,7 +4,7 @@
 import { isOffline, OFFLINE_RETRY_MS, PermanentError, withTimeout } from './retry';
 import { backoffMs, MAX_ATTEMPTS } from './upload-steps';
 
-export type OutboxKind = 'gym_session' | 'bjj_session' | 'checkin' | 'pain' | 'next_bjj' | 'delete' | 'user_exercise' | 'routines' | 'tournament';
+export type OutboxKind = 'gym_session' | 'bjj_session' | 'checkin' | 'pain' | 'next_bjj' | 'delete' | 'user_exercise' | 'routines' | 'tournament' | 'athlete_day';
 
 export interface OutboxItem {
   /**

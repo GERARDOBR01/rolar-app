@@ -67,6 +67,15 @@ function seed(): Record<string, Row[]> {
     user_exercises: [],
     user_routines: [],
     recordings: [],
+    // Cuatro semanas de báscula inventadas (de 79.6 a 78.5, con el ruido de cada día) y algo de comida: así Atleta
+    // y Comida se ven con datos.
+    athlete_days: Array.from({ length: 28 }, (_, i) => ({
+      user_id: USER_ID,
+      day: addDays(today, i - 28),
+      body: i % 4 === 3 ? {} : { weight_kg: Math.round((79.6 - i * 0.04 + [0.3, -0.2, 0.1, 0.4, -0.3, 0][i % 6]!) * 10) / 10, ...(i === 0 ? { waist_cm: 86, neck_cm: 38 } : {}) },
+      food: i >= 14 ? { portions: { proteina: 9, cereales: 9, verduras: 4, frutas: 2, leguminosas: 1, lacteos: 1, grasas: 5 }, water_glasses: 8 } : {},
+      updated_at: `${addDays(today, i - 28)}T08:00:00.000Z`,
+    })),
   };
 }
 
@@ -84,7 +93,7 @@ let user = {
   created_at: at(addDays(today, -60), 12),
   user_metadata: {
     health_consent_at: at(addDays(today, -60), 12),
-    health_consent_version: 1,
+    health_consent_version: 2,
     prefs: {
       at: Date.now(),
       prefs: { onboarded: true, welcome: 2, belt: 'blue', mode: 'sheet', gymDays: [1, 3, 5], bjj: { days: [2, 4], kind: 'mixed' } },

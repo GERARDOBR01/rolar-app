@@ -30,8 +30,8 @@ export default function Permiso() {
       <ScrollView contentContainerStyle={styles.body}>
         <Title>Antes de seguir</Title>
         <Body>
-          Rolar guarda lo que te duele, cómo llegas y tus entrenos para decirte qué toca hoy. Son datos de salud, y para
-          guardarlos necesitamos que lo aceptes.
+          Rolar guarda lo que te duele, cómo llegas y tus entrenos para decirte qué toca hoy y, si los anotas, tu peso y lo
+          que comes para decirte cuánto comer. Son datos de salud, y para guardarlos necesitamos que lo aceptes.
         </Body>
         <Check checked={checked} onChange={setChecked}>
           <Text style={styles.consent}>

@@ -194,6 +194,12 @@ export default function Tu() {
             </GroupBox>
           </Group>
 
+          {/* Tu cuerpo de atleta y lo que comes (decisión 0030). */}
+          <Group title="Atleta" note="Tu peso, tus medidas, tu categoría y lo que toca comer según lo que entrenas.">
+            <LinkRow label="Peso y medidas" value="" onPress={() => router.push('/atleta')} />
+            <LinkRow label="Comida de hoy" value="" onPress={() => router.push('/comida')} />
+          </Group>
+
           {/* Arriba, junto a tu cinta: es lo que más se ve de la app (decisión 0023). */}
           <Group title="Cómo se ve" note={LOOK_HELP[prefs.look]}>
             <SelectRow label="Estilo" options={LOOK_OPTIONS} value={prefs.look} onChange={(look) => change({ look })} />

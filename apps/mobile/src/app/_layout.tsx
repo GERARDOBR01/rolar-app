@@ -12,6 +12,7 @@ import { ErrorScreen } from '@/components/ErrorScreen';
 import { hasConsent } from '@/lib/consent';
 import { OutboxProvider } from '@/lib/outbox';
 import { useRoutinesSync } from '@/lib/templates';
+import { useAthleteSync } from '@/lib/athlete';
 import { UploadsProvider } from '@/lib/uploads';
 import { SessionProvider, useSession } from '@/lib/session';
 import { nativeBackground, type, useTheme } from '@/theme';
@@ -64,7 +65,7 @@ function Gate() {
   return (
     <UploadsProvider key={session?.user.id ?? 'sin-sesion'} userId={session?.user.id ?? null}>
       <OutboxProvider key={session?.user.id ?? 'sin-sesion'} userId={session?.user.id ?? null}>
-        <RoutinesSync />
+        <CloudSync />
         <Stack
           screenOptions={{
             headerStyle: { backgroundColor: color.grouped },
@@ -83,6 +84,8 @@ function Gate() {
             <Stack.Screen name="entreno" options={{ headerShown: false, presentation: 'card', animation: 'slide_from_bottom' }} />
             <Stack.Screen name="hecho" options={{ headerShown: false, animation: 'fade', contentStyle: { backgroundColor: color.bg } }} />
             <Stack.Screen name="tu-ano" options={{ title: 'Tu año' }} />
+            <Stack.Screen name="atleta" options={{ title: 'Atleta' }} />
+            <Stack.Screen name="comida" options={{ title: 'Comida' }} />
             <Stack.Screen name="jiu-jitsu" options={{ title: 'Jiu jitsu', presentation: 'modal' }} />
             <Stack.Screen name="entrenador" options={{ title: 'Hoy es distinto', presentation: 'modal', ...white }} />
             <Stack.Screen name="dolores" options={{ title: 'Qué te duele', presentation: 'modal' }} />
@@ -107,8 +110,10 @@ function Gate() {
   );
 }
 
-// Tus rutinas con la nube (lib/templates.ts): va dentro del buzón, que es por donde suben.
-function RoutinesSync() {
+// Tus rutinas y tus días de atleta con la nube (lib/templates.ts y lib/athlete.ts): va dentro del buzón, que es por
+// donde suben.
+function CloudSync() {
   useRoutinesSync();
+  useAthleteSync();
   return null;
 }

@@ -1,0 +1,137 @@
+// Llegar a tu peso para el torneo (decisión 0030): el campamento de camp.ts, ahora también con la báscula y la comida.
+//
+// Reglas de seguridad, que no se negocian:
+// - Bajar a lo más 1 % de tu peso por semana: más rápido se pierde músculo y fuerza justo cuando más importan.
+// - Nada de cortes de agua. En jiu jitsu te pesan con el kimono justo antes de tu primera lucha: lo que quites de agua
+//   lo peleas deshidratado. En MMA el pesaje es un día antes, pero un corte de agua se hace con un profesional, no con una app.
+// - Si no llegas sin riesgo, Rolar te dice la categoría de arriba en vez de apretarte más.
+import { bodyLimitOf, currentTrend, divisionById, divisionsFor, kgIn, round1, weeklyRate, type AthleteProfile, type Division, type TrendPoint } from './athlete';
+import { daysBetween, longDate } from './dates';
+import { dayEnergy, dayTargets, KCAL_PER_KG, type DayTraining, type Macros } from './nutrition';
+
+/** Lo más rápido que se baja por semana, como parte de tu peso. */
+export const MAX_WEEKLY_LOSS = 0.01;
+/** Hasta aquí es cómodo; entre esto y el máximo, se puede sin aflojar. */
+export const EASY_WEEKLY_LOSS = 0.005;
+/** Lo más que se le quita a tu energía del día para bajar. */
+export const MAX_DEFICIT = 0.25;
+/** La última semana ya no se baja: se llega. */
+export const HOLD_DAYS = 7;
+
+export type WeighInStatus = 'made' | 'easy' | 'tight' | 'unsafe' | 'late';
+
+export interface WeighInPlan {
+  status: WeighInStatus;
+  /** El peso de tu cuerpo que da tu categoría (con kimono, ya sin el kimono). */
+  target: number;
+  trend: number;
+  /** Lo que falta bajar (kg); 0 si ya das el peso. */
+  toLose: number;
+  daysLeft: number;
+  /** Lo que hay que bajar por semana para llegar una semana antes. */
+  weeklyNeeded: number;
+  /** Lo que estás bajando por semana (negativo es bajar), o null si aún no se sabe. */
+  weeklyNow: number | null;
+  /** Dónde llegas al ritmo de ahora, o null si aún no se sabe. */
+  projected: number | null;
+  /** Cuánto quitarle a tu energía del día (kcal), o 0. */
+  deficit: number;
+  /** Si no llegas sin riesgo: la categoría de arriba. */
+  above: Division | null;
+}
+
+/**
+ * El plan para llegar a tu categoría el día del torneo. Null si no hay torneo por delante, no compites, tu categoría
+ * es sin límite o nunca te has pesado.
+ */
+export function weighInPlan(args: { profile: AthleteProfile; trend: TrendPoint[]; tournamentOn: string | null; today: string; energy: number }): WeighInPlan | null {
+  const { profile, tournamentOn, today } = args;
+  const target = bodyLimitOf(profile);
+  const trend = currentTrend(args.trend);
+  if (!tournamentOn || target === null || trend === null) return null;
+  const daysLeft = daysBetween(today, tournamentOn);
+  if (daysLeft < 0) return null;
+  const toLose = Math.max(0, round1(trend - target));
+  const weeklyNow = weeklyRate(args.trend);
+  const projected = weeklyNow === null ? null : round1(trend + (weeklyNow * daysLeft) / 7);
+  const weeksToLose = Math.max(0, daysLeft - HOLD_DAYS) / 7;
+  const weeklyNeeded = toLose === 0 ? 0 : weeksToLose > 0 ? round1(toLose / weeksToLose) : toLose;
+  let status: WeighInStatus;
+  if (toLose === 0) status = 'made';
+  else if (weeksToLose === 0) status = 'late';
+  else if (weeklyNeeded <= trend * EASY_WEEKLY_LOSS) status = 'easy';
+  else if (weeklyNeeded <= trend * MAX_WEEKLY_LOSS) status = 'tight';
+  else status = 'unsafe';
+  const deficit = status === 'easy' || status === 'tight' ? Math.round(Math.min((weeklyNeeded * KCAL_PER_KG) / 7, args.energy * MAX_DEFICIT) / 10) * 10 : 0;
+  return { status, target, trend, toLose, daysLeft, weeklyNeeded, weeklyNow, projected, deficit, above: status === 'unsafe' || status === 'late' ? divisionAbove(profile) : null };
+}
+
+/** La categoría de arriba de la tuya (en las mismas reglas), o null si ya es la última o es un límite propio. */
+export function divisionAbove(p: Pick<AthleteProfile, 'division' | 'sex'>): Division | null {
+  const d = divisionById(p.division);
+  if (!d) return null;
+  const list = divisionsFor(d.sex ?? p.sex, d.ruleset);
+  const i = list.findIndex((x) => x.id === d.id);
+  return list[i + 1] ?? null;
+}
+
+const fmt = (kg: number, unit: 'kg' | 'lb') => `${kgIn(kg, unit)} ${unit}`;
+
+/**
+ * Lo que dice el campamento de tu peso, en dos o tres líneas, como lo diría tu coach. La primera es la que importa.
+ */
+export function weighInLines(plan: WeighInPlan, args: { unit: 'kg' | 'lb'; tournamentOn: string; today: string; ruleset: 'gi' | 'nogi' | 'mma' | null }): string[] {
+  const { unit } = args;
+  const out: string[] = [];
+  const when = longDate(args.tournamentOn, args.today);
+  switch (plan.status) {
+    case 'made':
+      out.push(`Ya das el peso: ${fmt(plan.trend, unit)} para ${fmt(plan.target, unit)}. Come para entrenar, no para bajar.`);
+      break;
+    case 'easy':
+      out.push(`Te faltan ${fmt(plan.toLose, unit)} para el ${when}: ${fmt(plan.weeklyNeeded, unit)} por semana. Va tranquilo.`);
+      break;
+    case 'tight':
+      out.push(`Te faltan ${fmt(plan.toLose, unit)} para el ${when}: ${fmt(plan.weeklyNeeded, unit)} por semana. Se puede, sin aflojar.`);
+      break;
+    case 'unsafe':
+      out.push(`Te faltan ${fmt(plan.toLose, unit)} y no da tiempo de bajarlos sin perder fuerza.`);
+      if (plan.above) out.push(`Piensa en ${plan.above.name.toLowerCase()}: llegas fuerte y sin cortar.`);
+      break;
+    case 'late':
+      out.push(`Faltan ${plan.daysLeft} días y te sobran ${fmt(plan.toLose, unit)}. A estas alturas no se baja: se llega.`);
+      if (plan.above) out.push(`Si se puede, cámbiate a ${plan.above.name.toLowerCase()}.`);
+      break;
+  }
+  if (plan.weeklyNow !== null && plan.status !== 'unsafe' && plan.status !== 'late') {
+    const pace = plan.weeklyNow;
+    if (plan.status === 'made') {
+      if (pace < -0.2) out.push(`Vas bajando ${fmt(-pace, unit)} por semana: ya no hace falta, sube un poco la comida.`);
+    } else if (-pace >= plan.weeklyNeeded * 0.8) out.push(`Vas bajando ${fmt(-pace, unit)} por semana: así llegas.`);
+    else if (plan.projected !== null) out.push(`Al ritmo de ahora llegas con ${fmt(plan.projected, unit)}: hay que bajar un poco más la comida.`);
+  }
+  if (plan.daysLeft <= HOLD_DAYS && args.ruleset === 'gi') out.push('Te pesan con el kimono antes de tu primera lucha: no recortes agua.');
+  return out.slice(0, 3);
+}
+
+/** Lo que toca comer un día y por qué: con torneo y categoría manda el plan del pesaje (`camp`); si no, tu meta. */
+export interface FoodPlan {
+  targets: Macros;
+  camp: WeighInPlan | null;
+}
+
+/**
+ * Lo que toca comer un día, lo mismo en Hoy que en Comida. Null si nunca te has pesado: sin peso no hay cuenta.
+ * En campamento: si aún falta bajar, la energía del día menos el déficit del plan (con la proteína de bajar); si ya das
+ * el peso, mantener.
+ */
+export function foodPlan(args: { profile: AthleteProfile; trend: TrendPoint[]; today: string; training: DayTraining[]; tournamentOn: string | null }): FoodPlan | null {
+  const kg = currentTrend(args.trend);
+  if (kg === null) return null;
+  const { profile, today, training } = args;
+  const energy = dayEnergy(kg, profile, today, training);
+  const camp = args.tournamentOn ? weighInPlan({ profile, trend: args.trend, tournamentOn: args.tournamentOn, today, energy }) : null;
+  if (camp && camp.status !== 'made') return { targets: dayTargets({ kg, profile, today, training, goal: 'lose', kcal: energy - camp.deficit }), camp };
+  if (camp) return { targets: dayTargets({ kg, profile, today, training, goal: 'keep' }), camp };
+  return { targets: dayTargets({ kg, profile, today, training }), camp: null };
+}

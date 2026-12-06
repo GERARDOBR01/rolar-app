@@ -1,17 +1,19 @@
-// La bienvenida (decisión 0017): qué es Rolar en una pantalla, siete preguntas que cambian algo de verdad y, al final,
+// La bienvenida (decisión 0017): qué es Rolar en una pantalla, ocho preguntas que cambian algo de verdad y, al final,
 // «Tu plan»: tu semana, qué toca cada día y por qué. Un minuto. Todo se puede saltar y se cambia después en Tú.
-// Se guarda en el teléfono (lib/prefs.ts), salvo los dolores, que van por el buzón como siempre.
+// Se guarda en el teléfono (lib/prefs.ts), salvo los dolores, que van por el buzón como siempre. «Tu cuerpo» (decisión
+// 0030) es opcional: con tu peso Rolar calcula lo que toca comer; sin él, nada cambia.
 // Sale una vez, la primera vez que abres Hoy.
 import type { Joint } from '@rolar/catalog';
-import { capitalize, JOINT, localDate, planSummary } from '@rolar/core';
+import { capitalize, JOINT, LIMITS, localDate, planSummary, toKg, validWeight, type Sex } from '@rolar/core';
 import { router } from 'expo-router';
 import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Persona } from '@/components/Persona';
-import { Button, Choice, Muted, SelectList, Title, Toggles } from '@/components/ui';
+import { Button, Choice, Field, Muted, parseNum, SelectList, Title, Toggles } from '@/components/ui';
 import { WeekPlan } from '@/components/WeekPlan';
+import { useAthleteDays } from '@/lib/athlete';
 import { readCache } from '@/lib/cache';
 import { dayKey } from '@/lib/draft';
 import { scheduleGymReminders } from '@/lib/notify';
@@ -28,6 +30,10 @@ const UNITS: { value: Prefs['unit']; label: string }[] = [
   { value: 'lb', label: 'Libras' },
 ];
 const JOINTS = Object.keys(JOINT) as Joint[];
+const SEXES: { value: Sex; label: string }[] = [
+  { value: 'male', label: 'Hombre' },
+  { value: 'female', label: 'Mujer' },
+];
 /** Lo de siempre si no tocas nada: tres días de gym, lunes, miércoles y viernes. */
 const DEFAULT_GYM = [1, 3, 5];
 /** Lo que espera una opción tocada antes de pasar a la siguiente pregunta: que se vea la palomita. */
@@ -47,6 +53,11 @@ export default function Bienvenida() {
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const today = localDate(new Date());
   const bjj = prefs.bjj ?? { days: [], kind: 'mixed' as const };
+  const athlete = useAthleteDays();
+  // Tu cuerpo: se escribe aquí y se guarda al seguir (lo que no sea un número razonable se ignora).
+  const [weight, setWeight] = useState('');
+  const [height, setHeight] = useState(() => (prefs.athlete.height_cm ? String(prefs.athlete.height_cm) : ''));
+  const [born, setBorn] = useState(() => (prefs.athlete.born_year ? String(prefs.athlete.born_year) : ''));
   const gymDays = prefs.gymDays ?? DEFAULT_GYM;
 
   // Lo que ya duele (si vienes de otra versión), y lo que marques aquí.
@@ -91,7 +102,7 @@ export default function Bienvenida() {
           <Text style={styles.point}>Cada día te digo qué entrenar: según tu semana, cómo llegas y cuándo ruedas.</Text>
           <Text style={styles.point}>Si algo te duele, lo cambio por un ejercicio que no lo cargue.</Text>
           <Text style={styles.point}>Tú entrenas y anotas. Yo me acuerdo de tus pesos, tus marcas y tu cuerpo.</Text>
-          <Muted>Siete preguntas, un minuto.</Muted>
+          <Muted>Ocho preguntas, un minuto.</Muted>
         </View>
       ),
     },
@@ -173,6 +184,23 @@ export default function Bienvenida() {
       body: <Choice label="Unidad del peso" fill options={UNITS} value={prefs.unit} onChange={(unit) => change({ unit })} />,
     },
     {
+      title: 'Tu cuerpo',
+      help: 'Opcional. Con tu peso te digo cuánto comer cada día según lo que entrenas, y si compites, cómo llegar a tu categoría.',
+      body: (
+        <>
+          <Text style={styles.ask}>Tu peso ({prefs.unit})</Text>
+          <Field value={weight} onChangeText={setWeight} keyboardType="decimal-pad" placeholder={prefs.unit === 'kg' ? '75' : '165'} accessibilityLabel={`Tu peso en ${prefs.unit}`} />
+          <Text style={styles.ask}>Tu altura (cm)</Text>
+          <Field value={height} onChangeText={setHeight} keyboardType="number-pad" placeholder="175" accessibilityLabel="Tu altura en centímetros" />
+          <Text style={styles.ask}>Año en que naciste</Text>
+          <Field value={born} onChangeText={setBorn} keyboardType="number-pad" placeholder="1998" accessibilityLabel="Año en que naciste" />
+          <Text style={styles.ask}>Sexo</Text>
+          <Choice label="Sexo" fill options={SEXES} value={prefs.athlete.sex} onChange={(sex) => change({ athlete: { ...prefs.athlete, sex } })} />
+          <Muted>Se queda en tu cuenta y no se comparte. Lo cambias en Tú &gt; Atleta.</Muted>
+        </>
+      ),
+    },
+    {
       title: plan.title,
       help: 'Lo cambias cuando quieras en Tú.',
       body: (
@@ -202,7 +230,25 @@ export default function Bienvenida() {
   const pose = 'bjj';
   const wide = Math.min(win.width - 40, Math.max(180, (win.height - insets.top - insets.bottom - 520) * 1.17));
 
+  /** Guarda lo que escribiste en «Tu cuerpo»: solo lo que sea un número razonable. */
+  function saveBody() {
+    const year = Number(today.slice(0, 4));
+    const h = parseNum(height, { int: true });
+    const b = parseNum(born, { int: true });
+    const w = parseNum(weight);
+    change({
+      athlete: {
+        ...prefs.athlete,
+        height_cm: h !== undefined && h >= LIMITS.height_cm[0] && h <= LIMITS.height_cm[1] ? h : prefs.athlete.height_cm,
+        born_year: b !== undefined && b >= year - 90 && b <= year - 12 ? b : prefs.athlete.born_year,
+      },
+    });
+    const kg = w === undefined ? null : Math.round(toKg(w, prefs.unit) * 100) / 100;
+    if (kg !== null && validWeight(kg)) athlete.putBody(today, { weight_kg: kg });
+  }
+
   function next() {
+    if (step === steps.length - 2) saveBody();
     // La semana de siempre cuenta como contestada si pasas por ella sin tocarla: es la que dice tu plan.
     if (step === 2 && !prefs.gymDays) change({ gymDays: DEFAULT_GYM });
     if (!last) return setStep(step + 1);

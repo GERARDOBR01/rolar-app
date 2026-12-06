@@ -27,6 +27,7 @@ const WRITES = {
   profiles: 'next_bjj_on, next_bjj_kind, tournament_on, user_id, updated_at',
   user_exercises: 'id, names, regions, user_id',
   user_routines: 'templates, updated_at, user_id',
+  athlete_days: 'day, body, food, updated_at, user_id',
   recordings: 'id, storage_path, mime, duration_s, recorded_at',
   parses: 'id, status',
   gym_sessions: 'id, parse_id',

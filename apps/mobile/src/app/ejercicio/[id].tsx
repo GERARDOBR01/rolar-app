@@ -1,6 +1,7 @@
 // Un ejercicio: cómo se hace (el libro), tus mejores marcas, cómo ha ido sesión a sesión y lo que hiciste cada vez.
 // La tendencia es el 1RM estimado de cada sesión (o reps, o segundos, si no lleva peso).
 import {
+  currentTrend,
   dayMonth,
   capitalize,
   exerciseHistory,
@@ -9,8 +10,11 @@ import {
   localDate,
   longDate,
   recordsOf,
+  relativeStrength,
   summarizeSets,
   trendOf,
+  weighInsOf,
+  weightTrend,
   type GymActivity,
 } from '@rolar/core';
 import { Stack, useLocalSearchParams } from 'expo-router';
@@ -19,6 +23,7 @@ import { ActivityIndicator, ScrollView, Text, View } from 'react-native';
 
 import { Bars } from '@/components/Bars';
 import { Group, GroupBox, Muted } from '@/components/ui';
+import { useAthleteDays } from '@/lib/athlete';
 import { useCached } from '@/lib/cache';
 import { historyKey } from '@/lib/draft';
 import { activitiesOf, fetchHistory, historyWithPending } from '@/lib/history';
@@ -57,6 +62,10 @@ export default function Ejercicio() {
   const r = done?.records ?? null;
   const unitOfTrend = r?.best1rm != null ? 'kg' : r?.maxReps != null ? 'reps' : 's';
   const heaviest = r?.heaviest ?? null;
+  // Tu récord contra tu peso (decisión 0030), si te has pesado.
+  const athlete = useAthleteDays();
+  const bodyKg = useMemo(() => currentTrend(weightTrend(weighInsOf(athlete.days), today)), [athlete.days, today]);
+  const perBody = relativeStrength(r?.best1rm ?? null, bodyKg);
 
   return (
     <>
@@ -69,6 +78,7 @@ export default function Ejercicio() {
                 <Mark label="Más peso" value={`${fmt(heaviest.weight)} ${heaviest.unit}${heaviest.reps ? ` × ${heaviest.reps}` : ''}`} />
               )}
               {r.best1rm !== null && <Mark label="1RM estimado" value={`${fmt(r.best1rm)} kg`} />}
+              {perBody !== null && <Mark label="Por tu peso" value={`${fmt(perBody)}×`} />}
               {r.maxReps !== null && <Mark label="Más reps" value={String(r.maxReps)} />}
               {r.maxSeconds !== null && <Mark label="Más tiempo" value={`${fmt(r.maxSeconds)} s`} />}
               <Mark label="Veces" value={String(r.sessions)} />
