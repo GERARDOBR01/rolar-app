@@ -37,3 +37,6 @@ export * from './book';
 export * from './routine-text';
 export * from './pains';
 export * from './auth-text';
+export * from './athlete';
+export * from './nutrition';
+export * from './weigh-in';

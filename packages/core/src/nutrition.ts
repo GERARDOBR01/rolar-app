@@ -1,0 +1,220 @@
+// Lo que comes (decisión 0030), contado en porciones del Sistema Mexicano de Alimentos Equivalentes (SMAE), como lo
+// hacen los nutriólogos en México: «una tortilla es un cereal, 30 g de pollo son una proteína». Contar porciones es
+// más rápido que contar calorías y se aprende en una semana.
+//
+// Cuánto toca comer cambia con el día, como el gym (lo de Rolar): más en día de jiu jitsu, menos en descanso.
+// 1. Lo que gastas en reposo: Mifflin-St Jeor (la fórmula que más acierta en adultos), o 22 kcal por kilo si faltan datos.
+// 2. Tu día normal: reposo × 1.35 (trabajo, caminar, vida).
+// 3. Lo que gastas entrenando: METs del Compendio de actividad física: gym 5 y jiu jitsu 7, menos el reposo que ya se contó.
+// 4. Tu meta: bajar quita 20 %, subir suma 10 %; en campamento manda el plan del pesaje (weigh-in.ts).
+// 5. Proteína por kilo (2.2 al bajar, 2.0 al mantener, 1.8 al subir); grasa, 25 % de la energía; lo demás, carbohidrato.
+// Esto es una guía de entrenamiento, no un plan clínico: quien tenga una condición de salud, con su nutriólogo.
+import { addDays, daysBetween } from './dates';
+import { ageOf, type AthleteProfile, type Sex, type WeightGoal } from './athlete';
+
+export type FoodGroup = 'verduras' | 'frutas' | 'cereales' | 'leguminosas' | 'proteina' | 'lacteos' | 'grasas' | 'azucares';
+
+export interface GroupInfo {
+  id: FoodGroup;
+  name: string;
+  /** Por porción (un equivalente): kcal y gramos de proteína, carbohidrato y grasa. */
+  kcal: number;
+  protein: number;
+  carbs: number;
+  fat: number;
+  /** Qué es una porción, como se sirve. */
+  examples: string[];
+}
+
+// Valores por equivalente del SMAE. Proteína: los de origen animal con poca grasa; lácteos: semidescremados.
+export const FOOD_GROUPS: GroupInfo[] = [
+  {
+    id: 'proteina',
+    name: 'Proteína',
+    kcal: 55,
+    protein: 7,
+    carbs: 0,
+    fat: 3,
+    examples: ['30 g de pechuga de pollo o de bistec', '40 g de pescado o atún', '2 claras de huevo', '40 g de queso panela'],
+  },
+  {
+    id: 'cereales',
+    name: 'Cereales',
+    kcal: 70,
+    protein: 2,
+    carbs: 15,
+    fat: 0,
+    examples: ['1 tortilla de maíz', '1/3 de taza de arroz cocido', '1/2 taza de pasta cocida', '1/3 de taza de avena', '1/2 bolillo sin migajón'],
+  },
+  {
+    id: 'verduras',
+    name: 'Verduras',
+    kcal: 25,
+    protein: 2,
+    carbs: 4,
+    fat: 0,
+    examples: ['1 taza cruda o 1/2 cocida', 'nopales, brócoli, calabacita, jitomate, espinaca'],
+  },
+  {
+    id: 'frutas',
+    name: 'Frutas',
+    kcal: 60,
+    protein: 0,
+    carbs: 15,
+    fat: 0,
+    examples: ['1 manzana chica', '1/2 plátano', '1 taza de papaya o melón', '1 naranja'],
+  },
+  {
+    id: 'leguminosas',
+    name: 'Leguminosas',
+    kcal: 120,
+    protein: 8,
+    carbs: 20,
+    fat: 1,
+    examples: ['1/2 taza de frijoles, lentejas o garbanzos cocidos'],
+  },
+  {
+    id: 'lacteos',
+    name: 'Lácteos',
+    kcal: 110,
+    protein: 9,
+    carbs: 12,
+    fat: 4,
+    examples: ['1 taza de leche semidescremada', '3/4 de taza de yogur natural'],
+  },
+  {
+    id: 'grasas',
+    name: 'Grasas',
+    kcal: 45,
+    protein: 0,
+    carbs: 0,
+    fat: 5,
+    examples: ['1 cucharadita de aceite', '1/3 de aguacate', '1 cucharadita de mantequilla'],
+  },
+  {
+    id: 'azucares',
+    name: 'Azúcares',
+    kcal: 40,
+    protein: 0,
+    carbs: 10,
+    fat: 0,
+    examples: ['2 cucharaditas de azúcar o de miel', '1/2 pan dulce cuenta como 2'],
+  },
+];
+
+export const FOOD_GROUP_IDS = FOOD_GROUPS.map((g) => g.id);
+const GROUP = new Map(FOOD_GROUPS.map((g) => [g.id, g]));
+export const groupInfo = (id: FoodGroup): GroupInfo => GROUP.get(id)!;
+
+export type Portions = Partial<Record<FoodGroup, number>>;
+
+/** Lo que comiste un día: porciones por grupo y vasos de agua (250 ml). */
+export interface FoodEntry {
+  portions: Portions;
+  water_glasses?: number;
+}
+
+export interface Macros {
+  kcal: number;
+  protein: number;
+  carbs: number;
+  fat: number;
+}
+
+/** Un entreno del día, para la cuenta: lo que toca o lo que hiciste. */
+export interface DayTraining {
+  kind: 'gym' | 'bjj';
+  minutes: number;
+}
+
+/** METs netos (sin el reposo, que ya se cuenta). */
+const NET_MET: Record<DayTraining['kind'], number> = { gym: 4, bjj: 6 };
+const LIFE = 1.35;
+
+/** Lo que gastas en reposo, en kcal. */
+export function restingEnergy(kg: number, p: Pick<AthleteProfile, 'height_cm' | 'born_year' | 'sex'>, today: string): number {
+  const age = ageOf(p.born_year, today);
+  if (!p.height_cm || age === null) return Math.round(kg * 22);
+  const s: Record<Sex | 'none', number> = { male: 5, female: -161, none: -78 };
+  return Math.round(10 * kg + 6.25 * p.height_cm - 5 * age + s[p.sex ?? 'none']);
+}
+
+/** Lo que gastas en todo el día, con lo que entrenas. */
+export function dayEnergy(kg: number, p: Pick<AthleteProfile, 'height_cm' | 'born_year' | 'sex'>, today: string, training: DayTraining[]): number {
+  const base = restingEnergy(kg, p, today) * LIFE;
+  const sport = training.reduce((acc, t) => acc + NET_MET[t.kind] * kg * (Math.max(0, t.minutes) / 60), 0);
+  return Math.round(base + sport);
+}
+
+const GOAL_FACTOR: Record<WeightGoal, number> = { keep: 1, lose: 0.8, gain: 1.1 };
+const PROTEIN_PER_KG: Record<WeightGoal, number> = { keep: 2, lose: 2.2, gain: 1.8 };
+
+/**
+ * Lo que toca comer hoy. `kcal` puede venir ya decidido (el plan del pesaje); si no, sale de lo que gastas y tu meta.
+ * Nunca por debajo de lo que gastas en reposo.
+ */
+export function dayTargets(args: { kg: number; profile: AthleteProfile; today: string; training: DayTraining[]; goal?: WeightGoal; kcal?: number }): Macros {
+  const goal = args.goal ?? args.profile.weight_goal;
+  const resting = restingEnergy(args.kg, args.profile, args.today);
+  const spend = dayEnergy(args.kg, args.profile, args.today, args.training);
+  const kcal = Math.round(Math.max(resting, args.kcal ?? spend * GOAL_FACTOR[goal]) / 10) * 10;
+  const protein = Math.round(args.kg * PROTEIN_PER_KG[goal]);
+  const fat = Math.round(Math.max(args.kg * 0.6, (kcal * 0.25) / 9));
+  const carbs = Math.max(0, Math.round((kcal - protein * 4 - fat * 9) / 4));
+  return { kcal, protein, carbs, fat };
+}
+
+/** Las porciones que dan esas metas: verduras, fruta, una de frijoles y un lácteo fijos; cereal, proteína y grasa a la medida. */
+export function portionsFor(t: Macros): Required<Portions> {
+  const p: Required<Portions> = { verduras: 4, frutas: 2, leguminosas: 1, lacteos: 1, cereales: 0, proteina: 0, grasas: 0, azucares: 0 };
+  const sum = (k: 'protein' | 'carbs' | 'fat') => FOOD_GROUPS.reduce((acc, g) => acc + g[k] * p[g.id], 0);
+  // Con poca energía, la fruta baja a una.
+  if (t.carbs - sum('carbs') < 30) p.frutas = 1;
+  p.cereales = Math.max(2, Math.round((t.carbs - sum('carbs')) / 15));
+  p.proteina = Math.max(2, Math.round((t.protein - sum('protein')) / 7));
+  p.grasas = Math.max(1, Math.round((t.fat - sum('fat')) / 5));
+  return p;
+}
+
+/** Lo que dan unas porciones. */
+export function macrosOf(portions: Portions): Macros {
+  const out: Macros = { kcal: 0, protein: 0, carbs: 0, fat: 0 };
+  for (const [id, n] of Object.entries(portions) as [FoodGroup, number][]) {
+    const g = GROUP.get(id);
+    if (!g || !n) continue;
+    out.kcal += g.kcal * n;
+    out.protein += g.protein * n;
+    out.carbs += g.carbs * n;
+    out.fat += g.fat * n;
+  }
+  return out;
+}
+
+/** Vasos de agua de 250 ml al día: 35 ml por kilo y medio litro más por hora de entreno. */
+export function waterGlasses(kg: number, training: DayTraining[]): number {
+  const ml = kg * 35 + training.reduce((acc, t) => acc + (t.minutes / 60) * 500, 0);
+  return Math.round(ml / 250);
+}
+
+/** Días con comida anotada: lo mínimo para que cuente es haber anotado algo de tres grupos. */
+export const foodLogged = (f: FoodEntry | undefined): boolean => !!f && Object.values(f.portions).filter((n) => (n ?? 0) > 0).length >= 3;
+
+/** Kcal por kilo de cambio de peso: lo que se usa para pasar de la báscula a la energía. */
+export const KCAL_PER_KG = 7700;
+
+/**
+ * Lo que de verdad gastas, a partir de lo que comiste y de cómo se movió tu tendencia (lo que hacen las apps que
+ * aprenden de ti): si comiste 2,500 al día y tu tendencia no se movió, gastas 2,500. Necesita 14 días con comida
+ * anotada en las últimas 3 semanas y la tendencia de esos días; si no, null.
+ */
+export function learnedEnergy(days: { day: string; food?: FoodEntry }[], trend: { day: string; trend: number }[], today: string, window = 21): number | null {
+  const from = trend.find((t) => t.day >= addDays(today, -window + 1));
+  const to = trend[trend.length - 1];
+  if (!from || !to || from.day === to.day) return null;
+  const eaten = days.filter((d) => d.day >= from.day && d.day <= to.day && foodLogged(d.food)).map((d) => macrosOf(d.food!.portions).kcal);
+  if (eaten.length < 14) return null;
+  const span = daysBetween(from.day, to.day);
+  const avg = eaten.reduce((a, b) => a + b, 0) / eaten.length;
+  return Math.round((avg - ((to.trend - from.trend) * KCAL_PER_KG) / span) / 10) * 10;
+}
+

@@ -1,0 +1,67 @@
+import { describe, expect, it } from 'vitest';
+
+import { addDays } from './dates';
+import { EMPTY_ATHLETE, weightTrend, type AthleteProfile } from './athlete';
+import { divisionAbove, weighInLines, weighInPlan } from './weigh-in';
+
+const TODAY = '2026-12-06';
+const flat = (kg: number, n = 21) => weightTrend(Array.from({ length: n }, (_, i) => ({ day: addDays(TODAY, i - n + 1), kg })), TODAY);
+const ME: AthleteProfile = { ...EMPTY_ATHLETE, sex: 'male', division: 'gi_m_ligero' };
+const plan = (trendKg: number, daysAhead: number, profile = ME) =>
+  weighInPlan({ profile, trend: flat(trendKg), tournamentOn: addDays(TODAY, daysAhead), today: TODAY, energy: 2800 });
+
+describe('llegar a tu peso', () => {
+  it('sin torneo, sin categoría o sin pesajes: nada', () => {
+    expect(weighInPlan({ profile: ME, trend: flat(76), tournamentOn: null, today: TODAY, energy: 2800 })).toBeNull();
+    expect(plan(76, 30, { ...ME, division: null })).toBeNull();
+    expect(plan(76, 30, { ...ME, division: 'gi_m_pesadisimo' })).toBeNull();
+    expect(weighInPlan({ profile: ME, trend: [], tournamentOn: addDays(TODAY, 30), today: TODAY, energy: 2800 })).toBeNull();
+  });
+
+  it('ligero con kimono es 76: el cuerpo tiene que dar 74', () => {
+    expect(plan(73.5, 30)!.status).toBe('made');
+    expect(plan(73.5, 30)!.deficit).toBe(0);
+  });
+
+  it('poco por bajar y tiempo de sobra: tranquilo, con un déficit moderado', () => {
+    const p = plan(76, 63)!;
+    expect(p.status).toBe('easy');
+    expect(p.toLose).toBe(2);
+    expect(p.weeklyNeeded).toBe(0.3);
+    expect(p.deficit).toBeGreaterThan(300);
+    expect(p.deficit).toBeLessThan(500);
+  });
+
+  it('más de 1 % por semana no se planea: dice la categoría de arriba', () => {
+    const p = plan(80, 28)!;
+    expect(p.status).toBe('unsafe');
+    expect(p.deficit).toBe(0);
+    expect(p.above?.name).toBe('Medio');
+  });
+
+  it('la última semana ya no se baja', () => {
+    const p = plan(75, 5)!;
+    expect(p.status).toBe('late');
+    expect(weighInLines(p, { unit: 'kg', tournamentOn: addDays(TODAY, 5), today: TODAY, ruleset: 'gi' }).join(' ')).toMatch(/no recortes agua/);
+  });
+
+  it('el déficit nunca pasa del 25 % de lo que gastas', () => {
+    const p = weighInPlan({ profile: ME, trend: flat(76.6), tournamentOn: addDays(TODAY, 35), today: TODAY, energy: 2000 })!;
+    expect(p.status).toBe('tight');
+    expect(p.deficit).toBe(500);
+  });
+
+  it('las líneas, cortas y con la unidad que usas', () => {
+    const p = plan(76, 63)!;
+    const lines = weighInLines(p, { unit: 'lb', tournamentOn: addDays(TODAY, 63), today: TODAY, ruleset: 'gi' });
+    expect(lines[0]).toMatch(/^Te faltan 4\.4 lb/);
+    expect(lines.length).toBeLessThanOrEqual(3);
+    expect(lines.join(' ')).not.toMatch(/[¡!]/);
+  });
+
+  it('la categoría de arriba; la última no tiene', () => {
+    expect(divisionAbove({ division: 'mma_ligero', sex: null })?.name).toBe('Wélter');
+    expect(divisionAbove({ division: 'gi_m_pesadisimo', sex: 'male' })).toBeNull();
+    expect(divisionAbove({ division: 'custom', sex: 'male' })).toBeNull();
+  });
+});
