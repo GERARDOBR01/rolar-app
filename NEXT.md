@@ -11,6 +11,24 @@ Lo que cambia es dónde se mide: con tus registros de todos los días en la app,
 
 Punto de partida, con tu voz: el oído acierta 92% de las palabras; el cerebro solo, 78% perfecto y 9% roto. Los números están en [`docs/research/voz.md`](docs/research/voz.md#línea-base-con-tu-voz-2026-11-11). Son de antes de `gym-3`.
 
+## 6 de diciembre: atleta, comida, programas desde la nube, interiores y actualizaciones sin APK
+
+- **Atleta y Comida** ([0030](docs/decisions/0030-atleta-y-comida.md)): peso con tendencia, categoría, campamento
+  para el pesaje sin cortes de agua, fuerza por tu peso en cada ejercicio; Comida en porciones del SMAE con buscador de
+  162 alimentos. Hoy dice cuánto comer según lo que entrenas.
+- **Programas del libro desde la app** ([0031](docs/decisions/0031-rutinas-en-la-nube.md)): solo tu cuenta publica.
+- **Actualizaciones sin APK** ([0032](docs/decisions/0032-actualizaciones-sin-apk.md)): al entrar algo a main.
+- **Interiores** ([0033](docs/decisions/0033-interiores.md)): academia, tatami, hierro y sótano; monitos con proporción.
+
+**Tu parte:**
+1. Supabase > SQL Editor, una vez (tu id está en Authentication > Users):
+   `insert into public.app_admins (user_id) values ('<tu id>');` Sin esto no ves «Para todos» en el libro.
+2. expo.dev > Account settings > Access tokens: crea uno y guárdalo en GitHub > Settings > Secrets and variables >
+   Actions como `EXPO_TOKEN`. Sin él, `ota.yml` se salta.
+3. Instala el APK nuevo (el primero que recibe actualizaciones) y acepta el aviso de privacidad otra vez: ahora incluye
+   peso y comida.
+4. Sin confirmar: que el APK instalado baje una actualización. Lo vemos con el primer arreglo después de instalarlo.
+
 ## 1 de diciembre: lugares impresos y monitos en pixel art ([decisión 0029](docs/decisions/0029-lugares-y-monitos.md))
 
 - **Hoy** tiene un lugar cada día: jiu jitsu en Japón, Brasil o California; gym en la playa, Miami o una azotea;

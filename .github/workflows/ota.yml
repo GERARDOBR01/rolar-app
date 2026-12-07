@@ -1,0 +1,67 @@
+# Actualizaciones sin APK (decisión 0032): cuando algo de la app entra a main, se publica con EAS Update en el canal
+# «production». Los teléfonos la bajan al abrir la app y la usan desde la siguiente vez que la abren.
+# Solo llega a los APK con la misma versión nativa (fingerprint): si cambió algo nativo (un paquete nuevo, un permiso,
+# app.json), la actualización queda para el APK nuevo y los viejos siguen con lo suyo. Nunca les llega código que no
+# pueden correr.
+# Necesita el secreto EXPO_TOKEN (expo.dev > Account settings > Access tokens). Sin él, se salta y avisa.
+name: Actualización sin APK
+
+on:
+  push:
+    branches: [main]
+    paths: ['apps/mobile/**', 'packages/**', 'package-lock.json', '.github/workflows/ota.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ota
+  cancel-in-progress: false
+
+jobs:
+  ota:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+      # Públicos por diseño, los mismos del APK (también están en el ambiente «production» de EAS).
+      EXPO_PUBLIC_SUPABASE_URL: https://ckzbjztpmnjmesvkdhry.supabase.co
+      EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_OkfnAsAqndt0BJ28XG_QOg_0EYwRvVX
+    steps:
+      - name: Que esté el token de Expo
+        id: token
+        run: |
+          if [ -z "$EXPO_TOKEN" ]; then
+            echo "::warning::Falta el secreto EXPO_TOKEN: no se publicó la actualización."
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@v4
+        if: steps.token.outputs.ok == 'true'
+      - uses: actions/setup-node@v4
+        if: steps.token.outputs.ok == 'true'
+        with:
+          node-version: 22
+          cache: npm
+      - if: steps.token.outputs.ok == 'true'
+        run: npm ci
+      # Lo mismo que pide CI: no se publica a todos algo que no pasa.
+      - if: steps.token.outputs.ok == 'true'
+        run: npm run typecheck && npm test
+      - name: Versión nativa (fingerprint)
+        if: steps.token.outputs.ok == 'true'
+        working-directory: apps/mobile
+        run: |
+          rv=$(npx expo-updates runtimeversion:resolve --platform android | tail -1 | node -pe 'JSON.parse(require("fs").readFileSync(0,"utf8")).runtimeVersion')
+          echo "Versión nativa: \`$rv\` (le llega a los APK con esta misma)" >> "$GITHUB_STEP_SUMMARY"
+      - name: Publicar
+        if: steps.token.outputs.ok == 'true'
+        working-directory: apps/mobile
+        env:
+          # El mensaje va por variable y no dentro del comando: así no se interpreta.
+          MENSAJE: ${{ github.event.head_commit.message || 'A mano' }}
+        run: |
+          npx -y eas-cli@28 update --channel production --environment production --platform android \
+            --message "$(printf '%s' "$MENSAJE" | head -1 | cut -c1-200)" --non-interactive
