@@ -1,6 +1,8 @@
+import { Joint } from '@rolar/catalog';
 import { describe, expect, it } from 'vitest';
 
-import { catalogItem } from './body';
+import { catalogItem, FOCI, type Focus } from './body';
+import { fitFor } from './profile';
 import { buildRoutine, candidates, lighter, remainingShare, similarExercises } from './routine';
 import { gym, PUSH_DAY, sets, TODAY } from './test-helpers';
 
@@ -91,6 +93,27 @@ describe('candidates y remainingShare', () => {
     // Casi toda la pierna sigue: solo salen el thruster, la cargada y lo que se apoya en los brazos.
     expect(remainingShare('legs', new Set(['shoulder']))).toBeGreaterThan(0.85);
   });
+});
+
+describe('con un dolor siempre queda qué entrenar', () => {
+  // Con el hombro lastimado no hay empuje de pecho honesto: quedan los de tríceps. El motor manda ese día al final.
+  const least = (focus: Focus, joint: Joint) => (joint === 'shoulder' && focus !== 'legs' ? 2 : 4);
+  for (const place of ['gym', 'dumbbells', 'bodyweight'] as const) {
+    it(`en cada día y con cada zona que duele: ${place}`, () => {
+      const short: string[] = [];
+      for (const experience of ['new', 'some', 'years'] as const) {
+        for (const focus of FOCI) {
+          for (const joint of Joint.options) {
+            const pains = [{ joint, level: 2 as const, since: TODAY }];
+            const { exercises } = buildRoutine({ focus, intensity: 'train', history: [], pains, today: TODAY, fit: fitFor(experience, place) });
+            if (exercises.length < least(focus, joint)) short.push(`${experience}/${focus}/${joint}: ${exercises.length}`);
+            for (const e of exercises) expect(catalogItem(e.exercise_id)!.joints, `${focus}/${joint}`).not.toContain(joint);
+          }
+        }
+      }
+      expect(short).toEqual([]);
+    });
+  }
 });
 
 describe('ejercicios parecidos', () => {

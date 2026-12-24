@@ -59,7 +59,7 @@ La app sale con la voz en beta ([decisión 0008](decisions/0008-beta-con-mejora-
 
 | Pieza | Lugar | Estado |
 |---|---|---|
-| Catálogo, el libro (ejercicios con cómo se hace, programas, principios) | `packages/catalog/data/*.json`, `packages/core/src/book.ts` | ✅ 154 ejercicios (`CATALOG_VERSION = 5`; la voz conoce 99, [decisión 0016](decisions/0016-el-libro.md)) |
+| Catálogo, el libro (ejercicios con cómo se hace, programas, principios) | `packages/catalog/data/*.json`, `packages/core/src/book.ts` | ✅ 174 ejercicios (`CATALOG_VERSION = 8`; la voz conoce 99, [decisión 0016](decisions/0016-el-libro.md)) |
 | Esquema del registro (`GymLog` v2) | `packages/catalog/src/gym-log.ts` | ✅ |
 | Prompt, pista del oído, validación | `packages/parser/src/{prompt,validate}.ts` | ✅ `PARSER_VERSION = gym-4` (alias personales en el cerebro) |
 | Respaldo y anclaje al texto | `packages/parser/src/{fallback,ground,json}.ts` | ✅ |
