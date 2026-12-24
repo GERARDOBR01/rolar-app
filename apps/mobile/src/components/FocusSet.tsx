@@ -110,7 +110,7 @@ export function FocusSet({
           <View>
             <Disc size={size} tone={tone} deep />
             <View style={styles.over}>
-              <Text style={styles.over1}>Listo</Text>
+              <Text maxFontSizeMultiplier={1.15} style={styles.over1}>Listo</Text>
             </View>
           </View>
           {feeling}
@@ -140,6 +140,10 @@ export function FocusSet({
   const big = timed ? (set.duration_s ?? '–') : weighted ? set.weight! : (set.reps ?? '–');
   const bigUnit = timed ? 's' : weighted ? unit : 'reps';
 
+  // En un disco chico, lo que sigue no cabe junto al reloj: va debajo de los botones.
+  const next = `Sigue: ${summarizeSets([set], ex.exercise_id)}.`;
+  const roomy = size >= 260;
+
   return (
     <View style={styles.scroll}>
       <Head title={exerciseName(ex.exercise_id)} sub={`Ejercicio ${i + 1} de ${draft.log.exercises.length}`} onBack={onBack} onMore={() => setMore(true)} />
@@ -152,17 +156,17 @@ export function FocusSet({
         </View>
 
         {rest.running ? (
-          <Ring size={size} left={rest.left} total={rest.total} tone={tone} next={`Sigue: ${summarizeSets([set], ex.exercise_id)}.`} />
+          <Ring size={size} left={rest.left} total={rest.total} tone={tone} next={roomy ? next : undefined} />
         ) : (
           <Pressable accessibilityRole="button" accessibilityLabel="Serie hecha" onPress={() => onDone(i, j)} style={({ pressed }) => pressed && styles.pressedDisc}>
             <Disc size={size} tone={tone} deep />
             <View style={styles.over}>
-              <Text style={styles.over1}>{weighted ? `${set.reps ?? '–'} reps` : kind !== 'normal' ? SET_KIND_NAME[kind] : ' '}</Text>
+              <Text maxFontSizeMultiplier={1.15} style={styles.over1}>{weighted ? `${set.reps ?? '–'} reps` : kind !== 'normal' ? SET_KIND_NAME[kind] : ' '}</Text>
               <View style={styles.bigRow}>
-                <Text style={[styles.big, { fontSize: size * (String(big).length > 3 ? 0.25 : 0.34), lineHeight: size * 0.37 }]}>{big}</Text>
-                <Text style={styles.bigUnit}>{bigUnit}</Text>
+                <Text maxFontSizeMultiplier={1} style={[styles.big, { fontSize: size * (String(big).length > 3 ? 0.25 : 0.34), lineHeight: size * 0.37 }]}>{big}</Text>
+                <Text maxFontSizeMultiplier={1.15} style={styles.bigUnit}>{bigUnit}</Text>
               </View>
-              <Text style={styles.over3}>Serie hecha</Text>
+              <Text maxFontSizeMultiplier={1.15} style={styles.over3}>Serie hecha</Text>
             </View>
           </Pressable>
         )}
@@ -170,11 +174,14 @@ export function FocusSet({
         <View style={styles.below}>
           {feeling}
           {rest.running ? (
-            <View style={styles.row}>
-              <Button variant="secondary" label="−15" onPress={() => rest.add(-15)} style={styles.third} />
-              <Button variant="secondary" label="Saltar" onPress={rest.skip} style={styles.third} />
-              <Button variant="secondary" label="+15" onPress={() => rest.add(15)} style={styles.third} />
-            </View>
+            <>
+              <View style={styles.row}>
+                <Button variant="secondary" label="−15" onPress={() => rest.add(-15)} style={styles.third} />
+                <Button variant="secondary" label="Saltar" onPress={rest.skip} style={styles.third} />
+                <Button variant="secondary" label="+15" onPress={() => rest.add(15)} style={styles.third} />
+              </View>
+              {!roomy && <Text style={styles.line}>{next}</Text>}
+            </>
           ) : (
             <>
               <View style={styles.row}>
@@ -286,8 +293,8 @@ function Stepper({ label, value, step, onChange }: { label: string; value: numbe
 
 const STROKE = 24;
 
-/** El descanso: el disco hecho aro, que se vacía, con el reloj al centro. */
-function Ring({ size, left, total, tone, next }: { size: number; left: number; total: number; tone: Tone; next: string }) {
+/** El descanso: el disco hecho aro, que se vacía, con el reloj al centro. El reloj ya va al tamaño del aro: no crece con la letra. */
+function Ring({ size, left, total, tone, next }: { size: number; left: number; total: number; tone: Tone; next?: string }) {
   const styles = useStyles();
   const { color } = useTheme();
   const r = (size - STROKE) / 2;
@@ -310,13 +317,15 @@ function Ring({ size, left, total, tone, next }: { size: number; left: number; t
         />
       </Svg>
       <View style={styles.over}>
-        <Text style={styles.ringLabel}>Descanso</Text>
-        <Text style={[styles.ringClock, { fontSize: size * 0.27, lineHeight: size * 0.33 }]} accessibilityLiveRegion="polite">
+        <Text maxFontSizeMultiplier={1.15} style={styles.ringLabel}>Descanso</Text>
+        <Text maxFontSizeMultiplier={1} style={[styles.ringClock, { fontSize: size * 0.27, lineHeight: size * 0.33 }]} accessibilityLiveRegion="polite">
           {clock(left)}
         </Text>
-        <Text style={styles.ringNext} numberOfLines={2}>
-          {next}
-        </Text>
+        {next ? (
+          <Text maxFontSizeMultiplier={1.15} style={styles.ringNext} numberOfLines={2}>
+            {next}
+          </Text>
+        ) : null}
       </View>
     </View>
   );

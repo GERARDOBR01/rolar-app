@@ -10,7 +10,7 @@ import Svg, { Circle, Defs, LinearGradient, Pattern, Stop } from 'react-native-s
 import { makeStyles, pictoColors as C, space, type, useTheme } from '@/theme';
 
 import { Icon, type IconName } from './Icon';
-import { BottomSheet, Group, GroupBox, Muted } from './ui';
+import { BottomSheet, Group, GroupBox, Muted, useLargeText } from './ui';
 
 const MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 const shortDate = (d: string) => `${Number(d.slice(8))} ${MONTHS[Number(d.slice(5, 7)) - 1]} ${d.slice(0, 4)}`;
@@ -118,9 +118,10 @@ export function BadgeGrid({ badges }: { badges: Badge[] }) {
   );
 }
 
-/** Las medallas en cuadrícula de cuatro. */
+/** Las medallas en cuadrícula de cuatro; de dos con la letra grande, para que quepan sus nombres. */
 function Medals({ badges, onOpen }: { badges: Badge[]; onOpen: (b: Badge) => void }) {
   const styles = useStyles();
+  const large = useLargeText();
   const { color } = useTheme();
   return (
     <View style={styles.grid}>
@@ -133,7 +134,7 @@ function Medals({ badges, onOpen }: { badges: Badge[]; onOpen: (b: Badge) => voi
             accessibilityRole="button"
             accessibilityLabel={`${b.title}. ${b.earnedOn ? `Ganada el ${shortDate(b.earnedOn)}` : 'Todavía no'}`}
             onPress={() => onOpen(b)}
-            style={({ pressed }) => [styles.cell, pressed && styles.pressed]}
+            style={({ pressed }) => [styles.cell, large && styles.cellLarge, pressed && styles.pressed]}
           >
             <View style={styles.disc}>
               {won ? <Medal size={56} /> : <View style={styles.empty} />}
@@ -145,7 +146,7 @@ function Medals({ badges, onOpen }: { badges: Badge[]; onOpen: (b: Badge) => voi
                 )}
               </View>
             </View>
-            <Text style={[styles.label, !won && styles.labelOff]} numberOfLines={2}>
+            <Text style={[styles.label, !won && styles.labelOff]} numberOfLines={large ? 3 : 2}>
               {b.title}
             </Text>
           </Pressable>
@@ -159,6 +160,7 @@ const useStyles = makeStyles(({ color }) => ({
   streak: { ...type.title, color: color.text, marginBottom: space.xs },
   grid: { flexDirection: 'row', flexWrap: 'wrap', rowGap: space.lg },
   cell: { width: '25%', alignItems: 'center', gap: space.xs, borderRadius: 12, paddingVertical: space.xs },
+  cellLarge: { width: '50%' },
   pressed: { opacity: 0.6 },
   disc: { width: 56, height: 56, alignItems: 'center', justifyContent: 'center' },
   empty: { width: 56, height: 56, borderRadius: 28, backgroundColor: color.fill },
@@ -170,6 +172,6 @@ const useStyles = makeStyles(({ color }) => ({
   sheet: { gap: space.sm, paddingHorizontal: space.sm, paddingBottom: space.lg },
   sheetText: { ...type.body, color: color.text },
   more: { alignSelf: 'center', marginTop: space.md, paddingVertical: space.sm, paddingHorizontal: space.lg, borderRadius: 12 },
-  moreText: { ...type.callout, color: color.accentText },
+  moreText: { ...type.callout, color: color.accent },
   allSheet: { maxHeight: 520 },
 }));
