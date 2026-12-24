@@ -7,7 +7,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView } from 'react-native';
 
-import { Button, Group, Muted, SelectRow } from '@/components/ui';
+import { Button, Group, LinkRow, Muted, SelectRow } from '@/components/ui';
 import { readCache } from '@/lib/cache';
 import { dayKey } from '@/lib/draft';
 import { withPending, type DayData, type PainRow } from '@/lib/history';
@@ -65,6 +65,13 @@ export default function Dolores() {
           );
         })}
       </Group>
+      {pains.length > 0 && (
+        <Group title="Cuando ya baje">
+          {pains.map((p) => (
+            <LinkRow key={p.id} label={`Volver: ${JOINT[p.joint].name}`} value="Ejercicios" onPress={() => router.push({ pathname: '/guia/[tema]', params: { tema: 'volver', zona: p.joint } })} />
+          ))}
+        </Group>
+      )}
       <Muted style={styles.foot}>Rolar no diagnostica. Si algo duele fuerte o dura más de una semana, que lo vea un profesional.</Muted>
       <Button label="Listo" onPress={() => router.back()} />
     </ScrollView>

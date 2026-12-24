@@ -106,6 +106,7 @@ toca "Listo"; hay "Listo"; foto hoy-listo
 
 # ── Diario y jiu jitsu ──
 toca "Diario"; hay "Sesiones"; foto diario
+toca "Ejercicios"; toca "Guía"; hay "Calentar"; foto guia; toca "Volver de un dolor"; hay "Que lo vea alguien si"; foto guia-volver; atras; atras; toca "Sesiones"
 toca "Tus rolas"; contiene "Lo que más te sale"; foto tus-rolas; atras
 dia 2026-12-01; toca "Anotar jiu jitsu"; hay "Qué fue"; hay "Con kimono"; foto anotar-jiu-jitsu; busca "Anotar tus rolas"; toca "Anotar tus rolas"; busca "Mataleón"; foto anotar-rolas; atras
 
