@@ -235,3 +235,24 @@ describe('subir un día antes de rolar (decisión 0035)', () => {
     expect(e.exercises.find((x) => x.exercise_id === 'bench_press')?.progression ?? null).toBeNull();
   });
 });
+
+describe('cómo se sintió, en la rutina siguiente (decisión 0036)', () => {
+  const day = (ago: number, reps: number, weight: number, rir: number | undefined, intensity: 'train' | 'light' = 'train') => ({
+    ...gym(ago, [['bench_press', sets(3, reps, weight).map((s, k) => (k === 2 && rir !== undefined ? { ...s, rir } : s))]]),
+    intensity,
+  });
+  const plan = (history: ReturnType<typeof day>[], intensity: 'train' | 'light' = 'train', grow = false) =>
+    buildRoutine({ focus: 'push', intensity, grow, history, pains: [], today: TODAY }).exercises.find((e) => e.exercise_id === 'bench_press')!;
+
+  it('fácil no se toma por estancado', () => {
+    expect(plan([day(9, 6, 20, 3), day(6, 6, 20, 3), day(3, 6, 20, 3)]).progression?.kind).not.toBe('reset');
+    expect(plan([day(9, 6, 20, 1), day(6, 6, 20, 1), day(3, 6, 20, 1)]).progression?.kind).toBe('reset');
+  });
+  it('al límite espera una vez, aunque todos tus días sean suaves', () => {
+    expect(plan([day(3, 8, 80, 0, 'light')], 'light', true).progression).toBeNull();
+    expect(plan([day(6, 8, 80, 0, 'light'), day(3, 8, 80, 0, 'light')], 'light', true).progression?.kind).toBe('up');
+  });
+  it('lo planeado hoy no arrastra cómo se sintió la vez pasada', () => {
+    expect(plan([day(3, 7, 80, 0)]).sets.every((s) => s.rir === undefined)).toBe(true);
+  });
+});

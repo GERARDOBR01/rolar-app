@@ -11,10 +11,12 @@ import {
   draftRemoveExercise,
   draftRemoveSet,
   draftReplaceExercise,
+  draftSetFeel,
   draftToLog,
   markAllDone,
   elapsedMinutes,
   emptyDraft,
+  feelAt,
   intensityOf,
   nextPending,
   progressOf,
@@ -204,5 +206,27 @@ describe('la intensidad con que se guarda', () => {
     const s = { id: 's1', performed_at: START, source: 'guided' as const, log };
     expect(intensityOf(draftFromSession({ ...s, intensity: 'light' }))).toBe('light');
     expect(intensityOf(draftFromSession({ ...s, intensity: null }))).toBeNull();
+  });
+});
+
+describe('preguntar cómo se sintió', () => {
+  const finish = (d: ReturnType<typeof draftFromRoutine>, i: number) => d.done[i]!.reduce((n, _, j) => toggleDone(n, i, j), d);
+  const start = draftFromRoutine(routine, 's1', START);
+  it('al terminar un ejercicio, y deja de preguntar al empezar el que sigue', () => {
+    expect(feelAt(start)).toBeNull();
+    expect(feelAt(toggleDone(start, 0, 0))).toBeNull();
+    const one = finish(start, 0);
+    expect(feelAt(one)).toBe(0);
+    expect(feelAt(toggleDone(one, 1, 0))).toBeNull();
+    expect(feelAt(finish(one, 1))).toBe(1);
+  });
+  it('contestar se guarda en el registro; tocar lo mismo lo quita', () => {
+    const d = draftSetFeel(finish(start, 0), 0, 'easy');
+    const log = draftToLog(d, Date.parse(START) + 3_600_000);
+    expect(log.ok && log.log.exercises[0]!.sets.at(-1)!.rir).toBe(3);
+    expect(draftSetFeel(d, 0, 'easy').log.exercises[0]!.sets.at(-1)!.rir).toBeUndefined();
+  });
+  it('en una sesión a mano o al corregir, no pregunta', () => {
+    expect(feelAt({ ...finish(start, 0), editing: true })).toBeNull();
   });
 });

@@ -1,7 +1,7 @@
 // La hoja: el entreno del día como una hoja de gym a la antigua. Se lee antes de salir (o en el gym, si se abre):
 // cada ejercicio con sus series, el peso y la intensidad. Sin descansos, sin marcar series, sin avisos.
 // Al terminar, «Salió como en la hoja» guarda todo como estaba (app/entreno.tsx).
-import { exerciseName, progressionVerb, sheetLines, type Draft } from '@rolar/core';
+import { exerciseName, FEEL_NAME, feelOf, progressionVerb, sheetLines, type Draft } from '@rolar/core';
 import { useRef, type ComponentRef } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
@@ -69,7 +69,7 @@ function Row({
       <View ref={ref} collapsable={false}>
         <Pressable
           accessibilityRole="button"
-          accessibilityHint="Cambiar, me duele, no me gusta o quitar hoy"
+          accessibilityHint="Cómo se sintió, cambiar, me duele, no me gusta o quitar hoy"
           onPress={() => ref.current?.measureInWindow((x, y, width, height) => onPress({ x, y, width, height }))}
           style={({ pressed }) => pressed && styles.pressed}
         >
@@ -90,6 +90,7 @@ function Row({
 export function SheetRow({ ex, note, linked }: { ex: Exercise; note?: string; linked?: boolean }) {
   const styles = useStyles();
   const { color } = useTheme();
+  const feel = feelOf(ex.sets);
   return (
     <View style={styles.row}>
       <View style={styles.text}>
@@ -100,6 +101,7 @@ export function SheetRow({ ex, note, linked }: { ex: Exercise; note?: string; li
             {line}
           </Text>
         ))}
+        {feel ? <Text style={styles.note}>Se sintió: {FEEL_NAME[feel].toLowerCase()}</Text> : null}
         {linked ? <Text style={styles.note}>En superserie con el siguiente</Text> : null}
       </View>
       <Icon name="more" color={color.muted} size={22} />

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { clock, isCompound, progressionFor, repRange, restLeft, restSeconds, stallFor, weightStep } from './training';
+import { clock, feelOf, isCompound, progressionFor, repRange, restLeft, restSeconds, stallFor, weightStep, withFeel } from './training';
 import { sets } from './test-helpers';
 
 describe('descanso', () => {
@@ -114,5 +114,48 @@ describe('estancado: un paso atrás para seguir', () => {
   it('baja al menos un paso aunque el 10% redondee al mismo peso', () => {
     const p = stallFor([sets(3, 10, 10), sets(3, 10, 10), sets(3, 10, 10)], 'lateral_raise');
     expect(p?.sets[0]?.weight).toBe(8);
+  });
+});
+
+describe('cómo se sintió (decisión 0036)', () => {
+  const up = (n: number, reps: number, weight: number, feel: 'easy' | 'right' | 'limit' | null, id = 'bench_press', before?: Parameters<typeof progressionFor>[2]) =>
+    progressionFor(withFeel(sets(n, reps, weight), feel), id, before)?.sets[0]?.weight ?? null;
+
+  it('se guarda en la última serie de trabajo y se lee igual; el esfuerzo dicho también cuenta', () => {
+    for (const f of ['easy', 'right', 'limit'] as const) expect(feelOf(withFeel(sets(3, 8, 80), f))).toBe(f);
+    expect(withFeel(sets(3, 8, 80), 'easy').map((s) => s.rir)).toEqual([undefined, undefined, 3]);
+    expect(feelOf(withFeel(withFeel(sets(3, 8, 80), 'easy'), null))).toBeNull();
+    expect(feelOf([{ reps: 8, rpe: 10 }])).toBe('limit');
+    expect(feelOf([{ reps: 8, rpe: 7 }])).toBe('easy');
+    expect(feelOf(sets(3, 8, 80))).toBeNull();
+  });
+  it('sin decirlo, o justo, sube como siempre: al llegar a lo alto del rango', () => {
+    for (const f of [null, 'right'] as const) {
+      expect(up(3, 8, 80, f)).toBe(82.5);
+      expect(up(3, 7, 80, f)).toBeNull();
+    }
+  });
+  it('fácil: dos saltos en lo alto del rango, y antes de llegar también sube', () => {
+    expect(up(3, 8, 80, 'easy')).toBe(85);
+    expect(up(3, 6, 80, 'easy')).toBe(82.5);
+    expect(progressionFor(withFeel(sets(3, 7, 80), 'easy'), 'bench_press')!.text).toBe('Se te hizo fácil: sube a 85 kg y busca 6.');
+  });
+  it('fácil nunca da un salto grande con poco peso', () => {
+    // De 10 a 12 kg es 20%: solo si ya llegaste a lo alto del rango.
+    expect(up(3, 10, 10, 'easy', 'lateral_raise')).toBeNull();
+    expect(up(3, 12, 10, 'easy', 'lateral_raise')).toBe(12);
+    for (let w = 5; w <= 200; w += 2.5) for (let r = 3; r <= 15; r++) {
+      const next = up(3, r, w, 'easy');
+      if (next !== null) expect(next - w).toBeLessThanOrEqual(Math.max(2.5, w * 0.1));
+    }
+  });
+  it('al límite espera una vez, no para siempre', () => {
+    expect(up(3, 8, 80, 'limit')).toBeNull();
+    expect(up(3, 8, 80, 'limit', 'bench_press', sets(3, 7, 80))).toBeNull();
+    expect(up(3, 8, 80, 'limit', 'bench_press', sets(3, 8, 80))).toBe(82.5);
+  });
+  it('en una serie planeada al fallo, el límite es lo normal: no espera', () => {
+    const planned = sets(3, 8, 80).map((s, k) => (k === 2 ? { ...s, to_failure: true } : s));
+    expect(progressionFor(withFeel(planned, 'limit'), 'bench_press')!.sets[0]!.weight).toBe(82.5);
   });
 });

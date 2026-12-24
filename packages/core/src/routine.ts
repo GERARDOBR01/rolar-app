@@ -8,7 +8,7 @@ import { summarizeSets } from './confirm';
 import { daysBetween, localDate, relativeDay } from './dates';
 import { avoidedJoints, type Pain } from './health';
 import { GOAL_REPS, type Fit, type TrainingGoal, type TrainingStyle } from './profile';
-import { gainedOn, progressionFor, stallFor, type Progression } from './training';
+import { feelOf, gainedOn, progressionFor, stallFor, type Progression } from './training';
 
 export interface PlannedExercise {
   exercise_id: string;
@@ -211,7 +211,16 @@ function planExercise(id: string, { newest, intensity, grow, pains, today, style
   // Los días suaves después del último fuerte, del más nuevo al más viejo: el primero en que ganaste algo.
   const since = strong[0] ? sessions.slice(0, sessions.indexOf(strong[0])) : [];
   let gained: GymSet[] | null = null;
-  for (const s of since) if (strongSets && !gained) gained = gainedOn(strongSets, setsIn(s));
+  let from = strong[0] ?? session;
+  for (const s of since) {
+    gained = gainedOn(strongSets!, setsIn(s));
+    if (gained) {
+      from = s;
+      break;
+    }
+  }
+  // La vez anterior a esa, para saber si ya esperaste con el mismo peso.
+  const before = from ? sessions[sessions.indexOf(from) + 1] : undefined;
   const lastSets = gained ?? strongSets ?? (session ? wholeAgain(setsIn(session), item, goal) : []);
   // En una rutina tuya (`given`) mandan sus series y repeticiones; de tu última vez sale el peso. Sin rutina, lo de tu
   // última vez entero; sin nada, las de partida.
@@ -227,9 +236,9 @@ function planExercise(id: string, { newest, intensity, grow, pains, today, style
   const sore = (item?.joints ?? []).some((j) => pains.some((p) => p.joint === j));
   // Si toca subir; si no, si llevas tres veces igual (tus últimos tres días fuertes: uno suave trae menos reps a propósito).
   const recent = strong.slice(0, 3).map(setsIn);
-  const up = !sore && lastSets.length && (intensity === 'train' || grow) ? progressionFor(lastSets, id) : null;
-  // Bajar por estancado, solo en un día fuerte y si no ganaste nada desde entonces.
-  const stall = !sore && !up && !gained && intensity === 'train' ? stallFor(recent, id) : null;
+  const up = !sore && lastSets.length && (intensity === 'train' || grow) ? progressionFor(lastSets, id, before && setsIn(before)) : null;
+  // Bajar por estancado, solo en un día fuerte, si no ganaste nada desde entonces y no se te hizo fácil.
+  const stall = !sore && !up && !gained && intensity === 'train' && feelOf(lastSets) !== 'easy' ? stallFor(recent, id) : null;
   const progression = up && intensity === 'light' ? { ...up, sets: lighter(up.sets) } : (up ?? stall);
   return { exercise_id: id, sets, last, progression };
 }
