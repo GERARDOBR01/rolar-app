@@ -243,7 +243,7 @@ export function Choice<T extends string | number>({
             onPress={() => onChange(o.value)}
             style={({ pressed }) => (fill ? [styles.segment, on && styles.segmentOn, pressed && !on && styles.pressed] : [styles.choice, on && styles.choiceOn, pressed && styles.pressed])}
           >
-            <Text style={fill ? styles.segmentText : [styles.choiceText, on && styles.choiceTextOn]} numberOfLines={1}>
+            <Text style={fill ? styles.segmentText : [styles.choiceText, on && styles.choiceTextOn]} numberOfLines={1} adjustsFontSizeToFit={fill} minimumFontScale={0.75}>
               {o.label}
             </Text>
           </Pressable>
