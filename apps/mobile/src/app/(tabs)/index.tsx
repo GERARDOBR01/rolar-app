@@ -91,10 +91,8 @@ export default function Hoy() {
   const { color, scheme } = useTheme();
   const insets = useSafeAreaInsets();
   const room = useTabRoom();
-  // La pantalla medida: al abrir, useWindowDimensions a veces da la altura sin las barras del sistema y la escena salía
-  // recortada (lo encontró el recorrido, 24-dic). De ahí solo se toma el tamaño de letra.
-  const screen = useSafeAreaFrame();
   const { fontScale } = useWindowDimensions();
+  const screen = useScreen();
   // En los lugares (decisión 0029), la escena del día va arriba a todo lo ancho y el monito vive en ella.
   const lugares = useLook() === 'lugares';
   const userId = useSession().session?.user.id;
@@ -437,9 +435,20 @@ export default function Hoy() {
   );
 }
 
+/**
+ * El tamaño de la pantalla. Al abrir, useWindowDimensions a veces da la altura sin las barras del sistema y la escena salía
+ * recortada (lo encontró el recorrido, 24-dic); la medida de react-native-safe-area-context puede llegar en cero (en la web,
+ * una pestaña que no se había abierto). Ninguna se pasa: vale la mayor.
+ */
+function useScreen() {
+  const { width, height } = useWindowDimensions();
+  const frame = useSafeAreaFrame();
+  return { width, height: Math.max(height, frame.height) };
+}
+
 /** El ancho de la persona: lo que dé la pantalla sin que el botón principal se vaya debajo de la barra. */
 function useHero(extra = 0) {
-  const { width, height } = useSafeAreaFrame();
+  const { width, height } = useScreen();
   const insets = useSafeAreaInsets();
   // Lo demás de Hoy: encabezado y semana, textos, botones y barra (`extra`: lo del tapete, si sale).
   const room = height - insets.top - insets.bottom - 540 - extra;
