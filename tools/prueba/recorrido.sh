@@ -32,10 +32,10 @@ atras() { adb shell input keyevent 4; sleep 2; }
 DESDE=1750
 # Desde qué altura tapa la barra (solo se usa en la pantalla chica).
 TAPA=9999
-# Baja la pantalla (o la hoja que sube) hasta que aparezca un texto; hasta 6 veces.
+# Baja la pantalla (o la hoja que sube) hasta que aparezca un texto; hasta 10 veces.
 busca() {
   local x y
-  for _ in $(seq 1 6); do
+  for _ in $(seq 1 10); do
     leer
     if python3 "$AQUI/ui.py" hay "$1" ui.xml; then
       read -r x y < <(python3 "$AQUI/ui.py" donde "$1" ui.xml)

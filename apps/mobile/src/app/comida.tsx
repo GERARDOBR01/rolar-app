@@ -30,7 +30,7 @@ import { Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { FoodSearch } from '@/components/FoodSearch';
-import { BottomSheet, Button, Group, GroupBox, Muted, RoundButton } from '@/components/ui';
+import { BottomSheet, Button, Group, GroupBox, Muted, RoundButton, useLargeText } from '@/components/ui';
 import { useAthleteDays } from '@/lib/athlete';
 import { useCached } from '@/lib/cache';
 import { dayKey } from '@/lib/draft';
@@ -45,6 +45,7 @@ const BACK = 6;
 
 export default function Comida() {
   const styles = useStyles();
+  const large = useLargeText();
   const { color } = useTheme();
   const insets = useSafeAreaInsets();
   const userId = useSession().session?.user.id;
@@ -144,7 +145,7 @@ export default function Comida() {
               <View key={g.id} style={styles.row}>
                 <Pressable accessibilityRole="button" accessibilityHint="Qué es una porción" onPress={() => setAbout(g)} style={styles.grow}>
                   <Text style={styles.name}>{g.name}</Text>
-                  <Text style={styles.example} numberOfLines={1}>
+                  <Text style={styles.example} numberOfLines={large ? 3 : 1}>
                     {g.examples[0]}
                   </Text>
                 </Pressable>
