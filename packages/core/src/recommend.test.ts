@@ -237,3 +237,23 @@ describe('recommend: «me duele» cambia el día', () => {
     else expect(first!.reasons[0]).toBe('Te quedó un día de gym pendiente de esta semana.');
   });
 });
+
+describe('recommend: suave solo por el jiu jitsu (decisión 0035)', () => {
+  const nextBjj = { date: addDays(TODAY, 1), kind: 'mixed' as const };
+  const legs = (extra: Partial<DayContext> = {}) => recommend(ctx({ activities: [PUSH_DAY(3)], nextBjj, ...extra })).find((o) => o.focus === 'legs')!;
+  it('puede tocar subir; el empuje sigue fuerte y no lo necesita', () => {
+    expect(legs()).toMatchObject({ kind: 'light', grow: true });
+    expect(recommend(ctx({ activities: [PUSH_DAY(3)], nextBjj })).find((o) => o.focus === 'push')!.grow).toBeUndefined();
+  });
+  it('también si viene cansada del jiu jitsu de ayer, pero no de su propio día de gym', () => {
+    expect(legs({ activities: [bjj(1, 'mixed'), LEG_DAY(6)] })).toMatchObject({ kind: 'light', grow: true });
+    expect(legs({ activities: [LEG_DAY(1)] })).toMatchObject({ kind: 'light' });
+    expect(legs({ activities: [LEG_DAY(1)] }).grow).toBeUndefined();
+  });
+  it('cansado, en campamento o si tocaba descansar, no', () => {
+    expect(legs({ energy: 'low' }).grow).toBeUndefined();
+    expect(legs({ tournamentOn: addDays(TODAY, 30) })).toMatchObject({ kind: 'light' });
+    expect(legs({ tournamentOn: addDays(TODAY, 30) }).grow).toBeUndefined();
+    expect(legs({ activities: [{ ...PUSH_DAY(0), at: new Date(NOW - 3_600_000).toISOString() }] }).grow).toBeUndefined();
+  });
+});

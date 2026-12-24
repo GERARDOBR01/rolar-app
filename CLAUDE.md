@@ -55,6 +55,9 @@ $0 por ahora: solo planes gratuitos (Supabase Free, EAS Free, GitHub Actions). N
 ```bash
 npm run typecheck
 npm test
+npm run lint -w @rolar/mobile
 ```
+
+Si cambias `web/legal`, publícala también en `GERARDOBR01/rolar` (carpeta `legal/`): `node tools/prueba/legales.mjs` lo revisa.
 
 En `apps/mobile`, sigue `apps/mobile/AGENTS.md`. En particular, usa `npx expo install` para agregar paquetes a la app.

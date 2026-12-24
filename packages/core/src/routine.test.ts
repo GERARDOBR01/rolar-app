@@ -182,3 +182,77 @@ describe('el día suave', () => {
     expect(count('light') / count('train')).toBeGreaterThanOrEqual(0.3);
   });
 });
+
+describe('después de un día suave (decisión 0034)', () => {
+  const bench = (ago: number, n: number, reps = 8, intensity?: 'train' | 'light') => ({ ...gym(ago, [['bench_press', sets(n, reps, 80)]]), ...(intensity ? { intensity } : {}) });
+  const plan = (history: ReturnType<typeof bench>[], intensity: 'train' | 'light' = 'train') =>
+    buildRoutine({ focus: 'push', intensity, history, pains: [], today: TODAY }).exercises.find((e) => e.exercise_id === 'bench_press')!;
+
+  it('vuelven las series de tu último día fuerte, y se enseña lo que hiciste la última vez', () => {
+    const e = plan([bench(7, 4, 8, 'train'), bench(2, 2, 8, 'light')]);
+    expect(e.sets).toHaveLength(4);
+    expect(e.last).toBe('2 de 8 con 80 kg, el martes');
+  });
+  it('dos días suaves seguidos no bajan más: la mitad es siempre de tu día fuerte', () => {
+    expect(plan([bench(9, 6, 8, 'train'), bench(5, 3, 8, 'light')], 'light').sets).toHaveLength(3);
+  });
+  it('si solo lo has hecho suave, un día fuerte trae las series de partida con tu peso', () => {
+    const e = plan([bench(2, 2, 7, 'light')]);
+    expect(e.sets).toHaveLength(3);
+    expect(e.sets.every((s) => s.weight === 80 && s.reps === 7)).toBe(true);
+  });
+  it('un día suave no te da por estancado, y la subida trae todas tus series', () => {
+    // Antes: 28, 28 y 14 reps con el mismo peso parecían un estancamiento.
+    expect(plan([bench(10, 4, 7, 'train'), bench(6, 4, 7, 'train'), bench(2, 2, 7, 'light')]).progression).toBeNull();
+    expect(plan([bench(6, 4, 8, 'train'), bench(2, 2, 8, 'light')]).progression!.sets).toHaveLength(4);
+  });
+});
+
+describe('subir un día antes de rolar (decisión 0035)', () => {
+  const bench = (ago: number, n: number, reps: number, weight: number, intensity: 'train' | 'light') => ({ ...gym(ago, [['bench_press', sets(n, reps, weight)]]), intensity });
+  const plan = (history: ReturnType<typeof bench>[], intensity: 'train' | 'light', grow = false) =>
+    buildRoutine({ focus: 'push', intensity, grow, history, pains: [], today: TODAY }).exercises.find((e) => e.exercise_id === 'bench_press')!;
+
+  it('propone subir, con las series del día suave y sin fallo', () => {
+    const e = plan([bench(4, 4, 8, 80, 'train')], 'light', true);
+    expect(e.sets).toHaveLength(2);
+    expect(e.progression).toMatchObject({ kind: 'up', sets: [{ reps: 6, weight: 82.5 }, { reps: 6, weight: 82.5 }] });
+    expect([...e.sets, ...e.progression!.sets].some((s) => s.to_failure)).toBe(false);
+  });
+  it('en los demás días suaves (descarga, cansado, torneo) no', () => {
+    expect(plan([bench(4, 4, 8, 80, 'train')], 'light').progression).toBeNull();
+  });
+  it('lo ganado se queda: el día fuerte trae todas las series con el peso nuevo', () => {
+    const e = plan([bench(6, 4, 8, 80, 'train'), bench(2, 2, 6, 82.5, 'light')], 'train');
+    expect(e.sets.map((s) => [s.reps, s.weight])).toEqual(Array(4).fill([6, 82.5]));
+  });
+  it('un mal día suave no te baja', () => {
+    const e = plan([bench(6, 4, 8, 80, 'train'), bench(2, 2, 5, 70, 'light')], 'train');
+    expect(e.sets.every((s) => s.weight === 80 && s.reps === 8)).toBe(true);
+  });
+  it('lo que duele no sube', () => {
+    const e = buildRoutine({ focus: 'push', intensity: 'light', grow: true, history: [bench(4, 4, 8, 80, 'train')], pains: [{ joint: 'shoulder', level: 1, since: TODAY }], today: TODAY });
+    expect(e.exercises.find((x) => x.exercise_id === 'bench_press')?.progression ?? null).toBeNull();
+  });
+});
+
+describe('cómo se sintió, en la rutina siguiente (decisión 0036)', () => {
+  const day = (ago: number, reps: number, weight: number, rir: number | undefined, intensity: 'train' | 'light' = 'train') => ({
+    ...gym(ago, [['bench_press', sets(3, reps, weight).map((s, k) => (k === 2 && rir !== undefined ? { ...s, rir } : s))]]),
+    intensity,
+  });
+  const plan = (history: ReturnType<typeof day>[], intensity: 'train' | 'light' = 'train', grow = false) =>
+    buildRoutine({ focus: 'push', intensity, grow, history, pains: [], today: TODAY }).exercises.find((e) => e.exercise_id === 'bench_press')!;
+
+  it('fácil no se toma por estancado', () => {
+    expect(plan([day(9, 6, 20, 3), day(6, 6, 20, 3), day(3, 6, 20, 3)]).progression?.kind).not.toBe('reset');
+    expect(plan([day(9, 6, 20, 1), day(6, 6, 20, 1), day(3, 6, 20, 1)]).progression?.kind).toBe('reset');
+  });
+  it('al límite espera una vez, aunque todos tus días sean suaves', () => {
+    expect(plan([day(3, 8, 80, 0, 'light')], 'light', true).progression).toBeNull();
+    expect(plan([day(6, 8, 80, 0, 'light'), day(3, 8, 80, 0, 'light')], 'light', true).progression?.kind).toBe('up');
+  });
+  it('lo planeado hoy no arrastra cómo se sintió la vez pasada', () => {
+    expect(plan([day(3, 7, 80, 0)]).sets.every((s) => s.rir === undefined)).toBe(true);
+  });
+});

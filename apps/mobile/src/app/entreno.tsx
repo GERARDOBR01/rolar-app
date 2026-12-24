@@ -19,6 +19,7 @@ import {
   draftRemoveSet,
   draftReplaceExercise,
   draftReplaceWithPlan,
+  draftSetFeel,
   draftToggleSuperset,
   draftToLog,
   draftUpdateSession,
@@ -26,7 +27,10 @@ import {
   emptyDraft,
   excludedIds,
   exerciseName,
+  feelOf,
+  canFeel,
   FOCUS,
+  intensityOf,
   JOINT,
   jointsOf,
   linkedToNext,
@@ -97,7 +101,7 @@ const FOCI = ['push', 'pull', 'legs'];
 /** Palabras que ayudan al dictado a acertar. Fuera del componente: si cambiara en cada render, la escucha se reiniciaría. */
 const SET_WORDS = ['kilos', 'libras', 'repeticiones', 'segundos', 'al fallo', 'igual', 'saltar', 'deshacer', 'con', 'por'];
 
-type Params = { focus?: string; suave?: string; modo?: string; sesion?: string; n?: string; rutina?: string };
+type Params = { focus?: string; suave?: string; sube?: string; modo?: string; sesion?: string; n?: string; rutina?: string };
 
 /** El entreno con que abre la pantalla. Null si se pidió corregir una sesión que no está en el teléfono. */
 function initialDraft(userId: string, params: Params, entries: OutboxEntry[]): Draft | null {
@@ -106,12 +110,13 @@ function initialDraft(userId: string, params: Params, entries: OutboxEntry[]): D
   if (params.sesion) {
     for (const e of entries) {
       if (e.kind === 'gym_session' && e.payload.p_id === params.sesion) {
-        return draftFromSession({ id: e.payload.p_id, performed_at: e.payload.p_performed_at, source: e.payload.p_source, log: e.payload.p_log });
+        const { intensity, ...log } = e.payload.p_log;
+        return draftFromSession({ id: e.payload.p_id, performed_at: e.payload.p_performed_at, source: e.payload.p_source, log, intensity });
       }
     }
     const hist = readCache<HistoryData>(historyKey(userId))?.value;
     const row = [...(merged?.gym ?? []), ...(hist?.gym ?? [])].find((r) => r.id === params.sesion);
-    return row ? draftFromSession({ id: row.id, performed_at: row.performed_at, source: row.source === 'guided' ? 'guided' : 'manual', log: logOf(row) }) : null;
+    return row ? draftFromSession({ id: row.id, performed_at: row.performed_at, source: row.source === 'guided' ? 'guided' : 'manual', log: logOf(row), intensity: row.intensity }) : null;
   }
   let d = readDraft(userId);
   const history = () => activitiesOf(merged ?? { gym: [], bjj: [] }).filter((a): a is GymActivity => a.type === 'gym');
@@ -122,6 +127,7 @@ function initialDraft(userId: string, params: Params, entries: OutboxEntry[]): D
     const routine = routineFromTemplate({
       template,
       intensity: params.suave === '1' ? 'light' : 'train',
+      grow: params.sube === '1',
       history: history(),
       pains: merged ? painsOf(merged) : [],
       today: localDate(new Date()),
@@ -138,6 +144,7 @@ function initialDraft(userId: string, params: Params, entries: OutboxEntry[]): D
     const routine = buildRoutine({
       focus: params.focus as Focus,
       intensity: params.suave === '1' ? 'light' : 'train',
+      grow: params.sube === '1',
       history: history(),
       pains: merged ? painsOf(merged) : [],
       today: localDate(new Date()),
@@ -300,7 +307,8 @@ export default function Entreno() {
   function save(d: Draft = draft!) {
     const r = draftToLog(d, Date.now());
     if (!r.ok) return setProblems(r.problems);
-    outbox.put('gym_session', d.id, { p_id: d.id, p_log: r.log, p_performed_at: d.started_at, p_source: d.source });
+    const intensity = intensityOf(d);
+    outbox.put('gym_session', d.id, { p_id: d.id, p_log: { ...r.log, ...(intensity ? { intensity } : {}) }, p_performed_at: d.started_at, p_source: d.source });
     if (d.template && !d.editing) markTemplateUsed(userId, d.template, d.started_at);
     if (!d.editing) clearDraft(userId);
     // Un entreno nuevo se celebra (hecho.tsx); corregir uno viejo solo regresa.
@@ -449,7 +457,7 @@ export default function Entreno() {
         <ScrollView contentContainerStyle={styles.content}>
           <Sheet draft={draft} notes={notes} onApplyHint={(i) => edit(draftApplyHint(draft, i))} onExercise={(i, anchor) => setActing({ i, anchor })} />
           <Muted style={styles.help}>
-            Entrena con la hoja. Si algo no te gusta o te duele, tócalo. Al terminar, si salió como estaba, un toque lo guarda; si cambió algo, corriges solo eso.
+            Entrena con la hoja. Toca un ejercicio si no te gusta, si te duele o para decir cómo se sintió. Al terminar, si salió como estaba, un toque lo guarda; si cambió algo, corriges solo eso.
           </Muted>
           <Button variant="danger" label="Descartar entreno" onPress={discard} />
         </ScrollView>
@@ -462,6 +470,7 @@ export default function Entreno() {
           onChangeSet={(i, j, patch) => edit(draftUpdateSet(draft, i, j, patch))}
           onDone={toggle}
           onApplyHint={(i) => edit(draftApplyHint(draft, i))}
+          onFeel={(i, feel) => edit(draftSetFeel(draft, i, feel))}
           onReplace={(i) => setPicking({ kind: 'replace', exercise: i })}
           onPerSide={(i, v) => edit({ ...draft, log: setPerSide(draft.log, i, v) })}
           notes={notes}
@@ -624,6 +633,7 @@ export default function Entreno() {
         exerciseId={touched?.exercise_id ?? null}
         anchor={acting?.anchor ?? null}
         preview={touched ? <SheetRow ex={touched} note={notes[touched.exercise_id]} /> : null}
+        {...(touched && marks && canFeel(touched) ? { feel: feelOf(touched.sets), onFeel: (feel) => edit(draftSetFeel(draft, acting!.i, feel)) } : {})}
         onAction={onExerciseAction}
         onClose={() => setActing(null)}
       />

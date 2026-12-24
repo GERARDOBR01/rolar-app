@@ -218,7 +218,7 @@ class Query implements PromiseLike<Result> {
 }
 
 /** La sesión de gym que guarda `save_gym_session`, como la deja la base. */
-function savedSession(p: { p_id: string; p_log: { exercises: Row[]; session_rpe?: number | null; duration_min?: number | null }; p_performed_at: string; p_source: string }): Row {
+function savedSession(p: { p_id: string; p_log: { exercises: Row[]; intensity?: string; session_rpe?: number | null; duration_min?: number | null }; p_performed_at: string; p_source: string }): Row {
   return {
     id: p.p_id,
     parse_id: null,
@@ -226,6 +226,7 @@ function savedSession(p: { p_id: string; p_log: { exercises: Row[]; session_rpe?
     duration_min: p.p_log.duration_min ?? null,
     session_rpe: p.p_log.session_rpe ?? null,
     source: p.p_source,
+    intensity: p.p_log.intensity ?? null,
     gym_exercises: p.p_log.exercises.map((e, position) => ({
       position,
       exercise_id: e.exercise_id,

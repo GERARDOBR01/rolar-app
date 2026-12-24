@@ -2,15 +2,13 @@
 // Lo que carga una articulación que duele no entra. En un día suave, menos series y ninguna al fallo.
 import { EXERCISES, type CatalogItem, type GymSet, type Joint } from '@rolar/catalog';
 
-import type { GymActivity } from './activity';
+import type { GymActivity, Intensity } from './activity';
 import { catalogItem, FOCUS, type Focus } from './body';
 import { summarizeSets } from './confirm';
 import { daysBetween, localDate, relativeDay } from './dates';
 import { avoidedJoints, type Pain } from './health';
 import { GOAL_REPS, type Fit, type TrainingGoal, type TrainingStyle } from './profile';
-import { progressionFor, stallFor, type Progression } from './training';
-
-export type Intensity = 'train' | 'light';
+import { feelOf, gainedOn, progressionFor, stallFor, type Progression } from './training';
 
 export interface PlannedExercise {
   exercise_id: string;
@@ -166,6 +164,8 @@ interface PlanContext {
   /** El historial, lo más nuevo primero. */
   newest: GymActivity[];
   intensity: Intensity;
+  /** Un día suave en que sí puede tocar subir (DayOption.grow). */
+  grow?: boolean;
   pains: Pain[];
   today: string;
   style: TrainingStyle;
@@ -184,13 +184,44 @@ export function lighter(sets: GymSet[]): GymSet[] {
 }
 
 /**
- * Un ejercicio de la rutina: las series de la última vez (o las que se dan, o unas de partida), en un día suave la mitad,
- * y si toca subir.
+ * Las series completas de un ejercicio que solo has hecho en días suaves: las que hiciste, y las que faltan para llegar
+ * a las de partida, iguales a la última.
  */
-function planExercise(id: string, { newest, intensity, pains, today, style, goal }: PlanContext, given?: GymSet[]): PlannedExercise {
-  const session = newest.find((s) => s.exercises.some((x) => x.exercise_id === id && x.sets.length));
-  const lastSets = session?.exercises.filter((x) => x.exercise_id === id).flatMap((x) => x.sets) ?? [];
+function wholeAgain(light: GymSet[], item: CatalogItem | null, goal?: TrainingGoal): GymSet[] {
+  const last = light.filter((s) => s.set_type !== 'warmup').at(-1);
+  if (!item || !last) return light;
+  const missing = startingSets(item, goal).length - light.filter((s) => s.set_type !== 'warmup').length;
+  return [...light, ...Array.from({ length: Math.max(0, missing) }, () => ({ ...last }))];
+}
+
+/**
+ * Un ejercicio de la rutina: las series de tu última vez en un día fuerte (o las que se dan, o unas de partida), en un
+ * día suave la mitad, y si toca subir. Un día suave no cambia tu medida: si la siguiente vez saliera de él, cada descarga
+ * te dejaría con la mitad de las series para siempre (decisión 0034). Lo que sí se queda es lo que ganaste en él: si
+ * subiste el peso un día antes de rolar, de ahí se sigue (decisión 0035).
+ */
+function planExercise(id: string, { newest, intensity, grow, pains, today, style, goal }: PlanContext, given?: GymSet[]): PlannedExercise {
   const item = catalogItem(id);
+  const setsIn = (s: GymActivity) => s.exercises.filter((x) => x.exercise_id === id).flatMap((x) => x.sets);
+  const sessions = newest.filter((s) => setsIn(s).length > 0);
+  const strong = sessions.filter((s) => s.intensity !== 'light');
+  // Lo que se enseña es tu última vez, haya sido como haya sido; lo que se planea sale de la última fuerte.
+  const session = sessions[0];
+  const strongSets = strong[0] ? setsIn(strong[0]) : null;
+  // Los días suaves después del último fuerte, del más nuevo al más viejo: el primero en que ganaste algo.
+  const since = strong[0] ? sessions.slice(0, sessions.indexOf(strong[0])) : [];
+  let gained: GymSet[] | null = null;
+  let from = strong[0] ?? session;
+  for (const s of since) {
+    gained = gainedOn(strongSets!, setsIn(s));
+    if (gained) {
+      from = s;
+      break;
+    }
+  }
+  // La vez anterior a esa, para saber si ya esperaste con el mismo peso.
+  const before = from ? sessions[sessions.indexOf(from) + 1] : undefined;
+  const lastSets = gained ?? strongSets ?? (session ? wholeAgain(setsIn(session), item, goal) : []);
   // En una rutina tuya (`given`) mandan sus series y repeticiones; de tu última vez sale el peso. Sin rutina, lo de tu
   // última vez entero; sin nada, las de partida.
   const base = given?.length
@@ -201,19 +232,19 @@ function planExercise(id: string, { newest, intensity, pains, today, style, goal
         ? startingSets(item, goal)
         : [{ reps: 10 }];
   const sets = prescribe(intensity === 'light' ? lighter(base) : base, intensity, item, style);
-  const last = session ? `${summarizeSets(lastSets, id)}, ${relativeDay(localDate(new Date(session.at)), today)}` : null;
+  const last = session ? `${summarizeSets(setsIn(session), id)}, ${relativeDay(localDate(new Date(session.at)), today)}` : null;
   const sore = (item?.joints ?? []).some((j) => pains.some((p) => p.joint === j));
-  // Si toca subir; si no, si llevas tres veces igual (las últimas tres sesiones con este ejercicio).
-  const recent = newest
-    .filter((s) => s.exercises.some((x) => x.exercise_id === id && x.sets.length))
-    .slice(0, 3)
-    .map((s) => s.exercises.filter((x) => x.exercise_id === id).flatMap((x) => x.sets));
-  const progression = intensity === 'train' && !sore && lastSets.length ? (progressionFor(lastSets, id) ?? stallFor(recent, id)) : null;
+  // Si toca subir; si no, si llevas tres veces igual (tus últimos tres días fuertes: uno suave trae menos reps a propósito).
+  const recent = strong.slice(0, 3).map(setsIn);
+  const up = !sore && lastSets.length && (intensity === 'train' || grow) ? progressionFor(lastSets, id, before && setsIn(before)) : null;
+  // Bajar por estancado, solo en un día fuerte, si no ganaste nada desde entonces y no se te hizo fácil.
+  const stall = !sore && !up && !gained && intensity === 'train' && feelOf(lastSets) !== 'easy' ? stallFor(recent, id) : null;
+  const progression = up && intensity === 'light' ? { ...up, sets: lighter(up.sets) } : (up ?? stall);
   return { exercise_id: id, sets, last, progression };
 }
 
 /** Para planear ejercicios sueltos con el mismo historial (lo usan las rutinas guardadas). */
-export function planWith(ctx: { history: GymActivity[]; intensity: Intensity; pains: Pain[]; today: string; style?: TrainingStyle; goal?: TrainingGoal }) {
+export function planWith(ctx: { history: GymActivity[]; intensity: Intensity; grow?: boolean; pains: Pain[]; today: string; style?: TrainingStyle; goal?: TrainingGoal }) {
   const newest = [...ctx.history].sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
   return (id: string, given?: GymSet[]) => planExercise(id, { ...ctx, newest, style: ctx.style ?? 'bodybuilding' }, given);
 }
@@ -221,6 +252,8 @@ export function planWith(ctx: { history: GymActivity[]; intensity: Intensity; pa
 export interface RoutineInput {
   focus: Focus;
   intensity: Intensity;
+  /** Un día suave en que sí puede tocar subir (DayOption.grow). */
+  grow?: boolean;
   /** Tus sesiones de gym, en cualquier orden. */
   history: GymActivity[];
   pains: Pain[];
@@ -237,7 +270,7 @@ export interface RoutineInput {
   fit?: Fit;
 }
 
-export function buildRoutine({ focus, intensity, history, pains, today, size: wanted, style = 'bodybuilding', exclude, goal, fit = {} }: RoutineInput): Routine {
+export function buildRoutine({ focus, intensity, grow = false, history, pains, today, size: wanted, style = 'bodybuilding', exclude, goal, fit = {} }: RoutineInput): Routine {
   const newest = [...history].sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
   const recent = newest.filter((s) => daysBetween(localDate(new Date(s.at)), today) <= USUAL_DAYS);
   // Los tuyos: los que más repites y, entre iguales, los más recientes.
@@ -282,7 +315,7 @@ export function buildRoutine({ focus, intensity, history, pains, today, size: wa
   }
   chosen.sort((a, b) => orderIndex(focus, a.id) - orderIndex(focus, b.id));
 
-  const plan = planWith({ history, intensity, pains, today, style, ...(goal ? { goal } : {}) });
+  const plan = planWith({ history, intensity, grow, pains, today, style, ...(goal ? { goal } : {}) });
   const exercises = chosen.map((e) => plan(e.id));
 
   return { focus, intensity, exercises };

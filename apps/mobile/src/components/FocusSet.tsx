@@ -7,6 +7,9 @@ import {
   catalogItem,
   clock,
   exerciseName,
+  FEEL_NAME,
+  feelAt,
+  feelOf,
   loadLabel,
   nextSetKind,
   nudge,
@@ -20,6 +23,7 @@ import {
   summarizeSets,
   totalLine,
   type Draft,
+  type Feel,
 } from '@rolar/core';
 import { useState } from 'react';
 import { Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
@@ -31,10 +35,12 @@ import type { RestTimer } from '@/lib/rest-timer';
 import { makeStyles, radius, space, type, useTheme, type Tone } from '@/theme';
 
 import { Disc } from './Disc';
+import { FEELS } from './ExerciseActions';
 import { BottomSheet, Button, Choice, Group, GroupBox, LinkRow, Muted, RoundButton } from './ui';
 
 type SetPatch = Partial<GymSet>;
 
+const FEEL = FEELS.map((f) => ({ value: f, label: FEEL_NAME[f] }));
 const EFFORT = [6, 7, 8, 9, 10].map((n) => ({ value: n, label: String(n) }));
 
 export function FocusSet({
@@ -45,6 +51,7 @@ export function FocusSet({
   onChangeSet,
   onDone,
   onApplyHint,
+  onFeel,
   onReplace,
   onPerSide,
   notes = {},
@@ -62,6 +69,8 @@ export function FocusSet({
   onChangeSet: (i: number, j: number, patch: SetPatch) => void;
   onDone: (i: number, j: number) => void;
   onApplyHint: (i: number) => void;
+  /** Cómo se sintió el ejercicio que acabas de terminar. */
+  onFeel: (i: number, feel: Feel) => void;
   onReplace: (i: number) => void;
   /** En lo que se cuenta en total: si el peso del ejercicio es el total o lo de un lado. */
   onPerSide?: (i: number, perSide: boolean) => void;
@@ -83,6 +92,16 @@ export function FocusSet({
   // El disco, tan grande como quepa con lo demás a la vista.
   const size = Math.max(220, Math.min(340, win.width - 48, win.height - insets.top - insets.bottom - 430));
 
+  // Un toque opcional, en el descanso tras la última serie de un ejercicio: no se pregunta en cada serie.
+  const felt = feelAt(draft);
+  const feeling =
+    felt === null ? null : (
+      <View style={styles.feel}>
+        <Text style={[styles.line, styles.lineMuted]}>¿Cómo se sintió {exerciseName(draft.log.exercises[felt]!.exercise_id)}?</Text>
+        <Choice label="Cómo se sintió" fill options={FEEL} value={feelOf(draft.log.exercises[felt]!.sets)} onChange={(f) => onFeel(felt, f)} />
+      </View>
+    );
+
   if (!at) {
     return (
       <View style={styles.scroll}>
@@ -94,6 +113,7 @@ export function FocusSet({
               <Text style={styles.over1}>Listo</Text>
             </View>
           </View>
+          {feeling}
           <Muted style={styles.centerText}>Pon la duración y el esfuerzo en la lista si quieres, y guarda.</Muted>
           <Button variant="secondary" label="Ver lista" onPress={onList} />
         </View>
@@ -148,6 +168,7 @@ export function FocusSet({
         )}
 
         <View style={styles.below}>
+          {feeling}
           {rest.running ? (
             <View style={styles.row}>
               <Button variant="secondary" label="−15" onPress={() => rest.add(-15)} style={styles.third} />
@@ -323,6 +344,7 @@ const useStyles = makeStyles(({ color }) => ({
   pressedDisc: { transform: [{ scale: 0.965 }] },
   // Mismo alto con o sin descanso: así el disco no brinca.
   below: { alignSelf: 'stretch', alignItems: 'center', minHeight: 150, gap: space.lg },
+  feel: { alignSelf: 'stretch', gap: space.sm },
   row: { flexDirection: 'row', alignSelf: 'stretch', gap: 10 },
   third: { flex: 1, minHeight: 58, paddingHorizontal: space.sm },
   stepper: { flex: 1, height: 60, borderRadius: radius.pill, backgroundColor: color.fill, flexDirection: 'row', alignItems: 'center' },

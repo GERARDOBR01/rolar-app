@@ -60,6 +60,11 @@ export interface DayOption {
   title: string;
   /** Por qué, en frases cortas. Hasta dos. */
   reasons: string[];
+  /**
+   * Suave solo por el jiu jitsu de ayer o el que viene: menos series y sin fallo, pero sí puede tocar subir el peso (decisión 0035).
+   * Cansado, en descarga, con un pico de carga, recién entrenada esa zona o cerca de un torneo, no.
+   */
+  grow?: true;
   /** Si es una rutina de tu plan (`withPlan`), su id: se empieza esa. */
   template?: string;
 }
@@ -113,7 +118,7 @@ export function recommend(ctx: DayContext): DayOption[] {
   // Vale con tu próximo jiu jitsu marcado como competencia o con tu torneo de Tú > Tu plan.
   const camp = campFor(today, ctx.tournamentOn);
   const taper = (bjjKind === 'competition' && until !== null && until >= 3 && until <= TAPER_DAYS) || camp?.phase === 'taper';
-  // En el campamento y la semana después del torneo el gym mantiene: suave (una serie menos, sin fallo, mismo peso).
+  // En el campamento y la semana después del torneo el gym mantiene: suave (menos series, sin fallo, mismo peso).
   const campLight = camp?.phase === 'camp' || camp?.phase === 'recover';
   const doneToday = newest.find((a) => dateOf(a) === today) ?? null;
   const last = newest.find((a) => daysBetween(dateOf(a), today) <= 2) ?? null;
@@ -145,8 +150,13 @@ export function recommend(ctx: DayContext): DayOption[] {
   const bjjBefore = (f: Focus) =>
     bjjKind !== null &&
     ((until === 1 && bjjKind !== 'technique' && f !== 'push') || (until === 2 && HARD_BJJ.includes(bjjKind) && f === 'legs'));
-  const intensity = (f: Focus): OptionKind =>
-    energy === 'low' || tough || taper || campLight || focusFatigue(fatigue, f) >= RECOVERING || bjjBefore(f) ? 'light' : 'train';
+  const wholeBody = energy === 'low' || tough || taper || campLight;
+  const intensity = (f: Focus): OptionKind => (wholeBody || focusFatigue(fatigue, f) >= RECOVERING || bjjBefore(f) ? 'light' : 'train');
+  // Suave solo por el jiu jitsu de ayer o el que viene: rodando tres veces por semana pierna y espalda siempre caen junto a
+  // uno, y si no pudieran subir no avanzarían nunca. Que puedes lo dicen tus reps: solo toca si las
+  // completaste todas. No si esa zona todavía se recupera de su día de gym.
+  const gymFatigue = fatigueAt(newest.filter((a) => a.type === 'gym'), now);
+  const canGrow = (f: Focus) => !wholeBody && focusFatigue(gymFatigue, f) < RECOVERING;
 
   // Las frases que pueden explicar una opción de gym, en orden de importancia.
   function gymReasons(f: Focus, kind: OptionKind): string[] {
@@ -180,7 +190,7 @@ export function recommend(ctx: DayContext): DayOption[] {
     .sort((a, b) => score(b) - score(a))
     .map((f): DayOption => {
       const kind = intensity(f);
-      return { kind, focus: f, title: FOCUS[f].title, reasons: gymReasons(f, kind) };
+      return { kind, focus: f, title: FOCUS[f].title, reasons: gymReasons(f, kind), ...(kind === 'light' && canGrow(f) ? { grow: true as const } : {}) };
     });
 
   // Cuándo el descanso va primero, y por qué.
@@ -204,8 +214,8 @@ export function recommend(ctx: DayContext): DayOption[] {
 
   if (restWhy.length) {
     const rest: DayOption = { kind: 'rest', focus: null, title: 'Descanso', reasons: restWhy.slice(0, 2) };
-    // Si de todos modos quieres entrenar, que sea suave.
-    return [rest, ...gym.map((o) => ({ ...o, kind: 'light' as const }))];
+    // Si de todos modos quieres entrenar, que sea suave y sin subir: tocaba descansar.
+    return [rest, ...gym.map(({ grow: _g, ...o }) => ({ ...o, kind: 'light' as const }))];
   }
   if (week && !week.isGymDay) {
     if (week.due > week.done) {

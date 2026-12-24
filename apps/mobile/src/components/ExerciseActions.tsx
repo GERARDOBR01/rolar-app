@@ -3,9 +3,10 @@
 //   Me duele     → eliges dónde; se anota el dolor (como en Dolores) y hoy entra uno que no lo cargue.
 //   No me gusta  → hoy entra un parecido y no vuelve a salir; se deshace en Tú.
 //   Quitar hoy   → fuera de la rutina de hoy, nada más.
+//   Cómo se sintió → fácil, justo o al límite: con eso y tus reps, la próxima vez propone el peso (decisión 0036).
 //   Cómo se hace → la ficha del libro (app/ejercicio/[id].tsx), si es del catálogo.
 // En la hoja sale como menú junto a la fila; desde la lista o el foco, como hoja desde abajo.
-import { capitalize, catalogItem, exerciseName, JOINT, jointsOf } from '@rolar/core';
+import { capitalize, catalogItem, exerciseName, FEEL_NAME, JOINT, jointsOf, type Feel } from '@rolar/core';
 import type { Joint } from '@rolar/catalog';
 import { router } from 'expo-router';
 import { useState, type ReactNode } from 'react';
@@ -21,10 +22,16 @@ export type ExerciseAction = 'replace' | 'hurt' | 'dislike' | 'remove';
 
 const ASK = '¿Dónde te duele? Se anota en Dolores y la rutina aparta lo que carga esa zona.';
 
+const ASK_FEEL = '¿Cómo se sintió la última serie?';
+export const FEELS: Feel[] = ['easy', 'right', 'limit'];
+const FEEL_HELP: Record<Feel, string> = { easy: 'Te sobraban tres o más.', right: 'Te sobraba una o dos.', limit: 'No salía otra.' };
+
 export function ExerciseActions({
   exerciseId,
   anchor = null,
   preview,
+  feel,
+  onFeel,
   onAction,
   onClose,
 }: {
@@ -34,6 +41,10 @@ export function ExerciseActions({
   anchor?: Anchor | null;
   /** La fila tocada, para verla levantada. */
   preview?: ReactNode;
+  /** Cómo se sintió, si ya lo dijiste. */
+  feel?: Feel | null;
+  /** Sin esto no se ofrece (por tiempo, o sin series). */
+  onFeel?: (feel: Feel) => void;
   /** En «Me duele», `joint` dice dónde. */
   onAction: (action: ExerciseAction, joint?: Joint) => void;
   onClose: () => void;
@@ -41,10 +52,12 @@ export function ExerciseActions({
   const styles = useStyles();
   const { color } = useTheme();
   const [askJoint, setAskJoint] = useState(false);
+  const [askFeel, setAskFeel] = useState(false);
   const joints = exerciseId ? jointsOf(exerciseId) : [];
 
   function close() {
     setAskJoint(false);
+    setAskFeel(false);
     onClose();
   }
 
@@ -56,7 +69,16 @@ export function ExerciseActions({
   // Si el ejercicio no dice qué carga (uno propio), «Me duele» lo cambia sin preguntar dónde.
   const hurt = () => (joints.length === 1 ? act('hurt', joints[0]) : joints.length ? setAskJoint(true) : act('hurt'));
 
-  const items: MenuItem[] = askJoint
+  const items: MenuItem[] = askFeel
+    ? FEELS.map((f) => ({
+        label: FEEL_NAME[f],
+        help: f === feel ? 'Elegido. Toca para quitarlo.' : FEEL_HELP[f],
+        onPress: () => {
+          onFeel?.(f);
+          close();
+        },
+      }))
+    : askJoint
     ? joints.map((j) => ({ label: capitalize(JOINT[j].name), onPress: () => act('hurt', j) }))
     : [
         { icon: 'swap', label: 'Cambiar', help: 'Por uno parecido, solo hoy.', onPress: () => act('replace') },
@@ -64,8 +86,11 @@ export function ExerciseActions({
         { icon: 'nope', label: 'No me gusta', help: 'Lo cambio y no vuelve a salir. Se deshace en Tú.', onPress: () => act('dislike') },
         { icon: 'minus', label: 'Quitar hoy', help: 'Solo de la rutina de hoy.', danger: true, onPress: () => act('remove') },
       ];
+  if (!askJoint && !askFeel && onFeel) {
+    items.unshift({ icon: 'updown', label: 'Cómo se sintió', help: feel ? `${FEEL_NAME[feel]}. Toca para cambiarlo.` : 'Para acertar el peso la próxima vez.', onPress: () => setAskFeel(true) });
+  }
   // La ficha va arriba: en el gym es lo primero que se busca. Lo propio no tiene.
-  if (!askJoint && exerciseId && catalogItem(exerciseId)) {
+  if (!askJoint && !askFeel && exerciseId && catalogItem(exerciseId)) {
     items.unshift({
       icon: 'book',
       label: 'Cómo se hace',
@@ -77,12 +102,13 @@ export function ExerciseActions({
     });
   }
 
-  if (anchor) return <Menu visible={exerciseId !== null} anchor={anchor} items={items} preview={preview} {...(askJoint ? { note: ASK } : {})} onClose={close} />;
+  if (anchor) return <Menu visible={exerciseId !== null} anchor={anchor} items={items} preview={preview} {...(askJoint ? { note: ASK } : askFeel ? { note: ASK_FEEL } : {})} onClose={close} />;
 
   return (
     <BottomSheet visible={exerciseId !== null} title={exerciseId ? exerciseName(exerciseId) : ''} onClose={close}>
       {askJoint && <Muted style={styles.note}>{ASK}</Muted>}
-      <Group inset={askJoint ? space.lg : 56}>
+      {askFeel && <Muted style={styles.note}>{ASK_FEEL}</Muted>}
+      <Group inset={askJoint || askFeel ? space.lg : 56}>
         {items.map((i) => (
           <Pressable key={i.label} accessibilityRole="button" onPress={i.onPress} style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
             {i.icon && <Icon name={i.icon} color={i.danger ? color.danger : color.text} size={23} width={1.9} />}

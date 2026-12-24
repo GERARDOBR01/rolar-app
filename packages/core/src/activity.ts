@@ -13,6 +13,9 @@ export const BJJ_KIND_NAME: Record<BjjKind, string> = {
   competition: 'competencia',
 };
 
+/** Cómo se planeó una sesión de gym: fuerte, o suave (menos series y sin fallo). */
+export type Intensity = 'train' | 'light';
+
 export interface GymActivity {
   type: 'gym';
   /** ISO 8601. */
@@ -21,6 +24,11 @@ export interface GymActivity {
   /** Esfuerzo de la sesión, 1 a 10, si se dijo. */
   rpe?: number;
   minutes?: number;
+  /**
+   * Con qué intensidad la planeó Rolar. Sin esto (a mano, con la voz o de antes de guardarse) cuenta como fuerte.
+   * Un día suave no es tu medida: ni las series de la próxima vez ni las semanas fuertes salen de él (decisión 0034).
+   */
+  intensity?: Intensity;
 }
 
 export interface BjjActivity {

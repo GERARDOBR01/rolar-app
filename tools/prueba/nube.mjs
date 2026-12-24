@@ -30,7 +30,7 @@ const WRITES = {
   athlete_days: 'day, body, food, updated_at, user_id',
   recordings: 'id, storage_path, mime, duration_s, recorded_at',
   parses: 'id, status',
-  gym_sessions: 'id, parse_id',
+  gym_sessions: 'id, parse_id, intensity',
 };
 
 /** Las funciones de la base, con argumentos con los nombres de verdad pero valores que no se pueden convertir. */
@@ -116,6 +116,9 @@ async function main() {
 }
 
 main().catch((e) => {
+  // Un proyecto pausado pierde su dirección: eso no es un problema de red (pasó en diciembre de 2026).
+  const gone = ['ENOTFOUND', 'EAI_AGAIN'].includes(e.cause?.code);
   console.error(`No se pudo revisar la nube: ${e.message}`);
+  if (gone) console.error(`${new URL(URL_).host} no existe en el DNS: revisa si el proyecto está pausado en supabase.com/dashboard («Resume project»).`);
   process.exit(1);
 });

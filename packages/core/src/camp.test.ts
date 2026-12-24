@@ -27,7 +27,7 @@ describe('las fases antes y después del torneo', () => {
   });
 
   it('lo que dice cada fase', () => {
-    expect(campLine({ phase: 'camp', days: 30 })).toBe('Campamento: faltan 4 semanas para tu torneo. Mismo peso, una serie menos y sin fallo.');
+    expect(campLine({ phase: 'camp', days: 30 })).toBe('Campamento: faltan 4 semanas para tu torneo. Mismo peso, menos series y sin fallo.');
     expect(campLine({ phase: 'taper', days: 10 })).toBe('Tu torneo es en 10 días: puesta a punto, menos volumen y sin llegar al fallo.');
     expect(campLine({ phase: 'fight', days: 1 })).toBe('Mañana es tu torneo: descansa del gym y llega fresco.');
     expect(campLine({ phase: 'fight', days: 0 })).toBe('Hoy es tu torneo: el gym, otro día.');
