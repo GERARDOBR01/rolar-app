@@ -15,8 +15,6 @@ Lo de antes está en [`docs/historial.md`](docs/historial.md); las razones, en [
 
 ## Tu parte
 
-- [ ] GitHub > Settings > Secrets and variables > Actions: `EXPO_TOKEN` (expo.dev > Account settings > Access tokens). Sin
-      él, las actualizaciones sin APK no salen y `ota.yml` queda en rojo.
 - [ ] `bash subir-secretos.sh` en `Documents\Palestra-Play`: los cuatro `ROLAR_UPLOAD_*` que pide `play.yml`.
 - [ ] Supabase > SQL Editor, si no lo has hecho: `insert into public.app_admins (user_id) values ('<tu id>');` para publicar
       programas del libro.
@@ -26,14 +24,13 @@ Lo de antes está en [`docs/historial.md`](docs/historial.md); las razones, en [
 
 ## Por decidir
 
-- **El campamento** baja a la mitad de las series durante cuatro semanas; la evidencia de esa mitad es para las 1 a 3 semanas
-  antes de competir ([investigación](docs/research/fuerza-para-competir.md)).
+- **El motor a fondo** (PR #20): el campamento baja poco a poco y no a la mitad de golpe, entre otras reglas ([investigación](docs/research/fuerza-para-competir.md)).
 - **La voz:** el parser `gym-5` está sin medir en el Lab. No se despliega `parse-recording` sin medirlo.
-- **Errores en teléfonos ajenos:** hoy no hay reporte. Google Play junta los cierres de quien instala desde ahí; si hace falta
-  más, se decide cómo y se dice en la política de privacidad.
+- **Errores en teléfonos ajenos:** propuesta lista en el PR #24, sin mergear porque cambia la base y la privacidad.
 
 ## Después de que la usen
 
-- La rama `jiu-jitsu`: diario de rolas, fuerza para el tapete y tema de la temporada (hay lógica, falta la interfaz).
+- El tema de la temporada, de la rama `jiu-jitsu`. «Tus rolas» y la fuerza para el tapete están en el PR #23; la guía de gym,
+  en el #25.
 - El widget «Hoy toca», una pose por ejercicio y los sellos en pixel art.
 - MMA e Hyrox, con su propio catálogo.

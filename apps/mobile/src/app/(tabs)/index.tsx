@@ -53,7 +53,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { setStatusBarStyle } from 'expo-status-bar';
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import { Pressable, RefreshControl, ScrollView, Text, useWindowDimensions, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useSafeAreaFrame, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { DayStamp } from '@/components/DayStamp';
 import { Disc } from '@/components/Disc';
@@ -91,7 +91,8 @@ export default function Hoy() {
   const { color, scheme } = useTheme();
   const insets = useSafeAreaInsets();
   const room = useTabRoom();
-  const screen = useWindowDimensions();
+  const { fontScale } = useWindowDimensions();
+  const screen = useScreen();
   // En los lugares (decisión 0029), la escena del día va arriba a todo lo ancho y el monito vive en ella.
   const lugares = useLook() === 'lugares';
   const userId = useSession().session?.user.id;
@@ -255,7 +256,10 @@ export default function Hoy() {
     lugares && firstPose ? sceneFor(sceneKind({ mat: finishedToday ? !gymDone : mat, gym: firstPose !== 'rest' && firstPose !== 'bjj' }), today) : null;
   // Entera si cabe; si no, se recorta el cielo para que el botón no quede tan abajo (nunca menos que la fecha y el monito).
   const fullScene = (screen.width * SCENE_BOX.height) / SCENE_BOX.width;
-  const heroHeight = Math.round(Math.min(fullScene, Math.max(screen.height - room - BELOW_SCENE, insets.top + MIN_SCENE)));
+  const heroHeight = Math.round(Math.min(fullScene, Math.max(screen.height - room - BELOW_SCENE * fontScale, insets.top + MIN_SCENE)));
+  // Muy recortada (teléfono chico o letra grande), arriba queda solo «Hoy», con un fondo del color del lugar: la fecha caía
+  // sobre lo que hay en la pared, y el día ya se ve en la semana.
+  const tight = heroHeight < insets.top + 270;
   // Sobre la escena, la hora y el título van del color que más se lee en ella (`dark`, medido al generarla), también en
   // modo oscuro. Al salir, como siempre.
   const onDark = Boolean(lugares && scene?.dark);
@@ -286,10 +290,16 @@ export default function Hoy() {
               height={heroHeight}
               header={
                 <View style={[styles.head, { paddingTop: insets.top + space.lg }]}>
-                  <Text style={[styles.sceneDate, sceneInk]}>{longDate(today)}</Text>
-                  <Text accessibilityRole="header" style={[styles.sceneTitle, sceneInk]}>
-                    {finishedToday ? 'Listo' : 'Hoy'}
-                  </Text>
+                  <View style={tight && scene && [styles.sceneLabel, { backgroundColor: scene.top }]}>
+                    {!tight && (
+                      <Text maxFontSizeMultiplier={1.15} style={[styles.sceneDate, sceneInk]}>
+                        {longDate(today)}
+                      </Text>
+                    )}
+                    <Text accessibilityRole="header" {...(tight && { accessibilityLabel: `${finishedToday ? 'Listo' : 'Hoy'}, ${longDate(today)}` })} maxFontSizeMultiplier={1} style={[styles.sceneTitle, sceneInk]}>
+                      {finishedToday ? 'Listo' : 'Hoy'}
+                    </Text>
+                  </View>
                 </View>
               }
             />
@@ -425,9 +435,20 @@ export default function Hoy() {
   );
 }
 
+/**
+ * El tamaño de la pantalla. Al abrir, useWindowDimensions a veces da la altura sin las barras del sistema y la escena salía
+ * recortada (lo encontró el recorrido, 24-dic); la medida de react-native-safe-area-context puede llegar en cero (en la web,
+ * una pestaña que no se había abierto). Ninguna se pasa: vale la mayor.
+ */
+function useScreen() {
+  const { width, height } = useWindowDimensions();
+  const frame = useSafeAreaFrame();
+  return { width, height: Math.max(height, frame.height) };
+}
+
 /** El ancho de la persona: lo que dé la pantalla sin que el botón principal se vaya debajo de la barra. */
 function useHero(extra = 0) {
-  const { width, height } = useWindowDimensions();
+  const { width, height } = useScreen();
   const insets = useSafeAreaInsets();
   // Lo demás de Hoy: encabezado y semana, textos, botones y barra (`extra`: lo del tapete, si sale).
   const room = height - insets.top - insets.bottom - 540 - extra;
@@ -440,8 +461,8 @@ const JOINTS = Object.keys(JOINT) as Joint[];
 /** «27/11». */
 /** Lo que va debajo de la escena de los lugares (semana, título, por qué y botones), para que el botón no se esconda. */
 const BELOW_SCENE = 400;
-/** Lo mínimo de escena debajo de la barra de estado: la fecha, el «Hoy» y el monito. */
-const MIN_SCENE = 290;
+/** Lo mínimo de escena debajo de la barra de estado: el «Hoy» y el monito. */
+const MIN_SCENE = 150;
 
 /** «3 en tu plan», «2 guardadas» o «Arma la tuya». */
 const routineCount = (inPlan: number, all: number) =>
@@ -546,6 +567,8 @@ function Today({
         </View>
         <Text
           accessibilityRole="header"
+          // Ya es enorme: con letra grande no crece más, para que el botón siga a la vista en un teléfono chico.
+          {...(hero ? {} : { maxFontSizeMultiplier: 1 })}
           style={hero ? styles.title : [styles.poster, posterSize(title), { color: tone.text }]}
         >
           {title}
@@ -821,6 +844,7 @@ const useStyles = makeStyles(({ color }) => ({
   sceneTitle: { ...type.large, fontFamily: font.black, fontSize: 40, lineHeight: 46, letterSpacing: -1.5, color: sceneColors.ink },
   sideBelow: { paddingTop: space.lg },
   kicker: { ...type.kicker },
+  sceneLabel: { alignSelf: 'flex-start', borderRadius: 14, paddingHorizontal: space.md, paddingVertical: space.sm, marginLeft: -space.md, marginTop: -space.sm, opacity: 0.92 },
   poster: { ...type.poster, marginTop: 2 },
   week: { flexDirection: 'row', justifyContent: 'space-between', marginTop: space.sm, marginHorizontal: -2 },
   weekDay: { alignItems: 'center', gap: 5 },

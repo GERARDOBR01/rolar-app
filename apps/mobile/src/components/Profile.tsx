@@ -58,7 +58,7 @@ export function ProfileCard({
           <Text style={[styles.name, !name && { color: color.muted }]} numberOfLines={1}>
             {name || 'Tu nombre'}
           </Text>
-          <Text style={styles.meta} numberOfLines={1}>
+          <Text style={styles.meta} numberOfLines={2}>
             {[`Cinta ${BELT_NAME[belt].toLowerCase()}`, since].filter(Boolean).join(' · ')}
           </Text>
         </Pressable>
