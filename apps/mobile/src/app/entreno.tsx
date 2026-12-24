@@ -52,11 +52,13 @@ import {
   sessionTitle,
   setPerSide,
   setUnit,
+  scheduledBjj,
   sizeForMinutes,
   summarizeSets,
   sameRoutine,
   templateFromLog,
   toggleDone,
+  withMatWork,
   type Draft,
   type Focus,
   type GymActivity,
@@ -142,7 +144,7 @@ function initialDraft(userId: string, params: Params, entries: OutboxEntry[]): D
     // Tu tiempo y tu estilo (bienvenida o Tú). Si el entrenador pidió una rutina corta, manda la suya.
     const prefs = readPrefs(userId);
     const size = Number(params.n) >= 1 ? Number(params.n) : sizeForMinutes(prefs.minutes);
-    const routine = buildRoutine({
+    const base = buildRoutine({
       focus: params.focus as Focus,
       intensity: params.suave === '1' ? 'light' : 'train',
       grow: params.sube === '1',
@@ -154,6 +156,18 @@ function initialDraft(userId: string, params: Params, entries: OutboxEntry[]): D
       // Tu meta, tu experiencia y dónde entrenas (bienvenida o Tú).
       ...routineProfile(prefs),
       exclude,
+    });
+    // Si haces jiu jitsu, uno o dos para el tapete al final (core/matwork.ts).
+    const activities = activitiesOf(merged ?? { gym: [], bjj: [] });
+    const today = localDate(new Date());
+    const routine = withMatWork(base, {
+      activities,
+      pains: merged ? painsOf(merged) : [],
+      today,
+      now: Date.now(),
+      nextBjj: scheduledBjj(merged?.nextBjj ?? null, prefs.bjj, activities, today),
+      exclude,
+      fit: routineProfile(prefs).fit,
     });
     d = draftFromRoutine(routine, randomUUID(), new Date().toISOString());
   }

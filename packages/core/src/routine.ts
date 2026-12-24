@@ -20,6 +20,8 @@ export interface PlannedExercise {
   progression: Progression | null;
   /** Si va en superserie con sus vecinos (solo en las rutinas guardadas). */
   superset_group?: number;
+  /** Es fuerza para el tapete (matwork.ts) y qué trabaja. */
+  mat?: 'grip' | 'neck' | 'hip' | 'trunk';
 }
 
 export interface Routine {

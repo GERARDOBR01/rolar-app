@@ -57,7 +57,7 @@ import { DayStamp, StampDisc } from '@/components/DayStamp';
 import { BadgeGrid, StreakCard } from '@/components/Rewards';
 import { Icon } from '@/components/Icon';
 import { useTabRoom } from '@/components/TabBar';
-import { ask, Choice, Group, GroupBox, Muted, StatusBand, Title } from '@/components/ui';
+import { ask, Choice, Group, GroupBox, LinkRow, Muted, StatusBand, Title } from '@/components/ui';
 import { readCache, useCached } from '@/lib/cache';
 import { dayKey, historyKey } from '@/lib/draft';
 import {
@@ -182,6 +182,11 @@ export default function Diario() {
             onPrev={() => setMonth((m) => shiftMonth(m, -1))}
             onNext={month < today.slice(0, 7) ? () => setMonth((m) => shiftMonth(m, 1)) : null}
           />
+          {activities?.some((a) => a.type === 'bjj') && (
+            <Group style={styles.rolls}>
+              <LinkRow label="Tus rolas" value="Qué te sale y qué te hacen" onPress={() => router.push('/rolas')} />
+            </Group>
+          )}
           {items.length === 0 && <Muted style={styles.empty}>Aquí aparecerán tus sesiones cuando guardes la primera.</Muted>}
         </>
       ) : view === 'body' ? (
@@ -494,6 +499,7 @@ const useStyles = makeStyles(({ color }) => ({
   sessionMeta: { ...type.sub, color: color.muted },
   zone: { paddingHorizontal: space.lg + 2 },
   zoneRow: { minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: space.md },
+  rolls: { marginBottom: space.xl },
   dot: { width: 14, height: 14, borderRadius: 7 },
   zoneName: { ...type.body, color: color.text, flex: 1 },
   zoneState: { ...type.body, color: color.muted },
