@@ -6,6 +6,9 @@ import { ScrollView } from 'react-native';
 import { Group, LinkRow, Muted } from '@/components/ui';
 import { makeStyles, space } from '@/theme';
 
+// Calentar y el dolor ya tienen su tema completo arriba.
+const SHOWN = PRINCIPLES.filter((p) => p.id !== 'warm_up' && p.id !== 'pain');
+
 const open = (tema: string) => () => router.push({ pathname: '/guia/[tema]', params: { tema } });
 
 export default function Guia() {
@@ -19,7 +22,7 @@ export default function Guia() {
         <LinkRow label="Volver de un dolor" value="Por zona" onPress={open('volver')} />
       </Group>
       <Group title="Músculo y fuerza">
-        {PRINCIPLES.map((p) => (
+        {SHOWN.map((p) => (
           <LinkRow key={p.id} label={p.title} value="" onPress={open(p.id)} />
         ))}
       </Group>
