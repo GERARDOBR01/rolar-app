@@ -26,6 +26,9 @@ Lo de antes está en [`docs/historial.md`](docs/historial.md); las razones, en [
 
 ## Por decidir
 
+- **Pierna y espalda con jiu jitsu entre semana.** Simulando 16 semanas de gym 3 días y jiu jitsu 2 o 3, salen todas suaves:
+  casi siempre toca rolar al día siguiente. Y como un día suave nunca propone subir de peso, esa fuerza no avanza.
+  Propuesta: que el día antes de rolar siga con menos series y sin fallo, pero sí pueda proponer subir el peso.
 - **El campamento** baja a la mitad de las series durante cuatro semanas; la evidencia de esa mitad es para las 1 a 3 semanas
   antes de competir ([investigación](docs/research/fuerza-para-competir.md)).
 - **La voz:** el parser `gym-5` está sin medir en el Lab. No se despliega `parse-recording` sin medirlo.
