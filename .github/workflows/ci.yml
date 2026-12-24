@@ -5,9 +5,17 @@ on:
     branches: [main]
   pull_request:
 
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   check:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -27,3 +35,5 @@ jobs:
         working-directory: supabase/functions/parse-recording
       - run: deno check index.ts
         working-directory: supabase/functions/coach
+      - run: deno check index.ts
+        working-directory: supabase/functions/delete-account

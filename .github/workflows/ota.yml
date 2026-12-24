@@ -3,7 +3,8 @@
 # Solo llega a los APK con la misma versión nativa (fingerprint): si cambió algo nativo (un paquete nuevo, un permiso,
 # app.json), la actualización queda para el APK nuevo y los viejos siguen con lo suyo. Nunca les llega código que no
 # pueden correr.
-# Necesita el secreto EXPO_TOKEN (expo.dev > Account settings > Access tokens). Sin él, se salta y avisa.
+# Necesita el secreto EXPO_TOKEN (expo.dev > Account settings > Access tokens). Sin él sale en rojo: no se publicó nada, y
+# en verde nadie se enteraba (pasó del 6 al 23 de diciembre de 2026).
 name: Actualización sin APK
 
 on:
@@ -30,34 +31,25 @@ jobs:
       EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_OkfnAsAqndt0BJ28XG_QOg_0EYwRvVX
     steps:
       - name: Que esté el token de Expo
-        id: token
         run: |
           if [ -z "$EXPO_TOKEN" ]; then
-            echo "::warning::Falta el secreto EXPO_TOKEN: no se publicó la actualización."
-            echo "ok=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "ok=true" >> "$GITHUB_OUTPUT"
+            echo "::error::Falta el secreto EXPO_TOKEN: no se publicó la actualización. Settings > Secrets and variables > Actions."
+            exit 1
           fi
       - uses: actions/checkout@v4
-        if: steps.token.outputs.ok == 'true'
       - uses: actions/setup-node@v4
-        if: steps.token.outputs.ok == 'true'
         with:
           node-version: 22
           cache: npm
-      - if: steps.token.outputs.ok == 'true'
-        run: npm ci
+      - run: npm ci
       # Lo mismo que pide CI: no se publica a todos algo que no pasa.
-      - if: steps.token.outputs.ok == 'true'
-        run: npm run typecheck && npm test
+      - run: npm run typecheck && npm test
       - name: Versión nativa (fingerprint)
-        if: steps.token.outputs.ok == 'true'
         working-directory: apps/mobile
         run: |
           rv=$(npx expo-updates runtimeversion:resolve --platform android | tail -1 | node -pe 'JSON.parse(require("fs").readFileSync(0,"utf8")).runtimeVersion')
           echo "Versión nativa: \`$rv\` (le llega a los APK con esta misma)" >> "$GITHUB_STEP_SUMMARY"
       - name: Publicar
-        if: steps.token.outputs.ok == 'true'
         working-directory: apps/mobile
         env:
           # El mensaje va por variable y no dentro del comando: así no se interpreta.

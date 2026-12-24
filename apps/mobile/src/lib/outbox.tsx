@@ -1,25 +1,31 @@
 // El buzón de salida en el teléfono: lo que anotas sin audio se guarda primero aquí (SQLite) y se manda cuando hay
-// señal. Las pantallas lo ven al instante (`entries`, ver withPending en rows.ts). Los pasos están en outbox-steps.ts.
-import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from 'react';
+// señal. Las pantallas lo ven al instante (`entries`, ver withPending en rows.ts). Los pasos están en outbox-steps.ts y el orden en outbox-queue.ts.
+import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
 
 import { readCache, writeCache } from './cache';
 import { db } from './db';
-import { dayKey } from './draft';
-import { deliver, isDueItem, replaceItem, type OutboxDeps, type OutboxItem, type OutboxKind } from './outbox-steps';
+import { dayKey, historyKey } from './draft';
+import { createQueue, type OutboxStore } from './outbox-queue';
+import type { OutboxDeps, OutboxItem, OutboxKind } from './outbox-steps';
 import { useQueueRunner } from './queue-runner';
 import { isPermanentPgCode, PermanentError } from './retry';
-import { pendingKeysOf, settleDelivered, type DayData, type OutboxEntry, type OutboxPayloads } from './rows';
+import { settleDelivered, settleHistory, type DayData, type HistoryData, type OutboxEntry, type OutboxPayloads } from './rows';
 import { supabase } from './supabase';
 
 const itemsFor = (userId: string) => db.getAllSync<OutboxItem>('select * from outbox where user_id = ? order by created_at', [userId]);
 
-function save(i: OutboxItem) {
-  db.runSync(
-    `insert or replace into outbox (id, user_id, kind, payload, version, attempts, last_error, next_try_at, failed_at, created_at)
-     values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    [i.id, i.user_id, i.kind, i.payload, i.version, i.attempts, i.last_error, i.next_try_at, i.failed_at, i.created_at],
-  );
-}
+const storeFor = (userId: string): OutboxStore => ({
+  all: () => itemsFor(userId),
+  get: (id) => db.getFirstSync<OutboxItem>('select * from outbox where user_id = ? and id = ?', [userId, id]),
+  save: (i) =>
+    void db.runSync(
+      `insert or replace into outbox (id, user_id, kind, payload, version, attempts, last_error, next_try_at, failed_at, created_at)
+       values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [i.id, i.user_id, i.kind, i.payload, i.version, i.attempts, i.last_error, i.next_try_at, i.failed_at, i.created_at],
+    ),
+  remove: (id) => void db.runSync('delete from outbox where user_id = ? and id = ?', [userId, id]),
+  atomic: (f) => db.withTransactionSync(f),
+});
 
 /** Un error de la nube como algo que la cola entiende: datos inválidos no se arreglan reintentando. */
 function check(error: { message: string; code?: string } | null) {
@@ -28,46 +34,59 @@ function check(error: { message: string; code?: string } | null) {
   throw new Error(error.message);
 }
 
+/**
+ * Sube una fila entera solo si no hay otra más nueva en la nube: un teléfono que estuvo días sin señal no pisa lo que
+ * cambiaste después en otro. Si la de la nube es más nueva se queda, y este teléfono la toma al abrir la app.
+ */
+async function sendNewest(table: 'user_routines' | 'athlete_days', row: { updated_at: string } & Record<string, unknown>, keys: string[], signal: AbortSignal) {
+  let q = supabase.from(table).update(row).lte('updated_at', row.updated_at);
+  for (const k of keys) q = q.eq(k, row[k] as string);
+  const { data, error } = await q.select('updated_at').abortSignal(signal);
+  check(error);
+  if (data?.length) return;
+  check((await supabase.from(table).upsert(row, { onConflict: keys.join(','), ignoreDuplicates: true }).abortSignal(signal)).error);
+}
+
 function depsFor(userId: string): OutboxDeps {
   const now = () => new Date().toISOString();
   return {
-    async send(kind, payload) {
+    async send(kind, payload, signal) {
       const p = payload as OutboxPayloads[typeof kind];
       switch (kind) {
         case 'gym_session':
-          return check((await supabase.rpc('save_gym_session', p as OutboxPayloads['gym_session'])).error);
+          return check((await supabase.rpc('save_gym_session', p as OutboxPayloads['gym_session']).abortSignal(signal)).error);
         case 'bjj_session':
-          return check((await supabase.from('bjj_sessions').upsert({ ...(p as OutboxPayloads['bjj_session']), user_id: userId })).error);
+          return check((await supabase.from('bjj_sessions').upsert({ ...(p as OutboxPayloads['bjj_session']), user_id: userId }).abortSignal(signal)).error);
         case 'checkin':
           return check(
-            (await supabase.from('checkins').upsert({ ...(p as OutboxPayloads['checkin']), user_id: userId, updated_at: now() }, { onConflict: 'user_id,day' }))
+            (await supabase.from('checkins').upsert({ ...(p as OutboxPayloads['checkin']), user_id: userId, updated_at: now() }, { onConflict: 'user_id,day' }).abortSignal(signal))
               .error,
           );
         case 'pain':
-          return check((await supabase.from('pains').upsert({ ...(p as OutboxPayloads['pain']), user_id: userId, updated_at: now() })).error);
+          return check((await supabase.from('pains').upsert({ ...(p as OutboxPayloads['pain']), user_id: userId, updated_at: now() }).abortSignal(signal)).error);
         case 'next_bjj':
           return check(
-            (await supabase.from('profiles').upsert({ ...(p as OutboxPayloads['next_bjj']), user_id: userId, updated_at: now() }, { onConflict: 'user_id' }))
+            (await supabase.from('profiles').upsert({ ...(p as OutboxPayloads['next_bjj']), user_id: userId, updated_at: now() }, { onConflict: 'user_id' }).abortSignal(signal))
               .error,
           );
         case 'tournament':
           return check(
-            (await supabase.from('profiles').upsert({ ...(p as OutboxPayloads['tournament']), user_id: userId, updated_at: now() }, { onConflict: 'user_id' })).error,
+            (await supabase.from('profiles').upsert({ ...(p as OutboxPayloads['tournament']), user_id: userId, updated_at: now() }, { onConflict: 'user_id' }).abortSignal(signal)).error,
           );
         case 'user_exercise':
-          return check((await supabase.from('user_exercises').upsert({ ...(p as OutboxPayloads['user_exercise']), user_id: userId }, { onConflict: 'user_id,id' })).error);
+          return check((await supabase.from('user_exercises').upsert({ ...(p as OutboxPayloads['user_exercise']), user_id: userId }, { onConflict: 'user_id,id' }).abortSignal(signal)).error);
         case 'routines':
-          return check((await supabase.from('user_routines').upsert({ ...(p as OutboxPayloads['routines']), user_id: userId }, { onConflict: 'user_id' })).error);
+          return sendNewest('user_routines', { ...(p as OutboxPayloads['routines']), user_id: userId }, ['user_id'], signal);
         case 'athlete_day':
-          return check((await supabase.from('athlete_days').upsert({ ...(p as OutboxPayloads['athlete_day']), user_id: userId }, { onConflict: 'user_id,day' })).error);
+          return sendNewest('athlete_days', { ...(p as OutboxPayloads['athlete_day']), user_id: userId }, ['user_id', 'day'], signal);
         case 'delete': {
           // Borrar lo que ya no está no es un error: repetirlo no hace daño.
           const d = p as OutboxPayloads['delete'];
-          if (d.type === 'bjj') return check((await supabase.from('bjj_sessions').delete().eq('id', d.id)).error);
-          if (d.id) check((await supabase.from('gym_sessions').delete().eq('id', d.id)).error);
+          if (d.type === 'bjj') return check((await supabase.from('bjj_sessions').delete().eq('id', d.id).abortSignal(signal)).error);
+          if (d.id) check((await supabase.from('gym_sessions').delete().eq('id', d.id).abortSignal(signal)).error);
           if (d.parse_id) {
-            check((await supabase.from('gym_sessions').delete().eq('parse_id', d.parse_id)).error);
-            check((await supabase.from('parses').update({ status: 'rejected' }).eq('id', d.parse_id)).error);
+            check((await supabase.from('gym_sessions').delete().eq('parse_id', d.parse_id).abortSignal(signal)).error);
+            check((await supabase.from('parses').update({ status: 'rejected' }).eq('id', d.parse_id).abortSignal(signal)).error);
           }
           return;
         }
@@ -102,76 +121,30 @@ export function OutboxProvider({ userId, children }: { userId: string | null; ch
   // Se monta de nuevo al cambiar de usuario (key en _layout).
   const [items, setItems] = useState<OutboxItem[]>(() => (userId ? itemsFor(userId) : []));
   const [delivered, setDelivered] = useState(0);
-  const running = useRef(false);
 
-  const refresh = useCallback(() => setItems(userId ? itemsFor(userId) : []), [userId]);
+  const queue = useMemo(() => {
+    if (!userId) return null;
+    return createQueue(userId, storeFor(userId), depsFor(userId), {
+      changed: () => setItems(itemsFor(userId)),
+      delivered(item) {
+        // Lo que subió pasa a las copias de Hoy y de Diario: sin esto, salía del buzón y desaparecía de la pantalla
+        // hasta la siguiente lectura de la nube («cómo llegas» se marcaba y se borraba solo).
+        const entry = { kind: item.kind, payload: JSON.parse(item.payload) } as OutboxEntry;
+        const day = readCache<DayData>(dayKey(userId));
+        if (day) writeCache(dayKey(userId), settleDelivered(day.value, entry));
+        const history = readCache<HistoryData>(historyKey(userId));
+        if (history) writeCache(historyKey(userId), settleHistory(history.value, entry));
+        setDelivered((n) => n + 1);
+      },
+    });
+  }, [userId]);
 
-  const run = useCallback(async () => {
-    if (!userId || running.current) return;
-    running.current = true;
-    const deps = depsFor(userId);
-    try {
-      for (const item of itemsFor(userId)) {
-        if (!isDueItem(item, Date.now())) continue;
-        const r = await deliver(item, deps);
-        // Solo se toca si nadie lo reemplazó mientras se mandaba: si no, lo nuevo se manda en la siguiente vuelta.
-        if (r.sent) {
-          db.runSync('delete from outbox where user_id = ? and id = ? and version = ?', [userId, item.id, item.version]);
-          // Lo que subió pasa a la copia del día: sin esto, salía del buzón y desaparecía de la pantalla hasta la
-          // siguiente lectura de la nube («cómo llegas» se marcaba y se borraba solo).
-          const day = readCache<DayData>(dayKey(userId));
-          if (day) writeCache(dayKey(userId), settleDelivered(day.value, { kind: item.kind, payload: JSON.parse(item.payload) } as OutboxEntry));
-          setDelivered((n) => n + 1);
-        } else {
-          db.runSync(
-            'update outbox set attempts = ?, last_error = ?, next_try_at = ?, failed_at = ? where user_id = ? and id = ? and version = ?',
-            [r.item.attempts, r.item.last_error, r.item.next_try_at, r.item.failed_at, userId, item.id, item.version],
-          );
-          // Sin red, lo demás también fallaría: se sigue en la próxima vuelta.
-          if (r.transient) break;
-        }
-      }
-    } finally {
-      running.current = false;
-      refresh();
-    }
-  }, [userId, refresh]);
-
+  const run = useCallback(() => queue?.run(), [queue]);
   useQueueRunner(run);
 
-  const put = useCallback<OutboxState['put']>(
-    (kind, key, payload) => {
-      if (!userId) return;
-      const prev = db.getFirstSync<OutboxItem>('select * from outbox where user_id = ? and id = ?', [userId, key]);
-      // Lo que aún no subía de una sesión que se borra ya no se manda.
-      if (kind === 'delete') {
-        for (const k of pendingKeysOf(payload as OutboxPayloads['delete'])) db.runSync('delete from outbox where user_id = ? and id = ?', [userId, k]);
-      }
-      save(replaceItem(prev, { id: key, user_id: userId, kind, payload }, Date.now()));
-      refresh();
-      run();
-    },
-    [userId, refresh, run],
-  );
-
-  const retry = useCallback(
-    (key: string) => {
-      if (!userId) return;
-      db.runSync('update outbox set attempts = 0, last_error = null, next_try_at = 0, failed_at = null where user_id = ? and id = ?', [userId, key]);
-      refresh();
-      run();
-    },
-    [userId, refresh, run],
-  );
-
-  const discard = useCallback(
-    (key: string) => {
-      if (!userId) return;
-      db.runSync('delete from outbox where user_id = ? and id = ?', [userId, key]);
-      refresh();
-    },
-    [userId, refresh],
-  );
+  const put = useCallback<OutboxState['put']>((kind, key, payload) => queue?.put(kind, key, payload), [queue]);
+  const retry = useCallback((key: string) => queue?.retry(key), [queue]);
+  const discard = useCallback((key: string) => queue?.discard(key), [queue]);
 
   const value = useMemo<OutboxState>(() => {
     const entries = items.map((i) => ({ kind: i.kind, payload: JSON.parse(i.payload) }) as OutboxEntry);
