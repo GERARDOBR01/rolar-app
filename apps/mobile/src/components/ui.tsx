@@ -270,9 +270,13 @@ export function Check({ checked, onChange, children }: { checked: boolean; onCha
   );
 }
 
+/** Con la letra del teléfono en grande: lo que iba lado a lado o en una línea pasa abajo, para que nada se corte. */
+export const useLargeText = () => useWindowDimensions().fontScale > 1.15;
+
 /** Una fila de lista: lo que es a la izquierda, cómo está a la derecha. Con onPress lleva flecha; sin él, solo muestra. */
 export function LinkRow({ label, value, onPress, onLongPress, danger }: { label: string; value: string; onPress?: () => void; onLongPress?: () => void; danger?: boolean }) {
   const styles = useStyles();
+  const large = useLargeText();
   const { color } = useTheme();
   return (
     <Pressable
@@ -282,10 +286,19 @@ export function LinkRow({ label, value, onPress, onLongPress, danger }: { label:
       onLongPress={onLongPress}
       style={({ pressed }) => [styles.linkRow, pressed && styles.rowPressed]}
     >
-      <Text style={[styles.linkLabel, danger && { color: color.danger }]}>{label}</Text>
-      <Text style={styles.linkValue} numberOfLines={2}>
-        {value}
-      </Text>
+      {large ? (
+        <View style={styles.linkStack}>
+          <Text style={[styles.linkLabel, danger && { color: color.danger }]}>{label}</Text>
+          {value ? <Text style={styles.linkBelow}>{value}</Text> : null}
+        </View>
+      ) : (
+        <>
+          <Text style={[styles.linkLabel, danger && { color: color.danger }]}>{label}</Text>
+          <Text style={styles.linkValue} numberOfLines={2}>
+            {value}
+          </Text>
+        </>
+      )}
       {onPress && !danger && <Icon name="right" color={color.faint} size={17} width={2.4} />}
     </Pressable>
   );
@@ -493,6 +506,8 @@ const useStyles = makeStyles(({ color, scheme }) => ({
   linkRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 52, paddingVertical: space.sm, paddingLeft: space.lg + 2, paddingRight: space.lg },
   rowPressed: { backgroundColor: color.fillPressed },
   linkLabel: { ...type.body, color: color.text, flexShrink: 1 },
+  linkStack: { flex: 1, gap: 2 },
+  linkBelow: { ...type.sub, color: color.muted },
   linkValue: { ...type.body, color: color.muted, flex: 1, textAlign: 'right' },
   grow: { flex: 1 },
   title: { ...type.large, color: color.text },

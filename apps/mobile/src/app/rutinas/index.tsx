@@ -7,7 +7,7 @@ import { Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/Icon';
-import { Group, LinkRow, Muted } from '@/components/ui';
+import { Group, LinkRow, Muted, useLargeText } from '@/components/ui';
 import { useTemplates } from '@/lib/templates';
 import { hairline, makeStyles, space, type, useTheme } from '@/theme';
 
@@ -69,21 +69,22 @@ export default function Rutinas() {
 
 function Row({ t, tag, onOpen, onUp, onDown }: { t: Template; tag: string | null; onOpen: () => void; onUp: (() => void) | null; onDown: (() => void) | null }) {
   const styles = useStyles();
+  const large = useLargeText();
   const { color } = useTheme();
   const detail = [SOURCE[t.source ?? 'mine'], `${t.exercises.length} ${t.exercises.length === 1 ? 'ejercicio' : 'ejercicios'}`].join(' · ');
   return (
     <View style={styles.row}>
       <Pressable accessibilityRole="button" accessibilityHint="Abre la rutina para editarla" onPress={onOpen} style={({ pressed }) => [styles.main, pressed && styles.pressed]}>
         <View style={styles.titleRow}>
-          <Text style={styles.name} numberOfLines={1}>
+          <Text style={styles.name} numberOfLines={large ? 3 : 1}>
             {t.name}
           </Text>
           {tag && <Text style={styles.tag}>{tag}</Text>}
         </View>
-        <Text style={styles.detail} numberOfLines={1}>
+        <Text style={styles.detail} numberOfLines={large ? 3 : 1}>
           {detail}
         </Text>
-        <Text style={styles.detail} numberOfLines={1}>
+        <Text style={styles.detail} numberOfLines={large ? 3 : 1}>
           {exerciseList(t.exercises.map((e) => e.exercise_id), 3)}
         </Text>
       </Pressable>

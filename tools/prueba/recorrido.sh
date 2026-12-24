@@ -28,9 +28,23 @@ toca() {
   viva "después de tocar «$1»"
 }
 atras() { adb shell input keyevent 4; sleep 2; }
-# Baja la pantalla (o la hoja que sube) hasta que aparezca un texto; hasta 6 veces.
+# Desde dónde desliza: por encima de la barra de abajo, que no deja pasar el dedo.
+DESDE=1750
+# Desde qué altura tapa la barra (solo se usa en la pantalla chica).
+TAPA=9999
+# Baja la pantalla (o la hoja que sube) hasta que aparezca un texto; hasta 10 veces.
 busca() {
-  for _ in $(seq 1 6); do leer; python3 "$AQUI/ui.py" hay "$1" ui.xml && return 0; adb shell input swipe 540 1750 540 750 500; sleep 2; done
+  local x y
+  for _ in $(seq 1 10); do
+    leer
+    if python3 "$AQUI/ui.py" hay "$1" ui.xml; then
+      read -r x y < <(python3 "$AQUI/ui.py" donde "$1" ui.xml)
+      # Ya está, pero detrás de la barra: se sube para que el toque le dé a él.
+      if [ "$y" -gt "$TAPA" ]; then adb shell input swipe 540 $DESDE 540 $((DESDE - 400)) 500; sleep 2; fi
+      return 0
+    fi
+    adb shell input swipe 540 $DESDE 540 750 500; sleep 2
+  done
   echo "::error::No apareció «$1» ni bajando."; foto "falta"; exit 1
 }
 # Que un texto salga como parte de otro (p. ej. «kcal» en «2,600 kcal»); espera hasta 20 s.
@@ -75,6 +89,8 @@ adb install -r "$APK" > /dev/null
 adb shell pm grant $PKG android.permission.POST_NOTIFICATIONS
 adb logcat -c
 
+# PARTE=grande corre solo la letra grande, al final (Run workflow > parte): para no esperar todo al ajustar pantallas.
+if [ "${PARTE:-todo}" != grande ]; then
 # ── Los días: jiu jitsu (martes y jueves), gym (lunes, miércoles, viernes) y descanso, cada uno con su lugar ──
 dia 2026-12-01; hay "Jiu jitsu"; hay "Anotar jiu jitsu"; foto hoy-martes-jiu-jitsu; j1=$(lugar)
 dia 2026-12-03; hay "Jiu jitsu"; foto hoy-jueves-jiu-jitsu; j2=$(lugar)
@@ -128,7 +144,13 @@ busca "Guardar en tu plan"; toca "Guardar en tu plan"; busca "Rutina 1"; foto ru
 dia 2026-12-02; busca "Comida de hoy"; contiene "kcal"; foto hoy-comida
 toca "Comida de hoy"; hay "Porciones"; hay "Proteína"; contiene "kcal"; foto comida
 # Con el teclado a medio abrir, el emulador revuelve las primeras letras («rtotilla»): se espera a que abra.
-toca "Buscar alimento"; sleep 4; escribe "tortilla"; hay "Tortilla de maiz"; foto buscar-alimento
+toca "Buscar alimento"; sleep 4; escribe "tortilla"
+# adb a veces cambia dos letras de lugar al escribir tan rápido («otrtilla»): se borra y se escribe otra vez.
+for _ in 1 2; do
+  sleep 2; leer; python3 "$AQUI/ui.py" hay "Tortilla de maiz" ui.xml && break
+  for _ in 1 2 3 4 5 6 7 8 9 10; do adb shell input keyevent 67; done; escribe "tortilla"
+done
+hay "Tortilla de maiz"; foto buscar-alimento
 toca "Tortilla de maiz"; hay "Sumar"; toca "2"; contiene "cereales"; foto alimento-porciones
 toca "Sumar"; sleep 2; hay "Porciones"; foto comida-sumada; atras
 toca "Tú"; busca "Peso y medidas"; toca "Peso y medidas"; hay "Tu tendencia"; contiene "por semana"; foto atleta
@@ -161,8 +183,32 @@ for _ in 1 2 3 4 5 6 7 8; do
 done
 contiene "¿Cómo se sintió"; toca "Justo"; foto serie-como-se-sintio
 
+fi
+
+# ── Teléfono chico (360 × 640) y letra grande (1.3, la más grande del ajuste normal de Android) ──
+# Se revisa que se pueda llegar a todo; que nada salga cortado se ve en las fotos. Cada bloque va por su cuenta: si uno
+# falla, los demás igual dejan sus fotos, y al final el recorrido sale mal.
+nombres() { leer; local s; s=$(python3 "$AQUI/ui.py" sinnombre - ui.xml); [ -z "$s" ] || { echo "::warning::Sin nombre para el lector de pantalla ($1): $s"; }; }
+grande() { foto "grande-$1"; nombres "$1"; }
+sube() { adb shell input swipe 540 1300 540 500 500; sleep 2; }
+mal=0
+# Lo empezado se descarta: la app se abre limpia.
+adb shell pm clear $PKG > /dev/null; adb shell pm grant $PKG android.permission.POST_NOTIFICATIONS
+DESDE=1450; TAPA=1560; adb shell wm size 1080x1920; adb shell wm density 480; adb shell settings put system font_scale 1.3
+( n=50; dia 2026-12-02; hay "Hoy"; grande hoy-gym; busca "Tus rutinas"; grande hoy-abajo ) || mal=1
+( n=55; dia 2026-12-02; busca "Ver la hoja"; toca "Ver la hoja"; hay "Salió como en la hoja"; grande hoja; sube; grande hoja-abajo
+  toca "Salió como en la hoja"; sleep 3; hay "Hecho."; grande hecho ) || mal=1
+( n=60; dia 2026-12-02; toca "Diario"; hay "Sesiones"; grande diario; toca "Tu cuerpo"; sleep 2; grande diario-cuerpo; toca "Ejercicios"; sleep 2; grande diario-ejercicios; sube; grande diario-ejercicios-abajo ) || mal=1
+( n=65; dia 2026-12-01; grande hoy-jiu-jitsu; busca "Anotar jiu jitsu"; toca "Anotar jiu jitsu"; hay "Qué fue"; grande jiu-jitsu; sube; grande jiu-jitsu-abajo ) || mal=1
+( n=70; dia 2026-12-02; busca "Comida de hoy"; toca "Comida de hoy"; hay "Porciones"; grande comida ) || mal=1
+( n=75; dia 2026-12-02; busca "Tus rutinas"; toca "Tus rutinas"; grande rutinas ) || mal=1
+( n=80; dia 2026-12-04; toca "Tú"; grande tu; sube; grande tu-medio; busca "Con la hoja"; toca "Con la hoja"; grande tu-menu; toca "Guiado"; toca "Hoy"
+  busca "Empezar entreno"; toca "Empezar entreno"; hay "Serie hecha"; grande serie; toca "Serie hecha"; grande descanso ) || mal=1
+adb shell wm size reset; adb shell wm density reset; adb shell settings put system font_scale 1.0
+
 adb logcat -d > "$OUT/logcat.txt"
 if grep -E "FATAL EXCEPTION|ReactNativeJS.*(Error|TypeError)" "$OUT/logcat.txt" | grep -v "Warning" | head -20; then
   echo "::error::Hubo errores de la app en el registro (logcat.txt)."; exit 1
 fi
-echo "Recorrido completo: $n fotos."
+[ $mal = 0 ] || { echo "::error::Algo no salió con letra grande: ver arriba y las fotos «falta»."; exit 1; }
+echo "Recorrido completo: $(ls "$OUT"/*.png | wc -l) fotos."
