@@ -421,7 +421,7 @@ function Ejercicios({
     });
   }, [activities]);
   const rewards = (
-    <View style={styles.block}>
+    <View style={[styles.block, styles.rewards]}>
       <StreakCard streak={streak} />
       <BadgeGrid badges={badges} />
     </View>
@@ -477,6 +477,7 @@ const useStyles = makeStyles(({ color }) => ({
   wait: { marginTop: space.xxl },
   empty: { paddingTop: space.xl, paddingHorizontal: space.xs },
   block: { marginTop: space.xl },
+  rewards: { gap: space.xl },
   grow: { flex: 1 },
   month: { backgroundColor: color.cell, borderRadius: radius.xl, padding: space.md, paddingTop: space.lg, marginTop: space.lg, marginBottom: space.lg },
   monthHead: { flexDirection: 'row', alignItems: 'flex-start', paddingHorizontal: 6, paddingBottom: space.md },

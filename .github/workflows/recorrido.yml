@@ -6,6 +6,12 @@ name: Recorrido
 
 on:
   workflow_dispatch:
+    inputs:
+      parte:
+        description: Qué recorrer
+        type: choice
+        options: [todo, grande]
+        default: todo
   pull_request:
     paths:
       - 'apps/mobile/**'
@@ -76,7 +82,7 @@ jobs:
           profile: pixel_6
           disable-animations: true
           emulator-boot-timeout: 900
-          script: OUT=recorrido tools/prueba/recorrido.sh prueba.apk
+          script: OUT=recorrido PARTE=${{ inputs.parte || 'todo' }} tools/prueba/recorrido.sh prueba.apk
       - uses: actions/upload-artifact@v4
         if: always()
         with:
