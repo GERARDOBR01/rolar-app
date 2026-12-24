@@ -208,6 +208,12 @@ export function spritePalette(belt: Belt): Readonly<Record<string, string>> {
   return (beltPalettes[belt] ??= { ...SPRITE_BASE, e, E, d });
 }
 
+/**
+ * La viñeta fija del Cartel afinado (Ejercicio y Técnica): papel tostado con puntos naranjas, una franja morada de piso y
+ * la flecha naranja del movimiento. Es impresa, como las escenas: igual en claro y en oscuro.
+ */
+export const vignetteColors = { paper: '#EFD9BD', dots: '#E8812A', band: '#5B2BD1', arrow: '#E8812A', chip: '#FBF7EF', ink: '#16130E', bandText: '#FFFFFF', bandSoft: '#E6DDFF' };
+
 /** La sombra de contacto bajo el apoyo del monito (MONITOS.md, regla del suelo): el morado del contorno, translúcido. */
 export const spriteShadow = { color: SPRITE_BASE.o!, opacity: 0.28 };
 
@@ -215,7 +221,7 @@ export const spriteShadow = { color: SPRITE_BASE.o!, opacity: 0.28 };
  * Lo que la app pinta junto a las escenas: el grano del emblema, el halo del disco del atardecer, y el papel y la tinta
  * de las escenas, para lo que va encima de ellas (la fecha y el «Hoy»), que no cambia en oscuro.
  */
-export const sceneColors = { grain: '#FFFFFF', sunHalo: '#FF7A4A', paper: '#F2EADB', ink: '#16130E' };
+export const sceneColors = { grain: '#FFFFFF', sunHalo: '#FF7A4A', paper: '#F2EADB', ink: '#16130E', bandText: '#FFFFFF', bandSoft: '#E6DDFF' };
 
 /** El tamaño del póster de Hoy según el largo del título: los cortos, enormes; los largos, que quepan sin cortarse. */
 export function posterSize(title: string): { fontSize: number; lineHeight: number } {

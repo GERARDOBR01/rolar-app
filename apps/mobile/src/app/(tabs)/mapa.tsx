@@ -1,7 +1,7 @@
 // El mapa BJJ-gym, en el estilo «Cartel afinado»: las posiciones de BJJ son puntos, las transiciones líneas moradas y el
 // gym que refuerza cada una va punteado en naranja. Se abre por cinta para no abrumar (packages/core/src/bjjmap.ts).
 import { BELT_NAME, litBy, lineLit, MAP_BOX, mapFor, mapStart } from '@rolar/core';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -29,6 +29,13 @@ export default function MapaScreen() {
   const [all, setAll] = useState(false);
   const view = useMemo(() => mapFor(prefs.belt, all), [prefs.belt, all]);
   const [picked, setPicked] = useState<string | null>(null);
+  // Desde una técnica («Ver en el mapa») llega la posición de salida ya elegida.
+  const { pos } = useLocalSearchParams<{ pos?: string }>();
+  const [seenPos, setSeenPos] = useState<string | undefined>(undefined);
+  if (pos !== seenPos) {
+    setSeenPos(pos);
+    if (pos) setPicked(pos);
+  }
   const selected = picked && (view.positions.some((p) => p.id === picked) || view.gym.some((g) => g.exercise === picked)) ? picked : mapStart(view);
   const lit = useMemo(() => litBy(view, selected), [view, selected]);
 
