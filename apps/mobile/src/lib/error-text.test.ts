@@ -11,11 +11,14 @@ describe('lo que sale del teléfono no lleva nada tuyo', () => {
     ['se cortó "me duele', 'se cortó <texto>'],
     ['falló 3f2b8c1e-1111-4222-8333-944455556666 con 82.5 kg a las 19:30', 'falló <id> con # kg a las #'],
     ['No se pudo abrir file:///data/user/0/com.rolar/grabaciones/a.m4a', 'No se pudo abrir <ruta>'],
+    ['violates check constraint: Failing row contains (3f2b, me duele la rodilla, 2026-12-23).', 'violates check constraint: Failing row contains (<texto>)'],
+    ['eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.abc-DEF expired', '<llave> expired'],
+    ['Bearer sb_secret_abc123', 'Bearer <llave>'],
     ['escribe a ana@correo.com', 'escribe a <correo>'],
     ['primera línea\nat Ana (secreto)', 'primera línea'],
   ])('%s', (raw, clean) => expect(cleanMessage(raw)).toBe(clean));
 
-  it('se recorta', () => expect(cleanMessage('a'.repeat(900))).toHaveLength(MAX_MESSAGE));
+  it('se recorta', () => expect(cleanMessage('ab '.repeat(900))).toHaveLength(MAX_MESSAGE));
   it('la pantalla va sin ids', () => {
     expect(screenOf(['ejercicio', '[id]'])).toBe('ejercicio/[id]');
     expect(screenOf(['(tabs)', 'diario'])).toBe('diario');

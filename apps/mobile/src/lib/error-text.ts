@@ -17,12 +17,17 @@ export function cleanMessage(raw: unknown): string {
     .split('\n')[0]!
     // «Key (columna)=(valor)» de Postgres: el valor es tuyo.
     .replace(/\(([^)=]+)\)=\(.*\)/g, '($1)=(<texto>)')
+    // El renglón que Postgres rechazó, completo.
+    .replace(/(contains) \(.*$/i, '$1 (<texto>)')
     .replace(/[^\s@]+@[^\s@]+/g, '<correo>')
+    // Llaves. Abajo, cualquier palabra larguísima: nada que ayude a arreglar algo mide tanto.
+    .replace(/\b(?:sb_|eyJ)[\w.-]+/g, '<llave>')
     .replace(/\b(?:https?|file|content|exp):\/\/\S+/gi, '<ruta>')
     .replace(/"[^"]*"|“[^”]*”|«[^»]*»|`[^`]*`|(?<![\p{L}\p{N}])'[^']*'/gu, '<texto>')
     // Comillas sin cerrar: se quita hasta el final.
     .replace(/["“«`].*$/u, '<texto>')
     .replace(/\b[0-9a-f]{8}-[0-9a-f-]{20,}\b/gi, '<id>')
+    .replace(/[\w.+/=-]{41,}/g, '<largo>')
     .replace(/\d+(?:[.,:]\d+)*/g, '#')
     .replace(/\s+/g, ' ')
     .trim()
