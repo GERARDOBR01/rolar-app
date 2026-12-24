@@ -314,7 +314,7 @@ function extras(s: GymSet, exerciseId: string, effortShown = false): string {
   return [
     totalLine(s, exerciseId),
     !effortShown && s.rpe !== undefined && `esfuerzo ${s.rpe}`,
-    s.rir !== undefined && `RIR ${s.rir}`,
+    s.rir !== undefined && (s.rir === 0 ? 'al límite' : `te quedaban ${s.rir}`),
     setKind(s) !== 'normal' ? SET_KIND_NAME[setKind(s)] : s.set_type && s.set_type !== 'working' && s.set_type,
     s.tempo && `tempo ${s.tempo}`,
   ]

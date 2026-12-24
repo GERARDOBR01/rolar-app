@@ -19,8 +19,8 @@ import {
 } from './confirm';
 import type { PlannedExercise, Routine } from './routine';
 import { setKind, withSetKind } from './sets';
-import { normalizeSupersets, toggleSuperset } from './supersets';
-import type { Progression } from './training';
+import { normalizeSupersets, partnersOf, toggleSuperset } from './supersets';
+import { feelOf, withFeel, type Feel, type Progression } from './training';
 
 export type DraftSource = 'guided' | 'manual';
 
@@ -154,6 +154,30 @@ export function draftAddSet(d: Draft, i: number): Draft {
 
 export function draftRemoveSet(d: Draft, i: number, j: number): Draft {
   return { ...d, log: removeSet(d.log, i, j), done: d.done.map((row, k) => (k === i ? row.filter((_, n) => n !== j) : row)) };
+}
+
+/** Cómo se sintió el ejercicio i; tocar lo mismo otra vez lo quita. */
+export function draftSetFeel(d: Draft, i: number, feel: Feel): Draft {
+  const exercises = d.log.exercises.map((e, k) => (k === i ? { ...e, sets: withFeel(e.sets, feelOf(e.sets) === feel ? null : feel) } : e));
+  return { ...d, log: { ...d.log, exercises } };
+}
+
+/** Si se puede preguntar cómo se sintió: lo que se hace por repeticiones. */
+export const canFeel = (e: { sets: GymSet[] }) => e.sets.some((s) => s.set_type !== 'warmup' && s.reps !== undefined);
+
+/**
+ * El ejercicio que acabas de terminar, para preguntar cómo se sintió sin estorbar: el último completo, mientras no
+ * empieces el que sigue. En una superserie, primero el que falte por contestar.
+ */
+export function feelAt(d: Draft): number | null {
+  if (!marksSets(d)) return null;
+  const complete = (i: number) => !!d.done[i]?.length && d.done[i]!.every(Boolean) && canFeel(d.log.exercises[i]!);
+  const at = d.log.exercises.map((_, i) => complete(i)).lastIndexOf(true);
+  if (at === -1) return null;
+  const next = nextPending(d);
+  if (next !== null && d.done[next]!.some(Boolean)) return null;
+  const round = [...partnersOf(d.log.exercises, at).filter(complete), at].sort((a, b) => a - b);
+  return round.find((i) => feelOf(d.log.exercises[i]!.sets) === null) ?? at;
 }
 
 /** Acepta la sugerencia de subir: cambia las series que faltan por hacer, las hechas se quedan como fueron. */

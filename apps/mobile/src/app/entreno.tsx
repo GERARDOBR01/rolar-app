@@ -19,6 +19,7 @@ import {
   draftRemoveSet,
   draftReplaceExercise,
   draftReplaceWithPlan,
+  draftSetFeel,
   draftToggleSuperset,
   draftToLog,
   draftUpdateSession,
@@ -26,6 +27,8 @@ import {
   emptyDraft,
   excludedIds,
   exerciseName,
+  feelOf,
+  canFeel,
   FOCUS,
   intensityOf,
   JOINT,
@@ -454,7 +457,7 @@ export default function Entreno() {
         <ScrollView contentContainerStyle={styles.content}>
           <Sheet draft={draft} notes={notes} onApplyHint={(i) => edit(draftApplyHint(draft, i))} onExercise={(i, anchor) => setActing({ i, anchor })} />
           <Muted style={styles.help}>
-            Entrena con la hoja. Si algo no te gusta o te duele, tócalo. Al terminar, si salió como estaba, un toque lo guarda; si cambió algo, corriges solo eso.
+            Entrena con la hoja. Toca un ejercicio si no te gusta, si te duele o para decir cómo se sintió. Al terminar, si salió como estaba, un toque lo guarda; si cambió algo, corriges solo eso.
           </Muted>
           <Button variant="danger" label="Descartar entreno" onPress={discard} />
         </ScrollView>
@@ -467,6 +470,7 @@ export default function Entreno() {
           onChangeSet={(i, j, patch) => edit(draftUpdateSet(draft, i, j, patch))}
           onDone={toggle}
           onApplyHint={(i) => edit(draftApplyHint(draft, i))}
+          onFeel={(i, feel) => edit(draftSetFeel(draft, i, feel))}
           onReplace={(i) => setPicking({ kind: 'replace', exercise: i })}
           onPerSide={(i, v) => edit({ ...draft, log: setPerSide(draft.log, i, v) })}
           notes={notes}
@@ -629,6 +633,7 @@ export default function Entreno() {
         exerciseId={touched?.exercise_id ?? null}
         anchor={acting?.anchor ?? null}
         preview={touched ? <SheetRow ex={touched} note={notes[touched.exercise_id]} /> : null}
+        {...(touched && marks && canFeel(touched) ? { feel: feelOf(touched.sets), onFeel: (feel) => edit(draftSetFeel(draft, acting!.i, feel)) } : {})}
         onAction={onExerciseAction}
         onClose={() => setActing(null)}
       />
