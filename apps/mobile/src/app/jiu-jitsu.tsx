@@ -17,6 +17,7 @@ import {
   matHomework,
   parseBjjNote,
   relativeDay,
+  SUBMISSIONS,
   type BjjKind,
 } from '@rolar/core';
 import { randomUUID } from 'expo-crypto';
@@ -26,7 +27,7 @@ import { ScrollView, View } from 'react-native';
 
 import { NumField } from '@/components/NumField';
 import { Persona } from '@/components/Persona';
-import { askDelete, Button, Choice, Field, Group, GroupBox, Muted, Toggles } from '@/components/ui';
+import { askDelete, Button, Choice, Field, Group, GroupBox, LinkRow, Muted, Toggles } from '@/components/ui';
 import { readCache } from '@/lib/cache';
 import { dayKey } from '@/lib/draft';
 import { activitiesOf, withPending, type DayData } from '@/lib/history';
@@ -36,6 +37,11 @@ import { useSession } from '@/lib/session';
 import { makeStyles, space, toneOf, useTheme } from '@/theme';
 
 const KINDS = (Object.keys(BJJ_KIND_NAME) as BjjKind[]).map((k) => ({ value: k, label: capitalize(BJJ_KIND_NAME[k]) }));
+const GI = [
+  { value: 'gi', label: 'Con kimono' },
+  { value: 'no-gi', label: 'Sin kimono' },
+];
+const SUBS = SUBMISSIONS.map((s) => ({ value: s as string, label: capitalize(s) }));
 const isKind = (k: string | undefined): k is BjjKind => !!k && k in BJJ_KIND_NAME;
 
 export default function JiuJitsu() {
@@ -59,8 +65,17 @@ function Log() {
   // La bitácora: qué se trabajó, con quién y una nota (core/bjjlog.ts). Va en la nota de la sesión.
   // El id se pone una vez: tocar Guardar dos veces no anota dos clases.
   const [id] = useState(() => params.id ?? randomUUID());
-  const [log, setLog] = useState(() => parseBjjNote(params.note));
   const userId = useSession().session?.user.id;
+  const [log, setLog] = useState(() => {
+    const l = parseBjjNote(params.note);
+    // En una clase nueva, como la última: casi siempre se entrena igual y así es un toque menos.
+    if (params.id || !userId) return l;
+    const cached = readCache<DayData>(dayKey(userId))?.value;
+    const last = cached && withPending(cached, outbox.entries).bjj.find((b) => parseBjjNote(b.note).gi !== null);
+    return last ? { ...l, gi: parseBjjNote(last.note).gi } : l;
+  });
+  // Tus rolas se abren si las pides: lo de todos los días sigue siendo tipo, minutos y Guardar.
+  const [showRolls, setShowRolls] = useState(() => log.rolls !== null || log.subs.length > 0 || log.tapped.length > 0);
   // Lo que dijiste la vez pasada, para que veas si ya salió (sin contar la sesión que corriges).
   const [before] = useState(() => {
     const cached = userId ? readCache<DayData>(dayKey(userId))?.value : null;
@@ -98,6 +113,13 @@ function Log() {
       <Group title="Qué fue">
         <GroupBox>
           <Choice label="Tipo de sesión" options={KINDS} value={kind} onChange={chooseKind} />
+          <Choice
+            label="Con kimono o sin kimono"
+            options={GI}
+            value={log.gi === null ? null : log.gi ? 'gi' : 'no-gi'}
+            // Tocar el elegido lo quita: también es opcional.
+            onChange={(v) => setLog((l) => ({ ...l, gi: l.gi === (v === 'gi') ? null : v === 'gi' }))}
+          />
         </GroupBox>
       </Group>
       <Group title="Cuándo">
@@ -131,6 +153,19 @@ function Log() {
             }}
           />
         </GroupBox>
+      </Group>
+      <Group title="Tus rolas" note={showRolls ? undefined : 'Cuántas, qué te salió y qué te hicieron. Es opcional.'}>
+        {showRolls ? (
+          <GroupBox style={styles.rolls}>
+            <NumField label="rolas" int width={56} step={1} max={50} value={log.rolls ?? undefined} onChange={(v) => setLog((l) => ({ ...l, rolls: v || null }))} />
+            <Muted>Con qué finalizaste</Muted>
+            <Toggles label="Con qué finalizaste" options={SUBS} value={log.subs} onChange={(subs) => setLog((l) => ({ ...l, subs }))} />
+            <Muted>Con qué te finalizaron</Muted>
+            <Toggles label="Con qué te finalizaron" options={SUBS} value={log.tapped} onChange={(tapped) => setLog((l) => ({ ...l, tapped }))} />
+          </GroupBox>
+        ) : (
+          <LinkRow label="Anotar tus rolas" value="" onPress={() => setShowRolls(true)} />
+        )}
       </Group>
       <Group title="Qué trabajaste" note="Es opcional. Con el tiempo, Diario te recuerda qué trabajaste y con quién.">
         <GroupBox>
@@ -254,6 +289,7 @@ const useStyles = makeStyles(({ color }) => ({
   hero: { alignSelf: 'center' },
   lead: { textAlign: 'center', paddingHorizontal: space.xl },
   note: { minHeight: 92, paddingTop: space.md, textAlignVertical: 'top' },
+  rolls: { gap: space.md },
   row: { flexDirection: 'row', justifyContent: 'space-around' },
   actions: { gap: space.sm },
 }));

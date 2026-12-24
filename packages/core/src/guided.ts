@@ -17,6 +17,7 @@ import {
   updateSet,
   type Prepared,
 } from './confirm';
+import { MAT_NEEDS } from './matwork';
 import type { PlannedExercise, Routine } from './routine';
 import { setKind, withSetKind } from './sets';
 import { normalizeSupersets, partnersOf, toggleSuperset } from './supersets';
@@ -41,6 +42,8 @@ export interface Draft {
   last: (string | null)[];
   /** Si toca subir el peso, por ejercicio. Falta en los borradores de antes de que existiera. */
   hints?: (Progression | null)[];
+  /** Los que son fuerza para el tapete, con su porqué, por ejercicio (matwork.ts). */
+  mat?: Record<string, string>;
   /** Un día suave: se descansa un poco menos y no cuenta como tu medida. Falta si no se sabe (a mano, o de antes). */
   light?: boolean;
   /** La rutina tuya de donde salió (decisión 0018): al guardar, tu plan sigue con la siguiente. */
@@ -71,6 +74,7 @@ export function draftFromRoutine(r: Routine, id: string, startedAt: string): Dra
     last: r.exercises.map((e) => e.last),
     hints: r.exercises.map((e) => e.progression),
     light: r.intensity === 'light',
+    ...(r.exercises.some((e) => e.mat) ? { mat: Object.fromEntries(r.exercises.flatMap((e) => (e.mat ? [[e.exercise_id, MAT_NEEDS[e.mat].why]] : []))) } : {}),
   };
 }
 

@@ -34,6 +34,7 @@ export function Sheet({
           key={i}
           ex={ex}
           note={notes[ex.exercise_id]}
+          mat={draft.mat?.[ex.exercise_id]}
           linked={ex.superset_group !== undefined && exercises[i + 1]?.superset_group === ex.superset_group}
           hint={draft.hints?.[i]?.text}
           hintLabel={progressionVerb(draft.hints?.[i])}
@@ -48,6 +49,7 @@ export function Sheet({
 function Row({
   ex,
   note,
+  mat,
   linked,
   hint,
   hintLabel,
@@ -56,6 +58,7 @@ function Row({
 }: {
   ex: Exercise;
   note?: string;
+  mat?: string;
   linked: boolean;
   hint?: string;
   hintLabel: string;
@@ -73,7 +76,7 @@ function Row({
           onPress={() => ref.current?.measureInWindow((x, y, width, height) => onPress({ x, y, width, height }))}
           style={({ pressed }) => pressed && styles.pressed}
         >
-          <SheetRow ex={ex} note={note} linked={linked} />
+          <SheetRow ex={ex} note={note} mat={mat} linked={linked} />
         </Pressable>
       </View>
       {hint ? (
@@ -87,7 +90,7 @@ function Row({
 }
 
 /** Lo que dice la fila de un ejercicio: también se ve levantada detrás de su menú. */
-export function SheetRow({ ex, note, linked }: { ex: Exercise; note?: string; linked?: boolean }) {
+export function SheetRow({ ex, note, mat, linked }: { ex: Exercise; note?: string; mat?: string; linked?: boolean }) {
   const styles = useStyles();
   const { color } = useTheme();
   const feel = feelOf(ex.sets);
@@ -101,6 +104,7 @@ export function SheetRow({ ex, note, linked }: { ex: Exercise; note?: string; li
             {line}
           </Text>
         ))}
+        {mat ? <Text style={styles.note}>Para el tapete. {mat}</Text> : null}
         {feel ? <Text style={styles.note}>Se sintió: {FEEL_NAME[feel].toLowerCase()}</Text> : null}
         {linked ? <Text style={styles.note}>En superserie con el siguiente</Text> : null}
       </View>

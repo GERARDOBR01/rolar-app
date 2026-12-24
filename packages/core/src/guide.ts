@@ -1,0 +1,177 @@
+// La guía del gym: calentar, estirar, recuperarte y volver de un dolor, dicho corto. Lo de músculo y fuerza son los
+// principios del libro (PRINCIPLES). De dónde sale cada cosa y qué es criterio nuestro: docs/research/guia-de-gym.md.
+import type { Joint } from '@rolar/catalog';
+
+import { catalogItem, type Focus } from './body';
+import { exerciseName } from './confirm';
+import { BAR } from './plates';
+
+export interface GuideStep {
+  name: string;
+  /** Cuánto: «10 por lado». */
+  dose: string;
+  how: string;
+  /** El ejercicio del libro, si lo hay: abre su ficha. */
+  exercise?: string;
+}
+
+// ============ CALENTAR ============
+
+const step = (name: string, dose: string, how: string): GuideStep => ({ name, dose, how });
+/** Un ejercicio del libro: el nombre sale de ahí y se puede abrir su ficha. */
+const move = (exercise: string, dose: string, how: string): GuideStep => ({ name: exerciseName(exercise), dose, how, exercise });
+
+const EASY = step('Entrar en calor', '3 a 5 min', 'Bici, remo, cuerda o caminar rápido, hasta sentir el cuerpo caliente. Todavía puedes platicar.');
+
+export const WARMUP: Record<Focus, GuideStep[]> = {
+  push: [
+    EASY,
+    step('Círculos de brazos', '10 por lado', 'De chicos a grandes, hacia adelante y hacia atrás.'),
+    move('band_pull_apart', '15', 'Con una liga ligera. Sin liga, junta las escápulas con los brazos al frente.'),
+    move('push_up', '8 a 10', 'Lejos de cansarte. Con las manos en un banco si hace falta.'),
+  ],
+  pull: [
+    EASY,
+    step('Gato y camello', '8', 'En cuatro puntos, redondea y arquea la espalda despacio.'),
+    step('Colgarte y juntar escápulas', '6 a 8', 'Brazos rectos: baja los hombros lejos de las orejas y suelta.'),
+    move('band_pull_apart', '15', 'Con una liga ligera.'),
+  ],
+  legs: [
+    EASY,
+    step('Balanceos de pierna', '10 por lado', 'Al frente y atrás, y luego de lado, agarrado de algo.'),
+    move('glute_bridge', '12', 'Sin peso. Aprieta arriba un segundo.'),
+    move('bodyweight_squat', '10', 'Baja despacio y quédate abajo dos segundos en las últimas.'),
+  ],
+};
+
+/** Antes de rolar: lo que el tapete pide mover. */
+export const MAT_WARMUP: GuideStep[] = [
+  step('Entrar en calor', '3 a 5 min', 'Trote, desplazamientos o cuerda.'),
+  step('Escapes de cadera', '10 por lado', 'Camarones a lo largo del tapete, sin prisa.'),
+  move('glute_bridge', '10', 'Con giro al hombro en las últimas, como al salir de la montada.'),
+  step('Cuello', '5 por lado', 'Di que sí, di que no y lleva la oreja al hombro, despacio y sin forzar.'),
+  step('Muñecas y tobillos', '10 círculos', 'Los dos lados.'),
+  step('Primera rola suave', '1 ronda', 'A medio ritmo, para que lo duro no te agarre frío.'),
+];
+
+/** Las series de aproximación: [parte del peso, repeticiones]. Criterio nuestro: no hay una receta probada. */
+const RAMP: [number, number][] = [
+  [0.5, 8],
+  [0.7, 5],
+  [0.85, 2],
+];
+
+export interface RampSet {
+  weight: number;
+  reps: number;
+}
+
+/** Cómo subir hasta tu peso del primer ejercicio, en pesos que se pueden poner. Vacío si es muy ligero para necesitarlo. */
+export function rampSets(weight: number, unit: 'kg' | 'lb', barbell: boolean): RampSet[] {
+  if (!Number.isFinite(weight) || weight <= 0) return [];
+  const jump = unit === 'kg' ? 2.5 : 5;
+  const floor = barbell ? BAR[unit] : jump;
+  const out: RampSet[] = [];
+  for (const [part, reps] of RAMP) {
+    const w = Math.max(floor, Math.round((weight * part) / jump) * jump);
+    // Ni el mismo peso dos veces, ni tan cerca del tuyo que ya sea una serie de trabajo.
+    if (w <= weight * 0.9 && w > (out.at(-1)?.weight ?? 0)) out.push({ weight: w, reps });
+  }
+  return out;
+}
+
+/** El ejercicio con que conviene hacerlas: el primer básico con peso. */
+export function rampFor(exercises: { exercise_id: string; sets: { weight?: number; unit?: 'kg' | 'lb'; set_type?: string }[] }[]) {
+  for (const e of exercises) {
+    const item = catalogItem(e.exercise_id);
+    const set = e.sets.find((s) => s.weight !== undefined && s.set_type !== 'warmup');
+    if (item?.mechanic !== 'compound' || set?.weight === undefined) continue;
+    const unit = set.unit ?? 'kg';
+    const sets = rampSets(set.weight, unit, item.equipment === 'barbell');
+    return sets.length ? { exercise_id: e.exercise_id, unit, sets } : null;
+  }
+  return null;
+}
+
+// ============ ESTIRAR ============
+
+export const STRETCHES: GuideStep[] = [
+  step('Cadera al frente', '30 s por lado, 2 veces', 'Una rodilla en el piso, la otra al frente. Aprieta el glúteo de atrás y avanza la cadera.'),
+  step('Femoral', '30 s por lado, 2 veces', 'Boca arriba, sube una pierna con una toalla o tu cinta. La rodilla casi recta.'),
+  step('Aductor', '45 s, 2 veces', 'Rana: rodillas abiertas en el tapete y la cadera hacia atrás. Ayuda a la guardia.'),
+  step('Glúteo', '30 s por lado, 2 veces', 'Boca arriba, cruza un tobillo sobre la otra rodilla y jala el muslo. No fuerces la rodilla.'),
+  step('Espalda alta', '8 por lado', 'De lado, rodillas dobladas: abre el brazo de arriba hasta el otro lado y sigue la mano con la vista.'),
+  step('Dorsal', '30 s por lado, 2 veces', 'Manos en un banco, cadera atrás y deja caer el pecho.'),
+  step('Pecho', '30 s por lado, 2 veces', 'Antebrazo en el marco de una puerta y gira el cuerpo hacia el otro lado.'),
+  step('Pantorrilla', '30 s por lado, 2 veces', 'Manos en la pared, talón de atrás en el piso.'),
+  step('Antebrazo', '30 s por lado, 2 veces', 'Brazo recto, jala los dedos hacia ti y luego hacia abajo. Bien después de rolar con kimono.'),
+];
+
+// ============ RECUPERARTE ============
+
+export const RECOVERY: { title: string; body: string }[] = [
+  { title: 'Dormir', body: 'Es lo primero. Una noche entera sin dormir baja el rendimiento, y dormir menos de siete horas seguido se considera poco. Cuánto necesitas tú cambia: si despiertas cansado, te falta.' },
+  { title: 'Comer', body: 'Para el músculo alcanza con cerca de 1.6 gramos de proteína por kilo de peso al día, sumando todas las comidas. En Atleta ves tus porciones.' },
+  { title: 'Moverte suave', body: 'Al día siguiente de algo duro, caminar o hacer bici ligera de 20 a 30 minutos. Quita algo de lo adolorido, por un rato.' },
+  { title: 'Masaje', body: 'De lo que se ha medido, es lo que más ayuda con las agujetas. El rodillo es la versión barata.' },
+  { title: 'Agua fría', body: 'Baja las agujetas, pero justo después de las pesas puede quitarte algo de músculo y fuerza. Guárdala para torneos o semanas de mucho tapete.' },
+  { title: 'Estirar', body: 'Sirve para moverte mejor, no para quitar agujetas.' },
+];
+
+// ============ VOLVER DE UN DOLOR ============
+
+/** Para todas las zonas. La medida del dolor es criterio nuestro. */
+export const RETURN_RULES = [
+  'Empieza cuando ya baje, no cuando está fuerte.',
+  'Una molestia leve mientras lo haces está bien. Si sube, o al otro día amaneces peor, baja el peso o las repeticiones.',
+  'Dos o tres días por semana. Sube un poco solo si dos veces seguidas salió bien.',
+];
+
+/** Esto no se entrena: se atiende. */
+export const SEE_SOMEONE = [
+  'Tronó y se hinchó, no puedes apoyar o mover, o se ve deforme.',
+  'Se te duerme o pierdes fuerza en un brazo o una pierna.',
+  'Dolor de espalda y se duerme la entrepierna, o te cuesta orinar o aguantarte: ve a urgencias ese mismo día.',
+  'Un golpe en la cabeza o el cuello con mareo, vómito, confusión o dolor fuerte: a urgencias.',
+  'Dura más de una semana o te despierta de noche.',
+];
+
+export const COMEBACK: Record<Joint, GuideStep[]> = {
+  neck: [move('neck_isometric', '3 de 10 s por lado', 'Fuerza media contra tu mano, sin que se mueva la cabeza.'), move('band_pull_apart', '2 de 15', 'Ligera: la espalda alta ayuda al cuello.')],
+  shoulder: [
+    move('shoulder_external_rotation', '3 de 12 a 15 por lado', 'Codo pegado al cuerpo y peso ligero.'),
+    move('band_pull_apart', '3 de 15', 'Con los hombros lejos de las orejas.'),
+    move('incline_push_up', '3 de 8 a 12', 'Manos en un banco. Baja la altura conforme deje de molestar.'),
+  ],
+  elbow: [
+    move('reverse_wrist_curl', '3 de 12 a 15', 'Si molesta por fuera. Baja en tres segundos.'),
+    move('wrist_curl', '3 de 12 a 15', 'Si molesta por dentro. Baja en tres segundos.'),
+    move('hammer_curl', '2 de 12', 'Ligero, sin balancearte.'),
+  ],
+  wrist: [move('wrist_curl', '2 de 15', 'Muy ligero y con todo el recorrido.'), move('reverse_wrist_curl', '2 de 15', 'Muy ligero.')],
+  hand: [
+    step('Abrir los dedos contra una liga', '3 de 15', 'Una liga alrededor de los dedos: ábrelos y regresa despacio.'),
+    step('Apretar una pelota suave', '3 de 10', 'Aguanta tres segundos. Sin dolor en la articulación.'),
+  ],
+  lower_back: [
+    move('bird_dog', '3 de 6 por lado', 'Aguanta cinco segundos sin que gire la cadera.'),
+    move('dead_bug', '3 de 6 por lado', 'La espalda baja pegada al piso.'),
+    move('side_plank', '3 de 15 a 20 s por lado', 'Con las rodillas en el piso si hace falta.'),
+    move('glute_bridge', '3 de 12', 'Sube con el glúteo, no con la espalda.'),
+  ],
+  hip: [
+    move('glute_bridge', '3 de 12', 'Aprieta arriba dos segundos.'),
+    move('banded_lateral_walk', '2 de 10 por lado', 'Pasos cortos, sin que se junten las rodillas.'),
+    move('copenhagen_plank', '2 de 10 a 15 s por lado', 'Para la ingle. Empieza con la rodilla apoyada, no el pie.'),
+  ],
+  knee: [
+    move('wall_sit', '3 de 30 s', 'Solo hasta donde no moleste.'),
+    move('step_up', '3 de 8 por lado', 'Cajón bajo; baja en tres segundos.'),
+    move('glute_bridge', '3 de 12', 'La cadera también cuida la rodilla.'),
+  ],
+  ankle: [
+    step('Pararte en un pie', '3 de 30 s por lado', 'Cuando sea fácil, con los ojos cerrados y cerca de una pared.'),
+    move('single_leg_calf_raise', '3 de 10 por lado', 'Con las dos piernas primero. Baja despacio.'),
+    move('tibialis_raise', '3 de 15', 'Espalda en la pared y levanta las puntas.'),
+  ],
+};

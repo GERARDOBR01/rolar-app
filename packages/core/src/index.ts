@@ -40,3 +40,5 @@ export * from './auth-text';
 export * from './athlete';
 export * from './nutrition';
 export * from './weigh-in';
+export * from './matwork';
+export * from './guide';

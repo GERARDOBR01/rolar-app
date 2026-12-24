@@ -44,19 +44,23 @@ import {
   planWith,
   progressionVerb,
   progressOf,
+  rampFor,
   replacementFor,
   restsAfter,
   restSeconds,
   routineFromTemplate,
   sessionClock,
+  sessionFocus,
   sessionTitle,
   setPerSide,
   setUnit,
+  scheduledBjj,
   sizeForMinutes,
   summarizeSets,
   sameRoutine,
   templateFromLog,
   toggleDone,
+  withMatWork,
   type Draft,
   type Focus,
   type GymActivity,
@@ -77,7 +81,7 @@ import type { Anchor } from '@/components/Menu';
 import { Persona } from '@/components/Persona';
 import { Sheet, SheetRow } from '@/components/Sheet';
 import { ExerciseLine, SessionFields } from '@/components/LogEditor';
-import { ask, askDelete, Button, Muted, RoundButton, Rule, SectionTitle } from '@/components/ui';
+import { ask, askDelete, Button, Group, LinkRow, Muted, RoundButton, Rule, SectionTitle } from '@/components/ui';
 import { readCache } from '@/lib/cache';
 import { useDictation } from '@/lib/dictation';
 import { clearDraft, dayKey, historyKey, readDraft, saveDraft } from '@/lib/draft';
@@ -101,7 +105,7 @@ const FOCI = ['push', 'pull', 'legs'];
 /** Palabras que ayudan al dictado a acertar. Fuera del componente: si cambiara en cada render, la escucha se reiniciaría. */
 const SET_WORDS = ['kilos', 'libras', 'repeticiones', 'segundos', 'al fallo', 'igual', 'saltar', 'deshacer', 'con', 'por'];
 
-type Params = { focus?: string; suave?: string; sube?: string; modo?: string; sesion?: string; n?: string; rutina?: string };
+type Params = { focus?: string; suave?: string; sube?: string; quita?: string; modo?: string; sesion?: string; n?: string; rutina?: string };
 
 /** El entreno con que abre la pantalla. Null si se pidió corregir una sesión que no está en el teléfono. */
 function initialDraft(userId: string, params: Params, entries: OutboxEntry[]): Draft | null {
@@ -128,6 +132,7 @@ function initialDraft(userId: string, params: Params, entries: OutboxEntry[]): D
       template,
       intensity: params.suave === '1' ? 'light' : 'train',
       grow: params.sube === '1',
+      ...(params.quita === 'tercio' ? { trim: 'third' as const } : {}),
       history: history(),
       pains: merged ? painsOf(merged) : [],
       today: localDate(new Date()),
@@ -141,10 +146,11 @@ function initialDraft(userId: string, params: Params, entries: OutboxEntry[]): D
     // Tu tiempo y tu estilo (bienvenida o Tú). Si el entrenador pidió una rutina corta, manda la suya.
     const prefs = readPrefs(userId);
     const size = Number(params.n) >= 1 ? Number(params.n) : sizeForMinutes(prefs.minutes);
-    const routine = buildRoutine({
+    const base = buildRoutine({
       focus: params.focus as Focus,
       intensity: params.suave === '1' ? 'light' : 'train',
       grow: params.sube === '1',
+      ...(params.quita === 'tercio' ? { trim: 'third' as const } : {}),
       history: history(),
       pains: merged ? painsOf(merged) : [],
       today: localDate(new Date()),
@@ -152,6 +158,18 @@ function initialDraft(userId: string, params: Params, entries: OutboxEntry[]): D
       // Tu meta, tu experiencia y dónde entrenas (bienvenida o Tú).
       ...routineProfile(prefs),
       exclude,
+    });
+    // Si haces jiu jitsu, uno o dos para el tapete al final (core/matwork.ts).
+    const activities = activitiesOf(merged ?? { gym: [], bjj: [] });
+    const today = localDate(new Date());
+    const routine = withMatWork(base, {
+      activities,
+      pains: merged ? painsOf(merged) : [],
+      today,
+      now: Date.now(),
+      nextBjj: scheduledBjj(merged?.nextBjj ?? null, prefs.bjj, activities, today),
+      exclude,
+      fit: routineProfile(prefs).fit,
     });
     d = draftFromRoutine(routine, randomUUID(), new Date().toISOString());
   }
@@ -386,6 +404,8 @@ export default function Entreno() {
     const plan = planWith({
       history: activitiesOf(merged ?? { gym: [], bjj: [] }).filter((a): a is GymActivity => a.type === 'gym'),
       intensity: d.light ? 'light' : 'train',
+      grow: params.sube === '1',
+      ...(params.quita === 'tercio' ? { trim: 'third' as const } : {}),
       pains: merged ? painsOf(merged) : [],
       today: localDate(new Date()),
       ...routineProfile(prefs),
@@ -426,6 +446,17 @@ export default function Entreno() {
     });
   }
 
+  // Calentar: lo del día y cómo subir hasta el peso del primer básico (core/guide.ts).
+  const ramp = sheet ? rampFor(draft.log.exercises) : null;
+  const openWarmup = () =>
+    router.push({
+      pathname: '/guia/[tema]',
+      params: {
+        tema: 'calentar',
+        dia: draft.focus ?? sessionFocus(draft.log.exercises) ?? 'push',
+        ...(ramp && { ejercicio: ramp.exercise_id, series: ramp.sets.map((s) => `${s.reps} con ${s.weight} ${ramp.unit}`).join(', ') + '.' }),
+      },
+    });
   const touched = acting ? draft.log.exercises[acting.i] : undefined;
 
   return (
@@ -455,6 +486,9 @@ export default function Entreno() {
       ) : null}
       {sheet ? (
         <ScrollView contentContainerStyle={styles.content}>
+          <Group>
+            <LinkRow label="Calentar" value={ramp ? 'Hasta tu primer peso' : 'Antes de empezar'} onPress={openWarmup} />
+          </Group>
           <Sheet draft={draft} notes={notes} onApplyHint={(i) => edit(draftApplyHint(draft, i))} onExercise={(i, anchor) => setActing({ i, anchor })} />
           <Muted style={styles.help}>
             Entrena con la hoja. Toca un ejercicio si no te gusta, si te duele o para decir cómo se sintió. Al terminar, si salió como estaba, un toque lo guarda; si cambió algo, corriges solo eso.

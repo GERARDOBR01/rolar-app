@@ -31,7 +31,7 @@
 | Fase | Cuándo | El gym |
 |---|---|---|
 | Construir | más de 6 semanas antes | normal: es cuando más fuerza se gana |
-| Campamento | de 6 semanas a 15 días antes | suave: mismo peso, la mitad de las series, sin fallo |
+| Campamento | de 6 semanas a 15 días antes | suave: mismo peso, un tercio menos de series, sin fallo (decisión 0037) |
 | Puesta a punto | de 14 a 3 días antes | suave, con la frase de la puesta a punto |
 | Torneo | los 2 días antes y el día | descanso del gym |
 | Recuperar | la semana después | suave |
@@ -42,8 +42,8 @@
 
 ## Pendiente
 
-- El campamento usa el mismo día suave que la puesta a punto (la mitad de las series). La evidencia de la mitad es para
-  las 1 a 3 semanas antes de competir; para cuatro semanas de campamento puede ser mucho. Falta decidirlo con uso real.
+- El tercio del campamento es una decisión nuestra (0037), no un número de un estudio: la evidencia de la mitad es para
+  las 1 a 3 semanas antes de competir. Falta verlo con uso real.
 - Medirlo con gente real: si el campamento suave se siente poco, subirlo.
 
 ## Fuentes

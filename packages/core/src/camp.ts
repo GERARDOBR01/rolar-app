@@ -6,8 +6,8 @@
 // | Fase       | Cuándo                       | El gym                                                   |
 // |------------|------------------------------|----------------------------------------------------------|
 // | construir  | más de 6 semanas antes       | normal: es cuando más fuerza se gana                      |
-// | campamento | de 6 semanas a 15 días antes | mismo peso, la mitad de las series y sin llegar al fallo  |
-// | afinar     | de 14 a 3 días antes         | la puesta a punto: menos volumen y sin fallo              |
+// | campamento | de 6 semanas a 15 días antes | mismo peso, un tercio menos de series y sin fallo (0037)  |
+// | afinar     | de 14 a 3 días antes         | la puesta a punto: la mitad del volumen y sin fallo       |
 // | torneo     | los 2 días antes y el día    | descanso del gym: llegar fresco                           |
 // | recuperar  | la semana después            | suave                                                    |
 import { capitalize, daysBetween, longDate, weekday, addDays } from './dates';

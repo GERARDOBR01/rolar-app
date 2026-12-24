@@ -17,7 +17,7 @@ leer() { adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1 || true; adb
 viva() { adb shell pidof $PKG > /dev/null || { echo "::error::La app se cerró ($1)."; foto "cerrada"; exit 1; }; }
 # Espera hasta 20 s a que aparezca un texto; si no, falla con foto.
 hay() {
-  for _ in $(seq 1 10); do leer; python3 "$AQUI/ui.py" hay "$1" ui.xml && return 0; sleep 2; done
+  for _ in $(seq 1 16); do leer; python3 "$AQUI/ui.py" hay "$1" ui.xml && return 0; sleep 2; done
   echo "::error::No apareció «$1»."; foto "falta"; exit 1
 }
 toca() {
@@ -32,10 +32,10 @@ atras() { adb shell input keyevent 4; sleep 2; }
 DESDE=1750
 # Desde qué altura tapa la barra (solo se usa en la pantalla chica).
 TAPA=9999
-# Baja la pantalla (o la hoja que sube) hasta que aparezca un texto; hasta 10 veces.
+# Baja la pantalla (o la hoja que sube) hasta que aparezca un texto; hasta 16 veces.
 busca() {
   local x y
-  for _ in $(seq 1 10); do
+  for _ in $(seq 1 16); do
     leer
     if python3 "$AQUI/ui.py" hay "$1" ui.xml; then
       read -r x y < <(python3 "$AQUI/ui.py" donde "$1" ui.xml)
@@ -49,7 +49,7 @@ busca() {
 }
 # Que un texto salga como parte de otro (p. ej. «kcal» en «2,600 kcal»); espera hasta 20 s.
 contiene() {
-  for _ in $(seq 1 10); do leer; python3 "$AQUI/ui.py" contiene "$1" ui.xml && return 0; sleep 2; done
+  for _ in $(seq 1 16); do leer; python3 "$AQUI/ui.py" contiene "$1" ui.xml && return 0; sleep 2; done
   echo "::error::No apareció nada con «$1»."; foto "falta"; exit 1
 }
 # Que un texto NO salga (ni como parte de otro).
@@ -84,6 +84,8 @@ abrir() {
 
 adb root > /dev/null; adb wait-for-device
 adb shell settings put global auto_time 0
+# Un emulador lento avisa «System UI isn't responding» encima de la app. Si la que se cierra es Rolar, lo ven `viva` y el logcat.
+adb shell settings put global hide_error_dialogs 1
 adb install -r "$APK" > /dev/null
 # El guiado pide permiso de notificaciones (el entreno en la pantalla de bloqueo) y su aviso tapa la app: se da desde aquí.
 adb shell pm grant $PKG android.permission.POST_NOTIFICATIONS
@@ -122,7 +124,9 @@ toca "Listo"; hay "Listo"; foto hoy-listo
 
 # ── Diario y jiu jitsu ──
 toca "Diario"; hay "Sesiones"; foto diario
-dia 2026-12-01; toca "Anotar jiu jitsu"; hay "Qué fue"; foto anotar-jiu-jitsu; atras
+toca "Ejercicios"; toca "Guía"; hay "Calentar"; foto guia; toca "Volver de un dolor"; hay "Que lo vea alguien si"; foto guia-volver; atras; atras; toca "Sesiones"
+toca "Tus rolas"; contiene "Lo que más te sale"; foto tus-rolas; atras
+dia 2026-12-01; toca "Anotar jiu jitsu"; hay "Qué fue"; hay "Con kimono"; foto anotar-jiu-jitsu; busca "Anotar tus rolas"; toca "Anotar tus rolas"; busca "Mataleón"; foto anotar-rolas; atras
 
 # ── Lo que se vio en el teléfono el 5 de diciembre (escena del doble: martes 15) ──
 # Un jiu jitsu marcado que ya pasó no tapa el de hoy; la espalda anotada hace 8 días pregunta si sigue y no cuenta días.
@@ -201,6 +205,11 @@ DESDE=1450; TAPA=1560; adb shell wm size 1080x1920; adb shell wm density 480; ad
 ( n=65; dia 2026-12-01; grande hoy-jiu-jitsu; busca "Anotar jiu jitsu"; toca "Anotar jiu jitsu"; hay "Qué fue"; grande jiu-jitsu; sube; grande jiu-jitsu-abajo ) || mal=1
 ( n=70; dia 2026-12-02; busca "Comida de hoy"; toca "Comida de hoy"; hay "Porciones"; grande comida ) || mal=1
 ( n=75; dia 2026-12-02; busca "Tus rutinas"; toca "Tus rutinas"; grande rutinas ) || mal=1
+( n=90; dia 2026-12-02; toca "Diario"; busca "Tus rolas"; toca "Tus rolas"; contiene "Lo que más te sale"; grande tus-rolas; sube; grande tus-rolas-abajo ) || mal=1
+( n=93; dia 2026-12-01; busca "Anotar jiu jitsu"; toca "Anotar jiu jitsu"; busca "Anotar tus rolas"; toca "Anotar tus rolas"; busca "Mataleón"; grande anotar-rolas ) || mal=1
+( n=95; dia 2026-12-02; toca "Diario"; toca "Ejercicios"; toca "Guía"; hay "Calentar"; grande guia; toca "Calentar"; sleep 2; grande guia-calentar; atras
+  busca "Volver de un dolor"; toca "Volver de un dolor"; sleep 2; grande guia-volver ) || mal=1
+# El guiado va al final: deja un entreno en curso, y con eso Hoy es otra.
 ( n=80; dia 2026-12-04; toca "Tú"; grande tu; sube; grande tu-medio; busca "Con la hoja"; toca "Con la hoja"; grande tu-menu; toca "Guiado"; toca "Hoy"
   busca "Empezar entreno"; toca "Empezar entreno"; hay "Serie hecha"; grande serie; toca "Serie hecha"; grande descanso ) || mal=1
 adb shell wm size reset; adb shell wm density reset; adb shell settings put system font_scale 1.0
