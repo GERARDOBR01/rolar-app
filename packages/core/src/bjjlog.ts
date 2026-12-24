@@ -235,20 +235,20 @@ export function rollStats(activities: Activity[], today: string, days = 56): Rol
   return { days, classes, rolls, gi, noGi, logged, subs: ranked(subs), tapped: ranked(tapped), topics: ranked(topics) };
 }
 
-/** Qué trabajar para que una finalización te deje de salir en contra, con los nombres de BJJ_TOPICS. Es criterio nuestro. */
-const DEFENSE: Partial<Record<Submission, (typeof BJJ_TOPICS)[number]>> = {
-  mataleón: 'espalda',
-  'estrangulación de solapa': 'escapes',
-  americana: 'escapes',
-  kimura: 'escapes',
-  ezequiel: 'escapes',
-  armbar: 'escapes',
-  triángulo: 'pasajes',
-  omoplata: 'pasajes',
-  guillotina: 'derribos',
-  "d'arce": 'media guardia',
-  'llave de tobillo': 'llaves de pierna',
-  'heel hook': 'llaves de pierna',
+/** Qué trabajar para que una finalización te deje de salir en contra. Es criterio nuestro, no de un estudio. */
+const DEFENSE: Partial<Record<Submission, string>> = {
+  mataleón: 'la defensa de espalda',
+  'estrangulación de solapa': 'los escapes',
+  americana: 'los escapes',
+  kimura: 'los escapes',
+  ezequiel: 'los escapes',
+  armbar: 'los escapes',
+  triángulo: 'la postura en la guardia',
+  omoplata: 'la postura en la guardia',
+  guillotina: 'la entrada a los derribos',
+  "d'arce": 'la media guardia',
+  'llave de tobillo': 'la defensa de piernas',
+  'heel hook': 'la defensa de piernas',
 };
 
 const inClasses = (n: number) => `${n} ${n === 1 ? 'clase' : 'clases'}`;

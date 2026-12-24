@@ -106,7 +106,8 @@ toca "Listo"; hay "Listo"; foto hoy-listo
 
 # ── Diario y jiu jitsu ──
 toca "Diario"; hay "Sesiones"; foto diario
-dia 2026-12-01; toca "Anotar jiu jitsu"; hay "Qué fue"; foto anotar-jiu-jitsu; atras
+toca "Tus rolas"; contiene "Lo que más te sale"; foto tus-rolas; atras
+dia 2026-12-01; toca "Anotar jiu jitsu"; hay "Qué fue"; hay "Con kimono"; foto anotar-jiu-jitsu; busca "Anotar tus rolas"; toca "Anotar tus rolas"; busca "Mataleón"; foto anotar-rolas; atras
 
 # ── Lo que se vio en el teléfono el 5 de diciembre (escena del doble: martes 15) ──
 # Un jiu jitsu marcado que ya pasó no tapa el de hoy; la espalda anotada hace 8 días pregunta si sigue y no cuenta días.

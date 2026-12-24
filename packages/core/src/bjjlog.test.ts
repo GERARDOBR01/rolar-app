@@ -135,7 +135,7 @@ describe('las rolas', () => {
   it('con tres clases anotadas dice qué te sale, qué te hacen y qué trabajar', () => {
     expect(rollInsight(rollStats(acts, TODAY))).toEqual({
       text: 'Lo que más te sale es triángulo (2 clases) y lo que más te hacen, mataleón (2 clases).',
-      work: 'espalda',
+      work: 'la defensa de espalda',
     });
     expect(rollInsight(rollStats(acts.slice(0, 2), TODAY))).toBeNull();
   });
