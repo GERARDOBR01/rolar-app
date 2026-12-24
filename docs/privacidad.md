@@ -6,4 +6,5 @@ La política de privacidad y la página para borrar tu cuenta sin la app viven e
 solo redirige a las nuevas (decisión 0027), para los enlaces de correos y teléfonos de antes.
 
 Al cambiar algo de lo que se guarda o de quién lo procesa, se cambian las dos páginas y la fecha (decisión 0019).
-Contacto: palestra.dev@gmail.com (también manda los correos de la cuenta por SMTP). Vigente desde el 28-nov-2026 (Health Connect y la foto de perfil), ya publicada.
+Contacto: palestra.dev@gmail.com (también manda los correos de la cuenta por SMTP). La última publicada es la del 6-dic-2026. La del 24-dic-2026 (avisos de error, decisión 0039) se publica al
+mergear ese cambio, el mismo día, y también se marca «Registros de fallos» en la sección de datos de Google Play.

@@ -94,3 +94,28 @@ describe('save_gym_session', () => {
     await expect(save(null, SESSION, LOG)).rejects.toThrow(/permission denied/);
   });
 });
+
+describe('avisos de error', () => {
+  const report = (user: string | null, message: string, screen = 'hoy') => as(db, user, 'select public.report_error($1, $2, $3)', [message, screen, '1.0.0']);
+  const rows = async () => (await db.query<{ message: string; times: number }>('select message, times from public.app_errors order by id')).rows;
+  it('sin sesión no entra, y nadie la lee ni la escribe directo', async () => {
+    await expect(report(null, 'x')).rejects.toThrow(/permission denied/);
+    for (const sql of ['select * from public.app_errors', `insert into public.app_errors (version, screen, message) values ('1', 'a', 'b')`])
+      await expect(as(db, ANA, sql)).rejects.toThrow(/permission denied/);
+  });
+  it('no guarda de quién es, y el mismo error de dos personas suma en un renglón', async () => {
+    await report(ANA, 'TypeError: algo');
+    await report(BETO, 'TypeError: algo');
+    await report(ANA, '   ');
+    expect(await rows()).toEqual([{ message: 'TypeError: algo', times: 2 }]);
+    expect(await names(`select attname as name from pg_attribute where attrelid = 'public.app_errors'::regclass and attnum > 0`)).toEqual(['id', 'day', 'version', 'screen', 'message', 'times']);
+  });
+  it('se recorta, no pasa de 200 distintos al día y se olvida a los 90 días', async () => {
+    await db.exec(`insert into public.app_errors (day, version, screen, message) values (current_date - 91, '1', 'a', 'viejo')`);
+    await report(ANA, 'a'.repeat(900));
+    expect((await rows()).map((r) => r.message.length)).toEqual([15, 200]);
+    await db.exec(`insert into public.app_errors (version, screen, message) select '1', 'a', 'e' || n from generate_series(1, 198) n`);
+    await report(ANA, 'uno más');
+    expect(await rows()).toHaveLength(200);
+  });
+});

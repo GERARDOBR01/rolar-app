@@ -74,6 +74,8 @@ export interface Prefs {
   painChecks: Record<string, string>;
   /** Tus datos de atleta (Tú > Atleta, decisión 0030): altura, edad, categoría y qué quieres con tu peso. */
   athlete: AthleteProfile;
+  /** Si avisa cuando algo falla, sin datos tuyos (lib/errors.ts). Solo en este teléfono. */
+  errorReports: boolean;
 }
 
 // La hoja es lo normal (decisión 0014): el guiado se elige en la bienvenida o en Tú.
@@ -103,6 +105,7 @@ export const DEFAULT_PREFS: Prefs = {
   health: false,
   painChecks: {},
   athlete: EMPTY_ATHLETE,
+  errorReports: true,
 };
 
 /** La bienvenida de ahora (decisión 0017). Súbelo si cambian las preguntas y todos deben contestarlas otra vez. */

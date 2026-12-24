@@ -312,6 +312,13 @@ export default function Tu() {
             <LinkRow label="Correo" value={session?.user.email ?? ''} />
             <LinkRow label="Contraseña" value="Cambiar" onPress={() => router.push('/nueva-clave')} />
             <LinkRow label="Salir de la cuenta" value="" danger onPress={signOut} />
+            <SelectRow
+              label="Avisar si algo falla"
+              options={ON_OFF}
+              value={yes(prefs.errorReports)}
+              onChange={(v) => change({ errorReports: v === 'si' })}
+              help="Manda qué falló, en qué pantalla y en qué versión. Nada de lo que anotas, ni quién eres."
+            />
             <LinkRow label="Privacidad" value="Qué se guarda" onPress={() => Linking.openURL(PRIVACY_URL)} />
             <LinkRow label="Borrar tu cuenta" value={deleting ? 'Borrando…' : ''} danger {...(deleting ? {} : { onPress: removeAccount })} />
           </Group>

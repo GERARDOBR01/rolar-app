@@ -5,6 +5,7 @@ import { createContext, useCallback, useContext, useMemo, useRef, useState, type
 import { readCache, writeCache } from './cache';
 import { db } from './db';
 import { dayKey } from './draft';
+import { reportError } from './errors';
 import { deliver, isDueItem, replaceItem, type OutboxDeps, type OutboxItem, type OutboxKind } from './outbox-steps';
 import { useQueueRunner } from './queue-runner';
 import { isPermanentPgCode, PermanentError } from './retry';
@@ -127,6 +128,8 @@ export function OutboxProvider({ userId, children }: { userId: string | null; ch
             'update outbox set attempts = ?, last_error = ?, next_try_at = ?, failed_at = ? where user_id = ? and id = ? and version = ?',
             [r.item.attempts, r.item.last_error, r.item.next_try_at, r.item.failed_at, userId, item.id, item.version],
           );
+          // Lo que se dejó de intentar es algo que no se guardó en la nube: hay que saberlo.
+          if (r.item.failed_at !== null) reportError(`buzón ${item.kind}: ${r.item.last_error}`);
           // Sin red, lo demás también fallaría: se sigue en la próxima vuelta.
           if (r.transient) break;
         }

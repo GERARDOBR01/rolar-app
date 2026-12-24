@@ -5,6 +5,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { useEffect } from 'react';
 import { Text, View } from 'react-native';
 
+import { reportError } from '@/lib/errors';
 import { makeStyles, space, type } from '@/theme';
 
 import { Button, Muted } from './ui';
@@ -15,6 +16,7 @@ export function ErrorScreen({ error, retry }: ErrorBoundaryProps) {
   useEffect(() => {
     SplashScreen.hideAsync().catch(() => {});
   }, []);
+  useEffect(() => reportError(error), [error]);
   return (
     <View style={styles.screen}>
       <Text style={styles.title}>Algo falló.</Text>
