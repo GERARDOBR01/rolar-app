@@ -8,7 +8,7 @@ import { summarizeSets } from './confirm';
 import { daysBetween, localDate, relativeDay } from './dates';
 import { avoidedJoints, type Pain } from './health';
 import { GOAL_REPS, type Fit, type TrainingGoal, type TrainingStyle } from './profile';
-import { feelOf, gainedOn, progressionFor, stallFor, type Progression } from './training';
+import { feelOf, gainedOn, progressionFor, stallFor, weightStep, type Progression } from './training';
 
 export interface PlannedExercise {
   exercise_id: string;
@@ -160,12 +160,26 @@ function prescribe(sets: GymSet[], intensity: Intensity, item: CatalogItem | nul
   return clean.map((s, k) => (k === last ? { ...s, to_failure: true } : s));
 }
 
+/** Sin hacer un ejercicio: desde cuántos días no se propone cambiar el peso, y desde cuántos se vuelve con 10% menos. */
+const STALE_DAYS = 21;
+const RUSTY_DAYS = 28;
+
+/** Una serie con 10% menos, redondeado hacia abajo al disco. Lo que ya es muy ligero se queda igual. */
+function eased(s: GymSet, id: string): GymSet {
+  if (!s.weight || !s.unit) return s;
+  const step = weightStep(id, s.unit);
+  const weight = Math.floor((s.weight * 0.9) / step) * step;
+  return weight > 0 ? { ...s, weight } : s;
+}
+
 interface PlanContext {
   /** El historial, lo más nuevo primero. */
   newest: GymActivity[];
   intensity: Intensity;
   /** Un día suave en que sí puede tocar subir (DayOption.grow). */
   grow?: boolean;
+  /** Cuánto se quita en un día suave: la mitad, o un tercio (DayOption.trim). */
+  trim?: 'third';
   pains: Pain[];
   today: string;
   style: TrainingStyle;
@@ -175,12 +189,12 @@ interface PlanContext {
 /**
  * Un día suave (descarga, puesta a punto antes de competir, cansado o antes de rolar): los calentamientos y la mitad de
  * las series de trabajo, al menos dos. Con el tope de ejercicios del día suave, el volumen baja entre 40 y 50%, lo que
- * piden la descarga y la puesta a punto (docs/research/fuerza-para-competir.md). El peso no baja: la fuerza se cuida.
+ * piden la descarga y la puesta a punto; en el campamento (`trim`), un tercio (docs/research/fuerza-para-competir.md). El peso no baja: la fuerza se cuida.
  */
-export function lighter(sets: GymSet[]): GymSet[] {
+export function lighter(sets: GymSet[], trim?: 'third'): GymSet[] {
   const warm = sets.filter((s) => s.set_type === 'warmup');
   const work = sets.filter((s) => s.set_type !== 'warmup');
-  return [...warm, ...work.slice(0, Math.min(work.length, Math.max(2, Math.ceil(work.length / 2))))];
+  return [...warm, ...work.slice(0, Math.min(work.length, Math.max(2, Math.ceil(work.length * (trim ? 2 / 3 : 1 / 2)))))];
 }
 
 /**
@@ -200,7 +214,7 @@ function wholeAgain(light: GymSet[], item: CatalogItem | null, goal?: TrainingGo
  * te dejaría con la mitad de las series para siempre (decisión 0034). Lo que sí se queda es lo que ganaste en él: si
  * subiste el peso un día antes de rolar, de ahí se sigue (decisión 0035).
  */
-function planExercise(id: string, { newest, intensity, grow, pains, today, style, goal }: PlanContext, given?: GymSet[]): PlannedExercise {
+function planExercise(id: string, { newest, intensity, grow, trim, pains, today, style, goal }: PlanContext, given?: GymSet[]): PlannedExercise {
   const item = catalogItem(id);
   const setsIn = (s: GymActivity) => s.exercises.filter((x) => x.exercise_id === id).flatMap((x) => x.sets);
   const sessions = newest.filter((s) => setsIn(s).length > 0);
@@ -231,20 +245,23 @@ function planExercise(id: string, { newest, intensity, grow, pains, today, style
       : item
         ? startingSets(item, goal)
         : [{ reps: 10 }];
-  const sets = prescribe(intensity === 'light' ? lighter(base) : base, intensity, item, style);
+  // Tras un mes o más sin hacerlo se vuelve con un poco menos de peso, y no se propone subir si pasaron tres semanas.
+  const gap = session ? daysBetween(localDate(new Date(session.at)), today) : 0;
+  const ready = gap >= RUSTY_DAYS ? base.map((s) => eased(s, id)) : base;
+  const sets = prescribe(intensity === 'light' ? lighter(ready, trim) : ready, intensity, item, style);
   const last = session ? `${summarizeSets(setsIn(session), id)}, ${relativeDay(localDate(new Date(session.at)), today)}` : null;
   const sore = (item?.joints ?? []).some((j) => pains.some((p) => p.joint === j));
   // Si toca subir; si no, si llevas tres veces igual (tus últimos tres días fuertes: uno suave trae menos reps a propósito).
   const recent = strong.slice(0, 3).map(setsIn);
-  const up = !sore && lastSets.length && (intensity === 'train' || grow) ? progressionFor(lastSets, id, before && setsIn(before)) : null;
+  const up = !sore && gap < STALE_DAYS && lastSets.length && (intensity === 'train' || grow) ? progressionFor(lastSets, id, before && setsIn(before)) : null;
   // Bajar por estancado, solo en un día fuerte, si no ganaste nada desde entonces y no se te hizo fácil.
-  const stall = !sore && !up && !gained && intensity === 'train' && feelOf(lastSets) !== 'easy' ? stallFor(recent, id) : null;
-  const progression = up && intensity === 'light' ? { ...up, sets: lighter(up.sets) } : (up ?? stall);
+  const stall = !sore && gap < STALE_DAYS && !up && !gained && intensity === 'train' && feelOf(lastSets) !== 'easy' ? stallFor(recent, id) : null;
+  const progression = up && intensity === 'light' ? { ...up, sets: lighter(up.sets, trim) } : (up ?? stall);
   return { exercise_id: id, sets, last, progression };
 }
 
 /** Para planear ejercicios sueltos con el mismo historial (lo usan las rutinas guardadas). */
-export function planWith(ctx: { history: GymActivity[]; intensity: Intensity; grow?: boolean; pains: Pain[]; today: string; style?: TrainingStyle; goal?: TrainingGoal }) {
+export function planWith(ctx: { history: GymActivity[]; intensity: Intensity; grow?: boolean; trim?: 'third'; pains: Pain[]; today: string; style?: TrainingStyle; goal?: TrainingGoal }) {
   const newest = [...ctx.history].sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
   return (id: string, given?: GymSet[]) => planExercise(id, { ...ctx, newest, style: ctx.style ?? 'bodybuilding' }, given);
 }
@@ -254,6 +271,8 @@ export interface RoutineInput {
   intensity: Intensity;
   /** Un día suave en que sí puede tocar subir (DayOption.grow). */
   grow?: boolean;
+  /** Cuánto se quita en un día suave: la mitad, o un tercio (DayOption.trim). */
+  trim?: 'third';
   /** Tus sesiones de gym, en cualquier orden. */
   history: GymActivity[];
   pains: Pain[];
@@ -270,7 +289,7 @@ export interface RoutineInput {
   fit?: Fit;
 }
 
-export function buildRoutine({ focus, intensity, grow = false, history, pains, today, size: wanted, style = 'bodybuilding', exclude, goal, fit = {} }: RoutineInput): Routine {
+export function buildRoutine({ focus, intensity, grow = false, trim, history, pains, today, size: wanted, style = 'bodybuilding', exclude, goal, fit = {} }: RoutineInput): Routine {
   const newest = [...history].sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
   const recent = newest.filter((s) => daysBetween(localDate(new Date(s.at)), today) <= USUAL_DAYS);
   // Los tuyos: los que más repites y, entre iguales, los más recientes.
@@ -298,7 +317,7 @@ export function buildRoutine({ focus, intensity, grow = false, history, pains, t
   );
 
   // Primero uno por cada grupo principal del día; luego se llena en orden, sin cargar de más un mismo grupo.
-  const size = Math.min(wanted ?? STYLE_SIZE[style] ?? SIZE[intensity], intensity === 'light' ? SIZE.light : MAX_SIZE);
+  const size = Math.min(wanted ?? STYLE_SIZE[style] ?? SIZE[trim ? 'train' : intensity], intensity === 'light' && !trim ? SIZE.light : MAX_SIZE);
   const chosen: CatalogItem[] = [];
   const perMuscle = new Map<string, number>();
   const take = (e: CatalogItem) => {
@@ -315,7 +334,7 @@ export function buildRoutine({ focus, intensity, grow = false, history, pains, t
   }
   chosen.sort((a, b) => orderIndex(focus, a.id) - orderIndex(focus, b.id));
 
-  const plan = planWith({ history, intensity, grow, pains, today, style, ...(goal ? { goal } : {}) });
+  const plan = planWith({ history, intensity, grow, ...(trim ? { trim } : {}), pains, today, style, ...(goal ? { goal } : {}) });
   const exercises = chosen.map((e) => plan(e.id));
 
   return { focus, intensity, exercises };

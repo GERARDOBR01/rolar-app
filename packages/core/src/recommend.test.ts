@@ -257,3 +257,19 @@ describe('recommend: suave solo por el jiu jitsu (decisión 0035)', () => {
     expect(legs({ activities: [{ ...PUSH_DAY(0), at: new Date(NOW - 3_600_000).toISOString() }] }).grow).toBeUndefined();
   });
 });
+
+describe('recommend: volver y el campamento (decisión 0037)', () => {
+  it('dos semanas sin gym: el primer día, suave y lo dice; el jiu jitsu de en medio no cuenta', () => {
+    const [first] = recommend(ctx({ activities: [PUSH_DAY(15), bjj(6, 'mixed')] }));
+    expect(first).toMatchObject({ kind: 'light', reasons: ['15 días sin gym: hoy vuelves con menos series. La próxima, normal.', expect.any(String)] });
+    expect(first!.grow).toBeUndefined();
+    expect(recommend(ctx({ activities: [PUSH_DAY(13)] }))[0]!.kind).toBe('train');
+  });
+  it('campamento: un tercio menos; cansado o en la puesta a punto, la mitad', () => {
+    const at = (n: number, extra: Partial<DayContext> = {}) => recommend(ctx({ activities: [PUSH_DAY(4)], tournamentOn: addDays(TODAY, n), ...extra }))[0]!;
+    expect(at(30)).toMatchObject({ kind: 'light', trim: 'third' });
+    expect(at(30, { energy: 'low' }).trim).toBeUndefined();
+    expect(at(10)).toMatchObject({ kind: 'light' });
+    expect(at(10).trim).toBeUndefined();
+  });
+});

@@ -199,6 +199,8 @@ export function routineFromTemplate(input: {
   intensity: Intensity;
   /** Un día suave en que sí puede tocar subir (DayOption.grow). */
   grow?: boolean;
+  /** Cuánto se quita en un día suave: la mitad, o un tercio (DayOption.trim). */
+  trim?: 'third';
   history: GymActivity[];
   pains: Pain[];
   today: string;
@@ -242,7 +244,7 @@ export function withPlan(options: DayOption[], next: Template | null, pains: Pai
   const swap = hurt.length ? [`Lo que carga ${hurt.map((j) => JOINT[j].the).join(' y ')} se cambia por un parecido.`] : [];
   // «Sin ejercicios que carguen…» diría lo mismo que el cambio: se queda solo uno.
   const reasons = swap.length ? same.reasons.filter((r) => !r.startsWith('Sin ejercicios que carguen')) : same.reasons;
-  const option: DayOption = { kind: same.kind, focus, title: next.name, reasons: [...swap, ...reasons].slice(0, 2), template: next.id, ...(same.grow ? { grow: true as const } : {}) };
+  const option: DayOption = { kind: same.kind, focus, title: next.name, reasons: [...swap, ...reasons].slice(0, 2), template: next.id, ...(same.grow ? { grow: true as const } : {}), ...(same.trim ? { trim: same.trim } : {}) };
   const rest = options.filter((o) => !o.focus);
   return options[0]!.focus ? [option, ...rest] : [...rest, option];
 }
