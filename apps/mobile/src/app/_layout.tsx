@@ -94,6 +94,8 @@ function Gate() {
             <Stack.Screen name="dolores" options={{ title: 'Qué te duele', presentation: 'modal' }} />
             <Stack.Screen name="guia/index" options={{ title: 'Guía' }} />
             <Stack.Screen name="guia/[tema]" options={{ title: '' }} />
+            <Stack.Screen name="guia/paso" options={{ title: '', presentation: 'modal', ...white }} />
+            <Stack.Screen name="no-me-tocaba" options={{ title: 'Lo que no te tocaba' }} />
             <Stack.Screen name="ejercicio/[id]" options={{ title: '' }} />
             <Stack.Screen name="bienvenida" options={{ title: '', headerShown: false }} />
             <Stack.Screen name="rutinas/index" options={{ title: 'Tus rutinas' }} />

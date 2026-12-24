@@ -9,6 +9,8 @@ import {
   addDays,
   bjjDefaults,
   bjjToConfirm,
+  bodyParts,
+  bodyShort,
   BJJ_KIND_NAME,
   capitalize,
   closingLine,
@@ -25,6 +27,9 @@ import {
   matDays,
   energyFromBody,
   matReminder,
+  MISS_NAME,
+  missesFor,
+  missOf,
   nearness,
   parseBjjNote,
   nextInPlan,
@@ -40,6 +45,7 @@ import {
   weighInLines,
   weighInsOf,
   weightTrend,
+  withMisses,
   withPlan,
   type Activity,
   type Belt,
@@ -47,6 +53,7 @@ import {
   type DayStamp as Day,
   type Draft,
   type Energy,
+  type MissKind,
 } from '@rolar/core';
 import { randomUUID } from 'expo-crypto';
 import { router, useFocusEffect } from 'expo-router';
@@ -71,6 +78,7 @@ import { useCached } from '@/lib/cache';
 import { dayKey, readDraft } from '@/lib/draft';
 import { dayContext, fetchDay, toLogged, withPending, type PainRow, type PendingParse } from '@/lib/history';
 import { readBody } from '@/lib/health';
+import { useMisses } from '@/lib/misses';
 import { useOutbox } from '@/lib/outbox';
 import { readPrefs, useLook, usePrefs, WELCOME_VERSION } from '@/lib/prefs';
 import { sceneFor } from '@/lib/scenes';
@@ -164,7 +172,13 @@ export default function Hoy() {
   }, [data, now, mine.bjj, mine.bjjAnswered, mine.gymDays, mine.painChecks, body]);
   const bodySays = body && !data?.energy[today] ? body : null;
   // Si tienes rutinas en tu plan, la que sigue toma el lugar del gym (decisión 0018).
-  const options = useMemo(() => (ctx ? withPlan(recommend(ctx), nextInPlan(routines.templates, ctx.pains), ctx.pains) : []), [ctx, routines.templates]);
+  // Y encima, lo que dijiste hoy con «No me tocaba» (decisión 0044).
+  const { misses, add: addMiss, undo: undoMiss } = useMisses();
+  const options = useMemo(
+    () => (ctx ? withMisses(withPlan(recommend(ctx), nextInPlan(routines.templates, ctx.pains), ctx.pains), misses, today) : []),
+    [ctx, routines.templates, misses, today],
+  );
+  const parts = useMemo(() => (ctx?.activities.length ? bodyParts(ctx.activities, now, ctx.pains) : null), [ctx, now]);
   const notice = ctx ? healthNotice({ activities: ctx.activities, pains: ctx.pains, today }) : null;
   const askBjj = ctx ? bjjToConfirm(ctx.askBjj ?? null, ctx.activities, today) : null;
   const doneToday = ctx?.activities.filter((a) => dateOf(a) === today) ?? [];
@@ -403,6 +417,16 @@ export default function Hoy() {
               outbox.put('checkin', `checkin:${today}`, { day: today, energy: e });
               setPick(0);
             }}
+            missed={misses.some((m) => m.day === today)}
+            onMiss={(o, kind) => {
+              addMiss(missOf(o, kind, today));
+              // Si no tocaba, sale la que sigue; lo demás se acomoda ahí mismo, a la vista.
+              if (kind === 'other_day') setPick(0);
+            }}
+            onUndoMiss={() => {
+              undoMiss(today);
+              setPick(0);
+            }}
             pains={data?.pains ?? []}
             onPain={(joint, on) => {
               // «Duele» aparta lo que carga esa zona; la recomendación se rehace con el buzón encima, al momento.
@@ -416,6 +440,7 @@ export default function Hoy() {
         {!draft && (
           <View style={styles.routines}>
             <Group style={styles.routineGroup}>
+              {parts && <LinkRow label="Cómo estás" value={bodyShort(parts)} onPress={() => router.push({ pathname: '/diario', params: { ver: String(Date.now()) } })} />}
               <LinkRow
                 label="Tus rutinas"
                 value={routineCount(routines.templates.filter((t) => t.in_plan).length, routines.templates.length)}
@@ -491,6 +516,9 @@ function Today({
   onEnergy,
   pains,
   onPain,
+  missed,
+  onMiss,
+  onUndoMiss,
 }: {
   options: DayOption[];
   at: number;
@@ -512,6 +540,10 @@ function Today({
   /** Lo que duele ahora (con el buzón encima). */
   pains: PainRow[];
   onPain: (joint: Joint, on: boolean) => void;
+  /** Si hoy ya dijiste que algo no te tocaba. */
+  missed: boolean;
+  onMiss: (o: DayOption, kind: MissKind) => void;
+  onUndoMiss: () => void;
 }) {
   const styles = useStyles();
   const { scheme } = useTheme();
@@ -519,6 +551,7 @@ function Today({
   const pager = useRef<ComponentRef<typeof ScrollView>>(null);
   const [asking, setAsking] = useState(false);
   const [hurting, setHurting] = useState(false);
+  const [missing, setMissing] = useState(false);
   // Solo «Duele» o «Fuerte» apartan ejercicios; una molestia se ve en Dolores.
   const hurt = pains.filter((p) => p.level >= 2).map((p) => p.joint);
   // Sin `hurt[0]!`: el compilador de React puede evaluarlo antes de la condición (ya tumbó Diario una vez).
@@ -614,7 +647,10 @@ function Today({
               style={styles.pill}
             />
           </View>
-          <Button variant="ghost" label="Hoy es distinto" onPress={() => router.push('/entrenador')} style={styles.other} />
+          <View style={styles.pills}>
+            <Button variant="ghost" label="Hoy es distinto" onPress={() => router.push('/entrenador')} style={styles.other} />
+            <Button variant="ghost" label="No me tocaba" onPress={() => setMissing(true)} style={styles.other} />
+          </View>
         </View>
       </View>
 
@@ -628,6 +664,28 @@ function Today({
           }}
         />
         <Muted>Cansado hace el día suave. Es opcional.</Muted>
+      </BottomSheet>
+
+      <BottomSheet visible={missing} title="En qué me equivoqué" onClose={() => setMissing(false)}>
+        <SelectList
+          options={missesFor(option).map((k) => ({ value: k, label: MISS_NAME[k] }))}
+          value={null}
+          onChange={(k) => {
+            setMissing(false);
+            onMiss(option, k);
+          }}
+        />
+        <Muted>El día se acomoda ahora mismo y queda anotado en este teléfono, para afinar a Rolar.</Muted>
+        {missed && (
+          <Button
+            variant="ghost"
+            label="Deshacer lo que dije hoy"
+            onPress={() => {
+              setMissing(false);
+              onUndoMiss();
+            }}
+          />
+        )}
       </BottomSheet>
 
       <BottomSheet visible={hurting} title="Qué te duele" onClose={() => setHurting(false)}>
@@ -872,7 +930,7 @@ const useStyles = makeStyles(({ color }) => ({
   matNoteText: { ...type.callout, color: color.text },
   todayActions: { gap: space.sm, marginTop: space.lg },
   pills: { flexDirection: 'row', gap: space.sm },
-  other: { minHeight: 40, paddingVertical: space.xs },
+  other: { flex: 1, minHeight: 44, paddingVertical: space.xs, paddingHorizontal: space.xs },
   hurtNote: { paddingTop: space.md, paddingBottom: space.md },
   pill: { flex: 1, minHeight: 46, paddingHorizontal: space.md },
   sealed: { alignItems: 'center', justifyContent: 'center', marginTop: space.md },

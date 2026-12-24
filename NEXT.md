@@ -15,6 +15,7 @@ Lo de antes está en [`docs/historial.md`](docs/historial.md); las razones, en [
 
 ## Tu parte
 
+- [ ] Guardar en una USB la llave de los respaldos (`Documents\Rolar-respaldos`): sin ella no se abren.
 - [ ] `bash subir-secretos.sh` en `Documents\Palestra-Play`: los cuatro `ROLAR_UPLOAD_*` que pide `play.yml`.
 - [ ] Supabase > SQL Editor, si no lo has hecho: `insert into public.app_admins (user_id) values ('<tu id>');` para publicar
       programas del libro.
@@ -24,7 +25,9 @@ Lo de antes está en [`docs/historial.md`](docs/historial.md); las razones, en [
 
 ## Por decidir
 
-- **Qué sigue:** automatismos y funciones propuestas en [`que-sigue.md`](docs/research/que-sigue.md). El rediseño lo lleva el dueño.
+- **El respaldo semanal** guarda, cifrados, datos de todas las cuentas en GitHub (decisión 0045). La política ya lo dice en
+  `web/legal`; al mergear hay que copiarla a `GERARDOBR01/rolar`. Falta decidir si se vuelve a pedir el permiso (`CONSENT_VERSION`).
+- **Qué sigue:** traer el historial de Strong o Hevy, y el rediseño, que lo lleva el dueño ([`que-sigue.md`](docs/research/que-sigue.md)).
 - **La voz:** el parser `gym-5` está sin medir en el Lab. No se despliega `parse-recording` sin medirlo.
 - Que un fisioterapeuta lea «Volver de un dolor» y las articulaciones de los ejercicios nuevos (decisión 0041).
 

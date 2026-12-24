@@ -58,6 +58,7 @@ import {
   sizeForMinutes,
   summarizeSets,
   sameRoutine,
+  sizeNudge,
   templateFromLog,
   toggleDone,
   withMatWork,
@@ -90,6 +91,7 @@ import { useExerciseNotes } from '@/lib/exercise-notes';
 import { readExercisePrefs, useExercisePrefs } from '@/lib/exercise-prefs';
 import { nearToday } from '@/lib/near';
 import { hideWorkout, showWorkout } from '@/lib/notify';
+import { readMisses } from '@/lib/misses';
 import { useOutbox } from '@/lib/outbox';
 import { putPain } from '@/lib/pains';
 import { readPrefs, routineProfile, usePrefs } from '@/lib/prefs';
@@ -155,6 +157,8 @@ function initialDraft(userId: string, params: Params, entries: OutboxEntry[]): D
       pains: merged ? painsOf(merged) : [],
       today: localDate(new Date()),
       ...(size ? { size } : {}),
+      // «Muy largo» o «Muy corto» (No me tocaba). Si el entrenador dijo cuántos, manda él.
+      nudge: Number(params.n) >= 1 ? 0 : sizeNudge(readMisses(userId), localDate(new Date()), params.focus as Focus),
       // Tu meta, tu experiencia y dónde entrenas (bienvenida o Tú).
       ...routineProfile(prefs),
       exclude,

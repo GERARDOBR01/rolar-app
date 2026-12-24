@@ -135,6 +135,11 @@ export default function Hecho() {
 
         <Muted style={styles.center}>{streakLine}</Muted>
         <Button label="Listo" tone={tone} onPress={done} />
+        <Button
+          variant="ghost"
+          label="Estirar un rato"
+          onPress={() => router.replace({ pathname: '/guia/[tema]', params: { tema: 'estirar', dia: session.type === 'bjj' ? 'bjj' : (sessionFocus(session.exercises) ?? 'push') } })}
+        />
       </ScrollView>
     </SafeAreaView>
   );

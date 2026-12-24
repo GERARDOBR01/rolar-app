@@ -8,12 +8,12 @@ import {
   FOCI,
   FOCUS,
   JOINT,
-  MAT_WARMUP,
+  guideMinutes,
   RECOVERY,
   RETURN_RULES,
   SEE_SOMEONE,
-  STRETCHES,
-  WARMUP,
+  stretchesFor,
+  warmupFor,
   type Focus,
   type GuideStep,
 } from '@rolar/core';
@@ -22,7 +22,8 @@ import { useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 
 import { Icon } from '@/components/Icon';
-import { Choice, Group, GroupBox, Muted, SelectRow } from '@/components/ui';
+import { MoveFigure } from '@/components/MoveFigure';
+import { Button, Choice, Group, GroupBox, Muted, SelectRow } from '@/components/ui';
 import { makeStyles, space, type, useTheme } from '@/theme';
 
 type Day = Focus | 'bjj';
@@ -33,13 +34,7 @@ export default function Tema() {
   const { tema, dia, zona, ejercicio, series } = useLocalSearchParams<{ tema: string; dia?: string; zona?: string; ejercicio?: string; series?: string }>();
   if (tema === 'calentar') return <Warm from={DAYS.find((d) => d.value === dia)?.value ?? 'push'} exercise={ejercicio} sets={series} />;
   if (tema === 'volver') return <Back from={ZONES.find((z) => z.value === zona)?.value ?? null} />;
-  if (tema === 'estirar')
-    return (
-      <Page title="Estirar" foot="No hace falta hacerlos todos: escoge los dos o tres donde te sientes más duro.">
-        <Intro>Después de entrenar o en un rato aparte. Hasta sentir que jala, sin dolor. Las pesas con todo el recorrido también te dan movilidad.</Intro>
-        <Steps steps={STRETCHES} />
-      </Page>
-    );
+  if (tema === 'estirar') return <Stretch from={DAYS.find((d) => d.value === dia)?.value ?? 'all'} />;
   if (tema === 'recuperar')
     return (
       <Page title="Recuperarte">
@@ -66,7 +61,8 @@ function Warm({ from, exercise, sets }: { from: Day; exercise?: string; sets?: s
   return (
     <Page title="Calentar" foot="Lo que te duela, sáltatelo. Los estiramientos largos y quietos déjalos para después.">
       <Choice label="Qué toca" options={DAYS} value={day} onChange={setDay} />
-      <Steps steps={day === 'bjj' ? MAT_WARMUP : WARMUP[day]} />
+      <Go tema="calentar" dia={day} steps={warmupFor(day)} />
+      <Steps steps={warmupFor(day)} />
       {day !== 'bjj' &&
         (exercise && sets && day === from ? (
           <Group title="Luego, sube hasta tu peso" note="No cuentan como series de trabajo.">
@@ -84,6 +80,27 @@ function Warm({ from, exercise, sets }: { from: Day; exercise?: string; sets?: s
     </Page>
   );
 }
+
+type Which = Day | 'all';
+const WHICH: { value: Which; label: string }[] = [{ value: 'all', label: 'Todo' }, ...DAYS];
+
+function Stretch({ from }: { from: Which }) {
+  const [day, setDay] = useState<Which>(from);
+  const steps = stretchesFor(day === 'all' ? null : day);
+  return (
+    <Page title="Estirar" foot="No hace falta hacerlos todos: escoge los dos o tres donde te sientes más duro.">
+      <Intro>Después de entrenar o en un rato aparte. Hasta sentir que jala, sin dolor. Las pesas con todo el recorrido también te dan movilidad.</Intro>
+      <Choice label="Qué hiciste" options={WHICH} value={day} onChange={setDay} />
+      <Go tema="estirar" dia={day} steps={steps} />
+      <Steps steps={steps} />
+    </Page>
+  );
+}
+
+/** Al paso a paso, con dibujo y reloj (paso.tsx). */
+const Go = ({ tema, dia, steps }: { tema: 'calentar' | 'estirar'; dia: string; steps: GuideStep[] }) => (
+  <Button label={`Paso a paso · ${guideMinutes(steps)} min`} onPress={() => router.push({ pathname: '/guia/paso', params: { tema, dia } })} />
+);
 
 function Back({ from }: { from: Joint | null }) {
   const [zone, setZone] = useState<Joint | null>(from);
@@ -139,10 +156,11 @@ function Steps({ steps }: { steps: GuideStep[] }) {
   const styles = useStyles();
   const { color } = useTheme();
   return (
-    <Group>
-      {steps.map(({ name, dose, how, exercise }) => {
+    <Group inset={steps.some((s) => s.art) ? 112 : space.lg}>
+      {steps.map(({ name, dose, how, exercise, art }) => {
         const body = (
           <>
+            {art ? <MoveFigure art={art} size={84} /> : null}
             <View style={styles.text}>
               <Text style={styles.name}>{name}</Text>
               <Text style={styles.dose}>{dose}</Text>

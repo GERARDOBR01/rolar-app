@@ -2,7 +2,7 @@
 import { BELTS } from '@rolar/core';
 import { describe, expect, it, vi } from 'vitest';
 
-import { palettes, spritePalette, toneOf, type Scheme } from './theme';
+import { loadColors, palettes, spritePalette, toneOf, type Scheme } from './theme';
 
 vi.mock('react-native', () => ({ StyleSheet: { create: (s: unknown) => s, hairlineWidth: 1 }, useColorScheme: () => 'light' }));
 
@@ -27,6 +27,9 @@ describe.each(['light', 'dark'] as Scheme[])('contraste en %s', (scheme) => {
   });
   it('el texto principal se lee también en lo elegido y en lo presionado', () => {
     for (const b of ['thumb', 'fillPressed', 'floatingOn'] as const) expect(contrast(p.text, p[b]), b).toBeGreaterThanOrEqual(4.5);
+  });
+  it('las barras se distinguen de la fila y de su fondo', () => {
+    for (const c of Object.values(loadColors[scheme])) for (const b of ['cell', 'fill'] as const) expect(contrast(c, p[b]), `${c} en ${b}`).toBeGreaterThanOrEqual(3);
   });
   it('el blanco sobre el botón principal, y el color del día como letra, a cualquier cercanía del tapete', () => {
     for (let near = 0; near <= 1; near += 0.1) {

@@ -20,6 +20,9 @@ describe('«No me tocaba»', () => {
     expect(withMisses(day, [missOf(legs, 'other_day', TODAY)], TODAY).map((o) => o.focus)).toEqual(['push', null, 'legs']);
     expect(withMisses([rest, legs], [missOf(rest, 'other_day', TODAY)], TODAY)[0]).toBe(legs);
   });
+  it('muy largo o muy corto: lo dice, sin cambiar qué toca', () => {
+    expect(withMisses(day, [missOf(legs, 'long', TODAY)], TODAY)[0]).toEqual({ ...legs, reasons: ['Dijiste que era muy largo: hoy va más corto.'] });
+  });
   it('solo cambia el día en que lo dijiste', () => {
     expect(withMisses(day, [missOf(legs, 'heavy', daysAgo(1))], TODAY)).toBe(day);
   });
@@ -50,10 +53,10 @@ describe('el largo se aprende', () => {
     expect(sizeNudge([at(40, 'long'), at(50, 'long')], TODAY, 'push')).toBe(0);
   });
   it('lo de hoy vale de una vez', () => expect(sizeNudge([at(0, 'long')], TODAY, 'legs')).toBe(-1));
-  it('la rutina sale con uno menos o uno más, sin pasarse', () => {
+  it('la rutina sale con uno menos o uno más', () => {
     const n = (nudge: -1 | 0 | 1, size?: number) => buildRoutine({ focus: 'push', intensity: 'train', history: [], pains: [], today: TODAY, nudge, ...(size ? { size } : {}) }).exercises.length;
     expect([n(-1), n(0), n(1)]).toEqual([4, 5, 6]);
-    expect(n(1, 6)).toBe(6);
+    expect(n(1, 6)).toBe(7);
     expect(n(-1, 2)).toBe(2);
     expect(n(-1, 1)).toBe(1);
   });

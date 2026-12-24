@@ -102,6 +102,10 @@ La app sale con la voz en beta ([decisión 0008](decisions/0008-beta-con-mejora-
 | Supabase de mentira (pruebas y vista web) | `apps/mobile/dobles/`, `apps/mobile/metro.config.js` (solo con `ROLAR_DOBLES=1`) | ✅ |
 | Recorrido en el emulador de Android | `tools/prueba/recorrido.sh`, `.github/workflows/recorrido.yml` (en cada PR de la app) | ✅ |
 | La versión de verdad: contrato con la nube, humo y candado del APK | `tools/prueba/{nube.mjs,humo.sh,apk-real.sh}`, workflows «Humo» y «APK» | ✅ |
+| Publicar sin sustos: solo lo que pasó por el emulador; volver atrás; respaldo semanal cifrado; aviso de errores nuevos | `tools/prueba/{probado.sh,errores.mjs}`, `tools/nube/`, `tools/respaldo/`, workflows «OTA», «Volver atrás», «Respaldo» y «Vigilancia» | ✅ |
+| Cómo estás: barras por parte del cuerpo y tu fuerza | `packages/core/src/panel.ts`, `components/{BodyPanel,LoadBar}.tsx` | ✅ |
+| «No me tocaba»: acomoda el día y queda anotado en el teléfono | `packages/core/src/misses.ts`, `lib/misses.ts` | ✅ |
+| Calentar y estirar con dibujos y reloj | `packages/core/src/guide.ts`, `figures/moves.ts`, `components/MoveFigure.tsx`, `app/guia/paso.tsx` | ✅ |
 | Fechas en español, semana y línea de cierre | `packages/core/src/{dates,progress}.ts` | ✅ Con tests |
 | Cola sin conexión (audio en Documentos, estado en SQLite) | `apps/mobile/src/lib/{uploads.tsx,upload-steps.ts}` | ✅ Pasos con tests |
 | BJJ: sesiones (tipo, minutos, esfuerzo) | `bjj_sessions` | ✅ Cuentan para la fatiga |

@@ -128,6 +128,14 @@ export function bodyLine(parts: PartState[]): string {
   return 'Todo listo para entrenar.';
 }
 
+/** Lo mismo en dos palabras, para la fila de Hoy: «Pierna, con descanso», «4 partes cargadas», «Todo listo». */
+export function bodyShort(parts: PartState[]): string {
+  const loaded = parts.filter((p) => p.state === 'loaded');
+  if (loaded.length > 1) return `${loaded.length} partes cargadas`;
+  if (loaded[0]) return `${loaded[0].name}, con descanso`;
+  return parts.some((p) => p.state === 'recovering') ? 'Recuperándote' : 'Todo listo';
+}
+
 // ============ TU FUERZA ============
 
 export interface Strength {

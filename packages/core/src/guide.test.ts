@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { catalogItem, FOCI, JOINT } from './body';
-import { COMEBACK, MAT_WARMUP, rampFor, rampSets, RECOVERY, STRETCHES, WARMUP } from './guide';
+import { COMEBACK, guideMinutes, guidePhases, MAT_WARMUP, rampFor, rampSets, RECOVERY, STRETCHES, stretchesFor, WARMUP, warmupFor } from './guide';
 
 const all = [...Object.values(WARMUP).flat(), ...MAT_WARMUP, ...STRETCHES, ...Object.values(COMEBACK).flat()];
 
@@ -43,5 +43,28 @@ describe('las series de aproximación', () => {
     const lift = (exercise_id: string, weight?: number) => ({ exercise_id, sets: [{ weight, unit: 'kg' as const }] });
     expect(rampFor([lift('lateral_raise', 10), lift('push_up'), lift('bench_press', 80)])?.exercise_id).toBe('bench_press');
     expect(rampFor([lift('push_up')])).toBeNull();
+  });
+});
+
+describe('el paso a paso', () => {
+  it('calentar y estirar traen dibujo en cada paso, y cada día tiene los suyos', () => {
+    for (const d of [...FOCI, 'bjj'] as const) {
+      expect(warmupFor(d).every((s) => s.art), d).toBe(true);
+      expect(stretchesFor(d).length, d).toBeGreaterThanOrEqual(3);
+      expect(stretchesFor(d).every((s) => s.art), d).toBe(true);
+    }
+    expect(stretchesFor(null)).toBe(STRETCHES);
+  });
+  it('el reloj dice lo mismo que el texto', () => {
+    for (const s of all.filter((x) => x.seconds)) {
+      expect(s.dose, s.name).toContain(s.seconds! >= 60 ? String(s.seconds! / 60) : `${s.seconds} s`);
+      expect(s.dose.includes('por lado'), s.name).toBe(!!s.sides);
+      expect(s.dose.includes('2 veces'), s.name).toBe(s.times === 2);
+    }
+  });
+  it('va lado y lado, y luego la segunda vez', () => {
+    expect(guidePhases([STRETCHES[0]!]).map((p) => p.label)).toEqual(['Un lado · 1 de 2', 'El otro lado · 1 de 2', 'Un lado · 2 de 2', 'El otro lado · 2 de 2']);
+    expect(guidePhases([WARMUP.push[1]!])).toEqual([{ step: WARMUP.push[1], label: '', seconds: null }]);
+    expect(guideMinutes(stretchesFor('legs'))).toBe(8);
   });
 });

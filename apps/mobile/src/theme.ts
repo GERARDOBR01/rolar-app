@@ -132,6 +132,15 @@ const mix = (a: string, b: string, t: number) => {
   return `#${[1, 3, 5].map((i) => Math.round(part(a, i) + (part(b, i) - part(a, i)) * t).toString(16).padStart(2, '0')).join('')}`;
 };
 
+/**
+ * Las barras de cómo estás (components/LoadBar.tsx): azul fresca, roja cargada. Siempre con su palabra al lado: el color no va
+ * solo. Se ven sobre la fila en los dos modos (theme.test.ts).
+ */
+export const loadColors: Record<Scheme, { from: string; mid: string; to: string }> = {
+  light: { from: '#1F6FF2', mid: '#8A3FD6', to: '#D3203A' },
+  dark: { from: '#4B93FF', mid: '#A868F0', to: '#FF4D5E' },
+};
+
 /** Azul lejos del tapete, índigo a un par de días, morado en el tapete. */
 const RAMP = {
   from: ['#46A5FF', '#8290FF', '#B583FF'],

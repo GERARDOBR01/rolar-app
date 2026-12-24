@@ -98,6 +98,10 @@ juego de peleas de los 90 ([decisión 0029](decisions/0029-lugares-y-monitos.md)
 - **El disco.** El disco de pesas, el botón que marca la serie, el aro del descanso, el sello del día y el ícono.
 - **Los sellos** (`components/DayStamp.tsx`). Cada día entrenado queda como un disco con su silueta, en la semana y en el mes. Hoy es un aro;
   el jiu jitsu que viene, un aro suave. Los sellos no se pierden; la racha cuenta semanas (ver «Lo que te da gusto»).
+- **Cómo estás** (`components/BodyPanel.tsx`, [decisión 0043](decisions/0043-como-estas.md)). Una barra por parte del cuerpo, de
+  azul a rojo, siempre con su palabra al lado y nunca con un número. Tu fuerza va en índigo: ahí lleno es bueno, y no debe
+  confundirse con carga. Vive en Diario; Hoy solo tiene su renglón.
+- **Los dibujos de calentar y estirar** (`figures/moves.ts`). La figura de los sellos, articulada, con dos posturas o más.
 - **Tu cuerpo** (`components/BodyMap.tsx`). De frente y de espaldas: sin color lo fresco, claro lo que se recupera, lleno lo cargado. Las palabras van debajo.
 - **La cinta** (`components/BeltBand.tsx`). De lado a lado en Tú, y puesta en la persona de jiu jitsu.
 - **Claro y oscuro**, según el teléfono. En claro, papel; las escenas se ven igual en los dos.
