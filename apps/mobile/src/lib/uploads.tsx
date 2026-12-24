@@ -100,29 +100,40 @@ export function UploadsProvider({ userId, children }: { userId: string | null; c
   const [pending, setPending] = useState<Upload[]>(() => (userId ? pendingFor(userId) : []));
   const [finished, setFinished] = useState(0);
   const running = useRef(false);
+  /** Llegó algo mientras se subía: al terminar se da otra vuelta. */
+  const again = useRef(false);
 
   const refresh = useCallback(() => setPending(userId ? pendingFor(userId) : []), [userId]);
 
   const run = useCallback(
     async (force = false) => {
-      if (!userId || running.current) return;
+      if (!userId) return;
+      if (running.current) {
+        again.current = true;
+        return;
+      }
       running.current = true;
+      const tried = new Set<string>();
       try {
-        for (const item of pendingFor(userId)) {
-          if (!isDue(item, force ? Number.MAX_SAFE_INTEGER : Date.now())) continue;
-          const next = await advance(item, deps);
-          // Si se descartó mientras subía, no vuelve.
-          if (!db.getFirstSync('select 1 from uploads where id = ?', [item.id])) continue;
-          save(next);
-          if (next.step === 'done') {
-            // La nube ya tiene el audio: se libera el espacio del teléfono.
-            try {
-              new File(next.file_uri).delete();
-            } catch {}
-            setFinished((n) => n + 1);
+        do {
+          again.current = false;
+          for (const item of pendingFor(userId)) {
+            if (tried.has(item.id) || !isDue(item, force ? Number.MAX_SAFE_INTEGER : Date.now())) continue;
+            tried.add(item.id);
+            const next = await advance(item, deps);
+            // Si se descartó mientras subía, no vuelve.
+            if (!db.getFirstSync('select 1 from uploads where id = ?', [item.id])) continue;
+            save(next);
+            if (next.step === 'done') {
+              // La nube ya tiene el audio: se libera el espacio del teléfono.
+              try {
+                new File(next.file_uri).delete();
+              } catch {}
+              setFinished((n) => n + 1);
+            }
+            refresh();
           }
-          refresh();
-        }
+        } while (again.current);
       } finally {
         running.current = false;
         refresh();

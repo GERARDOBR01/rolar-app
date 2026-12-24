@@ -27,7 +27,8 @@ export interface OutboxItem {
 }
 
 export interface OutboxDeps {
-  send(kind: OutboxKind, payload: unknown): Promise<void>;
+  /** `signal` se corta al vencer el tiempo: un envío viejo no debe llegar después de uno nuevo y pisarlo. */
+  send(kind: OutboxKind, payload: unknown, signal: AbortSignal): Promise<void>;
 }
 
 export const SEND_TIMEOUT_MS = 30_000;
@@ -65,10 +66,12 @@ export async function deliver(
   deps: OutboxDeps,
   now: () => number = Date.now,
 ): Promise<{ sent: true } | { sent: false; item: OutboxItem; transient: boolean }> {
+  const cut = new AbortController();
   try {
-    await withTimeout(deps.send(item.kind, JSON.parse(item.payload)), SEND_TIMEOUT_MS, 'Mandar a la nube');
+    await withTimeout(deps.send(item.kind, JSON.parse(item.payload), cut.signal), SEND_TIMEOUT_MS, 'Mandar a la nube');
     return { sent: true };
   } catch (e) {
+    cut.abort();
     const attempts = item.attempts + 1;
     const permanent = e instanceof PermanentError;
     // Sin señal no se rinde nunca y reintenta a lo más cada minuto; otros errores, hasta MAX_ATTEMPTS.

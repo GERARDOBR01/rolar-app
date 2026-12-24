@@ -63,6 +63,8 @@ function Log() {
   const [rpe, setRpe] = useState<number | undefined>(params.rpe ? Number(params.rpe) : bjjDefaults(kind).rpe);
   const [touched, setTouched] = useState(editing);
   // La bitácora: qué se trabajó, con quién y una nota (core/bjjlog.ts). Va en la nota de la sesión.
+  // El id se pone una vez: tocar Guardar dos veces no anota dos clases.
+  const [id] = useState(() => params.id ?? randomUUID());
   const userId = useSession().session?.user.id;
   const [log, setLog] = useState(() => {
     const l = parseBjjNote(params.note);
@@ -95,7 +97,6 @@ function Log() {
   }
 
   function save() {
-    const id = params.id ?? randomUUID();
     const [y, m, d] = day.split('-').map(Number) as [number, number, number];
     const performed_at =
       params.at && day === originalDay ? params.at : day === today ? new Date().toISOString() : new Date(y, m - 1, d, 20).toISOString();
