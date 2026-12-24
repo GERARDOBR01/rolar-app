@@ -182,3 +182,28 @@ describe('el día suave', () => {
     expect(count('light') / count('train')).toBeGreaterThanOrEqual(0.3);
   });
 });
+
+describe('después de un día suave (decisión 0034)', () => {
+  const bench = (ago: number, n: number, reps = 8, intensity?: 'train' | 'light') => ({ ...gym(ago, [['bench_press', sets(n, reps, 80)]]), ...(intensity ? { intensity } : {}) });
+  const plan = (history: ReturnType<typeof bench>[], intensity: 'train' | 'light' = 'train') =>
+    buildRoutine({ focus: 'push', intensity, history, pains: [], today: TODAY }).exercises.find((e) => e.exercise_id === 'bench_press')!;
+
+  it('vuelven las series de tu último día fuerte, y se enseña lo que hiciste la última vez', () => {
+    const e = plan([bench(7, 4, 8, 'train'), bench(2, 2, 8, 'light')]);
+    expect(e.sets).toHaveLength(4);
+    expect(e.last).toBe('2 de 8 con 80 kg, el martes');
+  });
+  it('dos días suaves seguidos no bajan más: la mitad es siempre de tu día fuerte', () => {
+    expect(plan([bench(9, 6, 8, 'train'), bench(5, 3, 8, 'light')], 'light').sets).toHaveLength(3);
+  });
+  it('si solo lo has hecho suave, un día fuerte trae las series de partida con tu peso', () => {
+    const e = plan([bench(2, 2, 7, 'light')]);
+    expect(e.sets).toHaveLength(3);
+    expect(e.sets.every((s) => s.weight === 80 && s.reps === 7)).toBe(true);
+  });
+  it('un día suave no te da por estancado, y la subida trae todas tus series', () => {
+    // Antes: 28, 28 y 14 reps con el mismo peso parecían un estancamiento.
+    expect(plan([bench(10, 4, 7, 'train'), bench(6, 4, 7, 'train'), bench(2, 2, 7, 'light')]).progression).toBeNull();
+    expect(plan([bench(6, 4, 8, 'train'), bench(2, 2, 8, 'light')]).progression!.sets).toHaveLength(4);
+  });
+});

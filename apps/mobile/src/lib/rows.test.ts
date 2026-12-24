@@ -106,6 +106,16 @@ describe('withPending', () => {
 });
 
 describe('activitiesOf y dayContext', () => {
+  it('la intensidad llega a las reglas desde la nube y desde el buzón', () => {
+    const waiting = withPending({ ...DAY, gym: [{ ...DAY.gym[0]!, intensity: 'train' }] }, [
+      {
+        kind: 'gym_session',
+        payload: { p_id: 'g-l', p_performed_at: '2026-11-12T18:00:00.000Z', p_source: 'guided', p_log: { exercises: [{ exercise_id: 'pull_up', sets: [{ reps: 8 }] }], unknown: [], intensity: 'light' } },
+      },
+    ]);
+    expect(activitiesOf(waiting).flatMap((a) => (a.type === 'gym' ? [a.intensity] : []))).toEqual(['light', 'train']);
+    expect(activitiesOf(DAY).some((a) => 'intensity' in a)).toBe(false);
+  });
   it('gym y jiu jitsu como actividades, con esfuerzo y minutos', () => {
     const acts = activitiesOf(DAY);
     expect(acts).toHaveLength(2);

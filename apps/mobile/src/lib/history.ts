@@ -8,7 +8,7 @@ import type { BjjRow, DayData, HistoryData, PainRow, PendingParse, SessionRow } 
 export * from './rows';
 
 const SESSION_COLUMNS =
-  'id, parse_id, performed_at, duration_min, session_rpe, source, gym_exercises(position, exercise_id, superset_group, gym_sets(position, reps, weight, unit, per_side, duration_s, to_failure, rpe, rir, set_type))';
+  'id, parse_id, performed_at, duration_min, session_rpe, source, intensity, gym_exercises(position, exercise_id, superset_group, gym_sets(position, reps, weight, unit, per_side, duration_s, to_failure, rpe, rir, set_type))';
 
 /** Las sesiones de gym confirmadas, de la más reciente a la más antigua. */
 export async function fetchSessions(limit: number): Promise<SessionRow[]> {

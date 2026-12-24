@@ -15,6 +15,7 @@ import {
   markAllDone,
   elapsedMinutes,
   emptyDraft,
+  intensityOf,
   nextPending,
   progressOf,
   toggleDone,
@@ -189,5 +190,19 @@ describe('subir el peso en la rutina', () => {
     expect(d.hints![j]).toBeNull();
     expect(d.done).toHaveLength(d.log.exercises.length);
     expect(d.last).toHaveLength(d.log.exercises.length);
+  });
+});
+
+describe('la intensidad con que se guarda', () => {
+  const log: GymLog = { exercises: [{ exercise_id: 'bench_press', sets: sets(2, 8, 80) }], unknown: [] };
+  it('la de la rutina; a mano no se sabe', () => {
+    expect(intensityOf(draftFromRoutine(routine, 's1', START))).toBe('train');
+    expect(intensityOf(draftFromRoutine({ ...routine, intensity: 'light' }, 's1', START))).toBe('light');
+    expect(intensityOf(emptyDraft('s1', START))).toBeNull();
+  });
+  it('corregir una sesión no la cambia', () => {
+    const s = { id: 's1', performed_at: START, source: 'guided' as const, log };
+    expect(intensityOf(draftFromSession({ ...s, intensity: 'light' }))).toBe('light');
+    expect(intensityOf(draftFromSession({ ...s, intensity: null }))).toBeNull();
   });
 });

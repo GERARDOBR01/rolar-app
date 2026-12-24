@@ -27,6 +27,7 @@ import {
   excludedIds,
   exerciseName,
   FOCUS,
+  intensityOf,
   JOINT,
   jointsOf,
   linkedToNext,
@@ -106,12 +107,13 @@ function initialDraft(userId: string, params: Params, entries: OutboxEntry[]): D
   if (params.sesion) {
     for (const e of entries) {
       if (e.kind === 'gym_session' && e.payload.p_id === params.sesion) {
-        return draftFromSession({ id: e.payload.p_id, performed_at: e.payload.p_performed_at, source: e.payload.p_source, log: e.payload.p_log });
+        const { intensity, ...log } = e.payload.p_log;
+        return draftFromSession({ id: e.payload.p_id, performed_at: e.payload.p_performed_at, source: e.payload.p_source, log, intensity });
       }
     }
     const hist = readCache<HistoryData>(historyKey(userId))?.value;
     const row = [...(merged?.gym ?? []), ...(hist?.gym ?? [])].find((r) => r.id === params.sesion);
-    return row ? draftFromSession({ id: row.id, performed_at: row.performed_at, source: row.source === 'guided' ? 'guided' : 'manual', log: logOf(row) }) : null;
+    return row ? draftFromSession({ id: row.id, performed_at: row.performed_at, source: row.source === 'guided' ? 'guided' : 'manual', log: logOf(row), intensity: row.intensity }) : null;
   }
   let d = readDraft(userId);
   const history = () => activitiesOf(merged ?? { gym: [], bjj: [] }).filter((a): a is GymActivity => a.type === 'gym');
@@ -300,7 +302,8 @@ export default function Entreno() {
   function save(d: Draft = draft!) {
     const r = draftToLog(d, Date.now());
     if (!r.ok) return setProblems(r.problems);
-    outbox.put('gym_session', d.id, { p_id: d.id, p_log: r.log, p_performed_at: d.started_at, p_source: d.source });
+    const intensity = intensityOf(d);
+    outbox.put('gym_session', d.id, { p_id: d.id, p_log: { ...r.log, ...(intensity ? { intensity } : {}) }, p_performed_at: d.started_at, p_source: d.source });
     if (d.template && !d.editing) markTemplateUsed(userId, d.template, d.started_at);
     if (!d.editing) clearDraft(userId);
     // Un entreno nuevo se celebra (hecho.tsx); corregir uno viejo solo regresa.

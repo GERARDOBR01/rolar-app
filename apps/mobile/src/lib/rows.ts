@@ -12,6 +12,7 @@ import {
   type BjjSchedule,
   type DayContext,
   type Energy,
+  type Intensity,
   type LoggedSession,
   type NextBjj,
   type Pain,
@@ -32,6 +33,8 @@ export interface SessionRow {
   duration_min: number | null;
   session_rpe: number | null;
   source?: 'voice' | 'guided' | 'manual';
+  /** Cómo se planeó (decisión 0034). Null si no se sabe; falta en lo guardado antes de que existiera. */
+  intensity?: Intensity | null;
   gym_exercises: { position: number; exercise_id: string; superset_group?: number | null; gym_sets: SetRow[] }[];
   /** Todavía en el buzón del teléfono: se ve, pero aún no está en la nube. */
   pending?: true;
@@ -78,7 +81,7 @@ export interface DayData {
 
 /** Lo que manda el buzón de salida, por tipo. */
 export interface OutboxPayloads {
-  gym_session: { p_id: string; p_log: GymLog; p_performed_at: string; p_source: 'guided' | 'manual' };
+  gym_session: { p_id: string; p_log: GymLog & { intensity?: Intensity }; p_performed_at: string; p_source: 'guided' | 'manual' };
   bjj_session: Omit<BjjRow, 'pending'>;
   checkin: { day: string; energy: Energy };
   pain: PainRow;
@@ -204,6 +207,7 @@ function pendingSession(p: OutboxPayloads['gym_session']): SessionRow {
     duration_min: p.p_log.duration_min ?? null,
     session_rpe: p.p_log.session_rpe ?? null,
     source: p.p_source,
+    intensity: p.p_log.intensity ?? null,
     pending: true,
     gym_exercises: p.p_log.exercises.map((e, i) => ({
       position: i + 1,
@@ -268,6 +272,7 @@ export function activitiesOf(d: Pick<DayData, 'gym' | 'bjj'>): Activity[] {
       exercises: exercisesOf(s),
       ...(s.session_rpe != null ? { rpe: Number(s.session_rpe) } : {}),
       ...(s.duration_min != null ? { minutes: Number(s.duration_min) } : {}),
+      ...(s.intensity ? { intensity: s.intensity } : {}),
     }),
   );
   const bjj = d.bjj.map(

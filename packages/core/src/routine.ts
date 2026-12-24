@@ -2,15 +2,13 @@
 // Lo que carga una articulación que duele no entra. En un día suave, menos series y ninguna al fallo.
 import { EXERCISES, type CatalogItem, type GymSet, type Joint } from '@rolar/catalog';
 
-import type { GymActivity } from './activity';
+import type { GymActivity, Intensity } from './activity';
 import { catalogItem, FOCUS, type Focus } from './body';
 import { summarizeSets } from './confirm';
 import { daysBetween, localDate, relativeDay } from './dates';
 import { avoidedJoints, type Pain } from './health';
 import { GOAL_REPS, type Fit, type TrainingGoal, type TrainingStyle } from './profile';
 import { progressionFor, stallFor, type Progression } from './training';
-
-export type Intensity = 'train' | 'light';
 
 export interface PlannedExercise {
   exercise_id: string;
@@ -184,13 +182,29 @@ export function lighter(sets: GymSet[]): GymSet[] {
 }
 
 /**
- * Un ejercicio de la rutina: las series de la última vez (o las que se dan, o unas de partida), en un día suave la mitad,
- * y si toca subir.
+ * Las series completas de un ejercicio que solo has hecho en días suaves: las que hiciste, y las que faltan para llegar
+ * a las de partida, iguales a la última.
+ */
+function wholeAgain(light: GymSet[], item: CatalogItem | null, goal?: TrainingGoal): GymSet[] {
+  const last = light.filter((s) => s.set_type !== 'warmup').at(-1);
+  if (!item || !last) return light;
+  const missing = startingSets(item, goal).length - light.filter((s) => s.set_type !== 'warmup').length;
+  return [...light, ...Array.from({ length: Math.max(0, missing) }, () => ({ ...last }))];
+}
+
+/**
+ * Un ejercicio de la rutina: las series de tu última vez en un día fuerte (o las que se dan, o unas de partida), en un
+ * día suave la mitad, y si toca subir. Un día suave no cambia tu medida: si la siguiente vez saliera de él, cada descarga
+ * te dejaría con la mitad de las series para siempre (decisión 0034).
  */
 function planExercise(id: string, { newest, intensity, pains, today, style, goal }: PlanContext, given?: GymSet[]): PlannedExercise {
-  const session = newest.find((s) => s.exercises.some((x) => x.exercise_id === id && x.sets.length));
-  const lastSets = session?.exercises.filter((x) => x.exercise_id === id).flatMap((x) => x.sets) ?? [];
   const item = catalogItem(id);
+  const setsIn = (s: GymActivity) => s.exercises.filter((x) => x.exercise_id === id).flatMap((x) => x.sets);
+  const sessions = newest.filter((s) => setsIn(s).length > 0);
+  const strong = sessions.filter((s) => s.intensity !== 'light');
+  // Lo que se enseña es tu última vez, haya sido como haya sido; lo que se planea sale de la última fuerte.
+  const session = sessions[0];
+  const lastSets = strong[0] ? setsIn(strong[0]) : session ? wholeAgain(setsIn(session), item, goal) : [];
   // En una rutina tuya (`given`) mandan sus series y repeticiones; de tu última vez sale el peso. Sin rutina, lo de tu
   // última vez entero; sin nada, las de partida.
   const base = given?.length
@@ -201,13 +215,10 @@ function planExercise(id: string, { newest, intensity, pains, today, style, goal
         ? startingSets(item, goal)
         : [{ reps: 10 }];
   const sets = prescribe(intensity === 'light' ? lighter(base) : base, intensity, item, style);
-  const last = session ? `${summarizeSets(lastSets, id)}, ${relativeDay(localDate(new Date(session.at)), today)}` : null;
+  const last = session ? `${summarizeSets(setsIn(session), id)}, ${relativeDay(localDate(new Date(session.at)), today)}` : null;
   const sore = (item?.joints ?? []).some((j) => pains.some((p) => p.joint === j));
-  // Si toca subir; si no, si llevas tres veces igual (las últimas tres sesiones con este ejercicio).
-  const recent = newest
-    .filter((s) => s.exercises.some((x) => x.exercise_id === id && x.sets.length))
-    .slice(0, 3)
-    .map((s) => s.exercises.filter((x) => x.exercise_id === id).flatMap((x) => x.sets));
+  // Si toca subir; si no, si llevas tres veces igual (tus últimos tres días fuertes: uno suave trae menos reps a propósito).
+  const recent = strong.slice(0, 3).map(setsIn);
   const progression = intensity === 'train' && !sore && lastSets.length ? (progressionFor(lastSets, id) ?? stallFor(recent, id)) : null;
   return { exercise_id: id, sets, last, progression };
 }
