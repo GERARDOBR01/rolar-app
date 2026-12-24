@@ -44,3 +44,5 @@ export * from './matwork';
 export * from './guide';
 export * from './misses';
 export * from './panel';
+export * from './bjjmap';
+export * from './bjjtech';

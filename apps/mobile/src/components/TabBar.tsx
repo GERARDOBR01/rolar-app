@@ -1,4 +1,4 @@
-// La barra que flota: Hoy, Diario y Tú, y «+» para anotar lo que no salió de la hoja. Si hay un entreno empezado, queda
+// La barra que flota: Hoy, Mapa, Diario y Tú, y «+» para anotar lo que no salió de la hoja. Si hay un entreno empezado, queda
 // arriba de la barra con «Seguir», en cualquier pestaña (decisión 0015).
 import { exerciseList, FOCUS, progressOf, type Draft } from '@rolar/core';
 import { router } from 'expo-router';
@@ -17,6 +17,7 @@ import { Menu, type Anchor } from './Menu';
 
 const TABS: Record<string, { label: string; icon: IconName }> = {
   index: { label: 'Hoy', icon: 'hoy' },
+  mapa: { label: 'Mapa', icon: 'mapa' },
   diario: { label: 'Diario', icon: 'diario' },
   tu: { label: 'Tú', icon: 'tu' },
 };

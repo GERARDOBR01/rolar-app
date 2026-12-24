@@ -151,6 +151,11 @@ toca "Calentar"; hay "Paso a paso · 5 min"; foto calentar; toca "Paso a paso ·
 toca "Tus rolas"; contiene "Lo que más te sale"; foto tus-rolas; atras
 dia 2026-12-01; toca "Anotar jiu jitsu"; hay "Qué fue"; hay "Con kimono"; foto anotar-jiu-jitsu; busca "Anotar tus rolas"; toca "Anotar tus rolas"; busca "Mataleón"; foto anotar-rolas; atras
 
+# ── Mapa BJJ-gym, técnica de la semana y la ficha de un ejercicio con su viñeta ──
+dia 2026-12-02; toca "Mapa"; hay "Del suelo al final"; foto mapa; busca "Ver el mapa completo"; toca "Ver el mapa completo"; foto mapa-completo
+toca "Hoy"; busca "Técnica de la semana"; toca "Técnica de la semana"; foto tecnica; busca "Ver en el mapa"; toca "Ver en el mapa"; hay "Del suelo al final"; foto mapa-desde-tecnica
+toca "Diario"; toca "Ejercicios"; busca "Sentadilla con barra"; toca "Sentadilla con barra"; hay "1RM estimado"; foto ejercicio; atras
+
 # ── Lo que se vio en el teléfono el 5 de diciembre (escena del doble: martes 15) ──
 # Un jiu jitsu marcado que ya pasó no tapa el de hoy; la espalda anotada hace 8 días pregunta si sigue y no cuenta días.
 dia 2026-12-15; hay "Jiu jitsu"; hay "Anotar jiu jitsu"; busca "¿Te sigue doliendo la espalda baja?"; nohay "Llevas"; foto fallos-jiu-jitsu-y-dolor
@@ -235,6 +240,7 @@ DESDE=1450; TAPA=1560; adb shell wm size 1080x1920; adb shell wm density 480; ad
 ( n=103; dia 2026-12-02; toca "Diario"; toca "Tu cuerpo"; sube; sube; grande diario-cuerpo-abajo ) || mal=1
 ( n=98; dia 2026-12-02; toca "Diario"; toca "Ejercicios"; toca "Guía"; toca "Estirar"; toca "Pierna"; busca "Paso a paso · 8 min"; toca "Paso a paso · 8 min"; pausa 886 1523; hay "Siguiente"; grande paso ) || mal=1
 ( n=101; dia 2026-12-02; busca "No me tocaba"; toca "No me tocaba"; hay "En qué me equivoqué"; grande no-me-tocaba ) || mal=1
+( n=104; dia 2026-12-02; toca "Mapa"; hay "Del suelo al final"; grande mapa; sube; grande mapa-abajo; toca "Hoy"; busca "Técnica de la semana"; toca "Técnica de la semana"; sleep 2; grande tecnica; sube; grande tecnica-abajo ) || mal=1
 # El guiado va al final: deja un entreno en curso, y con eso Hoy es otra.
 ( n=80; dia 2026-12-04; toca "Tú"; grande tu; sube; grande tu-medio; busca "Con la hoja"; toca "Con la hoja"; grande tu-menu; toca "Guiado"; toca "Hoy"
   busca "Empezar entreno"; toca "Empezar entreno"; hay "Serie hecha"; grande serie; toca "Serie hecha"; grande descanso ) || mal=1

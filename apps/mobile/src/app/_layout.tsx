@@ -87,6 +87,7 @@ function Gate() {
             <Stack.Screen name="hecho" options={{ headerShown: false, animation: 'fade', contentStyle: { backgroundColor: color.bg } }} />
             <Stack.Screen name="tu-ano" options={{ title: 'Tu año' }} />
             <Stack.Screen name="atleta" options={{ title: 'Atleta' }} />
+            <Stack.Screen name="tecnica/[id]" options={{ title: 'Técnica' }} />
             <Stack.Screen name="comida" options={{ title: 'Comida' }} />
             <Stack.Screen name="jiu-jitsu" options={{ title: 'Jiu jitsu', presentation: 'modal' }} />
             <Stack.Screen name="rolas" options={{ title: 'Tus rolas' }} />

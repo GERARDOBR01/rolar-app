@@ -39,6 +39,7 @@ import {
   sceneKind,
   rulesetOf,
   sessionFocus,
+  techniqueOfWeek,
   thousands,
   trainingFor,
   weekStamps,
@@ -86,7 +87,7 @@ import { useSession } from '@/lib/session';
 import { useTemplates } from '@/lib/templates';
 import { describe, type Upload } from '@/lib/upload-steps';
 import { useUploads } from '@/lib/uploads';
-import { font, makeStyles, posterSize, sceneColors, space, toneOf, type, useTheme, type Tone } from '@/theme';
+import { font, makeStyles, posterSize, sceneColors, space, toneOf, type, useTheme, vignetteColors, type Tone } from '@/theme';
 
 /** La hora de un día local como ISO, para anotar algo de ayer sin hora. */
 function atLocal(date: string, hour: number): string {
@@ -285,6 +286,8 @@ export default function Hoy() {
     }, [lugares, onDark]),
   );
   const sceneInk = { color: onDark ? sceneColors.paper : sceneColors.ink };
+  // La técnica de BJJ de la semana, de las que tu cinta ya abre en el mapa.
+  const week = techniqueOfWeek(mine.belt, today);
 
   return (
     <View style={styles.screen}>
@@ -304,13 +307,14 @@ export default function Hoy() {
               height={heroHeight}
               header={
                 <View style={[styles.head, { paddingTop: insets.top + space.lg }]}>
-                  <View style={tight && scene && [styles.sceneLabel, { backgroundColor: scene.top }]}>
+                  {/* Cartel afinado: la fecha y el «Hoy» van en una franja morada, que se lee sobre cualquier escena. */}
+                  <View style={scene && styles.sceneBand}>
                     {!tight && (
-                      <Text maxFontSizeMultiplier={1.15} style={[styles.sceneDate, sceneInk]}>
+                      <Text maxFontSizeMultiplier={1.15} style={[styles.sceneDate, scene ? styles.bandDate : sceneInk]}>
                         {longDate(today)}
                       </Text>
                     )}
-                    <Text accessibilityRole="header" {...(tight && { accessibilityLabel: `${finishedToday ? 'Listo' : 'Hoy'}, ${longDate(today)}` })} maxFontSizeMultiplier={1} style={[styles.sceneTitle, sceneInk]}>
+                    <Text accessibilityRole="header" {...(tight && { accessibilityLabel: `${finishedToday ? 'Listo' : 'Hoy'}, ${longDate(today)}` })} maxFontSizeMultiplier={1} style={[styles.sceneTitle, scene ? styles.bandTitle : sceneInk]}>
                       {finishedToday ? 'Listo' : 'Hoy'}
                     </Text>
                   </View>
@@ -440,6 +444,7 @@ export default function Hoy() {
         {!draft && (
           <View style={styles.routines}>
             <Group style={styles.routineGroup}>
+              <LinkRow label="Técnica de la semana" value={week.technique.name} onPress={() => router.push({ pathname: '/tecnica/[id]', params: { id: week.technique.id } })} />
               {parts && <LinkRow label="Cómo estás" value={bodyShort(parts)} onPress={() => router.push({ pathname: '/diario', params: { ver: String(Date.now()) } })} />}
               <LinkRow
                 label="Tus rutinas"
@@ -902,7 +907,9 @@ const useStyles = makeStyles(({ color }) => ({
   sceneTitle: { ...type.large, fontFamily: font.black, fontSize: 40, lineHeight: 46, letterSpacing: -1.5, color: sceneColors.ink },
   sideBelow: { paddingTop: space.lg },
   kicker: { ...type.kicker },
-  sceneLabel: { alignSelf: 'flex-start', borderRadius: 14, paddingHorizontal: space.md, paddingVertical: space.sm, marginLeft: -space.md, marginTop: -space.sm, opacity: 0.92 },
+  sceneBand: { alignSelf: 'flex-start', borderRadius: 14, paddingHorizontal: space.md, paddingVertical: space.sm, marginLeft: -space.md, marginTop: -space.sm, backgroundColor: vignetteColors.band },
+  bandDate: { color: vignetteColors.bandSoft, opacity: 1 },
+  bandTitle: { color: vignetteColors.bandText },
   poster: { ...type.poster, marginTop: 2 },
   week: { flexDirection: 'row', justifyContent: 'space-between', marginTop: space.sm, marginHorizontal: -2 },
   weekDay: { alignItems: 'center', gap: 5 },

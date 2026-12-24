@@ -115,7 +115,8 @@ it('nada se pierde, se duplica ni revive, pase lo que pase con la señal y la ap
           fates = [];
         }
       }
-      // Vuelve la señal.
+      // Vuelve la señal: lo que sobró de la suerte del último paso ya no cuenta.
+      fates = [];
       for (let n = 0; n < 4; n++) {
         clock += 11 * 60_000;
         await app.q.run();
