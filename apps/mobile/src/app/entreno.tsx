@@ -98,7 +98,7 @@ const FOCI = ['push', 'pull', 'legs'];
 /** Palabras que ayudan al dictado a acertar. Fuera del componente: si cambiara en cada render, la escucha se reiniciaría. */
 const SET_WORDS = ['kilos', 'libras', 'repeticiones', 'segundos', 'al fallo', 'igual', 'saltar', 'deshacer', 'con', 'por'];
 
-type Params = { focus?: string; suave?: string; modo?: string; sesion?: string; n?: string; rutina?: string };
+type Params = { focus?: string; suave?: string; sube?: string; modo?: string; sesion?: string; n?: string; rutina?: string };
 
 /** El entreno con que abre la pantalla. Null si se pidió corregir una sesión que no está en el teléfono. */
 function initialDraft(userId: string, params: Params, entries: OutboxEntry[]): Draft | null {
@@ -124,6 +124,7 @@ function initialDraft(userId: string, params: Params, entries: OutboxEntry[]): D
     const routine = routineFromTemplate({
       template,
       intensity: params.suave === '1' ? 'light' : 'train',
+      grow: params.sube === '1',
       history: history(),
       pains: merged ? painsOf(merged) : [],
       today: localDate(new Date()),
@@ -140,6 +141,7 @@ function initialDraft(userId: string, params: Params, entries: OutboxEntry[]): D
     const routine = buildRoutine({
       focus: params.focus as Focus,
       intensity: params.suave === '1' ? 'light' : 'train',
+      grow: params.sube === '1',
       history: history(),
       pains: merged ? painsOf(merged) : [],
       today: localDate(new Date()),

@@ -88,6 +88,21 @@ export function progressionFor(last: GymSet[], exerciseId?: string): Progression
 /** Lo que dice el botón de la sugerencia: subir el peso, o bajarlo para salir del estancamiento. */
 export const progressionVerb = (p: Pick<Progression, 'kind'> | null | undefined): string => (p?.kind === 'reset' ? 'Bajar' : 'Subir');
 
+/**
+ * Lo que ganaste en un día suave sobre tu último día fuerte: más peso, o el mismo con más reps en todas. Devuelve tus
+ * series fuertes con ese peso y esas reps (los calentamientos y cuántas son no cambian), o null si no ganaste nada.
+ * Menos peso o menos reps no cuentan: en un día suave no se mide lo que puedes.
+ */
+export function gainedOn(strong: GymSet[], light: GymSet[]): GymSet[] | null {
+  const was = steadyLoad(strong);
+  const now = steadyLoad(light);
+  if (!was || !now || was.unit !== now.unit || !!was.work[0]!.per_side !== !!now.work[0]!.per_side) return null;
+  const least = (l: { work: GymSet[] }) => Math.min(...l.work.map((s) => s.reps!));
+  if (now.weight < was.weight || (now.weight === was.weight && least(now) <= Math.max(...was.work.map((s) => s.reps!)))) return null;
+  const reps = least(now);
+  return strong.map((s) => (s.set_type === 'warmup' ? s : { ...s, weight: now.weight, reps }));
+}
+
 /** Las series de trabajo con un mismo peso, o null si no hay o cambian de peso. */
 function steadyLoad(sets: GymSet[]): { weight: number; unit: 'kg' | 'lb'; reps: number; work: GymSet[] } | null {
   const work = sets.filter((s) => s.set_type !== 'warmup');

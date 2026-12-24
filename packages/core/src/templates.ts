@@ -197,6 +197,8 @@ export function programTemplates(program: Program, opts: { newId: () => string; 
 export function routineFromTemplate(input: {
   template: Template;
   intensity: Intensity;
+  /** Un día suave en que sí puede tocar subir (DayOption.grow). */
+  grow?: boolean;
   history: GymActivity[];
   pains: Pain[];
   today: string;
@@ -240,7 +242,7 @@ export function withPlan(options: DayOption[], next: Template | null, pains: Pai
   const swap = hurt.length ? [`Lo que carga ${hurt.map((j) => JOINT[j].the).join(' y ')} se cambia por un parecido.`] : [];
   // «Sin ejercicios que carguen…» diría lo mismo que el cambio: se queda solo uno.
   const reasons = swap.length ? same.reasons.filter((r) => !r.startsWith('Sin ejercicios que carguen')) : same.reasons;
-  const option: DayOption = { kind: same.kind, focus, title: next.name, reasons: [...swap, ...reasons].slice(0, 2), template: next.id };
+  const option: DayOption = { kind: same.kind, focus, title: next.name, reasons: [...swap, ...reasons].slice(0, 2), template: next.id, ...(same.grow ? { grow: true as const } : {}) };
   const rest = options.filter((o) => !o.focus);
   return options[0]!.focus ? [option, ...rest] : [...rest, option];
 }
