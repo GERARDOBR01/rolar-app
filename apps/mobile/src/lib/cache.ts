@@ -3,11 +3,14 @@
 import { useCallback, useEffect, useState } from 'react';
 
 import { db } from './db';
+import { ReadOrder } from './read-order';
 import { errorMessage } from './supabase';
 
 // Quién pinta cada llave: al escribirla, se enteran. Sin esto, una pantalla abierta seguía con la copia de antes aunque
 // el buzón ya hubiera aplicado lo que subió (pasó con «cómo llegas»: se marcaba y al subir se borraba).
 const listeners = new Map<string, Set<() => void>>();
+
+const order = new ReadOrder();
 
 export function subscribe(key: string, f: () => void): () => void {
   const set = listeners.get(key) ?? new Set();
@@ -28,6 +31,7 @@ export function readCache<T>(key: string): { value: T; savedAt: number } | null 
 }
 
 export function writeCache(key: string, value: unknown) {
+  order.changed(key);
   db.runSync('insert or replace into cache (key, json, saved_at) values (?, ?, ?)', [key, JSON.stringify(value), Date.now()]);
   for (const f of listeners.get(key) ?? []) f();
 }
@@ -66,10 +70,14 @@ export function useCached<T>(key: string | null, fetcher: () => Promise<T>): Cac
 
   const reload = useCallback(async () => {
     if (!key) return;
+    const read = order.start();
     try {
       const value = await fetcher();
-      writeCache(key, value);
-      setState({ key, data: value });
+      // Si algo más nuevo ya se guardó, esta lectura no lo pisa.
+      if (order.accept(key, read)) {
+        writeCache(key, value);
+        setState({ key, data: value });
+      }
       setFailure(null);
     } catch (e) {
       setFailure(await errorMessage(e));
