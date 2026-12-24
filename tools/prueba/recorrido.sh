@@ -84,6 +84,8 @@ abrir() {
 
 adb root > /dev/null; adb wait-for-device
 adb shell settings put global auto_time 0
+# Un emulador lento avisa «System UI isn't responding» encima de la app. Si la que se cierra es Rolar, lo ven `viva` y el logcat.
+adb shell settings put global hide_error_dialogs 1
 adb install -r "$APK" > /dev/null
 # El guiado pide permiso de notificaciones (el entreno en la pantalla de bloqueo) y su aviso tapa la app: se da desde aquí.
 adb shell pm grant $PKG android.permission.POST_NOTIFICATIONS
