@@ -56,7 +56,7 @@ describe('el largo se aprende', () => {
   it('la rutina sale con uno menos o uno más', () => {
     const n = (nudge: -1 | 0 | 1, size?: number) => buildRoutine({ focus: 'push', intensity: 'train', history: [], pains: [], today: TODAY, nudge, ...(size ? { size } : {}) }).exercises.length;
     expect([n(-1), n(0), n(1)]).toEqual([4, 5, 6]);
-    expect(n(1, 6)).toBe(7);
+    expect(n(1, 6)).toBe(6);
     expect(n(-1, 2)).toBe(2);
     expect(n(-1, 1)).toBe(1);
   });

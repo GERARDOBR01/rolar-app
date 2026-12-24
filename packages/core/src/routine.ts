@@ -322,7 +322,7 @@ export function buildRoutine({ focus, intensity, grow = false, trim, history, pa
 
   // Primero uno por cada grupo principal del día; luego se llena en orden, sin cargar de más un mismo grupo.
   const base = Math.min(wanted ?? STYLE_SIZE[style] ?? SIZE[trim ? 'train' : intensity], intensity === 'light' && !trim ? SIZE.light : MAX_SIZE);
-  const size = nudge ? Math.max(Math.min(2, base), base + nudge) : base;
+  const size = nudge ? Math.max(Math.min(2, base), Math.min(MAX_SIZE, base + nudge)) : base;
   const chosen: CatalogItem[] = [];
   const perMuscle = new Map<string, number>();
   const take = (e: CatalogItem) => {
