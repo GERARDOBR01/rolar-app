@@ -97,6 +97,8 @@ dia 2026-12-02
 
 # ── Un entreno de principio a fin ──
 toca "Ver la hoja"; hay "Salió como en la hoja"; foto la-hoja
+# Cómo se sintió, desde la hoja (decisión 0036): un toque y la fila lo dice.
+toca "Press banca"; toca "Cómo se sintió"; hay "Al límite"; foto como-se-sintio; toca "Fácil"; contiene "Se sintió: fácil"; foto la-hoja-facil
 toca "Salió como en la hoja"; sleep 3; hay "Hecho."; foto hecho
 toca "Listo"; hay "Listo"; foto hoy-listo
 
@@ -122,7 +124,8 @@ busca "Guardar en tu plan"; toca "Guardar en tu plan"; busca "Rutina 1"; foto ru
 # ── Atleta y comida (decisión 0030): la comida del día en Hoy, buscar un alimento y sumarlo, la tendencia del peso ──
 dia 2026-12-02; busca "Comida de hoy"; contiene "kcal"; foto hoy-comida
 toca "Comida de hoy"; hay "Porciones"; hay "Proteína"; contiene "kcal"; foto comida
-toca "Buscar alimento"; sleep 1; escribe "tortilla"; hay "Tortilla de maiz"; foto buscar-alimento
+# Con el teclado a medio abrir, el emulador revuelve las primeras letras («rtotilla»): se espera a que abra.
+toca "Buscar alimento"; sleep 4; escribe "tortilla"; hay "Tortilla de maiz"; foto buscar-alimento
 toca "Tortilla de maiz"; hay "Sumar"; toca "2"; contiene "cereales"; foto alimento-porciones
 toca "Sumar"; sleep 2; hay "Porciones"; foto comida-sumada; atras
 toca "Tú"; busca "Peso y medidas"; toca "Peso y medidas"; hay "Tu tendencia"; contiene "por semana"; foto atleta
@@ -142,6 +145,16 @@ toca "Tú"; toca "Emblema"; toca "Lugares"; toca "Hoy"; abrir; hay "Jiu jitsu"
 adb shell cmd uimode night yes; abrir; hay "Jiu jitsu"; foto hoy-oscuro
 toca "Tú"; foto tu-oscuro
 adb shell cmd uimode night no
+
+# ── Serie por serie: al terminar un ejercicio, en el descanso, pregunta cómo se sintió ──
+dia 2026-12-04; toca "Tú"; busca "Con la hoja"; toca "Con la hoja"; toca "Guiado"; toca "Hoy"
+toca "Empezar entreno"; hay "Serie hecha"; foto serie
+for _ in 1 2 3 4 5; do
+  leer; python3 "$AQUI/ui.py" contiene "¿Cómo se sintió" ui.xml && break
+  if python3 "$AQUI/ui.py" hay "Saltar" ui.xml; then toca "Saltar"; fi
+  toca "Serie hecha"
+done
+contiene "¿Cómo se sintió"; toca "Justo"; foto serie-como-se-sintio
 
 adb logcat -d > "$OUT/logcat.txt"
 if grep -E "FATAL EXCEPTION|ReactNativeJS.*(Error|TypeError)" "$OUT/logcat.txt" | grep -v "Warning" | head -20; then
