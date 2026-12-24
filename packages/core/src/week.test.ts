@@ -32,6 +32,16 @@ describe('deloadDue', () => {
     expect(hardWeeksInARow(withEasy, TODAY)).toBe(2);
     expect(deloadDue(withEasy, TODAY)).toBeNull();
   });
+  it('la semana de descarga reinicia la cuenta aunque sigas rodando igual', () => {
+    const rolls = [bjj(9, 'sparring'), bjj(8, 'sparring'), bjj(6, 'sparring'), bjj(5, 'sparring')];
+    const easy = [push(10), pull(8)].map((a) => ({ ...a, intensity: 'light' as const }));
+    expect(hardWeeksInARow([...[2, 3, 4, 5, 6].flatMap(fullWeek), ...rolls, ...easy], TODAY)).toBe(0);
+  });
+  it('si no la hiciste, no insiste semana tras semana', () => {
+    const six = [1, 2, 3, 4, 5, 6].flatMap(fullWeek);
+    expect(hardWeeksInARow(six, TODAY)).toBe(6);
+    expect(deloadDue(six, TODAY)).toBeNull();
+  });
   it('sin historia no hay nada que descargar', () => {
     expect(deloadDue([], TODAY)).toBeNull();
     expect(deloadDue(fullWeek(1), TODAY)).toBeNull();

@@ -6,7 +6,7 @@
 // | Fase       | Cuándo                       | El gym                                                   |
 // |------------|------------------------------|----------------------------------------------------------|
 // | construir  | más de 6 semanas antes       | normal: es cuando más fuerza se gana                      |
-// | campamento | de 6 semanas a 15 días antes | mismo peso, una serie menos y sin llegar al fallo         |
+// | campamento | de 6 semanas a 15 días antes | mismo peso, la mitad de las series y sin llegar al fallo  |
 // | afinar     | de 14 a 3 días antes         | la puesta a punto: menos volumen y sin fallo              |
 // | torneo     | los 2 días antes y el día    | descanso del gym: llegar fresco                           |
 // | recuperar  | la semana después            | suave                                                    |
@@ -50,7 +50,7 @@ export function campLine({ phase, days }: Camp): string {
     case 'build':
       return `Faltan ${weeksText(days)} para tu torneo: es cuando más fuerza se construye.`;
     case 'camp':
-      return `Campamento: faltan ${weeksText(days)} para tu torneo. Mismo peso, una serie menos y sin fallo.`;
+      return `Campamento: faltan ${weeksText(days)} para tu torneo. Mismo peso, menos series y sin fallo.`;
     case 'taper':
       return `Tu torneo es en ${days} días: puesta a punto, menos volumen y sin llegar al fallo.`;
     case 'fight':

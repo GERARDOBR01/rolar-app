@@ -30,7 +30,7 @@ const WRITES = {
   athlete_days: 'day, body, food, updated_at, user_id',
   recordings: 'id, storage_path, mime, duration_s, recorded_at',
   parses: 'id, status',
-  gym_sessions: 'id, parse_id',
+  gym_sessions: 'id, parse_id, intensity',
 };
 
 /** Las funciones de la base, con argumentos con los nombres de verdad pero valores que no se pueden convertir. */

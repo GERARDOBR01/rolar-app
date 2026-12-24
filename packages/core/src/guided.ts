@@ -3,6 +3,7 @@
 // Funciones puras: reciben un borrador y devuelven otro, nunca lo modifican.
 import type { GymLog, GymSet } from '@rolar/catalog';
 
+import type { Intensity } from './activity';
 import type { Focus } from './body';
 import {
   addExercise,
@@ -40,7 +41,7 @@ export interface Draft {
   last: (string | null)[];
   /** Si toca subir el peso, por ejercicio. Falta en los borradores de antes de que existiera. */
   hints?: (Progression | null)[];
-  /** Un día suave: se descansa un poco menos. */
+  /** Un día suave: se descansa un poco menos y no cuenta como tu medida. Falta si no se sabe (a mano, o de antes). */
   light?: boolean;
   /** La rutina tuya de donde salió (decisión 0018): al guardar, tu plan sigue con la siguiente. */
   template?: string;
@@ -79,7 +80,7 @@ export function emptyDraft(id: string, startedAt: string): Draft {
 
 /** Una sesión ya guardada (guiada o escrita), para corregirla: todas sus series cuentan. */
 export function draftFromSession(
-  s: { id: string; performed_at: string; source: DraftSource; log: GymLog },
+  s: { id: string; performed_at: string; source: DraftSource; log: GymLog; intensity?: Intensity | null },
 ): Draft {
   return {
     id: s.id,
@@ -90,8 +91,12 @@ export function draftFromSession(
     log: s.log,
     done: s.log.exercises.map((e) => e.sets.map(() => true)),
     last: s.log.exercises.map(() => null),
+    ...(s.intensity ? { light: s.intensity === 'light' } : {}),
   };
 }
+
+/** La intensidad con que se guarda, o null si no se sabe (una sesión a mano). Corregir una sesión no la cambia. */
+export const intensityOf = (d: Pick<Draft, 'light'>): Intensity | null => (d.light === undefined ? null : d.light ? 'light' : 'train');
 
 /** En una rutina guiada se marca cada serie; en una escrita a mano todas cuentan desde que se escriben. */
 export const marksSets = (d: Draft) => d.source === 'guided' && !d.editing;

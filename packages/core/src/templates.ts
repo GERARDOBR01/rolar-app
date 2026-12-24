@@ -4,13 +4,13 @@
 // que duele se cambia por un parecido (decisión 0018). Funciones puras; dónde se guardan lo decide la app.
 import type { GymLog, GymSet, Joint, Program } from '@rolar/catalog';
 
-import type { GymActivity } from './activity';
+import type { GymActivity, Intensity } from './activity';
 import { catalogItem, FOCI, JOINT, sessionFocus, type Focus } from './body';
 import { exerciseName } from './confirm';
 import { avoidedJoints, type Pain } from './health';
 import type { Fit } from './profile';
 import type { DayOption } from './recommend';
-import { planWith, similarExercises, type Intensity, type Routine } from './routine';
+import { planWith, similarExercises, type Routine } from './routine';
 
 export interface Template {
   id: string;

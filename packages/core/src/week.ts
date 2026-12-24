@@ -32,30 +32,39 @@ export function weeklyLoads(activities: Activity[], today: string, weeks = 8): W
 
 /** Semanas fuertes seguidas a partir de las cuales conviene una de descarga. */
 export const DELOAD_AFTER = 5;
-/** Una semana es fuerte si tuvo al menos dos sesiones y cargó esta parte de lo normal en ti, o más. */
+/** Una semana es fuerte si tuvo un día de gym que no fue suave, al menos dos sesiones y cargó esta parte de lo normal en ti, o más. */
 const HARD_SHARE = 0.75;
+/** Con cuántas semanas se saca lo normal en ti, y hasta cuántas seguidas se cuentan. */
+const USUAL_WEEKS = 8;
 
 /**
  * Cuántas semanas fuertes seguidas llevas, contando hacia atrás desde la última completa. Lo normal en ti es el
  * promedio de las semanas entrenadas de los últimos dos meses.
+ * El jiu jitsu suma a la carga, pero no basta: en la descarga sigues rodando igual, y si solo se viera la carga, esa
+ * semana contaría como fuerte y la descarga no terminaría nunca (decisión 0034).
  */
 export function hardWeeksInARow(activities: Activity[], today: string): number {
-  const weeks = weeklyLoads(activities, today, 8);
+  const weeks = weeklyLoads(activities, today, USUAL_WEEKS);
+  const strong = new Set(activities.filter((a) => a.type === 'gym' && a.intensity !== 'light').map((a) => weekStart(dateOf(a))));
   const trained = weeks.filter((w) => w.sessions > 0);
   if (!trained.length) return 0;
   const usual = trained.reduce((n, w) => n + w.load, 0) / trained.length;
   let n = 0;
   for (const w of [...weeks].reverse()) {
-    if (w.sessions < 2 || w.load < usual * HARD_SHARE) break;
+    if (!strong.has(w.week) || w.sessions < 2 || w.load < usual * HARD_SHARE) break;
     n++;
   }
   return n;
 }
 
-/** Si esta semana conviene de descarga: cuántas semanas fuertes seguidas llevas, o null. */
+/**
+ * Si esta semana conviene de descarga: cuántas semanas fuertes seguidas llevas, o null.
+ * Solo justo al cumplirlas: la descarga dura una semana. Si no la hiciste, o tus sesiones no dicen que fueron suaves
+ * (contadas con la voz), Rolar no insiste semana tras semana.
+ */
 export function deloadDue(activities: Activity[], today: string): number | null {
   const n = hardWeeksInARow(activities, today);
-  return n >= DELOAD_AFTER ? n : null;
+  return n === DELOAD_AFTER ? n : null;
 }
 
 const COUNT = ['cero', 'una', 'dos', 'tres', 'cuatro', 'cinco', 'seis', 'siete', 'ocho', 'nueve', 'diez'];
@@ -133,10 +142,10 @@ export function weekLetter(activities: Activity[], today: string, nextBjj: NextB
   if (balance.length) lines.push(balance.join(' '));
 
   // Lo que viene: la descarga se cuenta con la semana de la carta ya cerrada.
-  const hard = hardWeeksInARow(activities, addDays(week, 7));
+  const hard = deloadDue(activities, addDays(week, 7));
   // Una competencia cerca manda sobre la descarga: la puesta a punto ya baja el volumen.
   if (compete) lines.push(compete);
-  else if (hard >= DELOAD_AFTER) lines.push(`Llevas ${count(hard)} semanas fuertes seguidas: la que viene, de descarga.`);
+  else if (hard !== null) lines.push(`Llevas ${count(hard)} semanas fuertes seguidas: la que viene, de descarga.`);
 
   return { week, title, lines };
 }

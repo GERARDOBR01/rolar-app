@@ -113,7 +113,7 @@ export function recommend(ctx: DayContext): DayOption[] {
   // Vale con tu próximo jiu jitsu marcado como competencia o con tu torneo de Tú > Tu plan.
   const camp = campFor(today, ctx.tournamentOn);
   const taper = (bjjKind === 'competition' && until !== null && until >= 3 && until <= TAPER_DAYS) || camp?.phase === 'taper';
-  // En el campamento y la semana después del torneo el gym mantiene: suave (una serie menos, sin fallo, mismo peso).
+  // En el campamento y la semana después del torneo el gym mantiene: suave (menos series, sin fallo, mismo peso).
   const campLight = camp?.phase === 'camp' || camp?.phase === 'recover';
   const doneToday = newest.find((a) => dateOf(a) === today) ?? null;
   const last = newest.find((a) => daysBetween(dateOf(a), today) <= 2) ?? null;
