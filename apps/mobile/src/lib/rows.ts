@@ -263,6 +263,12 @@ export function settleDelivered(d: DayData, entry: OutboxEntry): DayData {
   };
 }
 
+/** Lo mismo para la copia de Diario: sin esto, lo recién subido faltaba ahí hasta la siguiente lectura. */
+export function settleHistory(h: HistoryData, entry: OutboxEntry): HistoryData {
+  const { gym, bjj } = settleDelivered({ ...h, nextBjj: null, energy: {}, pains: [], toReview: [] }, entry);
+  return { ...h, gym, bjj, ...(h.pains ? { pains: painsWithPending(h.pains, [entry]) } : {}) };
+}
+
 /** Gym y jiu jitsu como actividades, para la fatiga y la recomendación. */
 export function activitiesOf(d: Pick<DayData, 'gym' | 'bjj'>): Activity[] {
   const gym = d.gym.map(

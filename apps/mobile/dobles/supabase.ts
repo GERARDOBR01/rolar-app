@@ -111,19 +111,23 @@ class Query implements PromiseLike<Result> {
   private sort: { column: string; ascending: boolean } | null = null;
   private max: number | null = null;
   private one: 'single' | 'maybe' | null = null;
-  private action: { kind: 'select' } | { kind: 'insert' | 'upsert'; rows: Row[]; onConflict?: string } | { kind: 'update'; patch: Row } | { kind: 'delete' } = { kind: 'select' };
+  private action: { kind: 'select' } | { kind: 'insert' | 'upsert'; rows: Row[]; onConflict?: string; ignore?: boolean } | { kind: 'update'; patch: Row } | { kind: 'delete' } = { kind: 'select' };
 
   constructor(private table: string) {}
 
+  /** Después de un `update`, `select` pide las filas que cambiaron. */
+  private back = false;
+
   select() {
+    this.back = this.action.kind === 'update';
     return this;
   }
   insert(rows: Row | Row[]) {
     this.action = { kind: 'insert', rows: Array.isArray(rows) ? rows : [rows] };
     return this;
   }
-  upsert(rows: Row | Row[], opts?: { onConflict?: string }) {
-    this.action = { kind: 'upsert', rows: Array.isArray(rows) ? rows : [rows], onConflict: opts?.onConflict };
+  upsert(rows: Row | Row[], opts?: { onConflict?: string; ignoreDuplicates?: boolean }) {
+    this.action = { kind: 'upsert', rows: Array.isArray(rows) ? rows : [rows], onConflict: opts?.onConflict, ignore: opts?.ignoreDuplicates };
     return this;
   }
   update(patch: Row) {
@@ -186,14 +190,16 @@ class Query implements PromiseLike<Result> {
       const keys = a.onConflict?.split(',') ?? ['id'];
       for (const row of a.rows) {
         const found = a.kind === 'upsert' ? rows.findIndex((r) => keys.every((k) => r[k] === row[k])) : -1;
+        if (found >= 0 && a.kind === 'upsert' && a.ignore) continue;
         if (found >= 0) rows[found] = { ...rows[found], ...row };
         else rows.push({ id: id(this.table), ...row });
       }
       return { data: null, error: null };
     }
     if (a.kind === 'update') {
-      for (const r of rows) if (match(r)) Object.assign(r, a.patch);
-      return { data: null, error: null };
+      const changed = rows.filter(match);
+      for (const r of changed) Object.assign(r, a.patch);
+      return { data: this.back ? changed.map((r) => ({ ...r })) : null, error: null };
     }
     if (a.kind === 'delete') {
       tables[this.table] = rows.filter((r) => !match(r));
@@ -242,6 +248,18 @@ const listeners = new Set<Listener>();
 let signedIn = true;
 const ok = <T,>(data: T) => Promise.resolve({ data, error: null });
 
+async function runRpc(name: string, args: Row): Promise<Result> {
+  if (name === 'save_gym_session') {
+    const row = savedSession(args as Parameters<typeof savedSession>[0]);
+    const rows = (tables.gym_sessions ??= []);
+    const found = rows.findIndex((r) => r.id === row.id);
+    if (found >= 0) rows[found] = row;
+    else rows.unshift(row);
+  }
+  if (name === 'confirm_parse') for (const p of tables.parses ?? []) if (p.id === args.p_parse_id) p.status = 'confirmed';
+  return { data: null, error: null };
+}
+
 export const supabase = {
   auth: {
     getSession: () => ok({ session: signedIn ? session() : null }),
@@ -274,16 +292,10 @@ export const supabase = {
     stopAutoRefresh: () => {},
   },
   from: (table: string) => new Query(table),
-  async rpc(name: string, args: Row): Promise<Result> {
-    if (name === 'save_gym_session') {
-      const row = savedSession(args as Parameters<typeof savedSession>[0]);
-      const rows = (tables.gym_sessions ??= []);
-      const found = rows.findIndex((r) => r.id === row.id);
-      if (found >= 0) rows[found] = row;
-      else rows.unshift(row);
-    }
-    if (name === 'confirm_parse') for (const p of tables.parses ?? []) if (p.id === args.p_parse_id) p.status = 'confirmed';
-    return { data: null, error: null };
+  /** Como la de verdad: se puede cortar con `abortSignal` antes de esperarla. */
+  rpc(name: string, args: Row) {
+    const call = runRpc(name, args);
+    return Object.assign(call, { abortSignal: () => call });
   },
   storage: {
     from: () => ({

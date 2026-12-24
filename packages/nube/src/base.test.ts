@@ -119,3 +119,22 @@ describe('avisos de error', () => {
     expect(await rows()).toHaveLength(200);
   });
 });
+
+// Lo que hace `sendNewest` (apps/mobile/src/lib/outbox.tsx): cambiar si lo de la nube no es más nuevo y, si no había nada, ponerlo.
+describe('dos teléfonos', () => {
+  const send = async (at: string, food: string) => {
+    const changed = await as(db, ANA, `update public.athlete_days set food = $1, updated_at = $2 where user_id = $3 and day = '2026-12-23' and updated_at <= $2 returning day`, [food, at, ANA]);
+    if (!changed.length)
+      await as(db, ANA, `insert into public.athlete_days (user_id, day, body, food, updated_at) values ($1, '2026-12-23', '{}', $2, $3) on conflict (user_id, day) do nothing`, [ANA, food, at]);
+  };
+  it('el que estuvo sin señal no pisa lo que cambiaste después en el otro', async () => {
+    const now = async () => (await as<{ food: unknown }>(db, ANA, 'select food from public.athlete_days'))[0]?.food;
+    await send('2026-12-23T11:00:00.123Z', '{"n":1}');
+    expect(await now()).toEqual({ n: 1 });
+    await send('2026-12-23T10:00:00Z', '{"n":0}');
+    expect(await now()).toEqual({ n: 1 });
+    await send('2026-12-23T11:00:00.123Z', '{"n":1}');
+    await send('2026-12-23T12:00:00Z', '{"n":2}');
+    expect(await now()).toEqual({ n: 2 });
+  });
+});
