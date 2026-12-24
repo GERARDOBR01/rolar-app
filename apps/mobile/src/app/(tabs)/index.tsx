@@ -259,8 +259,9 @@ export default function Hoy() {
   // Entera si cabe; si no, se recorta el cielo para que el botón no quede tan abajo (nunca menos que la fecha y el monito).
   const fullScene = (screen.width * SCENE_BOX.height) / SCENE_BOX.width;
   const heroHeight = Math.round(Math.min(fullScene, Math.max(screen.height - room - BELOW_SCENE * fontScale, insets.top + MIN_SCENE)));
-  // Muy recortada (teléfono chico), la fecha cae sobre lo que hay en la pared: lleva un fondo del color del lugar.
-  const tight = heroHeight < insets.top + MIN_SCENE + 60;
+  // Muy recortada (teléfono chico o letra grande), arriba queda solo «Hoy», con un fondo del color del lugar: la fecha caía
+  // sobre lo que hay en la pared, y el día ya se ve en la semana.
+  const tight = heroHeight < insets.top + 270;
   // Sobre la escena, la hora y el título van del color que más se lee en ella (`dark`, medido al generarla), también en
   // modo oscuro. Al salir, como siempre.
   const onDark = Boolean(lugares && scene?.dark);
@@ -292,8 +293,12 @@ export default function Hoy() {
               header={
                 <View style={[styles.head, { paddingTop: insets.top + space.lg }]}>
                   <View style={tight && scene && [styles.sceneLabel, { backgroundColor: scene.top }]}>
-                    <Text maxFontSizeMultiplier={1.15} style={[styles.sceneDate, sceneInk]}>{longDate(today)}</Text>
-                    <Text accessibilityRole="header" maxFontSizeMultiplier={1} style={[styles.sceneTitle, sceneInk]}>
+                    {!tight && (
+                      <Text maxFontSizeMultiplier={1.15} style={[styles.sceneDate, sceneInk]}>
+                        {longDate(today)}
+                      </Text>
+                    )}
+                    <Text accessibilityRole="header" {...(tight && { accessibilityLabel: `${finishedToday ? 'Listo' : 'Hoy'}, ${longDate(today)}` })} maxFontSizeMultiplier={1} style={[styles.sceneTitle, sceneInk]}>
                       {finishedToday ? 'Listo' : 'Hoy'}
                     </Text>
                   </View>
@@ -447,8 +452,8 @@ const JOINTS = Object.keys(JOINT) as Joint[];
 /** «27/11». */
 /** Lo que va debajo de la escena de los lugares (semana, título, por qué y botones), para que el botón no se esconda. */
 const BELOW_SCENE = 400;
-/** Lo mínimo de escena debajo de la barra de estado: la fecha, el «Hoy» y el monito. */
-const MIN_SCENE = 210;
+/** Lo mínimo de escena debajo de la barra de estado: el «Hoy» y el monito. */
+const MIN_SCENE = 150;
 
 /** «3 en tu plan», «2 guardadas» o «Arma la tuya». */
 const routineCount = (inPlan: number, all: number) =>
