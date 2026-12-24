@@ -53,6 +53,9 @@ const claro = {
   bodyMid: '#8F96FF',
   bodyFull: '#6D2BE0',
   bodyShade: 'rgba(40, 25, 0, 0.1)',
+  // El mapa BJJ-gym (app/(tabs)/mapa.tsx): morado para lo de BJJ, naranja punteado para el gym que lo refuerza.
+  mapMove: '#5B2BD1',
+  mapGym: '#C8661C',
 };
 
 export type Palette = typeof claro;
@@ -89,6 +92,8 @@ const oscuro: Palette = {
   bodyMid: '#8F96FF',
   bodyFull: '#7A3BEA',
   bodyShade: 'rgba(0, 0, 0, 0.16)',
+  mapMove: '#A88BFF',
+  mapGym: '#F0A05A',
 };
 
 export interface Theme {
@@ -202,6 +207,9 @@ export function spritePalette(belt: Belt): Readonly<Record<string, string>> {
   const [e, E, d] = SPRITE_BELT[belt];
   return (beltPalettes[belt] ??= { ...SPRITE_BASE, e, E, d });
 }
+
+/** La sombra de contacto bajo el apoyo del monito (MONITOS.md, regla del suelo): el morado del contorno, translúcido. */
+export const spriteShadow = { color: SPRITE_BASE.o!, opacity: 0.28 };
 
 /**
  * Lo que la app pinta junto a las escenas: el grano del emblema, el halo del disco del atardecer, y el papel y la tinta

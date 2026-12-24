@@ -7,7 +7,7 @@ import Svg, { Rect } from 'react-native-svg';
 
 import type { Pose } from '@/figures';
 import { SPRITES, type Sprite as SpriteData } from '@/figures/sprites';
-import { spritePalette } from '@/theme';
+import { spritePalette, spriteShadow } from '@/theme';
 
 export const SPRITE_ALT: Record<Pose, string> = {
   push: 'Tu monito sube dos mancuernas sobre la cabeza',
@@ -34,6 +34,18 @@ function runsOf(pose: Pose): Run[] {
   }));
 }
 
+/**
+ * Lo que pisa el monito: las columnas con dibujo en su última fila. Bajo eso va la sombra de contacto, dos columnas más
+ * ancha de cada lado, para que se vea apoyado y no flotando (MONITOS.md, sección 6).
+ */
+export function supportSpan(sprite: SpriteData): { x: number; w: number } {
+  const row = sprite.rows[sprite.ground - 1] ?? '';
+  const first = row.search(/[^.]/);
+  const last = row.length - 1 - [...row].reverse().join('').search(/[^.]/);
+  if (first < 0) return { x: 0, w: 0 };
+  return { x: Math.max(0, first - 2), w: Math.min(sprite.w, last + 3) - Math.max(0, first - 2) };
+}
+
 /** El tamaño de un pixel del dibujo para que el monito mida cerca de `height`, sin pasarse y en pixeles enteros. */
 export function pixelSize(sprite: SpriteData, height: number): number {
   const ratio = PixelRatio.get();
@@ -56,9 +68,12 @@ export const Sprite = memo(function Sprite({
   const px = pixelSize(sprite, height);
   const colors = spritePalette(belt);
   const rects = useMemo(() => runsOf(pose), [pose]);
+  const support = supportSpan(sprite);
   return (
     <View style={style} accessible accessibilityRole="image" accessibilityLabel={SPRITE_ALT[pose]}>
       <Svg width={sprite.w * px} height={sprite.h * px} viewBox={`0 0 ${sprite.w} ${sprite.h}`}>
+        {/* La sombra va primero, detrás de los pies: una barra redonda centrada en la línea del suelo. */}
+        <Rect x={support.x} y={sprite.ground - 1} width={support.w} height={2} rx={1} fill={spriteShadow.color} fillOpacity={spriteShadow.opacity} />
         {rects.map((r, k) => (
           <Rect key={k} x={r.x} y={r.y} width={r.n} height={1} fill={colors[r.c]} />
         ))}

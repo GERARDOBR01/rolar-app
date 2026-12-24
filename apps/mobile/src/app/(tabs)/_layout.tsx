@@ -1,4 +1,4 @@
-// Tres pestañas: Hoy, Diario y Tú (decisión 0015). La barra flota (components/TabBar.tsx) y lleva «+» para anotar.
+// Cuatro pestañas: Hoy, Mapa, Diario y Tú (decisión 0015; el mapa BJJ-gym se sumó después). La barra flota (components/TabBar.tsx) y lleva «+» para anotar.
 import type { Draft } from '@rolar/core';
 import { useFocusEffect } from 'expo-router';
 import { Tabs } from 'expo-router/js-tabs';
@@ -34,6 +34,7 @@ export default function TabsLayout() {
     <LiveContext value={live.draft !== null}>
       <Tabs screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: color.bg } }} tabBar={(props) => <TabBar {...props} draft={live.draft} near={live.near} />}>
         <Tabs.Screen name="index" options={{ title: 'Hoy' }} />
+        <Tabs.Screen name="mapa" options={{ title: 'Mapa' }} />
         <Tabs.Screen name="diario" options={{ title: 'Diario' }} />
         <Tabs.Screen name="tu" options={{ title: 'Tú' }} />
       </Tabs>

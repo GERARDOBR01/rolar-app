@@ -72,8 +72,7 @@ function bjj() {
   const lapel = [];
   for (let y = 25; y <= 30; y++) lapel.push([Math.round(17 + (y - 18) * 0.25), y, MATERIALS.gi[1]], [Math.round(22 - (y - 18) * 0.25), y, MATERIALS.gi[1]]);
   const parts = [
-    ...pair(w, { mat: 'skin', test: ell(9.5, 55, 4.5, 2.4), group: 'foot' }),
-    ...pair(w, { mat: 'gi', test: (x, y) => bone([15, 38], [11, 46], 8.5, 7.5)(x, y) || bone([11, 46], [10, 53.5], 7.5, 6.5)(x, y), group: 'leg' }),
+    ...pair(w, { mat: 'gi', test: giLeg, group: 'leg' }),
     { mat: 'skin', test: rect(18, 13, 21, 18), group: 'neck' },
     { mat: 'gi', test: poly([[10, 18], [30, 18], [28, 31], [29, 40], [11, 40], [12, 31]]), group: 'torso' },
     { mat: 'skin', test: poly([[17.5, 18], [22.5, 18], [20, 25]]), group: 'chest', noLine: true },
@@ -82,7 +81,55 @@ function bjj() {
     ...pair(w, { mat: 'skin', test: ell(13.5, 19.5, 3.3, 3.6), group: 'hand' }),
     ...head(cx),
   ];
-  return render(w, H, parts, [...lapel, ...face(cx, 'firme')]);
+  return giFeet(w, render(w, H, parts, [...lapel, ...face(cx, 'firme')]));
+}
+
+/**
+ * La pierna del pantalón del kimono (la izquierda; la derecha es su espejo). Un tubo que se angosta parejo: 11 pixeles
+ * con contorno en las filas 41 a 44, 10 en las 45 a 48 y 9 de la 49 a la 54, y se corre un pixel hacia afuera cada
+ * cuatro filas (MONITOS.md, secciones 5 y 9). Empieza bajo el torso para que la cintura quede cerrada.
+ */
+const GI_LEG = [[41, 44, 9, 17], [45, 48, 8, 15], [49, 54, 7, 13]];
+const giLeg = (x, y) => GI_LEG.some(([y0, y1, x0, x1]) => y >= y0 && y <= y1 && x >= x0 && x <= x1);
+/**
+ * El dobladillo y los pies, puestos a mano sobre lo que pintó el motor: el dobladillo es una fila de sombra recta
+ * (fila 54) y el pie, de piel, va de la 55 a la 57 con la planta plana y la punta un poco hacia afuera. La luz no se
+ * espeja: el brillo va a la izquierda y la sombra a la derecha en los dos pies.
+ */
+function giFeet(w, rows) {
+  const out = rows.map((r) => [...r]);
+  const put = (x, y, c) => { out[y][x] = c; };
+  // Columnas de cada fila del pie izquierdo (de piel, sin contorno); el derecho es su espejo.
+  const FOOT = { 55: [6, 13], 56: [4, 14], 57: [4, 14] };
+  for (const side of [0, 1]) {
+    const X = (x) => (side ? w - 1 - x : x);
+    const span = ([a, b]) => { const xs = [X(a), X(b)].sort((m, n) => m - n); return xs; };
+    // El pantalón con la luz pareja en cada fila: brillo a la izquierda, dos de sombra a la derecha.
+    for (const [y0, y1, a, b] of GI_LEG) {
+      const [x0, x1] = span([a, b]);
+      const [base, shade, hi] = MATERIALS.gi;
+      for (let y = Math.max(y0, 41); y <= Math.min(y1, 53); y++) for (let x = x0; x <= x1; x++) put(x, y, x === x0 ? hi : x >= x1 - 1 ? shade : base);
+    }
+    // Dobladillo: sombra del kimono entre los contornos de la pierna.
+    const [h0, h1] = span([7, 13]);
+    for (let x = h0; x <= h1; x++) put(x, 54, MATERIALS.gi[1]);
+    for (let y = 55; y <= 58; y++) for (let x = Math.min(X(2), X(16)); x <= Math.max(X(2), X(16)); x++) put(x, y, EMPTY);
+    for (const [yy, ab] of Object.entries(FOOT)) {
+      const y = Number(yy), [x0, x1] = span(ab);
+      put(x0 - 1, y, OUTLINE);
+      put(x1 + 1, y, OUTLINE);
+      for (let x = x0; x <= x1; x++) {
+        const [base, shade, hi] = MATERIALS.skin;
+        put(x, y, y === 57 || x >= x1 - 1 ? shade : x === x0 ? hi : base);
+      }
+    }
+    // Arriba del empeine, donde el pie sale del pantalón, y la planta.
+    const [t0, t1] = span([4, 5]);
+    for (let x = t0; x <= t1; x++) put(x, 55, OUTLINE);
+    const [s0, s1] = span([4, 14]);
+    for (let x = s0; x <= s1; x++) put(x, 58, OUTLINE);
+  }
+  return out.map((r) => r.join(''));
 }
 
 // ── Empuje: press con mancuernas sobre la cabeza ────────────────────────────
