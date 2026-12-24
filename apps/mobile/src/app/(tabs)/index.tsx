@@ -255,7 +255,9 @@ export default function Hoy() {
     lugares && firstPose ? sceneFor(sceneKind({ mat: finishedToday ? !gymDone : mat, gym: firstPose !== 'rest' && firstPose !== 'bjj' }), today) : null;
   // Entera si cabe; si no, se recorta el cielo para que el botón no quede tan abajo (nunca menos que la fecha y el monito).
   const fullScene = (screen.width * SCENE_BOX.height) / SCENE_BOX.width;
-  const heroHeight = Math.round(Math.min(fullScene, Math.max(screen.height - room - BELOW_SCENE, insets.top + MIN_SCENE)));
+  const heroHeight = Math.round(Math.min(fullScene, Math.max(screen.height - room - BELOW_SCENE * screen.fontScale, insets.top + MIN_SCENE)));
+  // Muy recortada (teléfono chico), la fecha cae sobre lo que hay en la pared: lleva un fondo del color del lugar.
+  const tight = heroHeight < insets.top + MIN_SCENE + 60;
   // Sobre la escena, la hora y el título van del color que más se lee en ella (`dark`, medido al generarla), también en
   // modo oscuro. Al salir, como siempre.
   const onDark = Boolean(lugares && scene?.dark);
@@ -286,10 +288,12 @@ export default function Hoy() {
               height={heroHeight}
               header={
                 <View style={[styles.head, { paddingTop: insets.top + space.lg }]}>
-                  <Text style={[styles.sceneDate, sceneInk]}>{longDate(today)}</Text>
-                  <Text accessibilityRole="header" style={[styles.sceneTitle, sceneInk]}>
-                    {finishedToday ? 'Listo' : 'Hoy'}
-                  </Text>
+                  <View style={tight && scene && [styles.sceneLabel, { backgroundColor: scene.top }]}>
+                    <Text maxFontSizeMultiplier={1.15} style={[styles.sceneDate, sceneInk]}>{longDate(today)}</Text>
+                    <Text accessibilityRole="header" maxFontSizeMultiplier={1} style={[styles.sceneTitle, sceneInk]}>
+                      {finishedToday ? 'Listo' : 'Hoy'}
+                    </Text>
+                  </View>
                 </View>
               }
             />
@@ -441,7 +445,7 @@ const JOINTS = Object.keys(JOINT) as Joint[];
 /** Lo que va debajo de la escena de los lugares (semana, título, por qué y botones), para que el botón no se esconda. */
 const BELOW_SCENE = 400;
 /** Lo mínimo de escena debajo de la barra de estado: la fecha, el «Hoy» y el monito. */
-const MIN_SCENE = 290;
+const MIN_SCENE = 210;
 
 /** «3 en tu plan», «2 guardadas» o «Arma la tuya». */
 const routineCount = (inPlan: number, all: number) =>
@@ -546,6 +550,8 @@ function Today({
         </View>
         <Text
           accessibilityRole="header"
+          // Ya es enorme: con letra grande no crece más, para que el botón siga a la vista en un teléfono chico.
+          {...(hero ? {} : { maxFontSizeMultiplier: 1 })}
           style={hero ? styles.title : [styles.poster, posterSize(title), { color: tone.text }]}
         >
           {title}
@@ -821,6 +827,7 @@ const useStyles = makeStyles(({ color }) => ({
   sceneTitle: { ...type.large, fontFamily: font.black, fontSize: 40, lineHeight: 46, letterSpacing: -1.5, color: sceneColors.ink },
   sideBelow: { paddingTop: space.lg },
   kicker: { ...type.kicker },
+  sceneLabel: { alignSelf: 'flex-start', borderRadius: 14, paddingHorizontal: space.md, paddingVertical: space.sm, marginLeft: -space.md, marginTop: -space.sm, opacity: 0.92 },
   poster: { ...type.poster, marginTop: 2 },
   week: { flexDirection: 'row', justifyContent: 'space-between', marginTop: space.sm, marginHorizontal: -2 },
   weekDay: { alignItems: 'center', gap: 5 },

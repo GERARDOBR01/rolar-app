@@ -170,6 +170,6 @@ const useStyles = makeStyles(({ color }) => ({
   sheet: { gap: space.sm, paddingHorizontal: space.sm, paddingBottom: space.lg },
   sheetText: { ...type.body, color: color.text },
   more: { alignSelf: 'center', marginTop: space.md, paddingVertical: space.sm, paddingHorizontal: space.lg, borderRadius: 12 },
-  moreText: { ...type.callout, color: color.accentText },
+  moreText: { ...type.callout, color: color.accent },
   allSheet: { maxHeight: 520 },
 }));

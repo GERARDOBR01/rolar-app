@@ -28,9 +28,11 @@ toca() {
   viva "después de tocar «$1»"
 }
 atras() { adb shell input keyevent 4; sleep 2; }
+# Desde dónde desliza: por encima de la barra de abajo, que no deja pasar el dedo.
+DESDE=1750
 # Baja la pantalla (o la hoja que sube) hasta que aparezca un texto; hasta 6 veces.
 busca() {
-  for _ in $(seq 1 6); do leer; python3 "$AQUI/ui.py" hay "$1" ui.xml && return 0; adb shell input swipe 540 1750 540 750 500; sleep 2; done
+  for _ in $(seq 1 6); do leer; python3 "$AQUI/ui.py" hay "$1" ui.xml && return 0; adb shell input swipe 540 $DESDE 540 750 500; sleep 2; done
   echo "::error::No apareció «$1» ni bajando."; foto "falta"; exit 1
 }
 # Que un texto salga como parte de otro (p. ej. «kcal» en «2,600 kcal»); espera hasta 20 s.
@@ -166,7 +168,7 @@ nombres() { leer; local s; s=$(python3 "$AQUI/ui.py" sinnombre - ui.xml); [ -z "
 grande() { foto "grande-$1"; nombres "$1"; }
 # Lo empezado se descarta: la app se abre limpia.
 adb shell pm clear $PKG > /dev/null; adb shell pm grant $PKG android.permission.POST_NOTIFICATIONS
-adb shell wm size 1080x1920; adb shell wm density 480; adb shell settings put system font_scale 1.3
+DESDE=1450; adb shell wm size 1080x1920; adb shell wm density 480; adb shell settings put system font_scale 1.3
 dia 2026-12-02; hay "Hoy"; grande hoy-gym
 busca "Tus rutinas"; grande hoy-abajo; abrir
 busca "Ver la hoja"; toca "Ver la hoja"; hay "Salió como en la hoja"; grande hoja
