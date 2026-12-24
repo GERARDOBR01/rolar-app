@@ -37,13 +37,21 @@ DESDE=1750
 TAPA=2080
 # Baja la pantalla (o la hoja que sube) hasta que aparezca un texto; hasta 16 veces.
 busca() {
-  local x y
+  local x y antes
   for _ in $(seq 1 16); do
     leer
     if python3 "$AQUI/ui.py" hay "$1" ui.xml; then
+      # Ya está, pero puede seguir moviéndose o quedar detrás de la barra: se espera a que quede quieto y a la vista, para que
+      # el toque le dé a él.
       read -r x y < <(python3 "$AQUI/ui.py" donde "$1" ui.xml)
-      # Ya está, pero detrás de la barra: se sube para que el toque le dé a él.
-      if [ "$y" -gt "$TAPA" ]; then adb shell input swipe 540 $DESDE 540 $((DESDE - 400)) 500; sleep 2; fi
+      for _ in 1 2 3 4; do
+        antes=$y
+        if [ "$y" -gt "$TAPA" ]; then adb shell input swipe 540 $DESDE 540 $((DESDE - 400)) 500; fi
+        sleep 2; leer
+        read -r x y < <(python3 "$AQUI/ui.py" donde "$1" ui.xml) || true
+        [ -n "$y" ] || { y=$antes; continue; }
+        if [ "$y" = "$antes" ] && [ "$y" -le "$TAPA" ]; then break; fi
+      done
       return 0
     fi
     adb shell input swipe 540 $DESDE 540 750 500; sleep 2
