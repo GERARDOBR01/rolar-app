@@ -55,7 +55,7 @@ const claro = {
   bodyShade: 'rgba(40, 25, 0, 0.1)',
   // El mapa BJJ-gym (app/(tabs)/mapa.tsx): morado para lo de BJJ, naranja punteado para el gym que lo refuerza.
   mapMove: '#5B2BD1',
-  mapGym: '#C8661C',
+  mapGym: '#A84E0E',
 };
 
 export type Palette = typeof claro;
@@ -221,7 +221,7 @@ export const spriteShadow = { color: SPRITE_BASE.o!, opacity: 0.28 };
  * Lo que la app pinta junto a las escenas: el grano del emblema, el halo del disco del atardecer, y el papel y la tinta
  * de las escenas, para lo que va encima de ellas (la fecha y el «Hoy»), que no cambia en oscuro.
  */
-export const sceneColors = { grain: '#FFFFFF', sunHalo: '#FF7A4A', paper: '#F2EADB', ink: '#16130E', bandText: '#FFFFFF', bandSoft: '#E6DDFF' };
+export const sceneColors = { grain: '#FFFFFF', sunHalo: '#FF7A4A', paper: '#F2EADB', ink: '#16130E' };
 
 /** El tamaño del póster de Hoy según el largo del título: los cortos, enormes; los largos, que quepan sin cortarse. */
 export function posterSize(title: string): { fontSize: number; lineHeight: number } {

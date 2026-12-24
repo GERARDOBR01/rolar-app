@@ -42,8 +42,9 @@ export default function Ejercicio() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const userId = useSession().session!.user.id;
   const [prefs] = usePrefs();
-  // El monito del grupo que más trabaja (empuje, jalón o pierna); lo que no cae en ninguno, el de empuje.
-  const pose = sessionFocus([{ exercise_id: id, sets: [{}] }]) ?? 'push';
+  // El monito del grupo que más trabaja (empuje, jalón o pierna). Lo que no cae en ninguno (la plancha) va sin viñeta: un
+  // monito con mancuernas ahí enseñaría otra cosa.
+  const pose = sessionFocus([{ exercise_id: id, sets: [{}] }]);
   const timed = exerciseSheet(id)?.timed ?? false;
   const outbox = useOutbox();
   // Lo guardado (Hoy y Diario lo tienen al día); si no hay nada, se pide (abajo).
@@ -78,7 +79,7 @@ export default function Ejercicio() {
     <>
       <Stack.Screen options={{ title: exerciseName(id) }} />
       <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
-        <Vignette pose={pose} belt={prefs.belt} height={260} arrow={timed ? undefined : 'updown'} />
+        {pose && <Vignette pose={pose} belt={prefs.belt} height={260} arrow={timed ? undefined : 'updown'} />}
         {done && r && (
           <>
             <View style={styles.marks}>

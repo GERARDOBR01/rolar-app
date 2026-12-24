@@ -29,11 +29,12 @@ export default function MapaScreen() {
   const [all, setAll] = useState(false);
   const view = useMemo(() => mapFor(prefs.belt, all), [prefs.belt, all]);
   const [picked, setPicked] = useState<string | null>(null);
-  // Desde una técnica («Ver en el mapa») llega la posición de salida ya elegida.
-  const { pos } = useLocalSearchParams<{ pos?: string }>();
-  const [seenPos, setSeenPos] = useState<string | undefined>(undefined);
-  if (pos !== seenPos) {
-    setSeenPos(pos);
+  // Desde una técnica («Ver en el mapa») llega la posición de salida ya elegida. `ver` trae la hora: tocarlo otra vez la
+  // vuelve a elegir.
+  const { pos, ver } = useLocalSearchParams<{ pos?: string; ver?: string }>();
+  const [seen, setSeen] = useState<string | undefined>(undefined);
+  if (ver !== seen) {
+    setSeen(ver);
     if (pos) setPicked(pos);
   }
   const selected = picked && (view.positions.some((p) => p.id === picked) || view.gym.some((g) => g.exercise === picked)) ? picked : mapStart(view);
@@ -42,13 +43,16 @@ export default function MapaScreen() {
   const { width: screen } = useWindowDimensions();
   const w = Math.min(screen - space.lg * 2, 480);
   const s = w / MAP_BOX.width;
-  const h = MAP_BOX.height * s;
-  const at = (x: number, y: number) => ({ x: x * s, y: y * s });
+  // Con pocas posiciones abiertas, lo de arriba está vacío: el mapa empieza en lo más alto que se ve.
+  const top = Math.max(0, Math.min(...view.positions.map((p) => p.y), ...view.gym.map((g) => g.y)) - 30);
+  const h = (MAP_BOX.height - top) * s;
+  // El nombre no se sale de la orilla, y su línea llega a donde quedó el nombre.
+  const at = (x: number, y: number) => ({ x: Math.max(LABEL / 2, Math.min(w - LABEL / 2, x * s)), y: (y - top) * s });
   const where = (id: string) => {
     const p = view.positions.find((q) => q.id === id);
     return p ? at(p.x, p.y) : { x: 0, y: 0 };
   };
-  const place = (x: number, y: number) => ({ left: Math.max(0, Math.min(w - LABEL, x - LABEL / 2)), top: y - LABEL_H / 2 });
+  const place = (x: number, y: number) => ({ left: x - LABEL / 2, top: y - LABEL_H / 2 });
 
   const position = view.positions.find((p) => p.id === selected);
   const gym = view.gym.find((g) => g.exercise === selected);
@@ -95,11 +99,13 @@ export default function MapaScreen() {
                   accessibilityState={{ selected: chosen }}
                   accessibilityLabel={`${g.name}, ejercicio de gym`}
                   hitSlop={6}
-                  style={[styles.gym, chosen && styles.gymChosen, !on && styles.dim]}
+                  style={styles.solid}
                 >
-                  <Text style={[styles.gymText, chosen && styles.chosenText]} numberOfLines={1}>
-                    {g.name}
-                  </Text>
+                  <View style={[styles.gym, chosen && styles.gymChosen, !on && styles.dim]}>
+                    <Text maxFontSizeMultiplier={1} style={[styles.gymText, chosen && styles.chosenText]} numberOfLines={1}>
+                      {g.name}
+                    </Text>
+                  </View>
                 </Pressable>
               </View>
             );
@@ -117,11 +123,13 @@ export default function MapaScreen() {
                   accessibilityState={{ selected: chosen }}
                   accessibilityLabel={`${q.name}, posición de BJJ`}
                   hitSlop={6}
-                  style={[styles.node, chosen && styles.nodeChosen, !on && styles.dim]}
+                  style={styles.solid}
                 >
-                  <Text style={[styles.nodeText, chosen && styles.chosenText]} numberOfLines={1}>
-                    {q.name}
-                  </Text>
+                  <View style={[styles.node, chosen && styles.nodeChosen, !on && styles.dim]}>
+                    <Text maxFontSizeMultiplier={1} style={[styles.nodeText, chosen && styles.chosenText]} numberOfLines={1}>
+                      {q.name}
+                    </Text>
+                  </View>
                 </Pressable>
               </View>
             );
@@ -163,13 +171,15 @@ const useStyles = makeStyles((t) => ({
   title: { ...type.poster, fontSize: 40, lineHeight: 42, color: t.color.text, marginTop: space.xs },
   lines: { position: 'absolute', left: 0, top: 0 },
   spot: { position: 'absolute', width: LABEL, height: LABEL_H, alignItems: 'center', justifyContent: 'center' },
+  // Fondo liso bajo el nombre: al atenuarlo, las líneas no se ven a través de las letras.
+  solid: { borderRadius: radius.pill, backgroundColor: t.color.bg },
   node: { paddingHorizontal: space.md, height: LABEL_H, borderRadius: radius.pill, justifyContent: 'center', backgroundColor: t.color.card, borderWidth: 2, borderColor: t.color.mapMove },
   nodeChosen: { backgroundColor: t.color.mapMove },
   nodeText: { ...type.caption, color: t.color.text },
   gym: { paddingHorizontal: space.sm, height: 24, borderRadius: radius.pill, justifyContent: 'center', backgroundColor: t.color.bg, borderWidth: 1.5, borderStyle: 'dashed', borderColor: t.color.mapGym },
   gymChosen: { backgroundColor: t.color.mapGym, borderStyle: 'solid' },
   gymText: { ...type.caption, color: t.color.text },
-  chosenText: { color: t.color.accentText },
+  chosenText: { color: t.color.bg },
   dim: { opacity: 0.45 },
   card: { marginTop: space.lg, padding: space.lg, gap: space.sm, borderRadius: radius.lg, backgroundColor: t.color.card },
   cardTitle: { ...type.headline, color: t.color.text },

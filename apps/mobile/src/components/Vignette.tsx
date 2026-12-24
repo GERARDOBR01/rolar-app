@@ -4,7 +4,7 @@
 import type { Belt } from '@rolar/core';
 import { useId, useState, type ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import Svg, { Circle, Defs, Marker, Path, Pattern, Rect } from 'react-native-svg';
+import Svg, { Circle, Defs, Path, Pattern, Rect } from 'react-native-svg';
 
 import type { Pose } from '@/figures';
 import { SPRITES } from '@/figures/sprites';
@@ -14,6 +14,17 @@ import { pixelSize, Sprite } from './Sprite';
 
 /** Lo alto de la franja de piso, en puntos. */
 const BAND = 48;
+
+/**
+ * La flecha doble de subir y bajar, de `top` a `bottom`, como una sola figura. Sin <Marker>: en Android, react-native-svg
+ * no entiende `auto-start-reverse` y cierra la app al dibujarlo.
+ */
+function doubleArrow(x: number, top: number, bottom: number): string {
+  const head = 18;
+  const half = 12;
+  const stem = 2.5;
+  return `M${x} ${top}L${x + half} ${top + head}H${x + stem}V${bottom - head}H${x + half}L${x} ${bottom}L${x - half} ${bottom - head}H${x - stem}V${top + head}H${x - half}Z`;
+}
 
 export function Vignette({
   pose,
@@ -50,15 +61,12 @@ export function Vignette({
             <Pattern id={`d${id}`} width={7} height={7} patternUnits="userSpaceOnUse">
               <Circle cx={3.5} cy={3.5} r={1.4} fill={V.dots} />
             </Pattern>
-            <Marker id={`a${id}`} viewBox="0 0 10 10" refX={6} refY={5} markerWidth={5} markerHeight={5} orient="auto-start-reverse">
-              <Path d="M0 0L10 5L0 10z" fill={V.arrow} />
-            </Marker>
           </Defs>
           <Rect width={width} height={height} fill={V.paper} />
           <Rect width={width} height={floor} fill={`url(#d${id})`} opacity={0.35} />
           <Rect y={floor} width={width} height={BAND} fill={V.band} />
           {arrow === 'updown' && (
-            <Path d={`M${width - 36} ${height * 0.2} L${width - 36} ${floor - 24}`} stroke={V.arrow} strokeWidth={5} fill="none" markerStart={`url(#a${id})`} markerEnd={`url(#a${id})`} />
+            <Path d={doubleArrow(width - 36, height * 0.2, floor - 24)} fill={V.arrow} />
           )}
         </Svg>
       )}

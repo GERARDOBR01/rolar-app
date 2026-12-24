@@ -53,7 +53,7 @@ export default function Tecnica() {
         <Muted>Practícala suave, con tu profe y un compañero.</Muted>
 
         <View style={styles.actions}>
-          <Button variant="secondary" label="Ver en el mapa" onPress={() => router.navigate({ pathname: '/mapa', params: { pos: t.from } })} style={styles.action} />
+          <Button variant="secondary" label="Ver en el mapa" onPress={() => router.dismissTo({ pathname: '/mapa', params: { pos: t.from, ver: String(Date.now()) } })} style={styles.action} />
           <Button label="La practiqué" onPress={() => router.push({ pathname: '/jiu-jitsu', params: { modo: 'anotar' } })} style={styles.action} />
         </View>
       </ScrollView>
