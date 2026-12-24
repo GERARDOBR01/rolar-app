@@ -129,7 +129,13 @@ busca "Guardar en tu plan"; toca "Guardar en tu plan"; busca "Rutina 1"; foto ru
 dia 2026-12-02; busca "Comida de hoy"; contiene "kcal"; foto hoy-comida
 toca "Comida de hoy"; hay "Porciones"; hay "Proteína"; contiene "kcal"; foto comida
 # Con el teclado a medio abrir, el emulador revuelve las primeras letras («rtotilla»): se espera a que abra.
-toca "Buscar alimento"; sleep 4; escribe "tortilla"; hay "Tortilla de maiz"; foto buscar-alimento
+toca "Buscar alimento"; sleep 4; escribe "tortilla"
+# adb a veces cambia dos letras de lugar al escribir tan rápido («otrtilla»): se borra y se escribe otra vez.
+for _ in 1 2; do
+  sleep 2; leer; python3 "$AQUI/ui.py" hay "Tortilla de maiz" ui.xml && break
+  for _ in 1 2 3 4 5 6 7 8 9 10; do adb shell input keyevent 67; done; escribe "tortilla"
+done
+hay "Tortilla de maiz"; foto buscar-alimento
 toca "Tortilla de maiz"; hay "Sumar"; toca "2"; contiene "cereales"; foto alimento-porciones
 toca "Sumar"; sleep 2; hay "Porciones"; foto comida-sumada; atras
 toca "Tú"; busca "Peso y medidas"; toca "Peso y medidas"; hay "Tu tendencia"; contiene "por semana"; foto atleta

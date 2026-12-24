@@ -53,7 +53,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { setStatusBarStyle } from 'expo-status-bar';
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import { Pressable, RefreshControl, ScrollView, Text, useWindowDimensions, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useSafeAreaFrame, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { DayStamp } from '@/components/DayStamp';
 import { Disc } from '@/components/Disc';
@@ -91,7 +91,10 @@ export default function Hoy() {
   const { color, scheme } = useTheme();
   const insets = useSafeAreaInsets();
   const room = useTabRoom();
-  const screen = useWindowDimensions();
+  // La pantalla medida: al abrir, useWindowDimensions a veces da la altura sin las barras del sistema y la escena salía
+  // recortada (lo encontró el recorrido, 24-dic). De ahí solo se toma el tamaño de letra.
+  const screen = useSafeAreaFrame();
+  const { fontScale } = useWindowDimensions();
   // En los lugares (decisión 0029), la escena del día va arriba a todo lo ancho y el monito vive en ella.
   const lugares = useLook() === 'lugares';
   const userId = useSession().session?.user.id;
@@ -255,7 +258,7 @@ export default function Hoy() {
     lugares && firstPose ? sceneFor(sceneKind({ mat: finishedToday ? !gymDone : mat, gym: firstPose !== 'rest' && firstPose !== 'bjj' }), today) : null;
   // Entera si cabe; si no, se recorta el cielo para que el botón no quede tan abajo (nunca menos que la fecha y el monito).
   const fullScene = (screen.width * SCENE_BOX.height) / SCENE_BOX.width;
-  const heroHeight = Math.round(Math.min(fullScene, Math.max(screen.height - room - BELOW_SCENE * screen.fontScale, insets.top + MIN_SCENE)));
+  const heroHeight = Math.round(Math.min(fullScene, Math.max(screen.height - room - BELOW_SCENE * fontScale, insets.top + MIN_SCENE)));
   // Muy recortada (teléfono chico), la fecha cae sobre lo que hay en la pared: lleva un fondo del color del lugar.
   const tight = heroHeight < insets.top + MIN_SCENE + 60;
   // Sobre la escena, la hora y el título van del color que más se lee en ella (`dark`, medido al generarla), también en
@@ -431,7 +434,7 @@ export default function Hoy() {
 
 /** El ancho de la persona: lo que dé la pantalla sin que el botón principal se vaya debajo de la barra. */
 function useHero(extra = 0) {
-  const { width, height } = useWindowDimensions();
+  const { width, height } = useSafeAreaFrame();
   const insets = useSafeAreaInsets();
   // Lo demás de Hoy: encabezado y semana, textos, botones y barra (`extra`: lo del tapete, si sale).
   const room = height - insets.top - insets.bottom - 540 - extra;
