@@ -65,6 +65,8 @@ export interface DayOption {
    * Cansado, en descarga, con un pico de carga, recién entrenada esa zona o cerca de un torneo, no.
    */
   grow?: true;
+  /** En el campamento se quita un tercio de las series, no la mitad (decisión 0037). */
+  trim?: 'third';
   /** Si es una rutina de tu plan (`withPlan`), su id: se empieza esa. */
   template?: string;
 }
@@ -72,6 +74,8 @@ export interface DayOption {
 const HARD_BJJ: BjjKind[] = ['sparring', 'competition'];
 /** Si lo que duele deja menos de esta parte de un día, ese día va al final. */
 const MOSTLY_GONE = 0.5;
+/** Con cuántos días sin gym se vuelve con un día suave: el cuerpo pierde la costumbre antes que la fuerza (decisión 0037). */
+export const COMEBACK_DAYS = 14;
 /** Cuántos días antes de una competencia empieza la puesta a punto. */
 export const TAPER_DAYS = 14;
 
@@ -150,12 +154,19 @@ export function recommend(ctx: DayContext): DayOption[] {
   const bjjBefore = (f: Focus) =>
     bjjKind !== null &&
     ((until === 1 && bjjKind !== 'technique' && f !== 'push') || (until === 2 && HARD_BJJ.includes(bjjKind) && f === 'legs'));
-  const wholeBody = energy === 'low' || tough || taper || campLight;
+  // Volver después de una pausa: el primer día, suave. Lo del jiu jitsu no cuenta: las agujetas son del gym.
+  const lastGym = newest.find((a) => a.type === 'gym');
+  const off = lastGym ? daysBetween(dateOf(lastGym), today) : 0;
+  const comeback = off >= COMEBACK_DAYS;
+  const wholeBody = energy === 'low' || tough || taper || campLight || comeback;
   const intensity = (f: Focus): OptionKind => (wholeBody || focusFatigue(fatigue, f) >= RECOVERING || bjjBefore(f) ? 'light' : 'train');
   // Suave solo por el jiu jitsu de ayer o el que viene: rodando tres veces por semana pierna y espalda siempre caen junto a
   // uno, y si no pudieran subir no avanzarían nunca. Que puedes lo dicen tus reps: solo toca si las
   // completaste todas. No si esa zona todavía se recupera de su día de gym.
   const gymFatigue = fatigueAt(newest.filter((a) => a.type === 'gym'), now);
+  // Un tercio menos solo si el campamento es la única razón; cansado o antes de rolar, la mitad.
+  const onlyCamp = (f: Focus) =>
+    camp?.phase === 'camp' && energy !== 'low' && !tough && !taper && !comeback && focusFatigue(fatigue, f) < RECOVERING && !bjjBefore(f);
   const canGrow = (f: Focus) => !wholeBody && focusFatigue(gymFatigue, f) < RECOVERING;
 
   // Las frases que pueden explicar una opción de gym, en orden de importancia.
@@ -179,10 +190,13 @@ export function recommend(ctx: DayContext): DayOption[] {
     if (since !== null && since >= 4) out.push(`Hace ${since} días que no entrenas ${FOCUS[f].short}.`);
     if (kind === 'light' && deload !== null) out.unshift(`Llevas ${deload} semanas fuertes seguidas: esta, de descarga.`);
     else if (kind === 'light' && tough) out.push('Vienes de días duros: hoy, suave.');
+    if (comeback) out.unshift(`${off} días sin gym: hoy vuelves con menos series. La próxima, normal.`);
     if (taper) out.unshift(camp?.phase === 'taper' ? campLine(camp) : `Compites en ${until} días: puesta a punto, menos volumen y sin llegar al fallo.`);
     else if (camp && campLight) out.unshift(campLine(camp));
     else if (camp?.phase === 'build') out.push(campLine(camp));
     if (!activities.length) out.push('Para empezar. Rolar aprende de lo que anotes.');
+    // Nunca sin decir por qué.
+    if (!out.length) out.push(since === null ? `Todavía no entrenas ${FOCUS[f].short}.` : since <= 1 ? `${capitalize(FOCUS[f].short)}, si quieres repetir.` : 'Es lo que sigue en tu semana.');
     return out.slice(0, 2);
   }
 
@@ -190,7 +204,7 @@ export function recommend(ctx: DayContext): DayOption[] {
     .sort((a, b) => score(b) - score(a))
     .map((f): DayOption => {
       const kind = intensity(f);
-      return { kind, focus: f, title: FOCUS[f].title, reasons: gymReasons(f, kind), ...(kind === 'light' && canGrow(f) ? { grow: true as const } : {}) };
+      return { kind, focus: f, title: FOCUS[f].title, reasons: gymReasons(f, kind), ...(kind === 'light' && canGrow(f) ? { grow: true as const } : {}), ...(onlyCamp(f) ? { trim: 'third' as const } : {}) };
     });
 
   // Cuándo el descanso va primero, y por qué.
@@ -215,7 +229,7 @@ export function recommend(ctx: DayContext): DayOption[] {
   if (restWhy.length) {
     const rest: DayOption = { kind: 'rest', focus: null, title: 'Descanso', reasons: restWhy.slice(0, 2) };
     // Si de todos modos quieres entrenar, que sea suave y sin subir: tocaba descansar.
-    return [rest, ...gym.map(({ grow: _g, ...o }) => ({ ...o, kind: 'light' as const }))];
+    return [rest, ...gym.map(({ grow: _g, trim: _t, ...o }) => ({ ...o, kind: 'light' as const }))];
   }
   if (week && !week.isGymDay) {
     if (week.due > week.done) {

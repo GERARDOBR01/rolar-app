@@ -256,3 +256,25 @@ describe('cómo se sintió, en la rutina siguiente (decisión 0036)', () => {
     expect(plan([day(3, 7, 80, 0)]).sets.every((s) => s.rir === undefined)).toBe(true);
   });
 });
+
+describe('volver y el campamento (decisión 0037)', () => {
+  const day = (ago: number, n = 3) => ({ ...gym(ago, [['bench_press', sets(n, 8, 80)]]), intensity: 'train' as const });
+  const plan = (ago: number, extra: { intensity?: 'train' | 'light'; trim?: 'third' } = {}, n = 3) =>
+    buildRoutine({ focus: 'push', intensity: 'train', ...extra, history: [day(ago, n)], pains: [], today: TODAY });
+  const bench = (r: ReturnType<typeof plan>) => r.exercises.find((e) => e.exercise_id === 'bench_press')!;
+
+  it('tres semanas sin hacerlo: mismo peso, sin proponer subir', () => {
+    expect(bench(plan(20)).progression?.kind).toBe('up');
+    expect(bench(plan(21)).progression).toBeNull();
+    expect(bench(plan(21)).sets[0]!.weight).toBe(80);
+  });
+  it('un mes o más: 10% menos, redondeado al disco', () => {
+    expect(bench(plan(28)).sets.every((s) => s.weight === 70)).toBe(true);
+  });
+  it('en el campamento se quita un tercio, y caben los ejercicios de siempre', () => {
+    const camp = plan(3, { intensity: 'light', trim: 'third' }, 6);
+    expect(bench(camp).sets).toHaveLength(4);
+    expect(camp.exercises).toHaveLength(5);
+    expect(bench(plan(3, { intensity: 'light' }, 6)).sets).toHaveLength(3);
+  });
+});

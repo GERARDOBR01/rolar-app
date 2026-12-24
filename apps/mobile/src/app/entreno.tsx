@@ -101,7 +101,7 @@ const FOCI = ['push', 'pull', 'legs'];
 /** Palabras que ayudan al dictado a acertar. Fuera del componente: si cambiara en cada render, la escucha se reiniciaría. */
 const SET_WORDS = ['kilos', 'libras', 'repeticiones', 'segundos', 'al fallo', 'igual', 'saltar', 'deshacer', 'con', 'por'];
 
-type Params = { focus?: string; suave?: string; sube?: string; modo?: string; sesion?: string; n?: string; rutina?: string };
+type Params = { focus?: string; suave?: string; sube?: string; quita?: string; modo?: string; sesion?: string; n?: string; rutina?: string };
 
 /** El entreno con que abre la pantalla. Null si se pidió corregir una sesión que no está en el teléfono. */
 function initialDraft(userId: string, params: Params, entries: OutboxEntry[]): Draft | null {
@@ -128,6 +128,7 @@ function initialDraft(userId: string, params: Params, entries: OutboxEntry[]): D
       template,
       intensity: params.suave === '1' ? 'light' : 'train',
       grow: params.sube === '1',
+      ...(params.quita === 'tercio' ? { trim: 'third' as const } : {}),
       history: history(),
       pains: merged ? painsOf(merged) : [],
       today: localDate(new Date()),
@@ -145,6 +146,7 @@ function initialDraft(userId: string, params: Params, entries: OutboxEntry[]): D
       focus: params.focus as Focus,
       intensity: params.suave === '1' ? 'light' : 'train',
       grow: params.sube === '1',
+      ...(params.quita === 'tercio' ? { trim: 'third' as const } : {}),
       history: history(),
       pains: merged ? painsOf(merged) : [],
       today: localDate(new Date()),
@@ -386,6 +388,8 @@ export default function Entreno() {
     const plan = planWith({
       history: activitiesOf(merged ?? { gym: [], bjj: [] }).filter((a): a is GymActivity => a.type === 'gym'),
       intensity: d.light ? 'light' : 'train',
+      grow: params.sube === '1',
+      ...(params.quita === 'tercio' ? { trim: 'third' as const } : {}),
       pains: merged ? painsOf(merged) : [],
       today: localDate(new Date()),
       ...routineProfile(prefs),
