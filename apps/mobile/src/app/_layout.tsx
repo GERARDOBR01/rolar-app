@@ -90,6 +90,8 @@ function Gate() {
             <Stack.Screen name="rolas" options={{ title: 'Tus rolas' }} />
             <Stack.Screen name="entrenador" options={{ title: 'Hoy es distinto', presentation: 'modal', ...white }} />
             <Stack.Screen name="dolores" options={{ title: 'Qué te duele', presentation: 'modal' }} />
+            <Stack.Screen name="guia/index" options={{ title: 'Guía' }} />
+            <Stack.Screen name="guia/[tema]" options={{ title: '' }} />
             <Stack.Screen name="ejercicio/[id]" options={{ title: '' }} />
             <Stack.Screen name="bienvenida" options={{ title: '', headerShown: false }} />
             <Stack.Screen name="rutinas/index" options={{ title: 'Tus rutinas' }} />

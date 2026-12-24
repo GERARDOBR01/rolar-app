@@ -427,6 +427,9 @@ function Ejercicios({
   }, [activities]);
   const rewards = (
     <View style={[styles.block, styles.rewards]}>
+      <Group>
+        <LinkRow label="Guía" value="Calentar, estirar, recuperarte" onPress={() => router.push('/guia')} />
+      </Group>
       <StreakCard streak={streak} />
       <BadgeGrid badges={badges} />
     </View>

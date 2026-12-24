@@ -44,11 +44,13 @@ import {
   planWith,
   progressionVerb,
   progressOf,
+  rampFor,
   replacementFor,
   restsAfter,
   restSeconds,
   routineFromTemplate,
   sessionClock,
+  sessionFocus,
   sessionTitle,
   setPerSide,
   setUnit,
@@ -79,7 +81,7 @@ import type { Anchor } from '@/components/Menu';
 import { Persona } from '@/components/Persona';
 import { Sheet, SheetRow } from '@/components/Sheet';
 import { ExerciseLine, SessionFields } from '@/components/LogEditor';
-import { ask, askDelete, Button, Muted, RoundButton, Rule, SectionTitle } from '@/components/ui';
+import { ask, askDelete, Button, Group, LinkRow, Muted, RoundButton, Rule, SectionTitle } from '@/components/ui';
 import { readCache } from '@/lib/cache';
 import { useDictation } from '@/lib/dictation';
 import { clearDraft, dayKey, historyKey, readDraft, saveDraft } from '@/lib/draft';
@@ -444,6 +446,17 @@ export default function Entreno() {
     });
   }
 
+  // Calentar: lo del día y cómo subir hasta el peso del primer básico (core/guide.ts).
+  const ramp = sheet ? rampFor(draft.log.exercises) : null;
+  const openWarmup = () =>
+    router.push({
+      pathname: '/guia/[tema]',
+      params: {
+        tema: 'calentar',
+        dia: draft.focus ?? sessionFocus(draft.log.exercises) ?? 'push',
+        ...(ramp && { ejercicio: ramp.exercise_id, series: ramp.sets.map((s) => `${s.reps} con ${s.weight} ${ramp.unit}`).join(', ') + '.' }),
+      },
+    });
   const touched = acting ? draft.log.exercises[acting.i] : undefined;
 
   return (
@@ -473,6 +486,9 @@ export default function Entreno() {
       ) : null}
       {sheet ? (
         <ScrollView contentContainerStyle={styles.content}>
+          <Group>
+            <LinkRow label="Calentar" value={ramp ? 'Hasta tu primer peso' : 'Antes de empezar'} onPress={openWarmup} />
+          </Group>
           <Sheet draft={draft} notes={notes} onApplyHint={(i) => edit(draftApplyHint(draft, i))} onExercise={(i, anchor) => setActing({ i, anchor })} />
           <Muted style={styles.help}>
             Entrena con la hoja. Toca un ejercicio si no te gusta, si te duele o para decir cómo se sintió. Al terminar, si salió como estaba, un toque lo guarda; si cambió algo, corriges solo eso.

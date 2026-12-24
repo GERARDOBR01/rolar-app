@@ -1,0 +1,185 @@
+// Un tema de la guía. /guia/calentar?dia=push&ejercicio=…&series=… llega de la hoja, con las series de aproximación de hoy;
+// /guia/volver?zona=knee, de «Qué te duele». Los demás temas son los principios del libro.
+import { PRINCIPLES, type Joint } from '@rolar/catalog';
+import {
+  capitalize,
+  COMEBACK,
+  exerciseName,
+  FOCI,
+  FOCUS,
+  JOINT,
+  MAT_WARMUP,
+  RECOVERY,
+  RETURN_RULES,
+  SEE_SOMEONE,
+  STRETCHES,
+  WARMUP,
+  type Focus,
+  type GuideStep,
+} from '@rolar/core';
+import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { useState, type ReactNode } from 'react';
+import { Pressable, ScrollView, Text, View } from 'react-native';
+
+import { Icon } from '@/components/Icon';
+import { Choice, Group, GroupBox, Muted, SelectRow } from '@/components/ui';
+import { makeStyles, space, type, useTheme } from '@/theme';
+
+type Day = Focus | 'bjj';
+const DAYS: { value: Day; label: string }[] = [...FOCI.map((f) => ({ value: f as Day, label: capitalize(FOCUS[f].short) })), { value: 'bjj', label: 'Jiu jitsu' }];
+const ZONES = (Object.keys(JOINT) as Joint[]).map((j) => ({ value: j, label: capitalize(JOINT[j].name) }));
+
+export default function Tema() {
+  const { tema, dia, zona, ejercicio, series } = useLocalSearchParams<{ tema: string; dia?: string; zona?: string; ejercicio?: string; series?: string }>();
+  if (tema === 'calentar') return <Warm from={DAYS.find((d) => d.value === dia)?.value ?? 'push'} exercise={ejercicio} sets={series} />;
+  if (tema === 'volver') return <Back from={ZONES.find((z) => z.value === zona)?.value ?? null} />;
+  if (tema === 'estirar')
+    return (
+      <Page title="Estirar" foot="No hace falta hacerlos todos: escoge los dos o tres donde te sientes más duro.">
+        <Intro>Después de entrenar o en un rato aparte. Hasta sentir que jala, sin dolor. Las pesas con todo el recorrido también te dan movilidad.</Intro>
+        <Steps steps={STRETCHES} />
+      </Page>
+    );
+  if (tema === 'recuperar')
+    return (
+      <Page title="Recuperarte">
+        <Intro>En orden: lo de arriba es lo que más cuenta.</Intro>
+        <Group>
+          {RECOVERY.map((r) => (
+            <GroupBox key={r.title}>
+              <Line title={r.title} body={r.body} />
+            </GroupBox>
+          ))}
+        </Group>
+      </Page>
+    );
+  const p = PRINCIPLES.find((x) => x.id === tema);
+  return (
+    <Page title={p?.title ?? 'Guía'}>
+      <Intro>{p?.body ?? 'Este tema ya no está.'}</Intro>
+    </Page>
+  );
+}
+
+function Warm({ from, exercise, sets }: { from: Day; exercise?: string; sets?: string }) {
+  const [day, setDay] = useState<Day>(from);
+  return (
+    <Page title="Calentar" foot="Lo que te duela, sáltatelo. Los estiramientos largos y quietos déjalos para después.">
+      <Choice label="Qué toca" options={DAYS} value={day} onChange={setDay} />
+      <Steps steps={day === 'bjj' ? MAT_WARMUP : WARMUP[day]} />
+      {day !== 'bjj' &&
+        (exercise && sets && day === from ? (
+          <Group title="Luego, sube hasta tu peso" note="No cuentan como series de trabajo.">
+            <GroupBox>
+              <Line title={exerciseName(exercise)} body={sets} />
+            </GroupBox>
+          </Group>
+        ) : (
+          <Group title="Luego, sube hasta tu peso" note="No cuentan como series de trabajo.">
+            <GroupBox>
+              <Line title="En tu primer básico" body="8 con la mitad de tu peso, 5 con el 70% y 2 con el 85%." />
+            </GroupBox>
+          </Group>
+        ))}
+    </Page>
+  );
+}
+
+function Back({ from }: { from: Joint | null }) {
+  const [zone, setZone] = useState<Joint | null>(from);
+  return (
+    <Page title="Volver de un dolor" foot="Es información general, no consejo médico ni un diagnóstico.">
+      <Group title="Que lo vea alguien si">
+        {SEE_SOMEONE.map((t) => (
+          <GroupBox key={t}>
+            <Line body={t} />
+          </GroupBox>
+        ))}
+      </Group>
+      <Group title="Si no es nada de eso">
+        {RETURN_RULES.map((t) => (
+          <GroupBox key={t}>
+            <Line body={t} />
+          </GroupBox>
+        ))}
+      </Group>
+      <Group>
+        <SelectRow label="Zona" options={ZONES} value={zone} onChange={setZone} empty="Escoge" />
+      </Group>
+      {zone && <Steps steps={COMEBACK[zone]} />}
+    </Page>
+  );
+}
+
+function Page({ title, foot, children }: { title: string; foot?: string; children: ReactNode }) {
+  const styles = useStyles();
+  return (
+    <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
+      <Stack.Screen options={{ title }} />
+      {children}
+      {foot ? <Muted style={styles.foot}>{foot}</Muted> : null}
+    </ScrollView>
+  );
+}
+
+const Intro = ({ children }: { children: ReactNode }) => <Text style={useStyles().intro}>{children}</Text>;
+
+function Line({ title, body }: { title?: string; body: string }) {
+  const styles = useStyles();
+  return (
+    <>
+      {title ? <Text style={styles.name}>{title}</Text> : null}
+      <Text style={styles.how}>{body}</Text>
+    </>
+  );
+}
+
+/** Los pasos. El que está en el libro abre su ficha. */
+function Steps({ steps }: { steps: GuideStep[] }) {
+  const styles = useStyles();
+  const { color } = useTheme();
+  return (
+    <Group>
+      {steps.map(({ name, dose, how, exercise }) => {
+        const body = (
+          <>
+            <View style={styles.text}>
+              <Text style={styles.name}>{name}</Text>
+              <Text style={styles.dose}>{dose}</Text>
+              <Text style={styles.how}>{how}</Text>
+            </View>
+            {exercise ? <Icon name="right" color={color.faint} size={17} width={2.4} /> : null}
+          </>
+        );
+        return exercise ? (
+          <Pressable
+            key={name}
+            accessibilityRole="button"
+            accessibilityHint="Abre cómo se hace"
+            onPress={() => router.push({ pathname: '/ejercicio/[id]', params: { id: exercise } })}
+            style={({ pressed }) => [styles.step, pressed && styles.pressed]}
+          >
+            {body}
+          </Pressable>
+        ) : (
+          <View key={name} accessible style={styles.step}>
+            {body}
+          </View>
+        );
+      })}
+    </Group>
+  );
+}
+
+const useStyles = makeStyles(({ color }) => ({
+  screen: { flex: 1, backgroundColor: color.grouped },
+  content: { paddingHorizontal: space.lg, paddingTop: space.md, paddingBottom: space.xxl, gap: 24 },
+  foot: { paddingHorizontal: space.lg },
+  intro: { ...type.body, color: color.text, paddingHorizontal: space.xs },
+  step: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.md, paddingHorizontal: space.lg },
+  text: { flex: 1, gap: 2 },
+  name: { ...type.headline, color: color.text },
+  dose: { ...type.sub, color: color.accent, fontVariant: ['tabular-nums'] },
+  how: { ...type.sub, color: color.muted },
+  pressed: { backgroundColor: color.fillPressed },
+}));
