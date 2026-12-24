@@ -149,9 +149,11 @@ toca "Tú"; foto tu-oscuro
 adb shell cmd uimode night no
 
 # ── Serie por serie: al terminar un ejercicio, en el descanso, pregunta cómo se sintió ──
-dia 2026-12-04; toca "Tú"; busca "Con la hoja"; toca "Con la hoja"; toca "Guiado"; toca "Hoy"
+dia 2026-12-04; toca "Tú"; busca "Con la hoja"
+# Puede quedar detrás de la barra de abajo, y el toque le daría a la barra: se sube un poco más.
+adb shell input swipe 540 1400 540 900 500; sleep 2; toca "Con la hoja"; toca "Guiado"; toca "Hoy"
 toca "Empezar entreno"; hay "Serie hecha"; foto serie
-for _ in 1 2 3 4 5; do
+for _ in 1 2 3 4 5 6 7 8; do
   leer; python3 "$AQUI/ui.py" contiene "¿Cómo se sintió" ui.xml && break
   if python3 "$AQUI/ui.py" hay "Saltar" ui.xml; then toca "Saltar"; fi
   toca "Serie hecha"
