@@ -42,3 +42,5 @@ export * from './nutrition';
 export * from './weigh-in';
 export * from './matwork';
 export * from './guide';
+export * from './misses';
+export * from './panel';

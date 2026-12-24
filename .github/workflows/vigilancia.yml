@@ -8,7 +8,8 @@ name: Vigilancia
 on:
   schedule:
     # 8:17 y 20:17 en el centro de México. En punto, GitHub suele retrasarlos.
-    - cron: '17 2,14 * * *'
+    - cron: '17 2 * * *'
+    - cron: '17 14 * * *'
   workflow_dispatch:
 
 permissions:
@@ -32,3 +33,9 @@ jobs:
       - name: Las páginas legales
         if: always()
         run: node tools/prueba/legales.mjs
+      # Una vez al día basta: un error nuevo ya manda su correo.
+      - name: Errores nuevos en los teléfonos
+        if: always() && github.event.schedule != '17 2 * * *'
+        run: node tools/prueba/errores.mjs
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}

@@ -26,6 +26,8 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run lint -w @rolar/mobile
+      # El respaldo cifrado y «Volver atrás».
+      - run: node --test tools/respaldo/*.test.mjs tools/nube/*.test.mjs
       # Edge Functions: el bundle del parser se arma y Deno revisa los tipos, como al desplegar.
       - run: npm run fn:build
       - uses: denoland/setup-deno@v2

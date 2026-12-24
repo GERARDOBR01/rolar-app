@@ -50,12 +50,20 @@ const EXT: Record<string, string> = { 'audio/mp4': 'm4a', 'audio/m4a': 'm4a', 'a
 
 export const storagePath = (u: Pick<Upload, 'user_id' | 'id' | 'mime'>) => `${u.user_id}/${u.id}.${EXT[u.mime] ?? 'm4a'}`;
 
+const MAX_WAIT_MS = 10 * 60_000;
+
 /** Espera antes del siguiente intento: 5 s, 10 s, 20 s… hasta 10 minutos. */
 export function backoffMs(attempts: number): number {
-  return Math.min(5_000 * 2 ** Math.max(0, attempts - 1), 10 * 60_000);
+  return Math.min(5_000 * 2 ** Math.max(0, attempts - 1), MAX_WAIT_MS);
 }
 
-export const isDue = (u: Upload, now: number) => u.step !== 'done' && u.failed_at === null && u.next_try_at <= now;
+/**
+ * Si ya toca intentar. Una espera más larga que la máxima solo pasa si el reloj del teléfono estaba adelantado y se
+ * corrigió: se intenta ya, en vez de esperar a esa hora (lo encontró outbox-random.test.ts).
+ */
+export const isTime = (nextTryAt: number, now: number) => nextTryAt <= now || nextTryAt - now > MAX_WAIT_MS;
+
+export const isDue = (u: Upload, now: number) => u.step !== 'done' && u.failed_at === null && isTime(u.next_try_at, now);
 
 /** Volver a intentar un audio que se había dejado: empieza de cero la cuenta, desde el paso donde se quedó. */
 export const retry = (u: Upload): Upload => ({ ...u, attempts: 0, last_error: null, next_try_at: 0, failed_at: null });

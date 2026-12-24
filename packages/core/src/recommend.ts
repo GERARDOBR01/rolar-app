@@ -76,6 +76,12 @@ const HARD_BJJ: BjjKind[] = ['sparring', 'competition'];
 const MOSTLY_GONE = 0.5;
 /** Con cuántos días sin gym se vuelve con un día suave: el cuerpo pierde la costumbre antes que la fuerza (decisión 0037). */
 export const COMEBACK_DAYS = 14;
+/**
+ * El mismo día: las pesas primero y con horas en medio. Sale de estudios de fuerza con resistencia, no de jiu jitsu: por eso
+ * es un consejo y no cambia lo que toca (docs/research/que-sigue.md).
+ */
+const BEFORE_MAT = 'Hoy también hay jiu jitsu: pesas primero y, si puedes, tres horas o más en medio.';
+const AFTER_MAT = 'Ya fuiste a jiu jitsu: si haces pesas, mejor unas horas después.';
 /** Cuántos días antes de una competencia empieza la puesta a punto. */
 export const TAPER_DAYS = 14;
 
@@ -228,8 +234,15 @@ export function recommend(ctx: DayContext): DayOption[] {
 
   if (restWhy.length) {
     const rest: DayOption = { kind: 'rest', focus: null, title: 'Descanso', reasons: restWhy.slice(0, 2) };
+    // Gym y jiu jitsu el mismo día: qué va primero (decisión 0042). Lo que duele sigue yendo antes.
+    const both = doneToday?.type === 'bjj' ? AFTER_MAT : !doneToday && until === 0 && bjjKind !== 'competition' && camp?.phase !== 'fight' ? BEFORE_MAT : null;
+    const order = (reasons: string[]) => {
+      if (!both) return reasons;
+      const pain = reasons.filter((r) => r.startsWith('Sin ejercicios que carguen'));
+      return [...pain, both, ...reasons.filter((r) => !pain.includes(r))].slice(0, 2);
+    };
     // Si de todos modos quieres entrenar, que sea suave y sin subir: tocaba descansar.
-    return [rest, ...gym.map(({ grow: _g, trim: _t, ...o }) => ({ ...o, kind: 'light' as const }))];
+    return [rest, ...gym.map(({ grow: _g, trim: _t, ...o }) => ({ ...o, kind: 'light' as const, reasons: order(o.reasons) }))];
   }
   if (week && !week.isGymDay) {
     if (week.due > week.done) {

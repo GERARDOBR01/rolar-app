@@ -1,0 +1,50 @@
+# Volver atrás: si una actualización salió mal, regresa la app de todos sin compilar nada. A mano: Actions > Volver atrás >
+# Run workflow. Los teléfonos la bajan al abrir la app y la usan desde la siguiente vez que la abren. La base no se toca.
+name: Volver atrás
+
+on:
+  workflow_dispatch:
+    inputs:
+      a:
+        description: A qué versión
+        type: choice
+        options: [anterior, apk]
+        default: anterior
+      hacerlo:
+        description: Hacerlo de verdad (sin marcar, solo dice qué haría)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+# El mismo grupo que ota.yml: no se publica y se regresa al mismo tiempo.
+concurrency:
+  group: ota
+  cancel-in-progress: false
+
+jobs:
+  volver:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+      A: ${{ inputs.a }}
+      HACERLO: ${{ inputs.hacerlo }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Volver
+        working-directory: apps/mobile
+        run: |
+          npx -y eas-cli@28 update:list --branch production --platform android --limit 25 --json > "$RUNNER_TEMP/lista.json"
+          orden=$(node ../../tools/nube/volver.mjs "$A" < "$RUNNER_TEMP/lista.json")
+          echo "\`$orden\`" >> "$GITHUB_STEP_SUMMARY"
+          if [ "$HACERLO" != true ]; then echo "Haría: $orden"; exit 0; fi
+          [[ "$orden" == update:roll-back* ]] && orden="$orden --channel production"
+          # Sin comillas a propósito: son varias palabras, ya revisadas en volver.mjs.
+          npx -y eas-cli@28 $orden --platform android --message "Volver atrás ($A)" --non-interactive
