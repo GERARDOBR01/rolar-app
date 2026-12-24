@@ -207,3 +207,31 @@ describe('después de un día suave (decisión 0034)', () => {
     expect(plan([bench(6, 4, 8, 'train'), bench(2, 2, 8, 'light')]).progression!.sets).toHaveLength(4);
   });
 });
+
+describe('subir un día antes de rolar (decisión 0035)', () => {
+  const bench = (ago: number, n: number, reps: number, weight: number, intensity: 'train' | 'light') => ({ ...gym(ago, [['bench_press', sets(n, reps, weight)]]), intensity });
+  const plan = (history: ReturnType<typeof bench>[], intensity: 'train' | 'light', grow = false) =>
+    buildRoutine({ focus: 'push', intensity, grow, history, pains: [], today: TODAY }).exercises.find((e) => e.exercise_id === 'bench_press')!;
+
+  it('propone subir, con las series del día suave y sin fallo', () => {
+    const e = plan([bench(4, 4, 8, 80, 'train')], 'light', true);
+    expect(e.sets).toHaveLength(2);
+    expect(e.progression).toMatchObject({ kind: 'up', sets: [{ reps: 6, weight: 82.5 }, { reps: 6, weight: 82.5 }] });
+    expect([...e.sets, ...e.progression!.sets].some((s) => s.to_failure)).toBe(false);
+  });
+  it('en los demás días suaves (descarga, cansado, torneo) no', () => {
+    expect(plan([bench(4, 4, 8, 80, 'train')], 'light').progression).toBeNull();
+  });
+  it('lo ganado se queda: el día fuerte trae todas las series con el peso nuevo', () => {
+    const e = plan([bench(6, 4, 8, 80, 'train'), bench(2, 2, 6, 82.5, 'light')], 'train');
+    expect(e.sets.map((s) => [s.reps, s.weight])).toEqual(Array(4).fill([6, 82.5]));
+  });
+  it('un mal día suave no te baja', () => {
+    const e = plan([bench(6, 4, 8, 80, 'train'), bench(2, 2, 5, 70, 'light')], 'train');
+    expect(e.sets.every((s) => s.weight === 80 && s.reps === 8)).toBe(true);
+  });
+  it('lo que duele no sube', () => {
+    const e = buildRoutine({ focus: 'push', intensity: 'light', grow: true, history: [bench(4, 4, 8, 80, 'train')], pains: [{ joint: 'shoulder', level: 1, since: TODAY }], today: TODAY });
+    expect(e.exercises.find((x) => x.exercise_id === 'bench_press')?.progression ?? null).toBeNull();
+  });
+});

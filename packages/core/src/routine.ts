@@ -8,7 +8,7 @@ import { summarizeSets } from './confirm';
 import { daysBetween, localDate, relativeDay } from './dates';
 import { avoidedJoints, type Pain } from './health';
 import { GOAL_REPS, type Fit, type TrainingGoal, type TrainingStyle } from './profile';
-import { progressionFor, stallFor, type Progression } from './training';
+import { gainedOn, progressionFor, stallFor, type Progression } from './training';
 
 export interface PlannedExercise {
   exercise_id: string;
@@ -164,6 +164,8 @@ interface PlanContext {
   /** El historial, lo más nuevo primero. */
   newest: GymActivity[];
   intensity: Intensity;
+  /** Un día suave en que sí puede tocar subir (DayOption.grow). */
+  grow?: boolean;
   pains: Pain[];
   today: string;
   style: TrainingStyle;
@@ -195,16 +197,22 @@ function wholeAgain(light: GymSet[], item: CatalogItem | null, goal?: TrainingGo
 /**
  * Un ejercicio de la rutina: las series de tu última vez en un día fuerte (o las que se dan, o unas de partida), en un
  * día suave la mitad, y si toca subir. Un día suave no cambia tu medida: si la siguiente vez saliera de él, cada descarga
- * te dejaría con la mitad de las series para siempre (decisión 0034).
+ * te dejaría con la mitad de las series para siempre (decisión 0034). Lo que sí se queda es lo que ganaste en él: si
+ * subiste el peso un día antes de rolar, de ahí se sigue (decisión 0035).
  */
-function planExercise(id: string, { newest, intensity, pains, today, style, goal }: PlanContext, given?: GymSet[]): PlannedExercise {
+function planExercise(id: string, { newest, intensity, grow, pains, today, style, goal }: PlanContext, given?: GymSet[]): PlannedExercise {
   const item = catalogItem(id);
   const setsIn = (s: GymActivity) => s.exercises.filter((x) => x.exercise_id === id).flatMap((x) => x.sets);
   const sessions = newest.filter((s) => setsIn(s).length > 0);
   const strong = sessions.filter((s) => s.intensity !== 'light');
   // Lo que se enseña es tu última vez, haya sido como haya sido; lo que se planea sale de la última fuerte.
   const session = sessions[0];
-  const lastSets = strong[0] ? setsIn(strong[0]) : session ? wholeAgain(setsIn(session), item, goal) : [];
+  const strongSets = strong[0] ? setsIn(strong[0]) : null;
+  // Los días suaves después del último fuerte, del más nuevo al más viejo: el primero en que ganaste algo.
+  const since = strong[0] ? sessions.slice(0, sessions.indexOf(strong[0])) : [];
+  let gained: GymSet[] | null = null;
+  for (const s of since) if (strongSets && !gained) gained = gainedOn(strongSets, setsIn(s));
+  const lastSets = gained ?? strongSets ?? (session ? wholeAgain(setsIn(session), item, goal) : []);
   // En una rutina tuya (`given`) mandan sus series y repeticiones; de tu última vez sale el peso. Sin rutina, lo de tu
   // última vez entero; sin nada, las de partida.
   const base = given?.length
@@ -219,12 +227,15 @@ function planExercise(id: string, { newest, intensity, pains, today, style, goal
   const sore = (item?.joints ?? []).some((j) => pains.some((p) => p.joint === j));
   // Si toca subir; si no, si llevas tres veces igual (tus últimos tres días fuertes: uno suave trae menos reps a propósito).
   const recent = strong.slice(0, 3).map(setsIn);
-  const progression = intensity === 'train' && !sore && lastSets.length ? (progressionFor(lastSets, id) ?? stallFor(recent, id)) : null;
+  const up = !sore && lastSets.length && (intensity === 'train' || grow) ? progressionFor(lastSets, id) : null;
+  // Bajar por estancado, solo en un día fuerte y si no ganaste nada desde entonces.
+  const stall = !sore && !up && !gained && intensity === 'train' ? stallFor(recent, id) : null;
+  const progression = up && intensity === 'light' ? { ...up, sets: lighter(up.sets) } : (up ?? stall);
   return { exercise_id: id, sets, last, progression };
 }
 
 /** Para planear ejercicios sueltos con el mismo historial (lo usan las rutinas guardadas). */
-export function planWith(ctx: { history: GymActivity[]; intensity: Intensity; pains: Pain[]; today: string; style?: TrainingStyle; goal?: TrainingGoal }) {
+export function planWith(ctx: { history: GymActivity[]; intensity: Intensity; grow?: boolean; pains: Pain[]; today: string; style?: TrainingStyle; goal?: TrainingGoal }) {
   const newest = [...ctx.history].sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
   return (id: string, given?: GymSet[]) => planExercise(id, { ...ctx, newest, style: ctx.style ?? 'bodybuilding' }, given);
 }
@@ -232,6 +243,8 @@ export function planWith(ctx: { history: GymActivity[]; intensity: Intensity; pa
 export interface RoutineInput {
   focus: Focus;
   intensity: Intensity;
+  /** Un día suave en que sí puede tocar subir (DayOption.grow). */
+  grow?: boolean;
   /** Tus sesiones de gym, en cualquier orden. */
   history: GymActivity[];
   pains: Pain[];
@@ -248,7 +261,7 @@ export interface RoutineInput {
   fit?: Fit;
 }
 
-export function buildRoutine({ focus, intensity, history, pains, today, size: wanted, style = 'bodybuilding', exclude, goal, fit = {} }: RoutineInput): Routine {
+export function buildRoutine({ focus, intensity, grow = false, history, pains, today, size: wanted, style = 'bodybuilding', exclude, goal, fit = {} }: RoutineInput): Routine {
   const newest = [...history].sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
   const recent = newest.filter((s) => daysBetween(localDate(new Date(s.at)), today) <= USUAL_DAYS);
   // Los tuyos: los que más repites y, entre iguales, los más recientes.
@@ -293,7 +306,7 @@ export function buildRoutine({ focus, intensity, history, pains, today, size: wa
   }
   chosen.sort((a, b) => orderIndex(focus, a.id) - orderIndex(focus, b.id));
 
-  const plan = planWith({ history, intensity, pains, today, style, ...(goal ? { goal } : {}) });
+  const plan = planWith({ history, intensity, grow, pains, today, style, ...(goal ? { goal } : {}) });
   const exercises = chosen.map((e) => plan(e.id));
 
   return { focus, intensity, exercises };

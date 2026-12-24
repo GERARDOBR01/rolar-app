@@ -23,6 +23,10 @@ interface Day {
   option: DayOption;
   /** Series de trabajo del día. */
   work: number;
+  /** Cuántos ejercicios propusieron subir el peso. */
+  ups: number;
+  /** El peso de cada ejercicio que ya hacías. */
+  weights: Record<string, number>;
 }
 
 function months(bjjDays: number[], gymDays: number[], kind: BjjKind, marked = true): Day[] {
@@ -46,9 +50,14 @@ function months(bjjDays: number[], gymDays: number[], kind: BjjKind, marked = tr
     if (option.focus) {
       const intensity = option.kind === 'light' ? 'light' : 'train';
       const history = acts.filter((a): a is GymActivity => a.type === 'gym');
-      const r = buildRoutine({ focus: option.focus, intensity, history, pains: [], today });
-      out.push({ week: Math.floor(i / 7), option, work: r.exercises.flatMap((e) => e.sets).filter((s) => s.set_type !== 'warmup').length });
-      acts.push({ type: 'gym', at: at(today), rpe: 7, minutes: 60, exercises: r.exercises, ...(marked ? { intensity } : {}) });
+      const r = buildRoutine({ focus: option.focus, intensity, grow: !!option.grow, history, pains: [], today });
+      // Como alguien que avanza: si toca subir, sube; si no, saca una rep más en cada serie.
+      const done = r.exercises.map((e) => ({
+        exercise_id: e.exercise_id,
+        sets: (e.progression?.sets ?? e.sets).map(({ to_failure: _f, ...s }) => (e.progression || s.reps === undefined ? s : { ...s, reps: Math.min(s.reps + 1, 8) })),
+      }));
+      out.push({ week: Math.floor(i / 7), option, work: r.exercises.flatMap((e) => e.sets).filter((s) => s.set_type !== 'warmup').length, ups: r.exercises.filter((e) => e.progression?.kind === 'up').length, weights: Object.fromEntries(done.map((e) => [e.exercise_id, e.sets.at(-1)!.weight ?? 0])) });
+      acts.push({ type: 'gym', at: at(today), rpe: 7, minutes: 60, exercises: done, ...(marked ? { intensity } : {}) });
     }
     roll(today);
   }
@@ -82,5 +91,19 @@ describe.each(WEEKLY)('dieciséis semanas, %s', (_name, bjj, gymDays, kind) => {
   it('aunque las sesiones no digan su intensidad (contadas con la voz), la descarga termina', () => {
     const weeks = deloadWeeks(months(bjj, gymDays, kind, false));
     for (const w of weeks) expect(weeks, `semanas de descarga: ${weeks.join(', ')}`).not.toContain(w + 1);
+  });
+
+  it('la fuerza avanza en los tres días, también en los que siempre caen antes de rolar', () => {
+    const days = months(bjj, gymDays, kind);
+    for (const id of ['bench_press', 'lat_pulldown', 'back_squat']) {
+      const w = days.flatMap((d) => (d.weights[id] ? [d.weights[id]] : []));
+      expect(w.at(-1), `${id}: ${w.join(' ')}`).toBeGreaterThan(60);
+      // Nunca regresa: lo ganado en un día suave no se olvida.
+      expect(w, id).toEqual([...w].sort((a, b) => a - b));
+    }
+  });
+
+  it('en la descarga no se propone subir', () => {
+    expect(months(bjj, gymDays, kind).filter(isDeload).reduce((n, d) => n + d.ups, 0)).toBe(0);
   });
 });
