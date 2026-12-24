@@ -35,7 +35,7 @@ const claro = {
   scrim: 'rgba(30, 20, 5, 0.28)',
   line: 'rgba(70, 55, 30, 0.18)',
   text: '#16130E',
-  muted: '#655F55',
+  muted: '#5F594F',
   // Solo para líneas y marcas, nunca para texto: no llega al contraste mínimo.
   faint: '#BCB3A3',
   /** Índigo: ligas, lo elegido y el botón principal donde no hay un día que le dé color. */
@@ -43,9 +43,10 @@ const claro = {
   accentSolid: '#4E46EA',
   accentText: '#FFFFFF',
   accentSoft: 'rgba(78, 70, 234, 0.11)',
-  ok: '#1E7B34',
-  warn: '#9A5200',
-  danger: '#C80014',
+  // Estos tres se leen también sobre botones (`fill`): 4.5 de contraste o más (theme.test.ts).
+  ok: '#17682A',
+  warn: '#8A4900',
+  danger: '#B80012',
   // Tu cuerpo (components/BodyMap.tsx).
   bodyBase: '#E3DACA',
   bodyHair: '#C6BCAA',
@@ -96,6 +97,9 @@ export interface Theme {
 }
 
 const THEMES: Record<Scheme, Theme> = { light: { scheme: 'light', color: claro }, dark: { scheme: 'dark', color: oscuro } };
+
+/** Las dos paletas, para revisar su contraste (theme.test.ts). */
+export const palettes: Record<Scheme, Palette> = { light: claro, dark: oscuro };
 
 /** El color de la ventana, fuera de React: lo que se ve mientras carga una pantalla (app/_layout.tsx). */
 export const nativeBackground: Record<Scheme, string> = { light: claro.bg, dark: oscuro.bg };
@@ -182,12 +186,12 @@ const SPRITE_BELT: Record<Belt, readonly [string, string, string]> = {
   black: ['#26262C', '#121216', '#44444E'],
 };
 
-const palettes: Partial<Record<Belt, Readonly<Record<string, string>>>> = {};
+const beltPalettes: Partial<Record<Belt, Readonly<Record<string, string>>>> = {};
 
 /** Los colores de un monito: lo de siempre y tu cinta en las letras e (base), E (sombra) y d (brillo). */
 export function spritePalette(belt: Belt): Readonly<Record<string, string>> {
   const [e, E, d] = SPRITE_BELT[belt];
-  return (palettes[belt] ??= { ...SPRITE_BASE, e, E, d });
+  return (beltPalettes[belt] ??= { ...SPRITE_BASE, e, E, d });
 }
 
 /**

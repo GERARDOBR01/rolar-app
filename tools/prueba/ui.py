@@ -4,6 +4,7 @@ Uso: python3 ui.py donde "Texto" ui.xml   → imprime «x y» del centro (sale c
      python3 ui.py hay "Texto" ui.xml     → sale con 0 si está, 1 si no
      python3 ui.py empieza "Tu monito" ui.xml → imprime la etiqueta visible que empieza así (la del monito en pantalla)
      python3 ui.py campo 1 ui.xml        → imprime «x y» del primer campo de texto (2, el segundo…)
+     python3 ui.py sinnombre - ui.xml     → imprime lo que se toca y el lector de pantalla no sabría decir qué es
      python3 ui.py contiene "Llevas" ui.xml → sale con 0 si algún texto lo contiene
 Compara sin mayúsculas ni acentos y con el texto completo, o con la etiqueta de accesibilidad (content-desc). Solo
 cuenta lo que se ve: lo que quedó fuera de la pantalla (otra página de un carrusel) mide cero.
@@ -59,8 +60,21 @@ def field(n: int, path: str):
     return (x1 + x2) // 2, (y1 + y2) // 2
 
 
+def nameless(path: str):
+    """Lo que se puede tocar y no tiene texto ni etiqueta, ni adentro."""
+    out = []
+    for node in ET.parse(path).iter('node'):
+        x1, y1, x2, y2 = map(int, re.findall(r'\d+', node.get('bounds')))
+        if node.get('clickable') == 'true' and x2 > x1 and y2 > y1 and not any(n.get('text') or n.get('content-desc') for n in node.iter('node')):
+            out.append(f"{node.get('class')} {node.get('bounds')}")
+    return out
+
+
 if __name__ == '__main__':
     mode, text, path = sys.argv[1:4]
+    if mode == 'sinnombre':
+        print('\n'.join(nameless(path)))
+        sys.exit(0)
     if mode == 'campo':
         spot = field(int(text), path)
         if spot:

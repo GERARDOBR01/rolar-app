@@ -476,7 +476,7 @@ export default function Entreno() {
         <View style={[styles.head, { paddingTop: insets.top + space.sm }]}>
           <RoundButton icon="down" label="Volver" onPress={() => router.back()} />
           <View style={styles.headText}>
-            <Text accessibilityRole="header" style={styles.headTitle} numberOfLines={1}>
+            <Text accessibilityRole="header" style={styles.headTitle} numberOfLines={2}>
               {title}
             </Text>
             {clockLine ? <Text style={styles.clock}>{clockLine}</Text> : null}
