@@ -19,6 +19,8 @@ export interface OutboxHooks {
   changed(): void;
   /** La nube ya tiene esto y no hay nada más nuevo esperando con su llave. */
   delivered(item: OutboxItem): void;
+  /** Se dejó de intentar: la nube no lo acepta. */
+  failed?(item: OutboxItem): void;
 }
 
 export interface OutboxQueue {
@@ -48,7 +50,10 @@ export function createQueue(userId: string, store: OutboxStore, deps: OutboxDeps
           hooks.delivered(item);
         }
       } else {
-        if (same) store.save(r.item);
+        if (same) {
+          store.save(r.item);
+          if (r.item.failed_at !== null) hooks.failed?.(r.item);
+        }
         if (r.transient) return false;
       }
     }

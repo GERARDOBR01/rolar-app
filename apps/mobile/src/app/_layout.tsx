@@ -10,6 +10,7 @@ import { Platform } from 'react-native';
 
 import { ErrorScreen } from '@/components/ErrorScreen';
 import { hasConsent } from '@/lib/consent';
+import { useErrorReports } from '@/lib/errors';
 import { OutboxProvider } from '@/lib/outbox';
 import { useRoutinesSync } from '@/lib/templates';
 import { useAthleteSync } from '@/lib/athlete';
@@ -44,6 +45,7 @@ export default function RootLayout() {
 // Con sesión pero sin el permiso de datos de salud (lib/consent.ts), primero «permiso».
 function Gate() {
   const { session, loading } = useSession();
+  useErrorReports();
   const { color } = useTheme();
   useEffect(() => {
     if (!loading) SplashScreen.hideAsync();

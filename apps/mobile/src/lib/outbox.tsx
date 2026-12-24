@@ -5,6 +5,7 @@ import { createContext, useCallback, useContext, useMemo, useState, type ReactNo
 import { readCache, writeCache } from './cache';
 import { db } from './db';
 import { dayKey, historyKey } from './draft';
+import { reportError } from './errors';
 import { createQueue, type OutboxStore } from './outbox-queue';
 import type { OutboxDeps, OutboxItem, OutboxKind } from './outbox-steps';
 import { useQueueRunner } from './queue-runner';
@@ -136,6 +137,8 @@ export function OutboxProvider({ userId, children }: { userId: string | null; ch
         if (history) writeCache(historyKey(userId), settleHistory(history.value, entry));
         setDelivered((n) => n + 1);
       },
+      // Es algo que no se guardó en la nube: hay que saberlo (decisión 0039).
+      failed: (item) => reportError(`buzón ${item.kind}: ${item.last_error}`),
     });
   }, [userId]);
 

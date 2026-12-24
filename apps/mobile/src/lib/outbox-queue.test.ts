@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { createQueue, type OutboxStore } from './outbox-queue';
 import type { OutboxDeps, OutboxItem } from './outbox-steps';
 import { ReadOrder } from './read-order';
+import { PermanentError } from './retry';
 import { settleHistory, type OutboxPayloads } from './rows';
 
 const session = (id: string, reps = 8): OutboxPayloads['gym_session'] => ({
@@ -45,6 +46,20 @@ describe('la cola del buzón', () => {
     q.put('gym_session', 'a', session('a'));
     await q.run();
     expect(sent).toEqual(['gym_session']);
+  });
+
+  it('avisa una vez de lo que la nube no acepta, y no de lo que solo espera señal', async () => {
+    const failed: (string | null)[] = [];
+    const hooks = { ...quiet, failed: (i: OutboxItem) => void failed.push(i.last_error) };
+    const offline = createQueue('u', phone(), { send: async () => Promise.reject(new TypeError('Network request failed')) }, hooks);
+    offline.put('gym_session', 'a', session('a'));
+    await offline.run();
+    expect(failed).toEqual([]);
+    const refused = createQueue('u', phone(), { send: async () => Promise.reject(new PermanentError('no cumple')) }, hooks);
+    refused.put('gym_session', 'a', session('a'));
+    await refused.run();
+    await refused.run();
+    expect(failed).toEqual(['no cumple']);
   });
 
   it('lo que se guarda mientras se manda otra cosa sale en la misma vuelta', async () => {
