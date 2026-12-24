@@ -213,7 +213,7 @@ DESDE=1450; TAPA=1560; adb shell wm size 1080x1920; adb shell wm density 480; ad
 ( n=50; dia 2026-12-02; hay "Hoy"; grande hoy-gym; busca "Tus rutinas"; grande hoy-abajo ) || mal=1
 ( n=55; dia 2026-12-02; busca "Ver la hoja"; toca "Ver la hoja"; hay "Salió como en la hoja"; grande hoja; sube; grande hoja-abajo
   toca "Salió como en la hoja"; sleep 3; hay "Hecho."; grande hecho ) || mal=1
-( n=60; dia 2026-12-02; toca "Diario"; hay "Sesiones"; grande diario; toca "Tu cuerpo"; sleep 2; grande diario-cuerpo; sube; grande diario-cuerpo-abajo; toca "Ejercicios"; sleep 2; grande diario-ejercicios; sube; grande diario-ejercicios-abajo ) || mal=1
+( n=60; dia 2026-12-02; toca "Diario"; hay "Sesiones"; grande diario; toca "Tu cuerpo"; sleep 2; grande diario-cuerpo; toca "Ejercicios"; sleep 2; grande diario-ejercicios; sube; grande diario-ejercicios-abajo ) || mal=1
 ( n=65; dia 2026-12-01; grande hoy-jiu-jitsu; busca "Anotar jiu jitsu"; toca "Anotar jiu jitsu"; hay "Qué fue"; grande jiu-jitsu; sube; grande jiu-jitsu-abajo ) || mal=1
 ( n=70; dia 2026-12-02; busca "Comida de hoy"; toca "Comida de hoy"; hay "Porciones"; grande comida ) || mal=1
 ( n=75; dia 2026-12-02; busca "Tus rutinas"; toca "Tus rutinas"; grande rutinas ) || mal=1
@@ -221,8 +221,8 @@ DESDE=1450; TAPA=1560; adb shell wm size 1080x1920; adb shell wm density 480; ad
 ( n=93; dia 2026-12-01; busca "Anotar jiu jitsu"; toca "Anotar jiu jitsu"; busca "Anotar tus rolas"; toca "Anotar tus rolas"; busca "Mataleón"; grande anotar-rolas ) || mal=1
 ( n=95; dia 2026-12-02; toca "Diario"; toca "Ejercicios"; toca "Guía"; hay "Calentar"; grande guia; toca "Calentar"; sleep 2; grande guia-calentar; atras
   busca "Volver de un dolor"; toca "Volver de un dolor"; sleep 2; grande guia-volver ) || mal=1
-( n=98; dia 2026-12-02; toca "Diario"; toca "Ejercicios"; toca "Guía"; toca "Estirar"; toca "Pierna"; busca "Paso a paso · 8 min"; toca "Paso a paso · 8 min"; hay "Pausa"; grande paso
-  busca "Siguiente"; grande paso-abajo ) || mal=1
+( n=103; dia 2026-12-02; toca "Diario"; toca "Tu cuerpo"; sube; sube; grande diario-cuerpo-abajo ) || mal=1
+( n=98; dia 2026-12-02; toca "Diario"; toca "Ejercicios"; toca "Guía"; toca "Estirar"; toca "Pierna"; busca "Paso a paso · 8 min"; toca "Paso a paso · 8 min"; hay "Pausa"; hay "Siguiente"; grande paso ) || mal=1
 ( n=101; dia 2026-12-02; busca "No me tocaba"; toca "No me tocaba"; hay "En qué me equivoqué"; grande no-me-tocaba ) || mal=1
 # El guiado va al final: deja un entreno en curso, y con eso Hoy es otra.
 ( n=80; dia 2026-12-04; toca "Tú"; grande tu; sube; grande tu-medio; busca "Con la hoja"; toca "Con la hoja"; grande tu-menu; toca "Guiado"; toca "Hoy"

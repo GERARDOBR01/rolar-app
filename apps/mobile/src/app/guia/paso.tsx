@@ -7,6 +7,7 @@ import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ScrollView, Text, useWindowDimensions, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { MoveFigure } from '@/components/MoveFigure';
 import { Button, Muted } from '@/components/ui';
@@ -21,7 +22,8 @@ const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2,
 export default function Paso() {
   const styles = useStyles();
   const { tema, dia } = useLocalSearchParams<{ tema?: string; dia?: string }>();
-  const { height, width } = useWindowDimensions();
+  const { height, width, fontScale } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
   const phases = useMemo(() => {
     const day = dia === 'bjj' || (FOCI as readonly string[]).includes(dia ?? '') ? (dia as Focus | 'bjj') : null;
     return guidePhases(tema === 'calentar' ? warmupFor(day ?? 'push') : stretchesFor(day));
@@ -47,30 +49,35 @@ export default function Paso() {
         <Button label="Cerrar" onPress={() => router.back()} style={styles.wide} />
       </View>
     );
-  // Que el dibujo no empuje los botones fuera de un teléfono chico.
-  const size = Math.round(Math.min(width - space.xl * 2, height * 0.36, 320));
+  // En un teléfono chico o con letra grande el dibujo cede lugar al texto.
+  const size = Math.round(Math.min(width - space.xl * 2, (height * 0.38) / Math.max(1, fontScale), 320));
   return (
-    <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
+    <View style={styles.screen}>
       <Stack.Screen options={{ title }} />
-      <View style={styles.bar} accessible accessibilityLabel={`Paso ${at + 1} de ${phases.length}`}>
-        {phases.map((_, k) => (
-          <View key={k} style={[styles.tick, k <= at && styles.tickOn]} />
-        ))}
+      <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
+        <View style={styles.bar} accessible accessibilityLabel={`Paso ${at + 1} de ${phases.length}`}>
+          {phases.map((_, k) => (
+            <View key={k} style={[styles.tick, k <= at && styles.tickOn]} />
+          ))}
+        </View>
+        <MoveFigure key={phase.step.name} art={phase.step.art ?? ''} size={size} moving />
+        <View style={styles.text}>
+          <Text accessibilityRole="header" style={styles.name}>
+            {phase.step.name}
+          </Text>
+          <Text style={styles.dose}>{phase.label || phase.step.dose}</Text>
+          <Text style={styles.how}>{phase.step.how}</Text>
+        </View>
+      </ScrollView>
+      {/* El reloj y los botones, siempre a la vista: lo que se desliza es lo de arriba. */}
+      <View style={[styles.foot, { paddingBottom: insets.bottom + space.md }]}>
+        {phase.seconds ? <Timer key={at} phase={phase} onEnd={() => setAt(at + 1)} /> : null}
+        <View style={styles.actions}>
+          {at > 0 && <Button variant="secondary" label="Anterior" onPress={() => setAt(at - 1)} style={styles.half} />}
+          <Button label={at === phases.length - 1 ? 'Terminar' : 'Siguiente'} onPress={() => setAt(at + 1)} style={styles.half} />
+        </View>
       </View>
-      <MoveFigure key={phase.step.name} art={phase.step.art ?? ''} size={size} moving />
-      <View style={styles.text}>
-        <Text accessibilityRole="header" style={styles.name}>
-          {phase.step.name}
-        </Text>
-        <Text style={styles.dose}>{phase.label || phase.step.dose}</Text>
-        <Text style={styles.how}>{phase.step.how}</Text>
-      </View>
-      {phase.seconds ? <Timer key={at} phase={phase} onEnd={() => setAt(at + 1)} /> : null}
-      <View style={styles.actions}>
-        {at > 0 && <Button variant="secondary" label="Anterior" onPress={() => setAt(at - 1)} style={styles.half} />}
-        <Button label={at === phases.length - 1 ? 'Terminar' : 'Siguiente'} onPress={() => setAt(at + 1)} style={styles.half} />
-      </View>
-    </ScrollView>
+    </View>
   );
 }
 
@@ -108,10 +115,12 @@ function Timer({ phase, onEnd }: { phase: GuidePhase; onEnd: () => void }) {
   const ready = left > seconds;
   return (
     <View style={styles.timer}>
-      <Muted>{paused ? 'En pausa' : ready ? 'Acomódate' : 'Aguanta'}</Muted>
-      <Text maxFontSizeMultiplier={1.2} style={styles.clock}>
-        {ready ? left - seconds : clock(left)}
-      </Text>
+      <View>
+        <Muted>{paused ? 'En pausa' : ready ? 'Acomódate' : 'Va'}</Muted>
+        <Text maxFontSizeMultiplier={1.1} style={styles.clock}>
+          {ready ? left - seconds : clock(left)}
+        </Text>
+      </View>
       <Button variant="ghost" label={paused ? 'Seguir' : 'Pausa'} onPress={() => setPaused(!paused)} />
     </View>
   );
@@ -119,7 +128,9 @@ function Timer({ phase, onEnd }: { phase: GuidePhase; onEnd: () => void }) {
 
 const useStyles = makeStyles(({ color }) => ({
   screen: { flex: 1, backgroundColor: color.bg },
-  content: { flexGrow: 1, alignItems: 'center', paddingHorizontal: space.xl, paddingTop: space.md, paddingBottom: space.xxl, gap: space.lg },
+  content: { flexGrow: 1, alignItems: 'center', paddingHorizontal: space.xl, paddingTop: space.md, paddingBottom: space.lg, gap: space.lg },
+  scroll: { flex: 1 },
+  foot: { paddingHorizontal: space.xl, paddingTop: space.sm, gap: space.sm },
   done: { alignItems: 'center', justifyContent: 'center', padding: space.xl, gap: space.md },
   wide: { alignSelf: 'stretch', marginTop: space.lg },
   center: { textAlign: 'center' },
@@ -130,8 +141,8 @@ const useStyles = makeStyles(({ color }) => ({
   name: { ...type.title, color: color.text, textAlign: 'center' },
   dose: { ...type.headline, color: color.accent, textAlign: 'center' },
   how: { ...type.callout, color: color.muted, textAlign: 'center' },
-  timer: { alignItems: 'center' },
-  clock: { ...type.large, fontSize: 56, lineHeight: 64, color: color.text, fontVariant: ['tabular-nums'] },
-  actions: { flexDirection: 'row', gap: space.sm, alignSelf: 'stretch', marginTop: 'auto' },
+  timer: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  clock: { ...type.large, fontSize: 48, lineHeight: 54, color: color.text, fontVariant: ['tabular-nums'] },
+  actions: { flexDirection: 'row', gap: space.sm, alignSelf: 'stretch' },
   half: { flex: 1 },
 }));
