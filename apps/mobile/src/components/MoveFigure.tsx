@@ -28,8 +28,8 @@ function body(f: Frame, move: Move): ReactNode {
       {limb('A', [f.s, ...f.A], 10, far)}
       {spine ? <Path d={spine} fill="none" stroke={C.figure} strokeWidth={22} strokeLinecap="round" /> : limb('t', [f.s, f.h], 22)}
       {limb('l', [f.h, ...f.l], 14)}
-      {move.band && <Line x1={hand[0]} y1={hand[1]} x2={to[0]} y2={to[1]} stroke={C.rim} strokeWidth={4} strokeLinecap="round" />}
       {limb('a', [f.s, ...f.a], 10)}
+      {move.band && <Line x1={hand[0]} y1={hand[1]} x2={to[0]} y2={to[1]} stroke={C.rim} strokeWidth={4} strokeLinecap="round" />}
       <Circle cx={f.hd[0]} cy={f.hd[1]} r={11} fill={C.figure} />
     </>
   );

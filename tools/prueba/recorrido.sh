@@ -27,6 +27,9 @@ toca() {
   sleep 2
   viva "después de tocar «$1»"
 }
+# Pausa el reloj del paso a paso tocando donde está el botón: mientras corre, la pantalla cambia cada segundo y uiautomator no
+# alcanza a leerla (tardaba tanto que el paso avanzaba solo).
+pausa() { sleep 1; adb shell input tap "$1" "$2"; sleep 1; hay "En pausa"; }
 atras() { adb shell input keyevent 4; sleep 2; }
 # Desde dónde desliza: por encima de la barra de abajo, que no deja pasar el dedo.
 DESDE=1750
@@ -134,9 +137,9 @@ toca "Listo"; hay "Listo"; foto hoy-listo
 toca "Diario"; hay "Sesiones"; foto diario
 toca "Ejercicios"; toca "Guía"; hay "Calentar"; foto guia; toca "Volver de un dolor"; hay "Que lo vea alguien si"; foto guia-volver; atras
 # Estirar y calentar con dibujos y reloj (decisión 0046).
-toca "Estirar"; toca "Pierna"; hay "Paso a paso · 8 min"; foto estirar; toca "Paso a paso · 8 min"; hay "Pausa"; hay "Cadera al frente"; foto paso-reloj
-toca "Pausa"; hay "En pausa"; toca "Siguiente"; hay "Anterior"; foto paso-siguiente; atras; atras
-toca "Calentar"; hay "Paso a paso · 5 min"; foto calentar; toca "Paso a paso · 5 min"; toca "Siguiente"; hay "Círculos de brazos"; foto paso-calentar; atras; atras; atras; toca "Sesiones"
+toca "Estirar"; toca "Pierna"; hay "Paso a paso · 8 min"; foto estirar; toca "Paso a paso · 8 min"; pausa 910 2050; hay "Un lado · 1 de 2"; foto paso-reloj
+toca "Siguiente"; pausa 910 2050; hay "El otro lado · 1 de 2"; foto paso-siguiente; atras; atras
+toca "Calentar"; hay "Paso a paso · 5 min"; foto calentar; toca "Paso a paso · 5 min"; pausa 910 2050; toca "Siguiente"; hay "Círculos de brazos"; foto paso-calentar; atras; atras; atras; toca "Sesiones"
 toca "Tus rolas"; contiene "Lo que más te sale"; foto tus-rolas; atras
 dia 2026-12-01; toca "Anotar jiu jitsu"; hay "Qué fue"; hay "Con kimono"; foto anotar-jiu-jitsu; busca "Anotar tus rolas"; toca "Anotar tus rolas"; busca "Mataleón"; foto anotar-rolas; atras
 
@@ -222,7 +225,7 @@ DESDE=1450; TAPA=1560; adb shell wm size 1080x1920; adb shell wm density 480; ad
 ( n=95; dia 2026-12-02; toca "Diario"; toca "Ejercicios"; toca "Guía"; hay "Calentar"; grande guia; toca "Calentar"; sleep 2; grande guia-calentar; atras
   busca "Volver de un dolor"; toca "Volver de un dolor"; sleep 2; grande guia-volver ) || mal=1
 ( n=103; dia 2026-12-02; toca "Diario"; toca "Tu cuerpo"; sube; sube; grande diario-cuerpo-abajo ) || mal=1
-( n=98; dia 2026-12-02; toca "Diario"; toca "Ejercicios"; toca "Guía"; toca "Estirar"; toca "Pierna"; busca "Paso a paso · 8 min"; toca "Paso a paso · 8 min"; hay "Pausa"; hay "Siguiente"; grande paso ) || mal=1
+( n=98; dia 2026-12-02; toca "Diario"; toca "Ejercicios"; toca "Guía"; toca "Estirar"; toca "Pierna"; busca "Paso a paso · 8 min"; toca "Paso a paso · 8 min"; pausa 886 1523; hay "Siguiente"; grande paso ) || mal=1
 ( n=101; dia 2026-12-02; busca "No me tocaba"; toca "No me tocaba"; hay "En qué me equivoqué"; grande no-me-tocaba ) || mal=1
 # El guiado va al final: deja un entreno en curso, y con eso Hoy es otra.
 ( n=80; dia 2026-12-04; toca "Tú"; grande tu; sube; grande tu-medio; busca "Con la hoja"; toca "Con la hoja"; grande tu-menu; toca "Guiado"; toca "Hoy"
