@@ -1,18 +1,18 @@
 import { describe, expect, it } from 'vitest';
 
 import type { Activity } from './activity';
-import { composeBjjNote, matHomework, matReminder, parseBjjNote } from './bjjlog';
+import { composeBjjNote, matHomework, matReminder, parseBjjNote, rollInsight, rollStats } from './bjjlog';
 
 describe('la nota del jiu jitsu', () => {
   it('se arma en el orden de la lista y se vuelve a separar', () => {
     const note = composeBjjNote({ topics: ['raspados', 'guardia cerrada'], partners: ' Ana,  Luis ,', text: ' Me costó salir de la montada. ', next: '' });
     expect(note).toBe('Se trabajó: guardia cerrada, raspados.\nCon: Ana, Luis.\nMe costó salir de la montada.');
-    expect(parseBjjNote(note)).toEqual({ topics: ['guardia cerrada', 'raspados'], partners: 'Ana, Luis', text: 'Me costó salir de la montada.', next: '' });
+    expect(parseBjjNote(note)).toEqual({ topics: ['guardia cerrada', 'raspados'], partners: 'Ana, Luis', text: 'Me costó salir de la montada.', next: '', rolls: null, subs: [], tapped: [], gi: null });
   });
 
   it('vacía no se guarda', () => {
     expect(composeBjjNote({ topics: [], partners: ' ', text: '', next: '  ' })).toBeNull();
-    expect(parseBjjNote(null)).toEqual({ topics: [], partners: '', text: '', next: '' });
+    expect(parseBjjNote(null)).toEqual({ topics: [], partners: '', text: '', next: '', rolls: null, subs: [], tapped: [], gi: null });
   });
 
   it('una nota escrita a mano queda como texto', () => {
@@ -21,6 +21,10 @@ describe('la nota del jiu jitsu', () => {
       partners: '',
       text: 'Se trabajó: de todo un poco.\nBuena clase',
       next: '',
+      rolls: null,
+      subs: [],
+      tapped: [],
+      gi: null,
     });
   });
 
@@ -76,5 +80,74 @@ describe('lo de la próxima en Hoy', () => {
   it('otros días, o sin nada pendiente, no sale', () => {
     expect(matReminder(before, none, TODAY)).toBeNull();
     expect(matReminder([], { nextBjj: { date: TODAY, kind: 'sparring' }, schedule: null }, TODAY)).toBeNull();
+  });
+});
+
+describe('las rolas', () => {
+  it('se anotan cuántas, con qué finalizaste y con qué te finalizaron, y se vuelven a separar', () => {
+    const note = composeBjjNote({
+      topics: ['espalda'],
+      partners: 'Ana',
+      text: 'Buenas rolas.',
+      next: '',
+      rolls: 5,
+      subs: ['kimura', 'triángulo', 'inventada'],
+      tapped: ['mataleón'],
+    });
+    expect(note).toBe('Se trabajó: espalda.\nCon: Ana.\nRolas: 5.\nFinalicé con: triángulo, kimura.\nMe finalizaron con: mataleón.\nBuenas rolas.');
+    const log = parseBjjNote(note);
+    expect(log.rolls).toBe(5);
+    expect(log.subs).toEqual(['triángulo', 'kimura']);
+    expect(log.tapped).toEqual(['mataleón']);
+    expect(log.text).toBe('Buenas rolas.');
+  });
+
+  it('una línea parecida pero escrita a mano se queda como texto', () => {
+    const log = parseBjjNote('Finalicé con: un cuello raro.\nRolas: muchas.');
+    expect(log.subs).toEqual([]);
+    expect(log.rolls).toBeNull();
+    expect(log.text).toBe('Finalicé con: un cuello raro.\nRolas: muchas.');
+  });
+
+  const TODAY = '2026-11-28';
+  const clase = (date: string, note: string): Activity =>
+    ({ type: 'bjj', id: date, at: `${date}T20:00:00`, kind: 'sparring', minutes: 60, rpe: 8, note }) as unknown as Activity;
+  const acts = [
+    clase('2026-11-27', 'Rolas: 5.\nFinalicé con: triángulo.\nMe finalizaron con: mataleón.'),
+    clase('2026-11-25', 'Se trabajó: espalda.\nRolas: 4.\nFinalicé con: triángulo, kimura.\nMe finalizaron con: mataleón.'),
+    clase('2026-11-20', 'Rolas: 6.\nMe finalizaron con: heel hook.'),
+    clase('2026-08-01', 'Rolas: 9.\nFinalicé con: armbar.'),
+  ];
+
+  it('cuenta las de las últimas 8 semanas: clases, rolas y finalizaciones de más a menos', () => {
+    const s = rollStats(acts, TODAY);
+    expect(s.classes).toBe(3);
+    expect(s.rolls).toBe(15);
+    expect(s.logged).toBe(3);
+    expect(s.subs).toEqual([
+      ['triángulo', 2],
+      ['kimura', 1],
+    ]);
+    expect(s.tapped[0]).toEqual(['mataleón', 2]);
+    expect(s.topics).toEqual([['espalda', 1]]);
+  });
+
+  it('con tres clases anotadas dice qué te sale, qué te hacen y qué trabajar', () => {
+    expect(rollInsight(rollStats(acts, TODAY))).toEqual({
+      text: 'Lo que más te sale es triángulo (2 clases) y lo que más te hacen, mataleón (2 clases).',
+      work: 'espalda',
+    });
+    expect(rollInsight(rollStats(acts.slice(0, 2), TODAY))).toBeNull();
+  });
+});
+
+describe('con kimono y sin kimono', () => {
+  it('se anota, se vuelve a separar y se cuenta', () => {
+    const note = composeBjjNote({ topics: [], partners: '', text: 'Bien.', next: '', gi: false });
+    expect(note).toBe('Sin kimono.\nBien.');
+    expect(parseBjjNote(note)).toMatchObject({ gi: false, text: 'Bien.' });
+    expect(parseBjjNote('Con kimono nuevo.')).toMatchObject({ gi: null, text: 'Con kimono nuevo.' });
+    const at = (d: string, n: string): Activity => ({ type: 'bjj', at: `${d}T20:00:00`, kind: 'mixed', note: n });
+    expect(rollStats([at('2026-11-20', 'Con kimono.'), at('2026-11-22', 'Sin kimono.'), at('2026-11-24', 'Con kimono.')], '2026-11-28')).toMatchObject({ gi: 2, noGi: 1, classes: 3 });
   });
 });

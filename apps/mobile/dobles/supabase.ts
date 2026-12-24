@@ -42,6 +42,13 @@ function gymSession(date: string, focus: keyof typeof DAYS): Row {
   };
 }
 
+/** Lo que se anotó en cada clase: para ver «Tus rolas» con algo. */
+const ROLLS = [
+  'Con kimono.\nRolas: 5.\nFinalicé con: triángulo.\nMe finalizaron con: mataleón.',
+  'Se trabajó: escapes, espalda.\nSin kimono.\nRolas: 4.\nMe finalizaron con: mataleón, heel hook.',
+  'Se trabajó: guardia cerrada.\nCon kimono.\nRolas: 6.\nFinalicé con: triángulo, armbar.',
+];
+
 function seed(): Record<string, Row[]> {
   const gym: Row[] = [];
   const bjj: Row[] = [];
@@ -51,7 +58,7 @@ function seed(): Record<string, Row[]> {
     const date = addDays(today, -back);
     const day = weekday(date);
     if (day === 1 || day === 3 || day === 5) gym.push(gymSession(date, focus[k++ % 3]!));
-    if (day === 2 || day === 4) bjj.push({ id: id('bjj'), performed_at: at(date, 20), kind: 'mixed', duration_min: 75, rpe: 7, note: null });
+    if (day === 2 || day === 4) bjj.push({ id: id('bjj'), performed_at: at(date, 20), kind: 'mixed', duration_min: 75, rpe: 7, note: ROLLS[bjj.length % ROLLS.length] });
   }
   // El día de los fallos que viste en el teléfono (martes 15 de diciembre, tools/prueba/recorrido.sh): un jiu jitsu marcado
   // a mano que ya pasó (antes tapaba el de hoy y Hoy proponía gym) y la espalda anotada una sola vez hace 8 días (antes

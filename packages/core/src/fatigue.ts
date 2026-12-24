@@ -6,6 +6,7 @@
 import { BodyRegion, type GymSet } from '@rolar/catalog';
 
 import { activityTitle, type Activity, type BjjKind } from './activity';
+import { parseBjjNote } from './bjjlog';
 import { catalogItem } from './body';
 import { futureDay, localDate, relativeDay } from './dates';
 import { ownExercise } from './own';
@@ -34,6 +35,12 @@ const BJJ_PER_HOUR: Record<BjjKind, { rpe: number; minutes: number; load: ZoneLo
   competition: { rpe: 9, minutes: 60, load: { grip: 9, pull: 7, core: 6, neck: 6, legs: 5, push: 3.5 } },
 };
 
+/**
+ * Sin kimono no hay tela de donde colgarse: el agarre carga menos. Cuánto menos es estimación nuestra (decisión 0038); no
+ * encontramos un estudio que compare el agarre de una clase con y sin kimono.
+ */
+const NO_GI_GRIP = 0.7;
+
 export const bjjDefaults = (kind: BjjKind) => ({ rpe: BJJ_PER_HOUR[kind].rpe, minutes: BJJ_PER_HOUR[kind].minutes });
 
 /** Horas en que se recupera la mitad. Pierna tarda más; agarre y abdomen, menos. */
@@ -55,6 +62,7 @@ export function activityLoad(a: Activity): ZoneLoad {
     const p = BJJ_PER_HOUR[a.kind];
     const scale = ((a.minutes ?? p.minutes) / 60) * ((a.rpe ?? p.rpe) / p.rpe);
     for (const z of ZONES) out[z] = p.load[z] * scale;
+    if (a.note && parseBjjNote(a.note).gi === false) out.grip *= NO_GI_GRIP;
     return out;
   }
   const rpe = a.rpe ?? DEFAULT_GYM_RPE;
