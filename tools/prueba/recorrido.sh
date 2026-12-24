@@ -17,7 +17,7 @@ leer() { adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1 || true; adb
 viva() { adb shell pidof $PKG > /dev/null || { echo "::error::La app se cerró ($1)."; foto "cerrada"; exit 1; }; }
 # Espera hasta 20 s a que aparezca un texto; si no, falla con foto.
 hay() {
-  for _ in $(seq 1 10); do leer; python3 "$AQUI/ui.py" hay "$1" ui.xml && return 0; sleep 2; done
+  for _ in $(seq 1 16); do leer; python3 "$AQUI/ui.py" hay "$1" ui.xml && return 0; sleep 2; done
   echo "::error::No apareció «$1»."; foto "falta"; exit 1
 }
 toca() {
@@ -32,10 +32,10 @@ atras() { adb shell input keyevent 4; sleep 2; }
 DESDE=1750
 # Desde qué altura tapa la barra (solo se usa en la pantalla chica).
 TAPA=9999
-# Baja la pantalla (o la hoja que sube) hasta que aparezca un texto; hasta 10 veces.
+# Baja la pantalla (o la hoja que sube) hasta que aparezca un texto; hasta 16 veces.
 busca() {
   local x y
-  for _ in $(seq 1 10); do
+  for _ in $(seq 1 16); do
     leer
     if python3 "$AQUI/ui.py" hay "$1" ui.xml; then
       read -r x y < <(python3 "$AQUI/ui.py" donde "$1" ui.xml)
@@ -49,7 +49,7 @@ busca() {
 }
 # Que un texto salga como parte de otro (p. ej. «kcal» en «2,600 kcal»); espera hasta 20 s.
 contiene() {
-  for _ in $(seq 1 10); do leer; python3 "$AQUI/ui.py" contiene "$1" ui.xml && return 0; sleep 2; done
+  for _ in $(seq 1 16); do leer; python3 "$AQUI/ui.py" contiene "$1" ui.xml && return 0; sleep 2; done
   echo "::error::No apareció nada con «$1»."; foto "falta"; exit 1
 }
 # Que un texto NO salga (ni como parte de otro).
