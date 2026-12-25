@@ -1,7 +1,9 @@
+import type { Joint } from '@rolar/catalog';
 import { describe, expect, it } from 'vitest';
 
 import { catalogItem, FOCI, JOINT } from './body';
-import { COMEBACK, guideMinutes, guidePhases, MAT_WARMUP, rampFor, rampSets, RECOVERY, STRETCHES, stretchesFor, WARMUP, warmupFor } from './guide';
+import { COMEBACK, guideMinutes, guidePhases, guideWithout, MAT_WARMUP, rampFor, rampSets, RECOVERY, STRETCHES, stretchesFor, WARMUP, warmupFor } from './guide';
+import type { Pain } from './health';
 
 const all = [...Object.values(WARMUP).flat(), ...MAT_WARMUP, ...STRETCHES, ...Object.values(COMEBACK).flat()];
 
@@ -18,6 +20,37 @@ describe('la guía', () => {
   });
   it('habla como la app: sin signos de admiración', () => {
     expect(JSON.stringify([all, RECOVERY])).not.toMatch(/[¡!]/);
+  });
+});
+
+describe('con lo que te duele', () => {
+  const hurts = (...joints: Joint[]): Pain[] => joints.map((joint) => ({ joint, level: 2, since: '2026-11-10' }));
+  const DAYS = [...FOCI, 'bjj'] as const;
+
+  it('nada carga la zona que duele, y siempre queda qué hacer', () => {
+    for (const j of Object.keys(JOINT) as Joint[])
+      for (const d of DAYS) {
+        const warm = warmupFor(d, hurts(j));
+        const stretch = stretchesFor(d, hurts(j));
+        for (const s of [...warm, ...stretch]) expect(s.joints ?? [], `${j}, ${d}: ${s.name}`).not.toContain(j);
+        expect(warm.length, `calentar, ${j}, ${d}`).toBeGreaterThanOrEqual(3);
+        expect(stretch.length, `estirar, ${j}, ${d}`).toBeGreaterThanOrEqual(3);
+        expect(new Set(warm.map((s) => s.name)).size).toBe(warm.length);
+        for (const s of [...warm, ...stretch]) expect(s.art, s.name).toBeTruthy();
+      }
+  });
+  it('con una molestia, o sin dolor, va completa', () => {
+    expect(warmupFor('push', [{ joint: 'shoulder', level: 1, since: '2026-11-10' }])).toBe(WARMUP.push);
+    expect(guideWithout([])).toBeNull();
+  });
+  it('con la rodilla no manda trotar, y antes de rolar manda avisar', () => {
+    const mat = warmupFor('bjj', hurts('knee'));
+    expect(mat[0]!.how).toContain('Sin saltar');
+    expect(mat.at(-1)!.how).toContain('Dile a tu compañero');
+    expect(guideWithout(hurts('shoulder', 'knee'))).toBe('Sin lo que carga el hombro ni la rodilla.');
+  });
+  it('cada paso dice qué carga, menos entrar en calor y la primera rola', () => {
+    for (const s of [...Object.values(WARMUP).flat(), ...MAT_WARMUP, ...STRETCHES]) if (s.art !== 'cardio' && s.art !== 'roll') expect(s.joints?.length, s.name).toBeGreaterThan(0);
   });
 });
 

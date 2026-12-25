@@ -2,8 +2,9 @@
 // principios del libro (PRINCIPLES). De dónde sale cada cosa y qué es criterio nuestro: docs/research/guia-de-gym.md.
 import type { Joint } from '@rolar/catalog';
 
-import { catalogItem, type Focus } from './body';
+import { catalogItem, JOINT, type Focus } from './body';
 import { exerciseName } from './confirm';
+import { avoidedJoints, type Pain } from './health';
 import { BAR } from './plates';
 
 export interface GuideStep {
@@ -19,33 +20,35 @@ export interface GuideStep {
   seconds?: number;
   sides?: boolean;
   times?: number;
+  /** Lo que carga o fuerza: con eso lastimado, no sale. En un ejercicio del libro lo dice el libro. Criterio nuestro. */
+  joints?: Joint[];
 }
 
 // ============ CALENTAR ============
 
-const step = (name: string, dose: string, how: string, more: Pick<GuideStep, 'art' | 'seconds' | 'sides' | 'times'> = {}): GuideStep => ({ name, dose, how, ...more });
+const step = (name: string, dose: string, how: string, more: Pick<GuideStep, 'art' | 'seconds' | 'sides' | 'times' | 'joints'> = {}): GuideStep => ({ name, dose, how, ...more });
 const DRAWN = new Set(['band_pull_apart', 'push_up', 'glute_bridge', 'bodyweight_squat']);
 /** Un ejercicio del libro: el nombre sale de ahí y se puede abrir su ficha. */
-const move = (exercise: string, dose: string, how: string): GuideStep => ({ name: exerciseName(exercise), dose, how, exercise, ...(DRAWN.has(exercise) ? { art: exercise } : {}) });
+const move = (exercise: string, dose: string, how: string): GuideStep => ({ name: exerciseName(exercise), dose, how, exercise, joints: catalogItem(exercise)?.joints ?? [], ...(DRAWN.has(exercise) ? { art: exercise } : {}) });
 
 const EASY = step('Entrar en calor', '3 a 5 min', 'Bici, remo, cuerda o caminar rápido, hasta sentir el cuerpo caliente. Todavía puedes platicar.', { art: 'cardio', seconds: 180 });
 
 export const WARMUP: Record<Focus, GuideStep[]> = {
   push: [
     EASY,
-    step('Círculos de brazos', '10 por lado', 'De chicos a grandes, hacia adelante y hacia atrás.', { art: 'arm_circles' }),
+    step('Círculos de brazos', '10 por lado', 'De chicos a grandes, hacia adelante y hacia atrás.', { art: 'arm_circles', joints: ['shoulder'] }),
     move('band_pull_apart', '15', 'Con una liga ligera. Sin liga, junta las escápulas con los brazos al frente.'),
     move('push_up', '8 a 10', 'Lejos de cansarte. Con las manos en un banco si hace falta.'),
   ],
   pull: [
     EASY,
-    step('Gato y camello', '8', 'En cuatro puntos, redondea y arquea la espalda despacio.', { art: 'cat_camel' }),
-    step('Colgarte y juntar escápulas', '6 a 8', 'Brazos rectos: baja los hombros lejos de las orejas y suelta.', { art: 'scap_pull' }),
+    step('Gato y camello', '8', 'En cuatro puntos, redondea y arquea la espalda despacio.', { art: 'cat_camel', joints: ['lower_back', 'shoulder', 'wrist', 'hand'] }),
+    step('Colgarte y juntar escápulas', '6 a 8', 'Brazos rectos: baja los hombros lejos de las orejas y suelta.', { art: 'scap_pull', joints: ['shoulder', 'elbow', 'wrist', 'hand'] }),
     move('band_pull_apart', '15', 'Con una liga ligera.'),
   ],
   legs: [
     EASY,
-    step('Balanceos de pierna', '10 por lado', 'Al frente y atrás, y luego de lado, agarrado de algo.', { art: 'leg_swing' }),
+    step('Balanceos de pierna', '10 por lado', 'Al frente y atrás, y luego de lado, agarrado de algo.', { art: 'leg_swing', joints: ['hip'] }),
     move('glute_bridge', '12', 'Sin peso. Aprieta arriba un segundo.'),
     move('bodyweight_squat', '10', 'Baja despacio y quédate abajo dos segundos en las últimas.'),
   ],
@@ -54,10 +57,10 @@ export const WARMUP: Record<Focus, GuideStep[]> = {
 /** Antes de rolar: lo que el tapete pide mover. */
 export const MAT_WARMUP: GuideStep[] = [
   step('Entrar en calor', '3 a 5 min', 'Trote, desplazamientos o cuerda.', { art: 'cardio', seconds: 180 }),
-  step('Escapes de cadera', '10 por lado', 'Camarones a lo largo del tapete, sin prisa.', { art: 'hip_escape' }),
+  step('Escapes de cadera', '10 por lado', 'Camarones a lo largo del tapete, sin prisa.', { art: 'hip_escape', joints: ['neck', 'shoulder', 'lower_back', 'hip', 'knee', 'ankle'] }),
   move('glute_bridge', '10', 'Con giro al hombro en las últimas, como al salir de la montada.'),
-  step('Cuello', '5 por lado', 'Di que sí, di que no y lleva la oreja al hombro, despacio y sin forzar.', { art: 'neck_tilt' }),
-  step('Muñecas y tobillos', '10 círculos', 'Los dos lados.', { art: 'wrists_ankles' }),
+  step('Cuello', '5 por lado', 'Di que sí, di que no y lleva la oreja al hombro, despacio y sin forzar.', { art: 'neck_tilt', joints: ['neck'] }),
+  step('Muñecas y tobillos', '10 círculos', 'Los dos lados.', { art: 'wrists_ankles', joints: ['wrist', 'hand', 'ankle'] }),
   step('Primera rola suave', '1 ronda', 'A medio ritmo, para que lo duro no te agarre frío.', { art: 'roll' }),
 ];
 
@@ -103,15 +106,15 @@ export function rampFor(exercises: { exercise_id: string; sets: { weight?: numbe
 // ============ ESTIRAR ============
 
 export const STRETCHES: GuideStep[] = [
-  step('Cadera al frente', '30 s por lado, 2 veces', 'Una rodilla en el piso, la otra al frente. Aprieta el glúteo de atrás y avanza la cadera.', { art: 'hip_flexor', seconds: 30, sides: true, times: 2 }),
-  step('Femoral', '30 s por lado, 2 veces', 'Boca arriba, sube una pierna con una toalla o tu cinta. La rodilla casi recta.', { art: 'hamstring', seconds: 30, sides: true, times: 2 }),
-  step('Aductor', '45 s, 2 veces', 'Rana: rodillas abiertas en el tapete y la cadera hacia atrás. Ayuda a la guardia.', { art: 'frog', seconds: 45, times: 2 }),
-  step('Glúteo', '30 s por lado, 2 veces', 'Boca arriba, cruza un tobillo sobre la otra rodilla y jala el muslo. No fuerces la rodilla.', { art: 'figure_four', seconds: 30, sides: true, times: 2 }),
-  step('Espalda alta', '8 por lado', 'De lado, rodillas dobladas: abre el brazo de arriba hasta el otro lado y sigue la mano con la vista.', { art: 'open_book' }),
-  step('Dorsal', '30 s, 2 veces', 'Manos en un banco, cadera atrás y deja caer el pecho.', { art: 'lat_bench', seconds: 30, times: 2 }),
-  step('Pecho', '30 s por lado, 2 veces', 'Antebrazo en el marco de una puerta y gira el cuerpo hacia el otro lado.', { art: 'chest_door', seconds: 30, sides: true, times: 2 }),
-  step('Pantorrilla', '30 s por lado, 2 veces', 'Manos en la pared, talón de atrás en el piso.', { art: 'calf_wall', seconds: 30, sides: true, times: 2 }),
-  step('Antebrazo', '30 s por lado, 2 veces', 'Brazo recto, jala los dedos hacia ti y luego hacia abajo. Bien después de rolar con kimono.', { art: 'forearm', seconds: 30, sides: true, times: 2 }),
+  step('Cadera al frente', '30 s por lado, 2 veces', 'Una rodilla en el piso, la otra al frente. Aprieta el glúteo de atrás y avanza la cadera.', { art: 'hip_flexor', joints: ['hip', 'knee'], seconds: 30, sides: true, times: 2 }),
+  step('Femoral', '30 s por lado, 2 veces', 'Boca arriba, sube una pierna con una toalla o tu cinta. La rodilla casi recta.', { art: 'hamstring', joints: ['hip', 'lower_back'], seconds: 30, sides: true, times: 2 }),
+  step('Aductor', '45 s, 2 veces', 'Rana: rodillas abiertas en el tapete y la cadera hacia atrás. Ayuda a la guardia.', { art: 'frog', joints: ['hip', 'knee'], seconds: 45, times: 2 }),
+  step('Glúteo', '30 s por lado, 2 veces', 'Boca arriba, cruza un tobillo sobre la otra rodilla y jala el muslo. No fuerces la rodilla.', { art: 'figure_four', joints: ['hip', 'knee'], seconds: 30, sides: true, times: 2 }),
+  step('Espalda alta', '8 por lado', 'De lado, rodillas dobladas: abre el brazo de arriba hasta el otro lado y sigue la mano con la vista.', { art: 'open_book', joints: ['shoulder', 'neck', 'lower_back'] }),
+  step('Dorsal', '30 s, 2 veces', 'Manos en un banco, cadera atrás y deja caer el pecho.', { art: 'lat_bench', joints: ['shoulder', 'lower_back'], seconds: 30, times: 2 }),
+  step('Pecho', '30 s por lado, 2 veces', 'Antebrazo en el marco de una puerta y gira el cuerpo hacia el otro lado.', { art: 'chest_door', joints: ['shoulder', 'elbow'], seconds: 30, sides: true, times: 2 }),
+  step('Pantorrilla', '30 s por lado, 2 veces', 'Manos en la pared, talón de atrás en el piso.', { art: 'calf_wall', joints: ['ankle'], seconds: 30, sides: true, times: 2 }),
+  step('Antebrazo', '30 s por lado, 2 veces', 'Brazo recto, jala los dedos hacia ti y luego hacia abajo. Bien después de rolar con kimono.', { art: 'forearm', joints: ['wrist', 'hand', 'elbow'], seconds: 30, sides: true, times: 2 }),
 ];
 
 /** Qué estirar según lo que hiciste: con tres o cuatro basta. */
@@ -121,8 +124,48 @@ const STRETCH_FOR: Record<Focus | 'bjj', string[]> = {
   legs: ['Cadera al frente', 'Femoral', 'Glúteo', 'Pantorrilla'],
   bjj: ['Cadera al frente', 'Aductor', 'Glúteo', 'Antebrazo'],
 };
-export const stretchesFor = (day: Focus | 'bjj' | null): GuideStep[] => (day ? STRETCHES.filter((s) => STRETCH_FOR[day].includes(s.name)) : STRETCHES);
-export const warmupFor = (day: Focus | 'bjj'): GuideStep[] => (day === 'bjj' ? MAT_WARMUP : WARMUP[day]);
+
+// ============ CON LO QUE TE DUELE ============
+
+/** Lo mismo que aparta la rutina: «Duele» y «Fuerte». Con una molestia, la guía va completa. */
+const clear = (steps: readonly GuideStep[], avoid: Set<Joint>) => steps.filter((s) => !(s.joints ?? []).some((j) => avoid.has(j)));
+
+/** Lo que entra a calentar si lo de siempre cargaba lo que duele: suave y sin equipo. */
+const GENTLE = [WARMUP.pull[1]!, WARMUP.push[1]!, WARMUP.legs[2]!, WARMUP.legs[1]!];
+const LOWER: Joint[] = ['lower_back', 'hip', 'knee', 'ankle'];
+
+/**
+ * Cómo calentar ese día sin cargar lo que te duele. Entrar en calor siempre va, sin saltos si es de la espalda baja para abajo y sin remo si es de arriba;
+ * si quedan menos de dos movimientos, entran otros suaves. Antes de rolar, el último paso es avisarle a tu compañero.
+ */
+export function warmupFor(day: Focus | 'bjj', pains: Pain[] = []): GuideStep[] {
+  const steps = day === 'bjj' ? MAT_WARMUP : WARMUP[day];
+  const avoid = avoidedJoints(pains);
+  if (!avoid.size) return steps;
+  const [heat, ...rest] = steps;
+  const low = LOWER.some((j) => avoid.has(j));
+  const easy = { ...heat!, how: low ? 'Bici suave o caminar, lo que no te moleste. Sin saltar ni trotar.' : 'Bici o caminar rápido, hasta sentir el cuerpo caliente. Sin remo ni cuerda.' };
+  const roll = rest.find((s) => s.art === 'roll');
+  const kept = clear(rest.filter((s) => s !== roll), avoid);
+  for (const s of clear(GENTLE, avoid)) if (kept.length < 2 && !kept.some((k) => k.name === s.name)) kept.push(s);
+  return [easy, ...kept, ...(roll ? [{ ...roll, how: 'Dile a tu compañero qué te duele. A medio ritmo, y si molesta, paras.' }] : [])];
+}
+
+/** Qué estirar después de ese día (null: todos) sin forzar lo que te duele; se completa con otros para que no quede en uno. */
+export function stretchesFor(day: Focus | 'bjj' | null, pains: Pain[] = []): GuideStep[] {
+  const steps = day ? STRETCHES.filter((s) => STRETCH_FOR[day].includes(s.name)) : STRETCHES;
+  const avoid = avoidedJoints(pains);
+  if (!avoid.size) return steps;
+  const kept = clear(steps, avoid);
+  for (const s of clear(STRETCHES, avoid)) if (kept.length < 3 && !kept.includes(s)) kept.push(s);
+  return kept;
+}
+
+/** «Sin lo que carga el hombro ni la rodilla.», para decir por qué no sale lo de siempre. Null si no duele nada. */
+export function guideWithout(pains: Pain[]): string | null {
+  const names = [...avoidedJoints(pains)].map((j) => JOINT[j].the);
+  return names.length ? `Sin lo que carga ${names.join(' ni ')}.` : null;
+}
 
 // ============ PASO A PASO ============
 

@@ -4,6 +4,17 @@
 
 Lo de antes está en [`docs/historial.md`](docs/historial.md); las razones, en [`docs/decisions/`](docs/decisions/).
 
+**Rumbo (25 de diciembre):** ser lo que un atleta necesita para organizar y entender su entreno: qué toca, por qué, cómo
+cuidarse y cómo le ayuda al tapete. Se afina lo que ya hay antes de sumar pantallas. Los huecos, por pilar:
+
+| Pilar | Lo que falta |
+|---|---|
+| Rutinas y decisiones | Con poco tiempo, tu rutina no se recorta: sale el día genérico |
+| Entenderte | Traer tu historial de Strong o Hevy, para no empezar de cero |
+| Cuidarte | Los ejercicios para volver de un dolor hay que ir a buscarlos: Hoy no los ofrece cuando baja |
+| Calentar y estirar | Ya respetan lo que duele (decisión 0047). Falta que partan de lo que traes cargado |
+| Jiu jitsu | El mapa trae 6 técnicas; la blanca abre 2, y no hay defensa ni escapes. Que las revise un profe |
+
 ## En orden
 
 1. **La nube, viva.** El proyecto gratis de Supabase se pausó en diciembre por falta de uso. El flujo «Vigilancia» la revisa

@@ -9,6 +9,7 @@ import {
   FOCUS,
   JOINT,
   guideMinutes,
+  guideWithout,
   RECOVERY,
   RETURN_RULES,
   SEE_SOMEONE,
@@ -16,6 +17,7 @@ import {
   warmupFor,
   type Focus,
   type GuideStep,
+  type Pain,
 } from '@rolar/core';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState, type ReactNode } from 'react';
@@ -24,6 +26,7 @@ import { Pressable, ScrollView, Text, View } from 'react-native';
 import { Icon } from '@/components/Icon';
 import { MoveFigure } from '@/components/MoveFigure';
 import { Button, Choice, Group, GroupBox, Muted, SelectRow } from '@/components/ui';
+import { usePainsNow } from '@/lib/pains-now';
 import { makeStyles, space, type, useTheme } from '@/theme';
 
 type Day = Focus | 'bjj';
@@ -31,10 +34,12 @@ const DAYS: { value: Day; label: string }[] = [...FOCI.map((f) => ({ value: f as
 const ZONES = (Object.keys(JOINT) as Joint[]).map((j) => ({ value: j, label: capitalize(JOINT[j].name) }));
 
 export default function Tema() {
+  const pains = usePainsNow();
   const { tema, dia, zona, ejercicio, series } = useLocalSearchParams<{ tema: string; dia?: string; zona?: string; ejercicio?: string; series?: string }>();
-  if (tema === 'calentar') return <Warm from={DAYS.find((d) => d.value === dia)?.value ?? 'push'} exercise={ejercicio} sets={series} />;
-  if (tema === 'volver') return <Back from={ZONES.find((z) => z.value === zona)?.value ?? null} />;
-  if (tema === 'estirar') return <Stretch from={DAYS.find((d) => d.value === dia)?.value ?? 'all'} />;
+  if (tema === 'calentar') return <Warm from={DAYS.find((d) => d.value === dia)?.value ?? 'push'} exercise={ejercicio} sets={series} pains={pains} />;
+  // Si algo ya te duele, abre en eso.
+  if (tema === 'volver') return <Back from={ZONES.find((z) => z.value === zona)?.value ?? pains[0]?.joint ?? null} />;
+  if (tema === 'estirar') return <Stretch from={DAYS.find((d) => d.value === dia)?.value ?? 'all'} pains={pains} />;
   if (tema === 'recuperar')
     return (
       <Page title="Recuperarte">
@@ -56,13 +61,17 @@ export default function Tema() {
   );
 }
 
-function Warm({ from, exercise, sets }: { from: Day; exercise?: string; sets?: string }) {
+function Warm({ from, exercise, sets, pains }: { from: Day; exercise?: string; sets?: string; pains: Pain[] }) {
   const [day, setDay] = useState<Day>(from);
+  const styles = useStyles();
+  const steps = warmupFor(day, pains);
+  const without = guideWithout(pains);
   return (
-    <Page title="Calentar" foot="Lo que te duela, sáltatelo. Los estiramientos largos y quietos déjalos para después.">
+    <Page title="Calentar" foot="Si algo te molesta, sáltatelo. Los estiramientos largos y quietos déjalos para después.">
       <Choice label="Qué toca" options={DAYS} value={day} onChange={setDay} />
-      <Go tema="calentar" dia={day} steps={warmupFor(day)} />
-      <Steps steps={warmupFor(day)} />
+      {without && <Muted style={styles.foot}>{without}</Muted>}
+      <Go tema="calentar" dia={day} steps={steps} />
+      <Steps steps={steps} />
       {day !== 'bjj' &&
         (exercise && sets && day === from ? (
           <Group title="Luego, sube hasta tu peso" note="No cuentan como series de trabajo.">
@@ -84,13 +93,16 @@ function Warm({ from, exercise, sets }: { from: Day; exercise?: string; sets?: s
 type Which = Day | 'all';
 const WHICH: { value: Which; label: string }[] = [{ value: 'all', label: 'Todo' }, ...DAYS];
 
-function Stretch({ from }: { from: Which }) {
+function Stretch({ from, pains }: { from: Which; pains: Pain[] }) {
+  const styles = useStyles();
   const [day, setDay] = useState<Which>(from);
-  const steps = stretchesFor(day === 'all' ? null : day);
+  const steps = stretchesFor(day === 'all' ? null : day, pains);
+  const without = guideWithout(pains);
   return (
     <Page title="Estirar" foot="No hace falta hacerlos todos: escoge los dos o tres donde te sientes más duro.">
       <Intro>Después de entrenar o en un rato aparte. Hasta sentir que jala, sin dolor. Las pesas con todo el recorrido también te dan movilidad.</Intro>
       <Choice label="Qué hiciste" options={WHICH} value={day} onChange={setDay} />
+      {without && <Muted style={styles.foot}>{without}</Muted>}
       <Go tema="estirar" dia={day} steps={steps} />
       <Steps steps={steps} />
     </Page>

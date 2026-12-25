@@ -6,7 +6,7 @@ import { frameAt, MOVES, type Frame, type Move } from './moves';
 const points = (f: Frame) => [f.hd, f.s, f.h, ...(f.m ? [f.m] : []), ...f.l, ...f.L, ...f.a, ...f.A];
 
 it('cada dibujo que pide la guía existe', () => {
-  for (const s of [...FOCI.flatMap(warmupFor), ...warmupFor('bjj'), ...STRETCHES]) expect(s.art === 'roll' || s.art! in MOVES, s.name).toBe(true);
+  for (const s of [...FOCI.flatMap((d) => warmupFor(d)), ...warmupFor('bjj'), ...STRETCHES]) expect(s.art === 'roll' || s.art! in MOVES, s.name).toBe(true);
 });
 
 it('ninguna postura se sale de la caja ni pierde un hueso al moverse', () => {

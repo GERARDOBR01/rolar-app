@@ -11,6 +11,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { MoveFigure } from '@/components/MoveFigure';
 import { Button, Muted } from '@/components/ui';
+import { usePainsNow } from '@/lib/pains-now';
 import { makeStyles, space, type } from '@/theme';
 
 /** Para acomodarte antes de que corra el tiempo. */
@@ -24,10 +25,12 @@ export default function Paso() {
   const { tema, dia } = useLocalSearchParams<{ tema?: string; dia?: string }>();
   const { height, width, fontScale } = useWindowDimensions();
   const insets = useSafeAreaInsets();
+  // Sin lo que te duele: lo mismo que se vio en la lista.
+  const pains = usePainsNow();
   const phases = useMemo(() => {
     const day = dia === 'bjj' || (FOCI as readonly string[]).includes(dia ?? '') ? (dia as Focus | 'bjj') : null;
-    return guidePhases(tema === 'calentar' ? warmupFor(day ?? 'push') : stretchesFor(day));
-  }, [tema, dia]);
+    return guidePhases(tema === 'calentar' ? warmupFor(day ?? 'push', pains) : stretchesFor(day, pains));
+  }, [tema, dia, pains]);
   const [at, setAt] = useState(0);
   const phase = phases[at];
   const title = tema === 'calentar' ? 'Calentar' : 'Estirar';
