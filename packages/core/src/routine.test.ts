@@ -301,3 +301,9 @@ describe('volver y el campamento (decisión 0037)', () => {
     expect(bench(plan(3, { intensity: 'light' }, 6)).sets).toHaveLength(3);
   });
 });
+
+it('un día suave de espalda no lleva nada solo de antebrazo, aunque sea de los tuyos (decisión 0058)', () => {
+  const muscles = (intensity: 'train' | 'light') => buildRoutine({ focus: 'pull', intensity, history: [], pains: [], today: '2026-11-27' }).exercises.map((e) => catalogItem(e.exercise_id)?.muscle);
+  expect(muscles('train')).toContain('forearms');
+  expect(muscles('light')).not.toContain('forearms');
+});

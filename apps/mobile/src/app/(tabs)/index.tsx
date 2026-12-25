@@ -446,6 +446,7 @@ export default function Hoy() {
             hero={!lugares}
             reminder={reminder}
             // Hay quien hace técnica en la mañana y pesas en la tarde: el gym sigue a un toque, en suave.
+            tomorrow={tomorrowShort(ahead)}
             onGym={
               !doneToday.some((a) => a.type === 'gym') && gymOptions.length > 0
                 ? () => {
@@ -763,6 +764,7 @@ function Finished({
   belt,
   hero,
   reminder,
+  tomorrow,
   onGym,
 }: {
   done: Activity[];
@@ -773,6 +775,8 @@ function Finished({
   /** Como en Today: en los lugares, el monito ya está en la escena de arriba. */
   hero: boolean;
   reminder: Reminder | null;
+  /** Lo que viene mañana, en pocas palabras. */
+  tomorrow: string;
   onGym: (() => void) | null;
 }) {
   const styles = useStyles();
@@ -814,7 +818,7 @@ function Finished({
         ) : next ? (
           <MatNote label="Para la próxima" text={next} tone={tone} />
         ) : null}
-        <Text style={styles.reason}>Descansa bien. Mañana Rolar te dice qué toca.</Text>
+        <Text style={styles.reason}>{tomorrow ? `Descansa bien. Mañana: ${tomorrow.charAt(0).toLowerCase()}${tomorrow.slice(1)}.` : 'Descansa bien.'}</Text>
         {onGym && <Button variant="secondary" label="Entrenar gym también" onPress={onGym} style={styles.also} />}
       </View>
     </View>

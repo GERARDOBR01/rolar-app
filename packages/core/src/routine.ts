@@ -312,7 +312,9 @@ export function buildRoutine({ focus, intensity, grow = false, trim, history, pa
   const compoundFirst = style !== 'bodybuilding';
   // Lo de potencia (saltos, cargadas, burpees) no entra solo en un día de gym: solo si ya es de los tuyos.
   // Lo que ya haces entra aunque no quepa en tu experiencia o tu equipo: si lo haces, lo puedes hacer.
+  // En un día suave de espalda, nada solo de antebrazo: suele ser suave porque ruedas, y el agarre se guarda para el tapete.
   const pool = candidates(focus, avoidedJoints(pains), exclude)
+    .filter((e) => !(intensity === 'light' && e.muscle === 'forearms'))
     .filter((e) => uses.has(e.id) || (e.pattern !== 'power' && fits(e, fit)))
     .sort(
     (a, b) =>

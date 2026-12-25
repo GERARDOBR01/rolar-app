@@ -169,6 +169,7 @@ function initialDraft(userId: string, params: Params, entries: OutboxEntry[]): D
     const activities = activitiesOf(merged ?? { gym: [], bjj: [] });
     const today = localDate(new Date());
     const routine = withMatWork(base, {
+      mild: params.sube === '1',
       activities,
       pains: merged ? painsOf(merged) : [],
       today,

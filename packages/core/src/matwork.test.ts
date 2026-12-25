@@ -29,9 +29,20 @@ describe('fuerza para el tapete', () => {
     const activities: Activity[] = [bjj(5, 'mixed'), gym(3, [['dead_hang', sets(3, 1)]]), gym(8, [['neck_isometric', sets(3, 1)]])];
     expect(needs(ctx({ activities }))).toEqual(['hip', 'trunk', 'neck', 'grip']);
   });
-  it('si ruedas hoy o mañana, solo tronco y puente', () => {
+  it('suave solo por el jiu jitsu, entra uno', () => {
+    expect(withMatWork(routine(5, 'light'), ctx({ mild: true })).exercises).toHaveLength(6);
+    expect(withMatWork(routine(5, 'light'), ctx()).exercises).toHaveLength(5);
+  });
+  it('un día antes de rolar, el cuello en isométrico si llevas una semana sin él; el mismo día, no', () => {
+    const on = (n: number, activities: Activity[]) => matWork(routine(), ctx({ activities, nextBjj: { date: addDays(TODAY, n), kind: 'mixed' } }), 4).map((w) => w.id);
+    expect(on(1, [bjj(5, 'mixed')])).toContain('neck_isometric');
+    expect(on(0, [bjj(5, 'mixed')])).not.toContain('neck_isometric');
+    expect(on(1, [bjj(5, 'mixed'), gym(4, [['neck_isometric', sets(3, 1)]])])).not.toContain('neck_isometric');
+  });
+  it('si ruedas hoy o mañana, lo demás es solo tronco y puente', () => {
+    const activities: Activity[] = [bjj(5, 'mixed'), gym(4, [['neck_isometric', sets(3, 1)]])];
     for (const n of [0, 1]) {
-      const work = matWork(routine(), ctx({ nextBjj: { date: addDays(TODAY, n), kind: 'mixed' } }), 4);
+      const work = matWork(routine(), ctx({ activities, nextBjj: { date: addDays(TODAY, n), kind: 'mixed' } }), 4);
       expect(work.map((w) => w.id).sort()).toEqual(['glute_bridge', 'pallof_press']);
     }
     expect(needs(ctx({ nextBjj: { date: addDays(TODAY, 2), kind: 'mixed' } }))).toContain('grip');
