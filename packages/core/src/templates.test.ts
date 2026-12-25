@@ -17,6 +17,7 @@ import {
   removeTemplate,
   routineFromTemplate,
   sameRoutine,
+  shortCut,
   saveTemplate,
   templateFromLog,
   templateName,
@@ -324,5 +325,44 @@ describe('una rutina tuya manda en sus series', () => {
     const options = [{ kind: 'train' as const, focus: 'legs' as const, title: 'Pierna', reasons: ['Sin ejercicios que carguen el hombro.', 'Mañana hay rolas.'] }];
     const out = withPlan(options, legs, [{ joint: 'shoulder', level: 2, since: TODAY }]);
     expect(out[0]!.reasons).toEqual(['Lo que carga el hombro se cambia por un parecido.', 'Mañana hay rolas.']);
+  });
+});
+
+describe('tu rutina en corto', () => {
+  const three = [{ reps: 8 }, { reps: 8 }, { reps: 8 }];
+  const push = tpl('empuje', ['lateral_raise', 'bench_press', 'chest_fly', 'overhead_press', 'triceps_pushdown', 'incline_bench_press']);
+  push.exercises.forEach((e) => (e.sets = three));
+  const run = (size?: number, t = push, history: GymActivity[] = []) => routineFromTemplate({ template: t, intensity: 'train', history, pains: [], today: TODAY, ...(size ? { size } : {}) });
+  const ids = (r: ReturnType<typeof run>) => r.exercises.map((e) => e.exercise_id);
+
+  it('quedan los básicos y un grupo de cada uno, en tu orden, y dice qué salió', () => {
+    const r = run(3);
+    expect(ids(r)).toEqual(['bench_press', 'overhead_press', 'triceps_pushdown']);
+    expect(r.cut).toEqual(['lateral_raise', 'chest_fly', 'incline_bench_press']);
+    expect(draftFromRoutine(r, 's', '2026-11-17T10:00:00Z').cut).toEqual(r.cut);
+  });
+  it('no toca las series: la próxima vez vuelve entera', () => {
+    const short = run(3);
+    for (const e of short.exercises) expect(e.sets).toHaveLength(3);
+    const done: GymActivity = { type: 'gym', at: '2026-11-15T10:00:00Z', intensity: 'train', exercises: short.exercises.map((e) => ({ exercise_id: e.exercise_id, sets: e.sets })) };
+    const next = run(undefined, push, [done]);
+    expect(ids(next)).toHaveLength(6);
+    for (const e of next.exercises) expect(e.sets).toHaveLength(3);
+    expect(next.cut).toBeUndefined();
+  });
+  it('si cada ejercicio lleva muchas series, caben menos, nunca menos de dos', () => {
+    const five = tpl('5x5', ['back_squat', 'bench_press', 'barbell_row', 'overhead_press']);
+    five.exercises.forEach((e) => (e.sets = Array(5).fill({ reps: 5 })));
+    expect(ids(run(3, five))).toHaveLength(2);
+    expect(shortCut(five.exercises, 1)).toHaveLength(2);
+  });
+  it('si ya cabe, no cambia', () => {
+    const t = tpl('corta', ['back_squat', 'leg_curl']);
+    expect(ids(run(3, t))).toEqual(['back_squat', 'leg_curl']);
+    expect(run(3, t).cut).toBeUndefined();
+  });
+  it('una superserie sin su pareja va sola', () => {
+    const t = { ...push, exercises: push.exercises.map((e, k) => (k < 2 ? { ...e, superset_group: 1 } : e)) };
+    expect(run(3, t).exercises.every((e) => e.superset_group === undefined)).toBe(true);
   });
 });

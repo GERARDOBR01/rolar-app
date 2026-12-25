@@ -9,7 +9,7 @@ cuidarse y cómo le ayuda al tapete. Se afina lo que ya hay antes de sumar panta
 
 | Pilar | Lo que falta |
 |---|---|
-| Rutinas y decisiones | Con poco tiempo, tu rutina no se recorta: sale el día genérico |
+| Rutinas y decisiones | Con poco tiempo, tu rutina ya va en corto (decisión 0049), pero solo si lo escribes en «Hoy es distinto»: falta un toque |
 | Entenderte | Traer tu historial de Strong o Hevy, para no empezar de cero |
 | Cuidarte | Hoy ya ofrece los ejercicios para volver de un dolor (decisión 0048). Falta que los revise un fisioterapeuta |
 | Calentar y estirar | Ya respetan lo que duele (decisión 0047). Falta que partan de lo que traes cargado |

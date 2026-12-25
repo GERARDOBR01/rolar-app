@@ -109,9 +109,21 @@ describe('coachPlan', () => {
       expect(plan.options[0]).toMatchObject({ template: 'r1', title: 'Mi pierna', kind: 'light' });
     });
 
-    it('si pides otro día o tienes poco tiempo, no te la impone', () => {
+    it('si pides otro día, no te la impone', () => {
       expect(coachPlan(ctx(), { kind: 'checkin', wants: 'push' }, { templates: [legs] }).options[0]).toMatchObject({ focus: 'push' });
-      expect(coachPlan(ctx(), { kind: 'checkin', minutes: 30 }, { templates: [legs] }).options.some((o) => o.template)).toBe(false);
+    });
+
+    it('con poco tiempo es la tuya, en corto; con tiempo de sobra, entera', () => {
+      const long = { ...legs, exercises: ['back_squat', 'leg_press', 'leg_curl', 'calf_raise', 'leg_extension'].map((exercise_id) => ({ exercise_id, sets: sets(3, 8) })) };
+      const quick = coachPlan(ctx(), { kind: 'checkin', minutes: 30 }, { templates: [long] });
+      expect(quick.options[0]).toMatchObject({ template: 'r1' });
+      expect(quick.options[0]!.reasons[0]).toContain('en corto');
+      expect(quick.short).toBe(3);
+      const slow = coachPlan(ctx(), { kind: 'checkin', minutes: 60 }, { templates: [long] });
+      expect(slow.short).toBeNull();
+      expect(slow.options[0]!.reasons.join()).not.toContain('en corto');
+      // Si ya cabe, no hay nada que avisar.
+      expect(coachPlan(ctx(), { kind: 'checkin', minutes: 30 }, { templates: [legs] }).options[0]!.reasons.join()).not.toContain('en corto');
     });
 
     it('respeta lo que hoy dijiste que no tocaba', () => {

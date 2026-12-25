@@ -1,6 +1,7 @@
 // Fotos de la app en el navegador con la Supabase de mentira. Se usa desde la skill «verificar».
 //   node .claude/skills/verificar/web.cjs <carpeta> [texto a tocar ...]
-// Toma una foto al abrir y otra después de tocar cada texto, en orden. «atras» regresa.
+// Toma una foto al abrir y otra después de tocar cada texto, en orden. «atras» regresa y
+// «escribe:hola» escribe en el último campo a la vista.
 // Necesita el servidor web ya prendido (ver SKILL.md) y Playwright (ya viene en las sesiones en la nube).
 const fs = require('node:fs');
 const { chromium, devices } = require('playwright');
@@ -36,6 +37,7 @@ if (!out) {
     await foto('inicio');
     for (const paso of pasos) {
       if (paso === 'atras') await page.goBack();
+      else if (paso.startsWith('escribe:')) await page.locator('textarea:visible, input:visible').last().fill(paso.slice(8));
       else await page.getByText(paso, { exact: true }).filter({ visible: true }).last().click({ timeout: 15_000 });
       await foto(paso);
     }

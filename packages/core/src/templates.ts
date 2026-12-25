@@ -11,6 +11,7 @@ import { avoidedJoints, type Pain } from './health';
 import type { Fit } from './profile';
 import type { DayOption } from './recommend';
 import { planWith, similarExercises, type Routine } from './routine';
+import { isCompound } from './training';
 
 export interface Template {
   id: string;
@@ -190,6 +191,47 @@ export function programTemplates(program: Program, opts: { newId: () => string; 
   });
 }
 
+/** Series de trabajo por ejercicio que caben en el tiempo que da `sizeFor`: más que esto y el ejercicio ocupa lugar de otro. */
+const SETS_EACH = 3;
+/** Por corta que sea, queda algo que valga la pena. */
+const MIN_SHORT = 2;
+
+/**
+ * Qué ejercicios quedan en una versión corta (sus lugares): los básicos primero, de grupos distintos, y luego lo demás en
+ * tu orden. Se quitan ejercicios enteros y no series: si no, la próxima vez la sesión corta sería tu medida.
+ */
+export function shortCut(exercises: { exercise_id: string; sets: GymSet[] }[], size: number): number[] {
+  const work = (k: number) => exercises[k]!.sets.filter((s) => s.set_type !== 'warmup').length;
+  const muscle = (k: number) => catalogItem(exercises[k]!.exercise_id)?.muscle ?? exercises[k]!.exercise_id;
+  const left = exercises.map((_, k) => k);
+  const kept: number[] = [];
+  let sets = 0;
+  while (left.length && kept.length < Math.max(MIN_SHORT, size)) {
+    const seen = new Set(kept.map(muscle));
+    const rank = (k: number) => (seen.has(muscle(k)) ? 2 : 0) + (isCompound(exercises[k]!.exercise_id) ? 0 : 1);
+    const k = left.reduce((a, b) => (rank(b) < rank(a) ? b : a));
+    left.splice(left.indexOf(k), 1);
+    // Uno de más por si no da exacto: tres de tres y uno de cuatro sí caben.
+    if (kept.length >= MIN_SHORT && sets + work(k) > size * SETS_EACH + 1) continue;
+    kept.push(k);
+    sets += work(k);
+  }
+  return kept.sort((a, b) => a - b);
+}
+
+/** La rutina en su versión corta, con lo que se quitó (`cut`). Una superserie que pierde a su pareja va sola. */
+function shorten(r: Routine, size: number): Routine {
+  const keep = new Set(shortCut(r.exercises, size));
+  if (keep.size === r.exercises.length) return r;
+  const exercises = r.exercises.filter((_, k) => keep.has(k));
+  const mates = (g: number) => exercises.filter((e) => e.superset_group === g).length;
+  return {
+    ...r,
+    exercises: exercises.map(({ superset_group: g, ...e }) => (g !== undefined && mates(g) > 1 ? { ...e, superset_group: g } : e)),
+    cut: r.exercises.filter((_, k) => !keep.has(k)).map((e) => e.exercise_id),
+  };
+}
+
 /**
  * La rutina para hoy a partir de una guardada: sus ejercicios con lo de tu última vez.
  * Lo que ya no te gusta (`exclude`) se cambia por su parecido más común; si no hay, se quita.
@@ -207,8 +249,10 @@ export function routineFromTemplate(input: {
   exclude?: ReadonlySet<string>;
   /** Tu experiencia y dónde entrenas: los cambios tienen que caber. La rutina en sí es tuya y no se filtra. */
   fit?: Fit;
+  /** Con poco tiempo: cuántos ejercicios caben (`sizeFor`). Sin esto, entera. */
+  size?: number;
 }): Routine {
-  const { template, exclude, fit, ...ctx } = input;
+  const { template, exclude, fit, size, ...ctx } = input;
   const plan = planWith(ctx);
   const avoid = avoidedJoints(ctx.pains);
   const inRoutine = template.exercises.map((e) => e.exercise_id);
@@ -226,7 +270,8 @@ export function routineFromTemplate(input: {
     return [{ ...planned, ...(e.superset_group !== undefined ? { superset_group: e.superset_group } : {}) }];
   });
   // Las de tu entrenador no dicen su día: se deduce de lo que trae (para la persona y el color de Hoy).
-  return { focus: template.focus ?? sessionFocus(template.exercises), intensity: ctx.intensity, exercises };
+  const routine: Routine = { focus: template.focus ?? sessionFocus(template.exercises), intensity: ctx.intensity, exercises };
+  return size ? shorten(routine, size) : routine;
 }
 
 /**

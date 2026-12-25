@@ -16,7 +16,7 @@ import { withMisses, type Miss } from './misses';
 import { exerciseHistory, markOf, recordsOf } from './records';
 import { sizeForMinutes } from './profile';
 import { recommend, type DayContext, type DayOption, type Energy } from './recommend';
-import { nextInPlan, withPlan, type Template } from './templates';
+import { nextInPlan, shortCut, withPlan, type Template } from './templates';
 import { setKg } from './weight';
 
 /** Lo que hay que guardar después de escuchar. La app lo manda por el buzón. */
@@ -36,6 +36,8 @@ export interface CoachPlan {
   options: DayOption[];
   /** Cuántos ejercicios caben en el tiempo que tienes. Null: los de siempre. */
   size: number | null;
+  /** Lo mismo, si es poco tiempo (menos de 50 minutos): entonces también una rutina tuya va en corto. */
+  short: number | null;
   /** Una línea del entrenador, ya limpia. Null si no dijo nada que valga. */
   note: string | null;
   /** La respuesta, si era una pregunta sobre tu historial. */
@@ -153,11 +155,15 @@ export function coachPlan(base: DayContext, read: CoachRead, mine: { templates?:
   if (read.minutes !== undefined) understood.push(`Tienes ${read.minutes} minutos${read.minutes < 50 ? ': sesión corta' : ''}.`);
 
   // Lo mismo que Hoy: tu rutina en el lugar del gym y lo que dijiste con «No me tocaba». Si pides otro día, no se te impone; y con
-  // poco tiempo va la sesión corta, porque una rutina tuya no se recorta sola.
+  // poco tiempo va en corto (`routineFromTemplate`).
   const routine = nextInPlan(mine.templates ?? [], ctx.pains);
   const routineFocus = routine && (routine.focus ?? sessionFocus(routine.exercises));
-  const other = (read.wants && read.wants !== 'rest' && read.wants !== routineFocus) || (read.minutes !== undefined && read.minutes < 50);
+  const other = read.wants && read.wants !== 'rest' && read.wants !== routineFocus;
   let options = withMisses(withPlan(recommend(ctx), other ? null : routine, ctx.pains), mine.misses ?? [], today);
+  // «Tengo 30 minutos»: tu rutina entra en corto. Con 50 o más va entera, que su largo lo decides tú.
+  const short = size !== null && read.minutes! < 50 ? size : null;
+  if (short && routine && shortCut(routine.exercises, short).length < routine.exercises.length)
+    options = options.map((o) => (o.template ? { ...o, reasons: ['Va en corto: lo principal de tu rutina.', ...o.reasons].slice(0, 2) } : o));
   if (read.wants) {
     const wanted = options.find((o) => (read.wants === 'rest' ? o.kind === 'rest' : o.focus === read.wants));
     if (wanted) {
@@ -168,7 +174,7 @@ export function coachPlan(base: DayContext, read: CoachRead, mine: { templates?:
 
   const gym = base.activities.filter((a): a is GymActivity => a.type === 'gym');
   const answer = read.kind === 'question' ? (read.question ? answerQuestion(read.question, gym, today) : null) : null;
-  return { understood, ops, ctx, options, size, note: cleanNote(read.note), answer };
+  return { understood, ops, ctx, options, size, short, note: cleanNote(read.note), answer };
 }
 
 const LB_TO_KG = 0.45359237;

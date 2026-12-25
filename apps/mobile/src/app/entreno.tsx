@@ -140,6 +140,8 @@ function initialDraft(userId: string, params: Params, entries: OutboxEntry[]): D
       today: localDate(new Date()),
       exclude,
       fit: routineProfile(readPrefs(userId)).fit,
+      // Solo si le dijiste al entrenador que tienes poco tiempo.
+      ...(Number(params.n) >= 1 ? { size: Number(params.n) } : {}),
     });
     // Recuerda de qué rutina salió: al guardar, tu plan sigue con la siguiente (si la descartas, no cuenta).
     d = { ...draftFromRoutine(routine, randomUUID(), new Date().toISOString()), template: template.id };
@@ -304,6 +306,8 @@ export default function Entreno() {
   const sheet = marks && onSheet;
   const inFocus = marks && focused && !sheet;
   const clockLine = draft.editing ? '' : sessionClock(draft.started_at, now);
+  // Si lo vuelves a agregar, ya entró.
+  const cut = (draft.cut ?? []).filter((id) => !draft.log.exercises.some((e) => e.exercise_id === id));
   const title = draft.editing ? 'Corregir sesión' : draft.focus ? FOCUS[draft.focus].title : marks ? 'Tu rutina' : 'Sesión a mano';
 
   function toggle(i: number, j: number) {
@@ -493,6 +497,7 @@ export default function Entreno() {
           <Group>
             <LinkRow label="Calentar" value={ramp ? 'Hasta tu primer peso' : 'Antes de empezar'} onPress={openWarmup} />
           </Group>
+          {cut.length ? <Muted style={styles.help}>Va en corto. Hoy no entran: {cut.map(exerciseName).join(', ')}.</Muted> : null}
           <Sheet draft={draft} notes={notes} onApplyHint={(i) => edit(draftApplyHint(draft, i))} onExercise={(i, anchor) => setActing({ i, anchor })} />
           <Muted style={styles.help}>
             Entrena con la hoja. Toca un ejercicio si no te gusta, si te duele o para decir cómo se sintió. Al terminar, si salió como estaba, un toque lo guarda; si cambió algo, corriges solo eso.

@@ -48,6 +48,8 @@ export interface Draft {
   light?: boolean;
   /** La rutina tuya de donde salió (decisión 0018): al guardar, tu plan sigue con la siguiente. */
   template?: string;
+  /** Si va en corto: lo de tu rutina que hoy no entró. */
+  cut?: string[];
 }
 
 /** Los arreglos por ejercicio cambian juntos: lo que se hace con uno se hace con los demás. */
@@ -74,6 +76,7 @@ export function draftFromRoutine(r: Routine, id: string, startedAt: string): Dra
     last: r.exercises.map((e) => e.last),
     hints: r.exercises.map((e) => e.progression),
     light: r.intensity === 'light',
+    ...(r.cut?.length ? { cut: r.cut } : {}),
     ...(r.exercises.some((e) => e.mat) ? { mat: Object.fromEntries(r.exercises.flatMap((e) => (e.mat ? [[e.exercise_id, MAT_NEEDS[e.mat].why]] : []))) } : {}),
   };
 }

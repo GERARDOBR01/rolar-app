@@ -29,6 +29,8 @@ export interface Routine {
   focus: Focus | null;
   intensity: Intensity;
   exercises: PlannedExercise[];
+  /** Lo que hoy no entró por falta de tiempo (una rutina tuya, en corto). */
+  cut?: string[];
 }
 
 const SIZE: Record<Intensity, number> = { train: 5, light: 4 };

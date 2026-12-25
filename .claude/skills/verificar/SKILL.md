@@ -45,7 +45,7 @@ ROLAR_DOBLES=1 EXPO_PUBLIC_SUPABASE_URL=https://prueba.supabase.co EXPO_PUBLIC_S
 cd ../..
 ```
 
-Cuando responda, toma fotos recorriendo lo que cambiaste (cada texto es un toque; «atras» regresa;
+Cuando responda, toma fotos recorriendo lo que cambiaste (cada texto es un toque; «atras» regresa; «escribe:hola» escribe;
 con `DIA=2026-12-15` antes de `node`, la app se abre en ese día):
 
 ```bash
