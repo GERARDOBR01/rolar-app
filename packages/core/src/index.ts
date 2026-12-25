@@ -32,6 +32,7 @@ export * from './bjjlog';
 export * from './intention';
 export * from './techlevel';
 export * from './ahead';
+export * from './balance';
 export * from './weight';
 export * from './sheet';
 export * from './profile';

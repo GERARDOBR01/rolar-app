@@ -37,7 +37,7 @@ describe('lo que viene', () => {
 
   it('con rutinas en tu plan, van en su orden', () => {
     const t = (id: string, exercise_id: string) => ({ id, name: id, focus: null, exercises: [{ exercise_id, sets: [{ reps: 8 }] }], saved_at: '', in_plan: true });
-    const templates = [t('A', 'bench_press'), t('B', 'squat'), t('C', 'pull_up')];
+    const templates = [t('A', 'bench_press'), t('B', 'back_squat'), t('C', 'pull_up')];
     const base = input({}, { templates });
     const days = daysAhead({ ...base, todayOption: { ...base.todayOption!, template: 'A' } });
     expect(days.filter((d) => d.kind === 'gym').map((d) => d.title)).toEqual(['B', 'C']);

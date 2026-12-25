@@ -9,7 +9,7 @@ cuidarse y cómo le ayuda al tapete. Se afina lo que ya hay antes de sumar panta
 
 | Pilar | Lo que falta |
 |---|---|
-| Rutinas y decisiones | Con poco tiempo, tu rutina ya va en corto (decisión 0049). Falta usarla en el gym y ver si el cálculo de tiempo atina |
+| Rutinas y decisiones | Hoy enseña los próximos días y reparte mejor el gym si ruedas seguido (decisión 0056); los pesos faltan de verse con uso real. Con poco tiempo, tu rutina ya va en corto (decisión 0049). Falta usarla en el gym y ver si el cálculo de tiempo atina |
 | Entenderte | Tus rutinas viejas ya se pueden pegar desde Notion o una tabla (decisión 0053). El dueño no tiene historial que importar |
 | Cuidarte | Hoy ya ofrece los ejercicios para volver de un dolor (decisión 0048). Falta que los revise un fisioterapeuta |
 | Calentar y estirar | Ya respetan lo que duele (0047) y parten de lo que traes cargado (0052). Falta que lo revise un fisioterapeuta |

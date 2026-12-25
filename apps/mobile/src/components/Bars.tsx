@@ -31,7 +31,7 @@ export function Bars({ bars, height = 96, accessibilityLabel }: { bars: Bar[]; h
       </View>
       <View style={styles.labels}>
         {bars.map((b, k) => (
-          <Text key={k} style={styles.label} numberOfLines={1}>
+          <Text key={k} maxFontSizeMultiplier={1} style={styles.label} numberOfLines={1}>
             {b.label}
           </Text>
         ))}
@@ -49,5 +49,6 @@ const useStyles = makeStyles(({ color }) => ({
   secondary: { backgroundColor: color.bodyMid, opacity: 0.45, borderRadius: 5 },
   zero: { height: 3, borderRadius: 2, backgroundColor: color.fill },
   labels: { flexDirection: 'row', gap: space.sm },
-  label: { ...type.small, fontSize: 11, color: color.muted, flex: 1, textAlign: 'center', fontVariant: ['tabular-nums'] },
+  // Se sale un poco de su columna: con ocho semanas, «26/10» no cabía en un teléfono chico.
+  label: { ...type.small, fontSize: 11, letterSpacing: -0.3, marginHorizontal: -space.xs, color: color.muted, flex: 1, textAlign: 'center', fontVariant: ['tabular-nums'] },
 }));

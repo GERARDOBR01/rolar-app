@@ -15,6 +15,7 @@ import {
   exerciseHistory,
   exerciseList,
   exerciseName,
+  gymBalance,
   fatigueAt,
   JOINT,
   localDate,
@@ -46,6 +47,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { Balance } from '@/components/Balance';
 import { Bars } from '@/components/Bars';
 import { BodyMap } from '@/components/BodyMap';
 import { BodyPanel } from '@/components/BodyPanel';
@@ -198,7 +200,7 @@ export default function Diario() {
       ) : view === 'body' ? (
         <Cuerpo activities={activities ?? []} now={now} today={today} pains={pains} onEndPain={endPain} />
       ) : (
-        <Ejercicios activities={activities!} weeks={weeks!} streak={streak!} badges={badgeList!} />
+        <Ejercicios today={today} activities={activities!} weeks={weeks!} streak={streak!} badges={badgeList!} />
       )}
     </View>
   );
@@ -381,11 +383,13 @@ function Dolores({ pains, today, onEnd }: { pains: PainRow[]; today: string; onE
 /** Tus semanas y tus ejercicios, los más recientes primero. */
 function Ejercicios({
   activities,
+  today,
   weeks,
   streak,
   badges,
 }: {
   activities: ReturnType<typeof activitiesOf>;
+  today: string;
   weeks: ReturnType<typeof weeklyCounts>;
   streak: WeekStreak;
   badges: Badge[];
@@ -416,6 +420,7 @@ function Ejercicios({
         <Muted style={styles.empty}>Aquí verás tus semanas y tus mejores marcas cuando guardes la primera sesión.</Muted>
       </>
     );
+  const balance = gymBalance(activities, today);
   const average = weeks.reduce((n, w) => n + w.gym + w.bjj, 0) / weeks.length;
   return (
     <>
@@ -428,6 +433,7 @@ function Ejercicios({
           />
         </GroupBox>
       </Group>
+      {balance && <Balance balance={balance} />}
       {exercises.length > 0 && (
         <Group title="Tus ejercicios" style={styles.block}>
           {exercises.map((e) => (

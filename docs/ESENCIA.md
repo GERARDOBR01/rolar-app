@@ -58,7 +58,7 @@ Hoy: lo que toca y por qué ──(un botón)──► La hoja: el día entero d
 - **La voz, para quien la quiera:** contar la sesión al terminar (el micrófono de la hoja, o «+»), o dictar series con las manos ocupadas.
   Lo dudoso se pregunta; tocar una línea la corrige.
 - **Diario:** **Sesiones** (el mes en sellos y lo que hiciste, gym y jiu jitsu), **Tu cuerpo** (cómo está cada zona, en el cuerpo y en
-  palabras, nunca en números) y **Ejercicios** (tus semanas y tus mejores marcas).
+  palabras, nunca en números) y **Ejercicios** (tus semanas, qué tan parejo vas y tus mejores marcas).
 - **Tú:** tu cinta, tu cuerpo y tu tapete (qué te duele, próximo jiu jitsu, tus días fijos), cómo entrenas y tu cuenta.
 
 ## Cómo habla
