@@ -60,7 +60,7 @@ export default function Rutinas() {
 
       <Group title="Agregar">
         <LinkRow label="Nueva rutina" value="Desde cero" onPress={() => open('nueva')} />
-        <LinkRow label="La de tu entrenador" value="Pegar texto" onPress={() => router.push('/rutinas/pegar')} />
+        <LinkRow label="Pegar una rutina" value="De Notion o tu entrenador" onPress={() => router.push('/rutinas/pegar')} />
         <LinkRow label="Un programa del libro" value="18 programas" onPress={() => router.push('/rutinas/libro')} />
       </Group>
     </ScrollView>

@@ -121,3 +121,43 @@ describe('lo que acompaña al nombre no lo confunde', () => {
     expect(r[0]!.lines.every((l) => !l.guess)).toBe(true);
   });
 });
+
+describe('copiada de Notion o de una tabla', () => {
+  const short = (text: string, unit: 'kg' | 'lb' = 'kg') => readRoutineText(text, { unit }).map((r) => [r.name, ...r.lines.map((l) => `${l.exercise_id} ${l.sets.length}x${l.sets[0]!.reps ?? `${l.sets[0]!.duration_s}s`}${l.sets[0]!.weight ? ` ${l.sets[0]!.weight}${l.sets[0]!.unit}` : ''}`)]);
+
+  it('títulos, casillas, negritas y citas', () => {
+    expect(short('# Gym\n## Push 1\n- [ ] **Press banca** 4x8 80kg\n- [x] Aperturas: 3 series de 12\n---\n> Descansar 2 min\n### Pierna\n1. Sentadilla 5x5 100 kg')).toEqual([
+      ['Push 1', 'bench_press 4x8 80kg', 'chest_fly 3x12'],
+      ['Pierna', 'back_squat 5x5 100kg'],
+    ]);
+  });
+  it('una tabla con sus columnas en cualquier orden, también por tabuladores o con comas', () => {
+    const want = [['Empuje', 'bench_press 4x8 80kg', 'plank 3x30s']];
+    expect(short('## Empuje\n| Ejercicio | Series | Reps | Peso |\n| --- | :-: | --- | --- |\n| Press banca | 4 | 8-10 | 80 |\n| Plancha | 3 | 30 s | |')).toEqual(want);
+    expect(short('Empuje:\nPeso\tEjercicio\tReps\tSeries\n80\tPress banca\t8\t4 series\n\tPlancha\t30 s\t3')).toEqual(want);
+    expect(short('Empuje:\nNombre,Series,Repeticiones,Peso\nPress banca,4,8,"80"\nPlancha,3,30 s,')).toEqual(want);
+  });
+  it('la columna de peso dice su unidad; si no, va la tuya', () => {
+    expect(short('Ejercicio\tSeries\tReps\tPeso (lb)\nPress banca\t4\t8\t135')[0]![1]).toBe('bench_press 4x8 135lb');
+    expect(short('Ejercicio\tSeries\tReps\tPeso\nPress banca\t4\t8\t135', 'lb')[0]![1]).toBe('bench_press 4x8 135lb');
+  });
+  it('una columna de día abre una rutina por día', () => {
+    expect(short('| Día | Ejercicio | Series | Reps |\n|---|---|---|---|\n| Lunes | Press banca | 4 | 8 |\n| Lunes | Fondos | 3 | 10 |\n| Miércoles | Sentadilla | 5 | 5 |')).toEqual([
+      ['Lunes', 'bench_press 4x8', 'dips 3x10'],
+      ['Miércoles', 'back_squat 5x5'],
+    ]);
+  });
+  it('el ejercicio en un renglón y sus series en el de abajo', () => {
+    expect(short('Push:\n### Press banca\n4x8 80kg\nFondos\n3x10')).toEqual([['Push', 'bench_press 4x8 80kg', 'dips 3x10']]);
+  });
+  it('una frase con comas no es una tabla', () => {
+    expect(short('Press banca, 4x8, 80 kg')).toEqual([['Rutina 1', 'bench_press 4x8 80kg']]);
+  });
+});
+
+describe('compartir solo el equipo no es parecerse', () => {
+  it('queda sin reconocer, para que lo elijas', () => {
+    for (const name of ['Máquina rara', 'Polea inventada', 'Barra misteriosa']) expect(matchExercise(name), name).toBeNull();
+    expect(matchExercise('Remo en máquina')?.id).toBeTruthy();
+  });
+});

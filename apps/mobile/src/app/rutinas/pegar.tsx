@@ -17,7 +17,7 @@ import { useTemplates } from '@/lib/templates';
 import { makeStyles, space, type, useTheme } from '@/theme';
 
 const EXAMPLE = 'Día 1 - Pecho y tríceps\nPress banca 4x8 80kg\nAperturas 3x12\nFondos 3 x al fallo\n\nDía 2 - Pierna\nSentadilla 5x5\nPeso muerto rumano 3x10';
-const MAX = 4000;
+const MAX = 12000;
 
 type At = { r: number; l: number };
 
@@ -81,7 +81,7 @@ export default function Pegar() {
           <>
             <Muted style={styles.intro}>
               Pega la rutina como te la mandaron. Un renglón por ejercicio, con sus series («4x8», «3 series de 12», «3 x 30 s»); un
-              renglón como «Día 1» o «Pierna:» empieza otra rutina.
+              renglón como «Día 1» o «Pierna:» empieza otra rutina. También sirve copiada de Notion o de una tabla.
             </Muted>
             <Field
               multiline

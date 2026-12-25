@@ -76,6 +76,9 @@ const words = (s: string) =>
     .filter((w) => w.length > 1 && !STOP.has(w))
     .map((w) => (w.length > 4 && w.endsWith('es') ? w.slice(0, -2) : w.length > 3 && w.endsWith('s') ? w.slice(0, -1) : w));
 
+/** Con qué se hace, no qué se hace: compartir solo esto no es parecerse («Máquina rara» salía como extensión de cuádriceps). */
+const GEAR = new Set(['maquina', 'polea', 'cable', 'barra', 'mancuerna', 'banco', 'liga', 'banda', 'disco', 'smith', 'kettlebell', 'pesa', 'machine', 'barbell', 'dumbbell', 'band', 'bench']);
+
 const TERMS = EXERCISES.map((e) => ({ id: e.id, terms: [e.names.es, e.names.en, ...e.aliases].map(words) }));
 
 /**
@@ -98,11 +101,12 @@ export function matchExercise(raw: string): { id: string; guess: boolean } | nul
   for (const { id, terms } of TERMS) {
     for (const t of terms) {
       if (!t.length) continue;
-      const shared = mine.filter((w) => t.includes(w)).length;
+      const same = mine.filter((w) => t.includes(w));
+      const shared = same.length;
       // Lo mismo dicho igual pero en otro orden, o en plural, cuenta como exacto.
       if (shared === mine.length && shared === t.length) return { id, guess: false };
       const score = shared / Math.max(mine.length, t.length);
-      if (score >= 0.5 && (!best || score > best.score)) best = { id, score };
+      if (score >= 0.5 && same.some((w) => !GEAR.has(w)) && (!best || score > best.score)) best = { id, score };
     }
   }
   return best ? { id: best.id, guess: true } : null;
@@ -156,6 +160,84 @@ const clean = (s: string) =>
     .replace(/\s+/g, ' ')
     .trim();
 
+// ── Lo que se copia de Notion, Excel o una nota con formato (decisión 0053) ──
+
+type Column = 'name' | 'sets' | 'reps' | 'weight' | 'day';
+const COLUMN: [Column, RegExp][] = [
+  ['name', /^(ejercicios?|exercises?|nombre|name|movimiento)\b/],
+  ['sets', /^(series?|sets?)\b/],
+  ['reps', /^(reps?|repeticiones|repetitions|tiempo)\b/],
+  ['weight', /^(peso|weight|carga|kgs?|kilos?|lbs?|libras?)\b/],
+  ['day', /^(dia|day|rutina|sesion|entreno|workout)\b/],
+];
+
+/** Las celdas de un renglón de tabla: con barras, con tabuladores o, si `comma`, con comas (y comillas). */
+function cellsOf(line: string, comma = false): string[] | null {
+  if (line.includes('\t')) return line.split('\t').map((c) => c.trim());
+  if (/^\s*\|.*\|/.test(line)) return line.trim().replace(/^\||\|$/g, '').split('|').map((c) => c.trim());
+  if (comma && line.includes(',')) return [...line.matchAll(/(?:^|,)(?:"([^"]*)"|([^,]*))/g)].map((m) => (m[1] ?? m[2] ?? '').trim());
+  return null;
+}
+
+/** Sin las marcas de formato. Un título («## Push 1») queda como encabezado, salvo que sea el nombre de un ejercicio. */
+function plain(line: string): string {
+  const bare = line
+    .replace(/\*\*|__|`/g, '')
+    .replace(/^(\s*(?:[-*+•]\s*)?)\[[ xX]?\]\s*/, '$1')
+    .replace(/^\s*(?:>\s*)+/, '')
+    .replace(/<\/?[a-z][^>]*>/gi, ' ');
+  const title = /^\s*#{1,6}\s+(.*)$/.exec(bare)?.[1]?.trim();
+  if (title === undefined) return bare;
+  return exactExercise(title) || SETS_X.test(title) || title.endsWith(':') ? title : `${title}:`;
+}
+
+/** El texto como renglones sencillos: las tablas pasan a «Press banca 4x8 80 kg», y el formato se quita. */
+function toLines(text: string, unit: 'kg' | 'lb'): string[] {
+  const out: string[] = [];
+  let table: { at: Partial<Record<Column, number>>; unit: 'kg' | 'lb'; comma: boolean; day: string } | null = null;
+  for (const raw of text.split(/\r?\n/)) {
+    const line = plain(raw);
+    const cells = cellsOf(line, table ? table.comma : true);
+    if (!cells) {
+      if (line.trim()) table = null;
+      out.push(line);
+      continue;
+    }
+    const heads = cells.map((c) => normalizeTerm(c));
+    const at: Partial<Record<Column, number>> = {};
+    for (const [column, re] of COLUMN) {
+      const k = heads.findIndex((h) => re.test(h));
+      if (k >= 0) at[column] = k;
+    }
+    // Es el encabezado si nombra el ejercicio y algo más, y ninguna celda trae números.
+    if (at.name !== undefined && Object.keys(at).length > 1 && !cells.some((c) => /\d/.test(c))) {
+      const w = at.weight === undefined ? '' : heads[at.weight]!;
+      table = { at, unit: /\b(lbs?|libras?)\b/.test(w) ? 'lb' : /\b(kgs?|kilos?)\b/.test(w) ? 'kg' : unit, comma: !line.includes('\t') && !line.includes('|'), day: '' };
+      continue;
+    }
+    if (cells.every((c) => /^:?-*:?$/.test(c))) continue;
+    if (!table) {
+      // Con comas es una frase normal; con barras o tabuladores, las celdas van seguidas.
+      out.push(line.includes('\t') || line.includes('|') ? cells.join(' ') : line);
+      continue;
+    }
+    const cell = (c: Column) => cells[table!.at[c] ?? -1] ?? '';
+    const name = cell('name');
+    const day = cell('day');
+    if (day && day !== table.day) {
+      table.day = day;
+      out.push(`${day}:`);
+    }
+    if (!name) continue;
+    const sets = cell('sets');
+    const reps = cell('reps');
+    const count = SETS_X.test(sets) || (!reps && SETS_WORDS.test(sets)) ? sets : SETS_X.test(reps) ? reps : reps ? `${/\d+/.exec(sets)?.[0] ?? DEFAULT_SETS} x ${reps}` : sets && /\d/.test(sets) ? `${/\d+/.exec(sets)![0]} series` : '';
+    const weight = cell('weight');
+    out.push([name, count, /^\d+(?:[.,]\d+)?$/.test(weight) ? `${weight} ${table.unit}` : weight].filter(Boolean).join(' '));
+  }
+  return out;
+}
+
 /**
  * Lee el texto línea por línea. Un encabezado abre una rutina nueva; cada ejercicio entra a la última abierta. Una línea
  * con series pero sin un ejercicio reconocido entra igual, sin ejercicio, para que lo elijas. Las rutinas sin ejercicios
@@ -170,7 +252,9 @@ export function readRoutineText(text: string, opts: { unit?: 'kg' | 'lb' } = {})
     out.push(current);
     return current;
   };
-  for (const rawLine of text.split(/\r?\n/)) {
+  // El último ejercicio que vino sin series: si el renglón de abajo trae solo series, son suyas.
+  let bare: ReadLine | null = null;
+  for (const rawLine of toLines(text, unit)) {
     const raw = rawLine.trim();
     if (!raw) continue;
     const line = clean(raw);
@@ -182,6 +266,11 @@ export function readRoutineText(text: string, opts: { unit?: 'kg' | 'lb' } = {})
       open(line.replace(/:$/, '').trim());
       continue;
     }
+    if (parsed && !name && bare) {
+      bare.sets = parsed.sets;
+      bare = null;
+      continue;
+    }
     const match = name ? matchExercise(name) : null;
     // Sin series, solo cuenta el nombre exacto: «Pierna A» se parece a «Prensa de pierna», pero es un título.
     if (!parsed && (!match || match.guess)) {
@@ -191,7 +280,9 @@ export function readRoutineText(text: string, opts: { unit?: 'kg' | 'lb' } = {})
     }
     const target: ReadRoutine = current ?? open(`Rutina ${out.length + 1}`);
     const sets = parsed?.sets ?? Array.from({ length: DEFAULT_SETS }, () => ({ reps: DEFAULT_REPS }));
-    target.lines.push({ raw, name, exercise_id: match?.id ?? null, guess: match?.guess ?? false, sets });
+    const read: ReadLine = { raw, name, exercise_id: match?.id ?? null, guess: match?.guess ?? false, sets };
+    target.lines.push(read);
+    bare = parsed ? null : read;
   }
   return out.filter((r) => r.lines.length > 0);
 }

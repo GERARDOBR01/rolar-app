@@ -101,7 +101,7 @@ function Gate() {
             <Stack.Screen name="bienvenida" options={{ title: '', headerShown: false }} />
             <Stack.Screen name="rutinas/index" options={{ title: 'Tus rutinas' }} />
             <Stack.Screen name="rutinas/[id]" options={{ title: '' }} />
-            <Stack.Screen name="rutinas/pegar" options={{ title: 'La de tu entrenador' }} />
+            <Stack.Screen name="rutinas/pegar" options={{ title: 'Pegar una rutina' }} />
             <Stack.Screen name="rutinas/libro" options={{ title: 'Programas del libro' }} />
           </Stack.Protected>
           <Stack.Protected guard={!!session && !consented}>

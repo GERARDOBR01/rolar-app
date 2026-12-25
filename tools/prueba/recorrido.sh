@@ -168,7 +168,7 @@ dia 2026-12-02; busca "Tus rutinas"; toca "Tus rutinas"; hay "Un programa del li
 toca "Un programa del libro"; busca "Tres de gym y jiu jitsu"; toca "Tres de gym y jiu jitsu"; hay "Empuje y hombro sano"; foto libro-programa
 busca "Usar este programa"; toca "Usar este programa"; hay "Tu plan"; hay "Jalón y agarre"; foto rutinas-plan
 toca "Jalón y agarre"; busca "Empezar"; foto rutina-editor; atras
-busca "La de tu entrenador"; toca "La de tu entrenador"; hay "Leer la rutina"
+busca "Pegar una rutina"; toca "Pegar una rutina"; hay "Leer la rutina"
 read -r x y < <(python3 "$AQUI/ui.py" campo 1 ui.xml); adb shell input tap "$x" "$y"; sleep 1
 escribe "Zancadas 3x10 por pierna" "Sentadilla libre 5x5 100kg" "Remo con mancuerna 3x12 c/brazo" "Curl alterno 3x12"
 atras; toca "Leer la rutina"; hay "Desplantes"; hay "Sentadilla con barra"; hay "Remo con mancuerna"; busca "Curl con mancuernas"; foto pegar-leida
