@@ -40,7 +40,9 @@ Si agregaste o cambiaste una regla, debe haber un test que falle sin el cambio.
 **En el navegador** (segundos, con la Supabase de mentira). Prende el servidor y guarda su número para apagarlo:
 
 ```bash
-cd apps/mobile && ROLAR_DOBLES=1 EXPO_PUBLIC_SUPABASE_URL=https://prueba.supabase.co EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_prueba BROWSER=none ../../node_modules/.bin/expo start --web --no-dev --port 8081 > /tmp/rolar-web.log 2>&1 & echo $!
+cd apps/mobile
+ROLAR_DOBLES=1 EXPO_PUBLIC_SUPABASE_URL=https://prueba.supabase.co EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_prueba BROWSER=none ../../node_modules/.bin/expo start --web --no-dev --port 8081 > /tmp/rolar-web.log 2>&1 & echo $!
+cd ../..
 ```
 
 Cuando responda, toma fotos recorriendo lo que cambiaste (cada texto es un toque; «atras» regresa):
