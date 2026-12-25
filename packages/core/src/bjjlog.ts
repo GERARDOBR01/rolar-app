@@ -3,16 +3,16 @@
 // nube: se lee bien tal cual (en Diario o en la base) y se vuelve a separar para corregirlo.
 //   «Se trabajó: guardia cerrada, raspados.
 //    Con: Ana, Luis.
+//    Intención: retener la guardia (la trabajé).
 //    Con kimono.
 //    Rolas: 5.
 //    Finalicé con: triángulo, kimura.
 //    Me finalizaron con: mataleón.
 //    Me costó salir de la montada.
 //    Para la próxima: salir de la montada con el puente.»
-// Lo de «Para la próxima» vuelve a salir en Hoy el día antes de tu siguiente clase y ese mismo día (matHomework).
+// Lo de «Para la próxima» vuelve a salir en Hoy el día antes de tu siguiente clase y ese mismo día, como tu intención (intention.ts).
 import { dateOf, newestFirst, type Activity } from './activity';
 import { addDays, daysBetween } from './dates';
-import { isPlannedMat, type MatPlan } from './mat';
 
 /** Lo de todos los días en una clase. Texto libre en la nota para lo demás. */
 export const BJJ_TOPICS = [
@@ -60,6 +60,8 @@ export interface BjjLog {
   subs?: string[];
   /** Con qué te finalizaron, de SUBMISSIONS. */
   tapped?: string[];
+  /** Tu intención de esa clase y si la trabajaste. Null si no lo dijiste. */
+  intent?: { text: string; worked: boolean } | null;
   /** Con kimono (true) o sin (false). Null si no lo dijiste. */
   gi?: boolean | null;
 }
@@ -67,6 +69,9 @@ export interface BjjLog {
 const TOPICS = 'Se trabajó: ';
 const WITH = 'Con: ';
 const NEXT = 'Para la próxima: ';
+const INTENT = 'Intención: ';
+const WORKED = 'la trabajé';
+const NOT_WORKED = 'no la trabajé';
 const GI = 'Con kimono.';
 const NO_GI = 'Sin kimono.';
 const ROLLS = 'Rolas: ';
@@ -88,6 +93,7 @@ export function composeBjjNote(log: BjjLog): string | null {
     .map((p) => p.trim())
     .filter(Boolean);
   if (partners.length) lines.push(`${WITH}${partners.join(', ')}.`);
+  if (log.intent?.text) lines.push(`${INTENT}${oneLine(log.intent.text)} (${log.intent.worked ? WORKED : NOT_WORKED}).`);
   if (log.gi !== null && log.gi !== undefined) lines.push(log.gi ? GI : NO_GI);
   if (log.rolls && log.rolls > 0) lines.push(`${ROLLS}${Math.round(log.rolls)}.`);
   const subs = knownSubs(log.subs ?? []);
@@ -112,7 +118,7 @@ function subsOf(line: string): string[] | null {
 
 /** Al revés: para abrir una nota y corregirla. Lo que no tiene forma conocida queda como texto. */
 export function parseBjjNote(note: string | null | undefined): Required<BjjLog> {
-  const out: Required<BjjLog> = { topics: [], partners: '', text: '', next: '', rolls: null, subs: [], tapped: [], gi: null };
+  const out: Required<BjjLog> = { topics: [], partners: '', text: '', next: '', rolls: null, subs: [], tapped: [], gi: null, intent: null };
   const rest: string[] = [];
   for (const line of (note ?? '').split('\n')) {
     if (line.startsWith(TOPICS) && !out.topics.length) {
@@ -124,6 +130,11 @@ export function parseBjjNote(note: string | null | undefined): Required<BjjLog> 
     }
     if (out.gi === null && (line === GI || line === NO_GI)) {
       out.gi = line === GI;
+      continue;
+    }
+    const intent = line.startsWith(INTENT) && !out.intent ? /^(.+) \((no )?la trabajé\)\.$/.exec(line.slice(INTENT.length)) : null;
+    if (intent) {
+      out.intent = { text: intent[1]!, worked: !intent[2] };
       continue;
     }
     if (line.startsWith(WITH) && !out.partners) {
@@ -162,29 +173,19 @@ export const HOMEWORK_DAYS = 42;
 
 /**
  * Lo que dijiste que te falta mejorar: el «Para la próxima» de tu última clase que lo diga, de hoy o antes.
- * Una clase nueva sin «Para la próxima» no lo borra: sigue pendiente hasta que escribas otro.
+ * Una clase nueva sin «Para la próxima» no lo borra: sigue pendiente hasta que escribas otro o digas que lo trabajaste.
  */
 export function matHomework(activities: Activity[], today: string): { text: string; date: string } | null {
+  const worked = new Set<string>();
   for (const a of newestFirst(activities)) {
     if (a.type !== 'bjj') continue;
     const date = dateOf(a);
     if (date > today) continue;
     if (daysBetween(date, today) > HOMEWORK_DAYS) return null;
-    const next = parseBjjNote(a.note).next;
-    if (next) return { text: next, date };
+    const { next, intent } = parseBjjNote(a.note);
+    if (next) return worked.has(next.toLowerCase()) ? null : { text: next, date };
+    if (intent?.worked) worked.add(intent.text.toLowerCase());
   }
-  return null;
-}
-
-/**
- * Lo de la próxima, en Hoy: el día de tu clase (si todavía no la anotas) o el día antes. Otros días no estorba.
- */
-export function matReminder(activities: Activity[], plan: MatPlan, today: string): { when: 'today' | 'tomorrow'; text: string } | null {
-  const homework = matHomework(activities, today);
-  if (!homework) return null;
-  const loggedToday = activities.some((a) => a.type === 'bjj' && dateOf(a) === today);
-  if (isPlannedMat(today, today, plan) && !loggedToday) return { when: 'today', text: homework.text };
-  if (isPlannedMat(addDays(today, 1), today, plan)) return { when: 'tomorrow', text: homework.text };
   return null;
 }
 

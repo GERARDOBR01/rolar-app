@@ -75,7 +75,7 @@ export default function Hecho() {
 
   const { session, counted, number, records, badges, streak } = moment;
   const mat = session.type === 'bjj';
-  const next = mat ? parseBjjNote(session.note).next : '';
+  const { next, intent } = parseBjjNote(mat ? session.note : null);
   const streakLine = streak.thisWeek
     ? streak.weeks === 1
       ? 'Esta semana ya cuenta para tu racha.'
@@ -99,6 +99,7 @@ export default function Hecho() {
         ) : null}
         <Title style={styles.center}>{counted && number === 1 ? (mat ? 'Tu primera clase.' : 'Tu primer entreno.') : 'Hecho.'}</Title>
         <Muted style={styles.center}>{activityTitle(session)}</Muted>
+        {intent?.worked && <Muted style={styles.center}>Trabajaste tu intención: {intent.text}.</Muted>}
 
         {next ? (
           <Group title="Para la próxima">

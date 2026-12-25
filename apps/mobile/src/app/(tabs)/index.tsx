@@ -28,7 +28,8 @@ import {
   longDate,
   matDays,
   energyFromBody,
-  matReminder,
+  intentionIdeas,
+  matIntention,
   nearness,
   parseBjjNote,
   nextInPlan,
@@ -69,7 +70,7 @@ import { Icon } from '@/components/Icon';
 import { Persona } from '@/components/Persona';
 import { SceneHero } from '@/components/Scene';
 import { useTabRoom } from '@/components/TabBar';
-import { ask, BottomSheet, Button, Card, Group, LinkRow, Muted, StatusBand, Toggles } from '@/components/ui';
+import { BottomSheet, Button, Card, Choice, Field, Group, LinkRow, Muted, StatusBand, Toggles, ask } from '@/components/ui';
 import { FIGURE_BOX, type Pose } from '@/figures';
 import { SCENE_BOX } from '@/figures/scenes';
 import { endDay, putPain, withCheck } from '@/lib/pains';
@@ -78,6 +79,7 @@ import { useCached } from '@/lib/cache';
 import { useComebacks } from '@/lib/comebacks';
 import { dayKey, readDraft } from '@/lib/draft';
 import { dayContext, fetchDay, toLogged, withPending, type PainRow, type PendingParse } from '@/lib/history';
+import { useIntention } from '@/lib/intention';
 import { readBody } from '@/lib/health';
 import { useMisses } from '@/lib/misses';
 import { useTimeToday } from '@/lib/time-today';
@@ -230,8 +232,9 @@ export default function Hoy() {
   const plan = { nextBjj: ctx?.nextBjj ?? null, schedule: mine.bjj };
   const near = ctx ? nearness(today, matDays(ctx.activities, plan, today, addDays(today, -2), addDays(today, 2))) : 0.5;
   const tone = toneOf(near, scheme);
-  // Lo que te falta mejorar en el tapete, el día de tu clase y el día antes (core/bjjlog.ts).
-  const reminder = ctx ? matReminder(ctx.activities, plan, today) : null;
+  // Tu intención en el tapete, el día de tu clase y el día antes (core/intention.ts).
+  const { chosen, choose } = useIntention();
+  const reminder = ctx ? matIntention(ctx.activities, plan, mine.belt, today, chosen) : null;
 
   function answerBjj(went: boolean) {
     if (!askBjj) return;
@@ -296,7 +299,7 @@ export default function Hoy() {
   const fullScene = (screen.width * SCENE_BOX.height) / SCENE_BOX.width;
   // Con una pregunta arriba, la escena le hace lugar: si no, el botón principal quedaba detrás de la barra.
   const asks = unsurePain || askBjj || backSteps > 0 ? ASK_ROOM : 0;
-  const heroHeight = Math.round(Math.min(fullScene, Math.max(screen.height - room - (BELOW_SCENE + asks) * fontScale, insets.top + MIN_SCENE)));
+  const heroHeight = Math.round(Math.min(fullScene, Math.max(screen.height - room - (BELOW_SCENE + (asks || (reminder ? NOTE_ROOM : 0))) * fontScale, insets.top + MIN_SCENE)));
   // Muy recortada (teléfono chico o letra grande), arriba queda solo «Hoy», con un fondo del color del lugar: la fecha caía
   // sobre lo que hay en la pared, y el día ya se ve en la semana.
   const tight = heroHeight < insets.top + 270;
@@ -452,7 +455,10 @@ export default function Hoy() {
             belt={mine.belt}
             hero={!lugares}
             notice={notice}
-            reminder={reminder}
+            // Una cosa a la vez: con una pregunta arriba, la intención espera.
+            reminder={asks ? null : reminder}
+            ideas={reminder && ctx ? intentionIdeas(ctx.activities, mine.belt, today) : []}
+            onIntention={choose}
             sheet={mine.mode === 'sheet'}
             bodyNote={bodySays?.reason ?? null}
             pains={data?.pains ?? []}
@@ -517,6 +523,8 @@ const JOINTS = Object.keys(JOINT) as Joint[];
 const BELOW_SCENE = 376;
 /** Lo que se achica la escena cuando hay una tarjeta que contestar. */
 const ASK_ROOM = 76;
+/** Lo que ocupa la intención de la clase. */
+const NOTE_ROOM = 52;
 /** Lo mínimo de escena debajo de la barra de estado: el «Hoy» y el monito. */
 const MIN_SCENE = 150;
 
@@ -541,6 +549,8 @@ function Today({
   hero,
   notice,
   reminder,
+  ideas,
+  onIntention,
   bodyNote,
   sheet,
   pains,
@@ -557,6 +567,9 @@ function Today({
   notice: string | null;
   /** Lo de la próxima en el tapete, hoy o mañana. */
   reminder: Reminder | null;
+  /** De qué escoger la intención de la clase. */
+  ideas: string[];
+  onIntention: (text: string) => void;
   /** Lo que dice tu cuerpo (Health Connect), si no dijiste cómo llegas. */
   bodyNote: string | null;
   sheet: boolean;
@@ -569,6 +582,7 @@ function Today({
   const size = useHero((reminder ? 52 : 0) + (bodyNote ? 52 : 0));
   const pager = useRef<ComponentRef<typeof ScrollView>>(null);
   const [hurting, setHurting] = useState(false);
+  const [aiming, setAiming] = useState(false);
   // Solo «Duele» o «Fuerte» apartan ejercicios; una molestia se ve en Dolores.
   const hurt = pains.filter((p) => p.level >= 2).map((p) => p.joint);
   // Sin `hurt[0]!`: el compilador de React puede evaluarlo antes de la condición (ya tumbó Diario una vez).
@@ -626,7 +640,9 @@ function Today({
         {option.reasons.length > 0 && <Text style={styles.reason}>{option.reasons.join(' ')}</Text>}
         {notice && <Text style={styles.notice}>{notice}</Text>}
         {bodyNote && <MatNote label="Según Health Connect" text={bodyNote} tone={tone} />}
-        {reminder && <MatNote label={reminder.when === 'today' ? 'Hoy en el tapete' : 'Mañana en el tapete'} text={reminder.text} tone={tone} />}
+        {reminder && (
+          <MatNote label={reminder.when === 'today' ? 'Tu intención de hoy' : 'Mañana en el tapete'} text={reminder.text} tone={tone} onPress={() => setAiming(true)} />
+        )}
 
         <View style={styles.todayActions}>
           {option.focus ? (
@@ -666,6 +682,7 @@ function Today({
         </View>
       </View>
 
+      {reminder && <Aim visible={aiming} text={reminder.text} ideas={ideas} onChoose={onIntention} onClose={() => setAiming(false)} />}
       <BottomSheet visible={hurting} title="Qué te duele" onClose={() => setHurting(false)}>
         <Toggles
           label="Lo que te duele"
@@ -781,17 +798,47 @@ function Finished({
 
 type Reminder = { when: 'today' | 'tomorrow'; text: string };
 
-/** Lo que te falta mejorar en el tapete: una etiqueta con el color del día y tus palabras. */
-function MatNote({ label, text, tone }: { label: string; text: string; tone: Tone }) {
+/** Cambiar la intención: una de las propuestas, a un toque, o con tus palabras. */
+function Aim({ visible, text, ideas, onChoose, onClose }: { visible: boolean; text: string; ideas: string[]; onChoose: (text: string) => void; onClose: () => void }) {
+  const styles = useStyles();
+  const [own, setOwn] = useState('');
+  const pick = (t: string) => {
+    onChoose(t);
+    setOwn('');
+    onClose();
+  };
+  return (
+    <BottomSheet visible={visible} title="Qué vas a trabajar" onClose={onClose}>
+      <Choice label="Intención" options={ideas.map((t) => ({ value: t, label: capitalize(t) }))} value={text} onChange={pick} />
+      <Field placeholder="O con tus palabras" value={own} onChangeText={setOwn} maxLength={120} accessibilityLabel="Tu intención" returnKeyType="done" style={styles.aimOwn} />
+      <Muted style={styles.hurtNote}>Una sola por clase. Al anotarla dices si la trabajaste.</Muted>
+      <Button label="Listo" onPress={() => (own.trim() ? pick(own) : onClose())} />
+    </BottomSheet>
+  );
+}
+
+/** Una nota corta: una etiqueta con el color del día y tus palabras. Con `onPress`, se toca para cambiarla. */
+function MatNote({ label, text, tone, onPress }: { label: string; text: string; tone: Tone; onPress?: () => void }) {
   const styles = useStyles();
   return (
-    <View style={styles.matNote} accessible accessibilityLabel={`${label}: ${text}`}>
-      <Text style={[styles.matNoteLabel, { color: tone.text }]}>{label.toUpperCase()}</Text>
+    <Pressable
+      style={styles.matNote}
+      disabled={!onPress}
+      onPress={onPress}
+      accessible
+      accessibilityRole={onPress ? 'button' : 'text'}
+      accessibilityLabel={`${label}: ${text}`}
+      {...(onPress && { accessibilityHint: 'Toca para cambiarla' })}
+    >
+      <Text style={[styles.matNoteLabel, { color: tone.text }]}>
+        {label.toUpperCase()}
+        {onPress ? ' · CAMBIAR' : ''}
+      </Text>
       <Text style={styles.matNoteText}>
         {capitalize(text)}
         {/[.!?]$/.test(text) ? '' : '.'}
       </Text>
-    </View>
+    </Pressable>
   );
 }
 
@@ -913,6 +960,7 @@ const useStyles = makeStyles(({ color }) => ({
   matNoteText: { ...type.callout, color: color.text },
   todayActions: { gap: space.sm, marginTop: space.lg },
   pills: { flexDirection: 'row', gap: space.sm },
+  aimOwn: { marginTop: space.md },
   hurtNote: { paddingTop: space.md, paddingBottom: space.md },
   hurtSign: { color: color.text },
   pill: { flex: 1, minHeight: 46, paddingHorizontal: space.md },

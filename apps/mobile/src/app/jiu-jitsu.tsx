@@ -13,6 +13,9 @@ import {
   capitalize,
   composeBjjNote,
   futureDay,
+  intentionIdeas,
+  isPlannedMat,
+  liveIntention,
   localDate,
   matHomework,
   parseBjjNote,
@@ -23,7 +26,7 @@ import {
 import { randomUUID } from 'expo-crypto';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { ScrollView, View } from 'react-native';
+import { ScrollView, Text, View } from 'react-native';
 
 import { NumField } from '@/components/NumField';
 import { Persona } from '@/components/Persona';
@@ -31,15 +34,20 @@ import { askDelete, Button, Choice, Field, Group, GroupBox, LinkRow, Muted, Togg
 import { readCache } from '@/lib/cache';
 import { dayKey } from '@/lib/draft';
 import { activitiesOf, withPending, type DayData } from '@/lib/history';
+import { readIntention } from '@/lib/intention';
 import { useOutbox } from '@/lib/outbox';
 import { readPrefs } from '@/lib/prefs';
 import { useSession } from '@/lib/session';
-import { makeStyles, space, toneOf, useTheme } from '@/theme';
+import { makeStyles, space, toneOf, type, useTheme } from '@/theme';
 
 const KINDS = (Object.keys(BJJ_KIND_NAME) as BjjKind[]).map((k) => ({ value: k, label: capitalize(BJJ_KIND_NAME[k]) }));
 const GI = [
   { value: 'gi', label: 'Con kimono' },
   { value: 'no-gi', label: 'Sin kimono' },
+];
+const WORKED = [
+  { value: 'yes', label: 'La trabajé' },
+  { value: 'no', label: 'Hoy no' },
 ];
 const SUBS = SUBMISSIONS.map((s) => ({ value: s as string, label: capitalize(s) }));
 const isKind = (k: string | undefined): k is BjjKind => !!k && k in BJJ_KIND_NAME;
@@ -84,6 +92,19 @@ function Log() {
     return matHomework(activitiesOf({ gym: [], bjj: data.bjj.filter((b) => b.id !== params.id) }), today);
   });
 
+  // Tu intención de esta clase: la que escogiste o la que Hoy te propuso. Al corregir, la que ya estaba en la nota.
+  const [aim] = useState(() => {
+    if (params.id) return log.intent?.text ?? null;
+    const cached = userId ? readCache<DayData>(dayKey(userId))?.value : null;
+    if (!cached || !userId) return null;
+    const data = withPending(cached, outbox.entries);
+    const acts = activitiesOf({ gym: [], bjj: data.bjj });
+    const prefs = readPrefs(userId);
+    const live = liveIntention(readIntention(userId), acts, today);
+    const seen = before || isPlannedMat(today, today, { nextBjj: data.nextBjj, schedule: prefs.bjj });
+    return live ?? (seen ? intentionIdeas(acts, prefs.belt, today)[0]! : null);
+  });
+
   const days = [today, addDays(today, -1), addDays(today, -2)];
   if (originalDay && !days.includes(originalDay)) days.push(originalDay);
 
@@ -110,6 +131,20 @@ function Log() {
     <ScrollView style={styles.screen} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
       <Stack.Screen options={{ title: editing ? 'Corregir jiu jitsu' : 'Anotar jiu jitsu' }} />
       <Hero />
+      {aim && (
+        <Group title="Tu intención">
+          <GroupBox>
+            <Text style={styles.aim}>{capitalize(aim)}</Text>
+            <Choice
+              label="Si la trabajaste"
+              options={WORKED}
+              value={log.intent ? (log.intent.worked ? 'yes' : 'no') : null}
+              // Tocar el elegido lo quita: es opcional.
+              onChange={(v) => setLog((l) => ({ ...l, intent: l.intent?.worked === (v === 'yes') ? null : { text: aim, worked: v === 'yes' } }))}
+            />
+          </GroupBox>
+        </Group>
+      )}
       <Group title="Qué fue">
         <GroupBox>
           <Choice label="Tipo de sesión" options={KINDS} value={kind} onChange={chooseKind} />
@@ -287,6 +322,7 @@ const useStyles = makeStyles(({ color }) => ({
   screen: { flex: 1, backgroundColor: color.grouped },
   content: { paddingHorizontal: space.lg, paddingTop: space.sm, paddingBottom: space.xxl, gap: 24 },
   hero: { alignSelf: 'center' },
+  aim: { ...type.headline, color: color.text },
   lead: { textAlign: 'center', paddingHorizontal: space.xl },
   note: { minHeight: 92, paddingTop: space.md, textAlignVertical: 'top' },
   rolls: { gap: space.md },

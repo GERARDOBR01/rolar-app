@@ -1,18 +1,18 @@
 import { describe, expect, it } from 'vitest';
 
 import type { Activity } from './activity';
-import { composeBjjNote, matHomework, matReminder, parseBjjNote, rollInsight, rollStats } from './bjjlog';
+import { composeBjjNote, matHomework, parseBjjNote, rollInsight, rollStats } from './bjjlog';
 
 describe('la nota del jiu jitsu', () => {
   it('se arma en el orden de la lista y se vuelve a separar', () => {
     const note = composeBjjNote({ topics: ['raspados', 'guardia cerrada'], partners: ' Ana,  Luis ,', text: ' Me costó salir de la montada. ', next: '' });
     expect(note).toBe('Se trabajó: guardia cerrada, raspados.\nCon: Ana, Luis.\nMe costó salir de la montada.');
-    expect(parseBjjNote(note)).toEqual({ topics: ['guardia cerrada', 'raspados'], partners: 'Ana, Luis', text: 'Me costó salir de la montada.', next: '', rolls: null, subs: [], tapped: [], gi: null });
+    expect(parseBjjNote(note)).toEqual({ topics: ['guardia cerrada', 'raspados'], partners: 'Ana, Luis', text: 'Me costó salir de la montada.', next: '', rolls: null, subs: [], tapped: [], gi: null, intent: null });
   });
 
   it('vacía no se guarda', () => {
     expect(composeBjjNote({ topics: [], partners: ' ', text: '', next: '  ' })).toBeNull();
-    expect(parseBjjNote(null)).toEqual({ topics: [], partners: '', text: '', next: '', rolls: null, subs: [], tapped: [], gi: null });
+    expect(parseBjjNote(null)).toEqual({ topics: [], partners: '', text: '', next: '', rolls: null, subs: [], tapped: [], gi: null, intent: null });
   });
 
   it('una nota escrita a mano queda como texto', () => {
@@ -25,6 +25,7 @@ describe('la nota del jiu jitsu', () => {
       subs: [],
       tapped: [],
       gi: null,
+      intent: null,
     });
   });
 
@@ -61,25 +62,21 @@ describe('lo que te falta mejorar', () => {
   });
 });
 
-describe('lo de la próxima en Hoy', () => {
-  const TODAY = '2026-11-27'; // viernes
-  const went = (date: string, note: string): Activity => ({ type: 'bjj', at: `${date}T20:00:00`, kind: 'mixed', note });
-  const before = [went('2026-11-25', 'Para la próxima: salir de la montada.')];
-  const none = { nextBjj: null, schedule: null };
-
-  it('el día de la clase, mientras no la anotas', () => {
-    const plan = { nextBjj: { date: TODAY, kind: 'sparring' as const }, schedule: null };
-    expect(matReminder(before, plan, TODAY)).toEqual({ when: 'today', text: 'salir de la montada' });
-    expect(matReminder([...before, went(TODAY, 'Buena clase.')], plan, TODAY)).toBeNull();
+describe('la intención en la nota', () => {
+  it('se guarda con si la trabajaste y se vuelve a separar', () => {
+    const note = composeBjjNote({ topics: [], partners: '', text: 'Buena clase.', next: '', intent: { text: 'retener la guardia', worked: true } });
+    expect(note).toBe('Intención: retener la guardia (la trabajé).\nBuena clase.');
+    expect(parseBjjNote(note)).toMatchObject({ intent: { text: 'retener la guardia', worked: true }, text: 'Buena clase.' });
+    expect(parseBjjNote('Intención: el puente (corto) (no la trabajé).').intent).toEqual({ text: 'el puente (corto)', worked: false });
+    expect(parseBjjNote('Intención: ganar').text).toBe('Intención: ganar');
   });
-
-  it('el día antes, también con tus días fijos', () => {
-    expect(matReminder(before, { nextBjj: null, schedule: { days: [6], kind: 'mixed' as const } }, TODAY)).toEqual({ when: 'tomorrow', text: 'salir de la montada' });
-  });
-
-  it('otros días, o sin nada pendiente, no sale', () => {
-    expect(matReminder(before, none, TODAY)).toBeNull();
-    expect(matReminder([], { nextBjj: { date: TODAY, kind: 'sparring' }, schedule: null }, TODAY)).toBeNull();
+  it('trabajar lo pendiente lo cierra; no trabajarlo lo deja', () => {
+    const mat = (date: string, note: string): Activity => ({ type: 'bjj', at: `${date}T20:00:00`, kind: 'mixed', note });
+    const old = mat('2026-11-20', 'Para la próxima: salir de la montada.');
+    expect(matHomework([old, mat('2026-11-25', 'Intención: Salir de la montada (la trabajé).')], '2026-11-27')).toBeNull();
+    expect(matHomework([old, mat('2026-11-25', 'Intención: salir de la montada (no la trabajé).')], '2026-11-27')?.text).toBe('salir de la montada');
+    // Si lo vuelves a dejar para la próxima, sigue.
+    expect(matHomework([mat('2026-11-25', 'Intención: guardia (la trabajé).\nPara la próxima: guardia.')], '2026-11-27')?.text).toBe('guardia');
   });
 });
 
