@@ -13,7 +13,7 @@ cuidarse y cómo le ayuda al tapete. Se afina lo que ya hay antes de sumar panta
 | Entenderte | Traer tu historial de Strong o Hevy, para no empezar de cero |
 | Cuidarte | Hoy ya ofrece los ejercicios para volver de un dolor (decisión 0048). Falta que los revise un fisioterapeuta |
 | Calentar y estirar | Ya respetan lo que duele (0047) y parten de lo que traes cargado (0052). Falta que lo revise un fisioterapeuta |
-| Jiu jitsu | El mapa trae 6 técnicas; la blanca abre 2, y no hay defensa ni escapes. Que las revise un profe |
+| Jiu jitsu | El mapa trae 6 técnicas y nada de defensa. Hay un borrador para que lo revise un profe: [`defensa-borrador.md`](docs/research/defensa-borrador.md) |
 
 ## En orden
 

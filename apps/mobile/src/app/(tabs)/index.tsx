@@ -659,7 +659,7 @@ function Today({
               icon="updown"
               label="Cambiar el día"
               onPress={() => router.push({ pathname: '/entrenador', params: { propuso: JSON.stringify(option) } })}
-              style={styles.pill}
+              style={[styles.pill, styles.pillWide]}
             />
           </View>
         </View>
@@ -911,6 +911,8 @@ const useStyles = makeStyles(({ color }) => ({
   pills: { flexDirection: 'row', gap: space.sm },
   hurtNote: { paddingTop: space.md, paddingBottom: space.md },
   pill: { flex: 1, minHeight: 46, paddingHorizontal: space.md },
+  // Su nombre es más largo: en un teléfono chico se partía en dos líneas.
+  pillWide: { flex: 1.35, paddingHorizontal: space.sm },
   sealed: { alignItems: 'center', justifyContent: 'center', marginTop: space.md },
   sealedDisc: { position: 'absolute' },
   closing: { ...type.heading, color: color.text, marginTop: space.sm },
