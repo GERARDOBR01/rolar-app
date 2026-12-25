@@ -43,6 +43,7 @@ export * from './scene';
 export * from './book';
 export * from './routine-text';
 export * from './pains';
+export * from './paintrigger';
 export * from './auth-text';
 export * from './athlete';
 export * from './nutrition';

@@ -27,6 +27,7 @@ import {
   PAIN_LEVEL_NAME,
   painHistory,
   painPatterns,
+  painTriggers,
   patternLine,
   recordsOf,
   sessionFocus,
@@ -313,7 +314,7 @@ function Cuerpo({
     return (
       <>
         <Muted style={styles.empty}>Aquí verás cómo está cada zona cuando guardes la primera sesión.</Muted>
-        <Dolores pains={pains} today={today} onEnd={onEndPain} />
+        <Dolores activities={activities} pains={pains} today={today} onEnd={onEndPain} />
       </>
     );
   return (
@@ -322,7 +323,7 @@ function Cuerpo({
       <Group style={styles.block} note="Es una estimación con lo que anotas, gym y jiu jitsu. Tu cuerpo manda.">
         <BodyMap zones={zones} />
       </Group>
-      <Dolores pains={pains} today={today} onEnd={onEndPain} />
+      <Dolores activities={activities} pains={pains} today={today} onEnd={onEndPain} />
     </>
   );
 }
@@ -331,11 +332,12 @@ function Cuerpo({
 const PAIN_ROWS = 20;
 
 /** Lo que te ha dolido: lo que se repite, y cada dolor con cuánto duró. Tocar uno abierto lo quita. */
-function Dolores({ pains, today, onEnd }: { pains: PainRow[]; today: string; onEnd: (row: PainRow) => void }) {
+function Dolores({ activities, pains, today, onEnd }: { activities: ReturnType<typeof activitiesOf>; pains: PainRow[]; today: string; onEnd: (row: PainRow) => void }) {
   const styles = useStyles();
   const { color } = useTheme();
   const history = useMemo(() => painHistory(pains, today).slice(0, PAIN_ROWS), [pains, today]);
   const patterns = useMemo(() => painPatterns(pains, today), [pains, today]);
+  const triggers = useMemo(() => painTriggers(pains, activities, today), [pains, activities, today]);
   if (!pains.length)
     return (
       <Group title="Lo que te ha dolido" style={styles.block}>
@@ -345,38 +347,51 @@ function Dolores({ pains, today, onEnd }: { pains: PainRow[]; today: string; onE
       </Group>
     );
   return (
-    <Group
-      title="Lo que te ha dolido"
-      style={styles.block}
-      note={[...patterns.map((g) => patternLine(g)), 'Rolar no diagnostica: si algo dura más de una semana, que lo vea un profesional.'].join(' ')}
-    >
-      {history.map((p) => {
-        const when = p.unsure
-          ? `Anotado el ${dayMonth(p.started_on)} · ¿sigue? Tócalo si ya no`
-          : p.open
-          ? `Desde el ${dayMonth(p.started_on)} · ${p.days} ${p.days === 1 ? 'día' : 'días'}`
-          : `${p.started_on === p.ended_on ? `El ${dayMonth(p.started_on)}` : `Del ${dayMonth(p.started_on)} al ${dayMonth(p.ended_on ?? today)}`} · ${p.days} ${p.days === 1 ? 'día' : 'días'}`;
-        return (
-          <Pressable
-            key={p.id}
-            accessibilityRole={p.open ? 'button' : 'text'}
-            accessibilityHint={p.open ? 'Quitarlo si ya no duele' : undefined}
-            disabled={!p.open}
-            onPress={() => onEnd(p)}
-            style={({ pressed }) => [styles.zone, pressed && styles.sessionPressed]}
-          >
-            <View style={styles.zoneRow}>
-              <View style={[styles.dot, p.open ? { backgroundColor: color.bodyFull } : { borderWidth: 1.5, borderColor: color.faint }]} />
-              <View style={styles.grow}>
-                <Text style={styles.zoneName}>{capitalize(JOINT[p.joint].name)}</Text>
-                <Text style={styles.sessionMeta}>{when}</Text>
+    <>
+      {triggers.length > 0 && (
+        <Group title="Qué hubo antes" style={styles.block} note="Es una coincidencia, no la causa. Llévaselo a quien te vea, o baja eso unas semanas y mira si cambia.">
+          <GroupBox>
+            {triggers.map((t) => (
+              <Text key={t.joint} style={styles.trigger}>
+                {t.line}
+              </Text>
+            ))}
+          </GroupBox>
+        </Group>
+      )}
+      <Group
+        title="Lo que te ha dolido"
+        style={styles.block}
+        note={[...patterns.map((g) => patternLine(g)), 'Rolar no diagnostica: si algo dura más de una semana, que lo vea un profesional.'].join(' ')}
+      >
+        {history.map((p) => {
+          const when = p.unsure
+            ? `Anotado el ${dayMonth(p.started_on)} · ¿sigue? Tócalo si ya no`
+            : p.open
+            ? `Desde el ${dayMonth(p.started_on)} · ${p.days} ${p.days === 1 ? 'día' : 'días'}`
+            : `${p.started_on === p.ended_on ? `El ${dayMonth(p.started_on)}` : `Del ${dayMonth(p.started_on)} al ${dayMonth(p.ended_on ?? today)}`} · ${p.days} ${p.days === 1 ? 'día' : 'días'}`;
+          return (
+            <Pressable
+              key={p.id}
+              accessibilityRole={p.open ? 'button' : 'text'}
+              accessibilityHint={p.open ? 'Quitarlo si ya no duele' : undefined}
+              disabled={!p.open}
+              onPress={() => onEnd(p)}
+              style={({ pressed }) => [styles.zone, pressed && styles.sessionPressed]}
+            >
+              <View style={styles.zoneRow}>
+                <View style={[styles.dot, p.open ? { backgroundColor: color.bodyFull } : { borderWidth: 1.5, borderColor: color.faint }]} />
+                <View style={styles.grow}>
+                  <Text style={styles.zoneName}>{capitalize(JOINT[p.joint].name)}</Text>
+                  <Text style={styles.sessionMeta}>{when}</Text>
+                </View>
+                <Text style={styles.zoneState}>{p.open ? PAIN_LEVEL_NAME[p.level] : 'Se quitó'}</Text>
               </View>
-              <Text style={styles.zoneState}>{p.open ? PAIN_LEVEL_NAME[p.level] : 'Se quitó'}</Text>
-            </View>
-          </Pressable>
-        );
-      })}
-    </Group>
+            </Pressable>
+          );
+        })}
+      </Group>
+    </>
   );
 }
 
@@ -485,6 +500,7 @@ const useStyles = makeStyles(({ color }) => ({
   zoneRow: { minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: space.md },
   rolls: { marginBottom: space.xl },
   dot: { width: 14, height: 14, borderRadius: 7 },
+  trigger: { ...type.callout, color: color.text },
   zoneName: { ...type.body, color: color.text, flex: 1 },
   zoneState: { ...type.body, color: color.muted },
   zoneDetail: { gap: space.xs, paddingLeft: 26, paddingBottom: space.md },
