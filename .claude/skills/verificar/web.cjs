@@ -16,8 +16,8 @@ if (!out) {
   fs.mkdirSync(out, { recursive: true });
   // Sin esta opción, la base del teléfono (expo-sqlite en WebAssembly) no abre en Chromium sin pantalla.
   const browser = await chromium.launch({ args: ['--enable-features=SharedArrayBuffer'] });
-  const context = await browser.newContext({ ...devices['Pixel 7'], deviceScaleFactor: 1, colorScheme: process.env.OSCURO ? 'dark' : 'light' });
-  // OSCURO=1, en modo oscuro. DIA=2026-12-15 abre la app en otro día, a las 10 de la mañana.
+  const context = await browser.newContext({ ...devices['Pixel 7'], deviceScaleFactor: 1, ...(process.env.CHICO ? { viewport: { width: 360, height: 640 } } : {}), colorScheme: process.env.OSCURO ? 'dark' : 'light' });
+  // OSCURO=1, en modo oscuro. CHICO=1, en un teléfono de 360 x 640. DIA=2026-12-15 abre la app en otro día, a las 10 de la mañana.
   if (process.env.DIA) await context.clock.setSystemTime(new Date(`${process.env.DIA}T10:00:00`));
   const page = await context.newPage();
   const errores = [];

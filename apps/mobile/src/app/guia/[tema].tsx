@@ -3,15 +3,18 @@
 import { PRINCIPLES, type Joint } from '@rolar/catalog';
 import {
   activeComebacks,
+  avoidedJoints,
   capitalize,
   comebackSteps,
   exerciseName,
+  extraWarmup,
   FOCI,
   FOCUS,
   JOINT,
   localDate,
   guideMinutes,
   guideWithout,
+  PART_NAME,
   RECOVERY,
   RETURN_RULES,
   SEE_SOMEONE,
@@ -20,6 +23,7 @@ import {
   type Focus,
   type GuideStep,
   type Pain,
+  type Part,
 } from '@rolar/core';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState, type ReactNode } from 'react';
@@ -29,7 +33,7 @@ import { Icon } from '@/components/Icon';
 import { MoveFigure } from '@/components/MoveFigure';
 import { Button, Choice, Group, GroupBox, Muted, SelectRow } from '@/components/ui';
 import { useComebacks } from '@/lib/comebacks';
-import { usePainsNow } from '@/lib/pains-now';
+import { useBodyNow } from '@/lib/body-now';
 import { makeStyles, space, type, useTheme } from '@/theme';
 
 type Day = Focus | 'bjj';
@@ -37,12 +41,12 @@ const DAYS: { value: Day; label: string }[] = [...FOCI.map((f) => ({ value: f as
 const ZONES = (Object.keys(JOINT) as Joint[]).map((j) => ({ value: j, label: capitalize(JOINT[j].name) }));
 
 export default function Tema() {
-  const pains = usePainsNow();
+  const { pains, loaded } = useBodyNow();
   const { tema, dia, zona, ejercicio, series } = useLocalSearchParams<{ tema: string; dia?: string; zona?: string; ejercicio?: string; series?: string }>();
-  if (tema === 'calentar') return <Warm from={DAYS.find((d) => d.value === dia)?.value ?? 'push'} exercise={ejercicio} sets={series} pains={pains} />;
+  if (tema === 'calentar') return <Warm from={DAYS.find((d) => d.value === dia)?.value ?? 'push'} exercise={ejercicio} sets={series} pains={pains} loaded={loaded} />;
   // Si algo ya te duele, abre en eso.
   if (tema === 'volver') return <Back from={ZONES.find((z) => z.value === zona)?.value ?? pains[0]?.joint ?? null} pains={pains} />;
-  if (tema === 'estirar') return <Stretch from={DAYS.find((d) => d.value === dia)?.value ?? 'all'} pains={pains} />;
+  if (tema === 'estirar') return <Stretch from={DAYS.find((d) => d.value === dia)?.value ?? null} pains={pains} loaded={loaded} />;
   if (tema === 'recuperar')
     return (
       <Page title="Recuperarte">
@@ -64,15 +68,21 @@ export default function Tema() {
   );
 }
 
-function Warm({ from, exercise, sets, pains }: { from: Day; exercise?: string; sets?: string; pains: Pain[] }) {
+function Warm({ from, exercise, sets, pains, loaded }: { from: Day; exercise?: string; sets?: string; pains: Pain[]; loaded: Part[] }) {
   const [day, setDay] = useState<Day>(from);
   const styles = useStyles();
-  const steps = warmupFor(day, pains);
+  const steps = warmupFor(day, pains, loaded);
+  const extra = extraWarmup(day, loaded, avoidedJoints(pains));
   const without = guideWithout(pains);
   return (
     <Page title="Calentar" foot="Si algo te molesta, sáltatelo. Los estiramientos largos y quietos déjalos para después.">
       <Choice label="Qué toca" options={DAYS} value={day} onChange={setDay} />
       {without && <Muted style={styles.foot}>{without}</Muted>}
+      {extra && (
+        <Muted style={styles.foot}>
+          Se suma: {extra.step.name.toLowerCase()}. Todavía sin recuperar: {PART_NAME[extra.part].toLowerCase()}.
+        </Muted>
+      )}
       <Go tema="calentar" dia={day} steps={steps} />
       <Steps steps={steps} />
       {day !== 'bjj' &&
@@ -93,19 +103,24 @@ function Warm({ from, exercise, sets, pains }: { from: Day; exercise?: string; s
   );
 }
 
-type Which = Day | 'all';
+type Which = Day | 'all' | 'loaded';
 const WHICH: { value: Which; label: string }[] = [{ value: 'all', label: 'Todo' }, ...DAYS];
 
-function Stretch({ from, pains }: { from: Which; pains: Pain[] }) {
+const LOADED: { value: Which; label: string } = { value: 'loaded', label: 'Lo cargado' };
+
+function Stretch({ from, pains, loaded }: { from: Day | null; pains: Pain[]; loaded: Part[] }) {
   const styles = useStyles();
-  const [day, setDay] = useState<Which>(from);
-  const steps = stretchesFor(day === 'all' ? null : day, pains);
+  // Si no vienes de una sesión, abre en lo que traes cargado.
+  const mine = stretchesFor('loaded', pains, loaded).length > 0;
+  const [day, setDay] = useState<Which>(from ?? (mine ? 'loaded' : 'all'));
+  const steps = stretchesFor(day === 'all' ? null : day, pains, loaded);
   const without = guideWithout(pains);
   return (
     <Page title="Estirar" foot="No hace falta hacerlos todos: escoge los dos o tres donde te sientes más duro.">
       <Intro>Después de entrenar o en un rato aparte. Hasta sentir que jala, sin dolor. Las pesas con todo el recorrido también te dan movilidad.</Intro>
-      <Choice label="Qué hiciste" options={WHICH} value={day} onChange={setDay} />
+      <Choice label="Qué estirar" options={mine ? [LOADED, ...WHICH] : WHICH} value={day} onChange={setDay} />
       {without && <Muted style={styles.foot}>{without}</Muted>}
+      {day === 'loaded' && <Muted style={styles.foot}>Lo más cargado: {loaded.slice(0, 3).map((p) => PART_NAME[p].toLowerCase()).join(', ')}.</Muted>}
       <Go tema="estirar" dia={day} steps={steps} />
       <Steps steps={steps} />
     </Page>

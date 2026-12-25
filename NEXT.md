@@ -12,7 +12,7 @@ cuidarse y cómo le ayuda al tapete. Se afina lo que ya hay antes de sumar panta
 | Rutinas y decisiones | Con poco tiempo, tu rutina ya va en corto (decisión 0049). Falta usarla en el gym y ver si el cálculo de tiempo atina |
 | Entenderte | Traer tu historial de Strong o Hevy, para no empezar de cero |
 | Cuidarte | Hoy ya ofrece los ejercicios para volver de un dolor (decisión 0048). Falta que los revise un fisioterapeuta |
-| Calentar y estirar | Ya respetan lo que duele (decisión 0047). Falta que partan de lo que traes cargado |
+| Calentar y estirar | Ya respetan lo que duele (0047) y parten de lo que traes cargado (0052). Falta que lo revise un fisioterapeuta |
 | Jiu jitsu | El mapa trae 6 técnicas; la blanca abre 2, y no hay defensa ni escapes. Que las revise un profe |
 
 ## En orden

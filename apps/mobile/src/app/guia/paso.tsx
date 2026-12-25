@@ -1,6 +1,6 @@
 // Calentar y estirar, uno por pantalla: el dibujo en movimiento, cuánto y, si va por tiempo, un reloj. Primero unos segundos para
 // acomodarte; al terminar vibra y pasa solo al siguiente. Lo que va contado lo avanzas tú.
-// /guia/paso?tema=calentar&dia=push · tema: calentar o estirar; dia: push, pull, legs, bjj o all.
+// /guia/paso?tema=calentar&dia=push · tema: calentar o estirar; dia: push, pull, legs, bjj, all o loaded (lo que traes cargado).
 import { FOCI, guidePhases, stretchesFor, warmupFor, type Focus, type GuidePhase } from '@rolar/core';
 import * as Haptics from 'expo-haptics';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
@@ -11,7 +11,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { MoveFigure } from '@/components/MoveFigure';
 import { Button, Muted } from '@/components/ui';
-import { usePainsNow } from '@/lib/pains-now';
+import { useBodyNow } from '@/lib/body-now';
 import { makeStyles, space, type } from '@/theme';
 
 /** Para acomodarte antes de que corra el tiempo. */
@@ -25,12 +25,13 @@ export default function Paso() {
   const { tema, dia } = useLocalSearchParams<{ tema?: string; dia?: string }>();
   const { height, width, fontScale } = useWindowDimensions();
   const insets = useSafeAreaInsets();
-  // Sin lo que te duele: lo mismo que se vio en la lista.
-  const pains = usePainsNow();
+  // Sin lo que te duele y con lo que traes cargado: lo mismo que se vio en la lista.
+  const { pains, loaded } = useBodyNow();
   const phases = useMemo(() => {
+    if (tema !== 'calentar' && dia === 'loaded') return guidePhases(stretchesFor('loaded', pains, loaded));
     const day = dia === 'bjj' || (FOCI as readonly string[]).includes(dia ?? '') ? (dia as Focus | 'bjj') : null;
-    return guidePhases(tema === 'calentar' ? warmupFor(day ?? 'push', pains) : stretchesFor(day, pains));
-  }, [tema, dia, pains]);
+    return guidePhases(tema === 'calentar' ? warmupFor(day ?? 'push', pains, loaded) : stretchesFor(day, pains));
+  }, [tema, dia, pains, loaded]);
   const [at, setAt] = useState(0);
   const phase = phases[at];
   const title = tema === 'calentar' ? 'Calentar' : 'Estirar';

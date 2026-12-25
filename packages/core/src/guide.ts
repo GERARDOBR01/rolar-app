@@ -5,6 +5,7 @@ import type { Joint } from '@rolar/catalog';
 import { catalogItem, JOINT, type Focus } from './body';
 import { exerciseName } from './confirm';
 import { avoidedJoints, type Pain } from './health';
+import type { Part, PartState } from './panel';
 import { BAR } from './plates';
 
 export interface GuideStep {
@@ -134,13 +135,76 @@ const clear = (steps: readonly GuideStep[], avoid: Set<Joint>) => steps.filter((
 const GENTLE = [WARMUP.pull[1]!, WARMUP.push[1]!, WARMUP.legs[2]!, WARMUP.legs[1]!];
 const LOWER: Joint[] = ['lower_back', 'hip', 'knee', 'ankle'];
 
+// ============ CON LO QUE TRAES CARGADO (decisión 0052) ============
+
+/** Los estiramientos de cada parte, el que más le toca primero. El abdomen no lleva. Criterio nuestro. */
+const STRETCH_PART: Record<Part, string[]> = {
+  legs: ['Cadera al frente', 'Femoral', 'Glúteo', 'Pantorrilla'],
+  chest: ['Pecho'],
+  shoulder: ['Pecho', 'Dorsal'],
+  back: ['Dorsal', 'Espalda alta'],
+  arm: ['Antebrazo'],
+  grip: ['Antebrazo'],
+  neck: ['Espalda alta'],
+  core: [],
+};
+const MAX_LOADED = 4;
+
+/** Lo que ya no está fresco y tiene qué estirar, de lo más cargado a lo menos. */
+export const loadedParts = (parts: PartState[]): Part[] =>
+  parts
+    .filter((p) => p.state !== 'fresh' && STRETCH_PART[p.part].length > 0)
+    .sort((a, b) => b.level - a.level)
+    .map((p) => p.part);
+
+/** Hasta cuatro: el principal de cada parte cargada y luego los demás, en ese orden. */
+function stretchesForLoaded(loaded: Part[], avoid: Set<Joint>): GuideStep[] {
+  const open = clear(STRETCHES, avoid);
+  const out: GuideStep[] = [];
+  for (let turn = 0; turn < MAX_LOADED; turn++)
+    for (const part of loaded) {
+      const s = open.find((x) => x.name === STRETCH_PART[part][turn]);
+      if (s && out.length < MAX_LOADED && !out.includes(s)) out.push(s);
+    }
+  return out;
+}
+
+/** Un movimiento suave para la parte más cargada, si ese día no la calienta ya. */
+const WARM_PART: Partial<Record<Part, GuideStep>> = {
+  legs: WARMUP.legs[1]!,
+  back: WARMUP.pull[1]!,
+  shoulder: WARMUP.push[1]!,
+  chest: WARMUP.push[1]!,
+  neck: MAT_WARMUP[3]!,
+  grip: MAT_WARMUP[4]!,
+};
+const DAY_PARTS: Record<Focus | 'bjj', Part[]> = {
+  push: ['chest', 'shoulder', 'arm'],
+  pull: ['back', 'arm', 'grip', 'shoulder'],
+  legs: ['legs'],
+  bjj: ['legs', 'neck', 'grip', 'back', 'shoulder', 'chest'],
+};
+
+/** Solo de lo que ese día vas a usar: calentar lo que no toca no ayuda. Null si nada, o si ya está. */
+export function extraWarmup(day: Focus | 'bjj', loaded: Part[], avoid: Set<Joint> = new Set()): { part: Part; step: GuideStep } | null {
+  const base = day === 'bjj' ? MAT_WARMUP : WARMUP[day];
+  for (const part of loaded) {
+    const s = WARM_PART[part];
+    if (s && DAY_PARTS[day].includes(part) && !base.some((x) => x.name === s.name) && clear([s], avoid).length) return { part, step: s };
+  }
+  return null;
+}
+
 /**
  * Cómo calentar ese día sin cargar lo que te duele. Entrar en calor siempre va, sin saltos si es de la espalda baja para abajo y sin remo si es de arriba;
- * si quedan menos de dos movimientos, entran otros suaves. Antes de rolar, el último paso es avisarle a tu compañero.
+ * si quedan menos de dos movimientos, entran otros suaves. Si vas a usar algo que traes cargado, entra un movimiento más. Antes de rolar, el último paso es avisarle a tu compañero.
  */
-export function warmupFor(day: Focus | 'bjj', pains: Pain[] = []): GuideStep[] {
-  const steps = day === 'bjj' ? MAT_WARMUP : WARMUP[day];
+export function warmupFor(day: Focus | 'bjj', pains: Pain[] = [], loaded: Part[] = []): GuideStep[] {
   const avoid = avoidedJoints(pains);
+  const extra = extraWarmup(day, loaded, avoid)?.step;
+  const base = day === 'bjj' ? MAT_WARMUP : WARMUP[day];
+  // Después de entrar en calor, y antes de lo más movido.
+  const steps = extra ? [base[0]!, extra, ...base.slice(1)] : base;
   if (!avoid.size) return steps;
   const [heat, ...rest] = steps;
   const low = LOWER.some((j) => avoid.has(j));
@@ -152,9 +216,10 @@ export function warmupFor(day: Focus | 'bjj', pains: Pain[] = []): GuideStep[] {
 }
 
 /** Qué estirar después de ese día (null: todos) sin forzar lo que te duele; se completa con otros para que no quede en uno. */
-export function stretchesFor(day: Focus | 'bjj' | null, pains: Pain[] = []): GuideStep[] {
-  const steps = day ? STRETCHES.filter((s) => STRETCH_FOR[day].includes(s.name)) : STRETCHES;
+export function stretchesFor(day: Focus | 'bjj' | 'loaded' | null, pains: Pain[] = [], loaded: Part[] = []): GuideStep[] {
   const avoid = avoidedJoints(pains);
+  if (day === 'loaded') return stretchesForLoaded(loaded, avoid);
+  const steps = day ? STRETCHES.filter((s) => STRETCH_FOR[day].includes(s.name)) : STRETCHES;
   if (!avoid.size) return steps;
   const kept = clear(steps, avoid);
   for (const s of clear(STRETCHES, avoid)) if (kept.length < 3 && !kept.includes(s)) kept.push(s);
