@@ -50,6 +50,7 @@ import {
   weightTrend,
   withMisses,
   withPlan,
+  withTime,
   type Activity,
   type Belt,
   type DayOption,
@@ -83,6 +84,7 @@ import { dayKey, readDraft } from '@/lib/draft';
 import { dayContext, fetchDay, toLogged, withPending, type PainRow, type PendingParse } from '@/lib/history';
 import { readBody } from '@/lib/health';
 import { useMisses } from '@/lib/misses';
+import { useTimeToday } from '@/lib/time-today';
 import { useOutbox } from '@/lib/outbox';
 import { readPrefs, useLook, usePrefs, WELCOME_VERSION } from '@/lib/prefs';
 import { sceneFor } from '@/lib/scenes';
@@ -178,10 +180,12 @@ export default function Hoy() {
   // Si tienes rutinas en tu plan, la que sigue toma el lugar del gym (decisión 0018).
   // Y encima, lo que dijiste hoy con «No me tocaba» (decisión 0044).
   const { misses, add: addMiss, undo: undoMiss } = useMisses();
-  const options = useMemo(
-    () => (ctx ? withMisses(withPlan(recommend(ctx), nextInPlan(routines.templates, ctx.pains), ctx.pains), misses, today) : []),
-    [ctx, routines.templates, misses, today],
-  );
+  const { minutes } = useTimeToday(today);
+  const options = useMemo(() => {
+    if (!ctx) return [];
+    const routine = nextInPlan(routines.templates, ctx.pains);
+    return withTime(withMisses(withPlan(recommend(ctx), routine, ctx.pains), misses, today), minutes, routine);
+  }, [ctx, routines.templates, misses, today, minutes]);
   const parts = useMemo(() => (ctx?.activities.length ? bodyParts(ctx.activities, now, ctx.pains) : null), [ctx, now]);
   const notice = ctx ? healthNotice({ activities: ctx.activities, pains: ctx.pains, today }) : null;
   const askBjj = ctx ? bjjToConfirm(ctx.askBjj ?? null, ctx.activities, today) : null;
@@ -651,8 +655,8 @@ function Today({
                   pathname: '/entreno',
                   params: option.template
                     ? // Con su día: si la rutina ya no está en el teléfono, sale la de ese día en vez de una hoja vacía.
-                      { rutina: option.template, focus: option.focus, suave: option.kind === 'light' ? '1' : '0', ...(option.grow ? { sube: '1' } : {}), ...(option.trim ? { quita: 'tercio' } : {}) }
-                    : { focus: option.focus ?? 'push', suave: option.kind === 'light' ? '1' : '0', ...(option.grow ? { sube: '1' } : {}), ...(option.trim ? { quita: 'tercio' } : {}) },
+                      { rutina: option.template, focus: option.focus, suave: option.kind === 'light' ? '1' : '0', ...(option.grow ? { sube: '1' } : {}), ...(option.trim ? { quita: 'tercio' } : {}), ...(option.size ? { n: String(option.size) } : {}) }
+                    : { focus: option.focus ?? 'push', suave: option.kind === 'light' ? '1' : '0', ...(option.grow ? { sube: '1' } : {}), ...(option.trim ? { quita: 'tercio' } : {}), ...(option.size ? { n: String(option.size) } : {}) },
                 })
               }
             />

@@ -9,4 +9,6 @@
 - **Qué queda:** los básicos primero, de grupos distintos, y luego lo demás, en tu orden. Cuentan las series: un 5x5 ocupa más.
   Nunca menos de dos ejercicios.
 - **La hoja dice qué salió.** Tu plan sigue con la siguiente rutina, como siempre.
+- **Se dice con un toque:** 30, 45 o 60 minutos en «Hoy es distinto», o con tus palabras. Hoy lo recuerda ese día y mañana se olvida.
+  Vive en el teléfono.
 - El cálculo (unos 9 minutos y tres series por ejercicio) es el que ya usaba el entrenador; es criterio nuestro.

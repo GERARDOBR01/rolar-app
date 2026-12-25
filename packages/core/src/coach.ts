@@ -36,8 +36,6 @@ export interface CoachPlan {
   options: DayOption[];
   /** Cuántos ejercicios caben en el tiempo que tienes. Null: los de siempre. */
   size: number | null;
-  /** Lo mismo, si es poco tiempo (menos de 50 minutos): entonces también una rutina tuya va en corto. */
-  short: number | null;
   /** Una línea del entrenador, ya limpia. Null si no dijo nada que valga. */
   note: string | null;
   /** La respuesta, si era una pregunta sobre tu historial. */
@@ -82,6 +80,21 @@ export function sizeFor(minutes: number | undefined): number | null {
   if (minutes === undefined) return null;
   if (minutes >= 50) return sizeForMinutes(minutes) ?? null;
   return Math.max(3, Math.min(4, Math.floor(minutes / 9)));
+}
+
+/**
+ * El día con el tiempo que tienes hoy (`DayOption.size`), para Hoy y para el entrenador. Con menos de 50 minutos va en
+ * corto y lo dice, también una rutina tuya; con más, la tuya va entera, que su largo lo decides tú.
+ */
+export function withTime(options: DayOption[], minutes: number | null | undefined, routine: Template | null = null): DayOption[] {
+  const size = sizeFor(minutes ?? undefined);
+  if (!size) return options;
+  const quick = minutes! < 50;
+  const cuts = quick && !!routine && shortCut(routine.exercises, size).length < routine.exercises.length;
+  return options.map((o) => {
+    if (!o.focus || (o.template ? !cuts : false)) return o;
+    return { ...o, size, ...(quick ? { reasons: [`Va en corto, para ${minutes} minutos.`, ...o.reasons].slice(0, 2) } : {}) };
+  });
 }
 
 /** El instante de un jiu jitsu ya hecho: las 8 de la noche de ese día o, si eso aún no llega, hace una hora. */
@@ -160,10 +173,7 @@ export function coachPlan(base: DayContext, read: CoachRead, mine: { templates?:
   const routineFocus = routine && (routine.focus ?? sessionFocus(routine.exercises));
   const other = read.wants && read.wants !== 'rest' && read.wants !== routineFocus;
   let options = withMisses(withPlan(recommend(ctx), other ? null : routine, ctx.pains), mine.misses ?? [], today);
-  // «Tengo 30 minutos»: tu rutina entra en corto. Con 50 o más va entera, que su largo lo decides tú.
-  const short = size !== null && read.minutes! < 50 ? size : null;
-  if (short && routine && shortCut(routine.exercises, short).length < routine.exercises.length)
-    options = options.map((o) => (o.template ? { ...o, reasons: ['Va en corto: lo principal de tu rutina.', ...o.reasons].slice(0, 2) } : o));
+  options = withTime(options, read.minutes, routine);
   if (read.wants) {
     const wanted = options.find((o) => (read.wants === 'rest' ? o.kind === 'rest' : o.focus === read.wants));
     if (wanted) {
@@ -174,7 +184,7 @@ export function coachPlan(base: DayContext, read: CoachRead, mine: { templates?:
 
   const gym = base.activities.filter((a): a is GymActivity => a.type === 'gym');
   const answer = read.kind === 'question' ? (read.question ? answerQuestion(read.question, gym, today) : null) : null;
-  return { understood, ops, ctx, options, size, short, note: cleanNote(read.note), answer };
+  return { understood, ops, ctx, options, size, note: cleanNote(read.note), answer };
 }
 
 const LB_TO_KG = 0.45359237;

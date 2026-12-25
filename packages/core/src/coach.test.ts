@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { answerQuestion, cleanNote, coachPlan, isEmptyRead, readByRules, sizeFor } from './coach';
+import { answerQuestion, cleanNote, coachPlan, isEmptyRead, readByRules, sizeFor, withTime } from './coach';
 import { addDays } from './dates';
 import type { DayContext } from './recommend';
 import type { Template } from './templates';
@@ -118,9 +118,9 @@ describe('coachPlan', () => {
       const quick = coachPlan(ctx(), { kind: 'checkin', minutes: 30 }, { templates: [long] });
       expect(quick.options[0]).toMatchObject({ template: 'r1' });
       expect(quick.options[0]!.reasons[0]).toContain('en corto');
-      expect(quick.short).toBe(3);
+      expect(quick.options[0]!.size).toBe(3);
       const slow = coachPlan(ctx(), { kind: 'checkin', minutes: 60 }, { templates: [long] });
-      expect(slow.short).toBeNull();
+      expect(slow.options[0]!.size).toBeUndefined();
       expect(slow.options[0]!.reasons.join()).not.toContain('en corto');
       // Si ya cabe, no hay nada que avisar.
       expect(coachPlan(ctx(), { kind: 'checkin', minutes: 30 }, { templates: [legs] }).options[0]!.reasons.join()).not.toContain('en corto');
@@ -169,5 +169,23 @@ describe('answerQuestion', () => {
   it('la mejor marca, y lo que nunca hiciste', () => {
     expect(answerQuestion({ exercise_id: 'bench_press', ask: 'best' }, history, TODAY)).toBe('Tu mejor marca en press banca: 100 kg × 3. 1RM estimado, 110 kg.');
     expect(answerQuestion({ exercise_id: 'back_squat', ask: 'last' }, history, TODAY)).toBe('Todavía no has anotado sentadilla con barra.');
+  });
+});
+
+describe('el tiempo de hoy (withTime)', () => {
+  const day = [
+    { kind: 'train' as const, focus: 'push' as const, title: 'Pecho, hombro y tríceps', reasons: ['Uno.', 'Dos.'] },
+    { kind: 'rest' as const, focus: null, title: 'Descanso', reasons: ['Tres.'] },
+  ];
+  it('sin decirlo, nada cambia', () => {
+    expect(withTime(day, null)).toEqual(day);
+  });
+  it('con 30 o 45 minutos va en corto y lo dice; con 60 solo ajusta cuántos caben', () => {
+    expect(withTime(day, 30)[0]).toMatchObject({ size: 3, reasons: ['Va en corto, para 30 minutos.', 'Uno.'] });
+    expect(withTime(day, 45)[0]!.size).toBe(4);
+    expect(withTime(day, 60)[0]).toMatchObject({ size: 5, reasons: ['Uno.', 'Dos.'] });
+  });
+  it('el descanso no cambia', () => {
+    expect(withTime(day, 30)[1]).toEqual(day[1]);
   });
 });

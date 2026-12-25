@@ -69,6 +69,8 @@ export interface DayOption {
   trim?: 'third';
   /** Si es una rutina de tu plan (`withPlan`), su id: se empieza esa. */
   template?: string;
+  /** Cuántos ejercicios caben, si dijiste cuánto tiempo tienes hoy (`withTime`). */
+  size?: number;
 }
 
 const HARD_BJJ: BjjKind[] = ['sparring', 'competition'];

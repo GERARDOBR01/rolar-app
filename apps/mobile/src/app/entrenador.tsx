@@ -23,9 +23,11 @@ import { ENERGY } from '@/lib/profile-options';
 import { useSession } from '@/lib/session';
 import { supabase, timeoutSignal } from '@/lib/supabase';
 import { readTemplates } from '@/lib/templates';
+import { useTimeToday } from '@/lib/time-today';
 import { makeStyles, space, type } from '@/theme';
 
 const MAX = 600;
+const TIMES = [30, 45, 60].map((value) => ({ value, label: `${value} min` }));
 
 /** Lo que entendió la nube; null si no hay señal, no hay cuota o no sacó nada: entonces leen las reglas. */
 async function askCloud(text: string, today: string): Promise<CoachRead | null> {
@@ -46,10 +48,11 @@ export default function Entrenador() {
   const day = useCached(dayKey(userId), fetchDay);
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
-  const [result, setResult] = useState<{ plan: CoachPlan; byRules: boolean; at: number } | null>(null);
+  const [result, setResult] = useState<{ plan: CoachPlan; byRules: boolean; at: number; minutes: number | null } | null>(null);
   const [pick, setPick] = useState(0);
   const [, changePrefs] = usePrefs();
   const { lowered } = useComebacks();
+  const { minutes, setMinutes } = useTimeToday(localDate(new Date()));
 
   // Una frase dictada se suma a lo escrito; se apaga sola al terminar.
   const dictation = useDictation(
@@ -71,11 +74,14 @@ export default function Entrenador() {
     const now = new Date();
     const today = localDate(now);
     const cloud = await askCloud(text.trim(), today);
-    const read = cloud ?? readByRules(text, today);
+    const heard = cloud ?? readByRules(text, today);
+    // Si no dijiste el tiempo, vale el del botón. Una pregunta de tu historial no lo lleva.
+    const time = heard.minutes ?? (heard.kind === 'question' ? null : minutes);
+    const read = time === null ? heard : { ...heard, minutes: time };
     const prefs = readPrefs(userId);
     // Con lo mismo que Hoy (tus días de gym, tu plan, «No me tocaba»): si no, las dos pantallas dirían cosas distintas.
     const ctx = { ...dayContext(data, now, { schedule: prefs.bjj, answered: prefs.bjjAnswered }, prefs.painChecks), gymDays: prefs.gymDays };
-    setResult({ plan: coachPlan(ctx, read, { templates: readTemplates(userId), misses: readMisses(userId) }), byRules: !cloud, at: now.getTime() });
+    setResult({ plan: coachPlan(ctx, read, { templates: readTemplates(userId), misses: readMisses(userId) }), byRules: !cloud, at: now.getTime(), minutes: time });
     setPick(0);
     setBusy(false);
   }
@@ -83,6 +89,7 @@ export default function Entrenador() {
   /** Guarda lo que contaste por el buzón, igual que si lo hubieras marcado en Hoy. */
   function save(plan: CoachPlan) {
     const today = plan.ctx.today;
+    if (result?.minutes) setMinutes(result.minutes);
     for (const op of plan.ops) {
       if (op.kind === 'checkin') outbox.put('checkin', `checkin:${op.day}`, { day: op.day, energy: op.energy });
       else if (op.kind === 'next_bjj') outbox.put('next_bjj', 'next_bjj', { next_bjj_on: op.date, next_bjj_kind: op.bjj });
@@ -115,7 +122,7 @@ export default function Entrenador() {
     save(plan);
     router.replace({
       pathname: '/entreno',
-      params: { ...(option.template ? { rutina: option.template } : {}), focus: option.focus, suave: option.kind === 'light' ? '1' : '0', ...(option.grow ? { sube: '1' } : {}), ...(option.trim ? { quita: 'tercio' } : {}), ...((option.template ? plan.short : plan.size) ? { n: String(option.template ? plan.short : plan.size) } : {}) },
+      params: { ...(option.template ? { rutina: option.template } : {}), focus: option.focus, suave: option.kind === 'light' ? '1' : '0', ...(option.grow ? { sube: '1' } : {}), ...(option.trim ? { quita: 'tercio' } : {}), ...(option.size ? { n: String(option.size) } : {}) },
     });
   }
 
@@ -136,10 +143,22 @@ export default function Entrenador() {
           onChange={(energy) => {
             const today = localDate(new Date());
             outbox.put('checkin', `checkin:${today}`, { day: today, energy });
+            setResult(null);
           }}
         />
       )}
-      <Muted>O dilo con tus palabras: cómo dormiste, qué te duele, cuándo hay jiu jitsu, cuánto tiempo tienes. También puedes preguntar por tu historial.</Muted>
+      {/* Vale solo hoy. Tocarlo otra vez lo quita. */}
+      <Choice
+        label="Cuánto tiempo tienes hoy"
+        fill
+        options={TIMES}
+        value={minutes}
+        onChange={(m) => {
+          setMinutes(m === minutes ? null : m);
+          setResult(null);
+        }}
+      />
+      <Muted>O dilo con tus palabras: cómo dormiste, qué te duele, cuándo hay jiu jitsu. También puedes preguntar por tu historial.</Muted>
       <Field
         placeholder="Vengo desvelado, me molesta la rodilla y mañana rolo."
         multiline
@@ -160,12 +179,12 @@ export default function Entrenador() {
         />
       )}
       {!!(dictation.error || dictation.partial) && <Muted>{dictation.error ?? dictation.partial}</Muted>}
-      {!result && <Button label="Listo" onPress={text.trim() ? listen : () => router.back()} disabled={!data || (!text.trim() && !energy)} busy={busy} />}
+      {!result && <Button label="Listo" onPress={text.trim() ? listen : () => router.back()} disabled={!data || (!text.trim() && !energy && !minutes)} busy={busy} />}
       {!data && !day.error && <Muted>Cargando tu día.</Muted>}
 
       {plan?.answer && <Text style={styles.answer}>{plan.answer}</Text>}
 
-      {nothing && <Body>No saqué nada en claro. Dilo de otra forma, o toca arriba cómo llegas.</Body>}
+      {nothing && <Body>No saqué nada en claro. Dilo de otra forma, o toca arriba cómo llegas y cuánto tiempo tienes.</Body>}
 
       {plan && plan.understood.length > 0 && (
         <Card style={styles.block}>
