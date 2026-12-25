@@ -29,7 +29,7 @@ export const MODE_HELP: Record<Prefs['mode'], string> = {
   guided: 'Una serie a la vez: la marcas al terminarla. El descanso arranca solo o cuando lo pidas.',
 };
 
-/** Cómo llegas hoy: en Hoy y en el entrenador. Cansado hace el día suave. */
+/** Cómo llegas hoy, en «Cambiar el día». Cansado hace el día suave. */
 export const ENERGY: { value: Energy; label: string }[] = [
   { value: 'low', label: 'Cansado' },
   { value: 'normal', label: 'Normal' },

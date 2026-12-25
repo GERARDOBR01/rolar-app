@@ -91,7 +91,7 @@ function Gate() {
             <Stack.Screen name="comida" options={{ title: 'Comida' }} />
             <Stack.Screen name="jiu-jitsu" options={{ title: 'Jiu jitsu', presentation: 'modal' }} />
             <Stack.Screen name="rolas" options={{ title: 'Tus rolas' }} />
-            <Stack.Screen name="entrenador" options={{ title: 'Hoy es distinto', presentation: 'modal', ...white }} />
+            <Stack.Screen name="entrenador" options={{ title: 'Cambiar el día', presentation: 'modal', ...white }} />
             <Stack.Screen name="dolores" options={{ title: 'Qué te duele', presentation: 'modal' }} />
             <Stack.Screen name="guia/index" options={{ title: 'Guía' }} />
             <Stack.Screen name="guia/[tema]" options={{ title: '' }} />

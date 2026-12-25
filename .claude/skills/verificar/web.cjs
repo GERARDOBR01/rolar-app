@@ -38,7 +38,7 @@ if (!out) {
     for (const paso of pasos) {
       if (paso === 'atras') await page.goBack();
       else if (paso.startsWith('escribe:')) await page.locator('textarea:visible, input:visible').last().fill(paso.slice(8));
-      else await page.getByText(paso, { exact: true }).filter({ visible: true }).last().click({ timeout: 15_000 });
+      else await page.getByText(paso, { exact: true }).or(page.getByLabel(paso, { exact: true })).filter({ visible: true }).last().click({ timeout: 15_000 });
       await foto(paso);
     }
   } catch (e) {

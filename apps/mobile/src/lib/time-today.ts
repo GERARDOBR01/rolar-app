@@ -1,4 +1,4 @@
-// Cuánto tiempo tienes hoy («Hoy es distinto», decisión 0049). Vale solo ese día y vive en este teléfono, por cuenta.
+// Cuánto tiempo tienes hoy («Cambiar el día», decisión 0049). Vale solo ese día y vive en este teléfono, por cuenta.
 import { useCallback, useEffect, useState } from 'react';
 
 import { readCache, subscribe, writeCache } from './cache';

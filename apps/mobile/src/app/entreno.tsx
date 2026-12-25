@@ -140,7 +140,7 @@ function initialDraft(userId: string, params: Params, entries: OutboxEntry[]): D
       today: localDate(new Date()),
       exclude,
       fit: routineProfile(readPrefs(userId)).fit,
-      // Solo si hoy tienes poco tiempo («Hoy es distinto»).
+      // Solo si hoy tienes poco tiempo («Cambiar el día»).
       ...(Number(params.n) >= 1 ? { size: Number(params.n) } : {}),
     });
     // Recuerda de qué rutina salió: al guardar, tu plan sigue con la siguiente (si la descartas, no cuenta).

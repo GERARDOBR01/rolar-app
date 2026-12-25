@@ -1,21 +1,22 @@
-// El entrenador: le cuentas cómo llegas con tus palabras («vengo desvelado, me molesta la rodilla y mañana rolo») y
+// «Cambiar el día» (decisión 0050): cómo llegas y cuánto tiempo tienes, a un toque, y si lo que propuso Hoy no tocaba.
+// Y el entrenador: le cuentas cómo llegas con tus palabras («vengo desvelado, me molesta la rodilla y mañana rolo») y
 // ajusta el día. También contesta preguntas de tu historial («¿cuándo hice 100 en banca?»).
 // La IA solo lee lo que dijiste; qué entrenar lo deciden las reglas (packages/core/src/coach.ts, decisión 0012).
 // Sin señal o sin cuota, lee con las reglas del teléfono: entiende menos, pero no te deja sin respuesta.
 import { parseCoachRead, type CoachRead } from '@rolar/catalog';
-import { coachPlan, isEmptyRead, localDate, readByRules, type CoachPlan } from '@rolar/core';
+import { coachPlan, isEmptyRead, localDate, MISS_NAME, missesFor, missOf, readByRules, type CoachPlan, type DayOption } from '@rolar/core';
 import { randomUUID } from 'expo-crypto';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 
-import { Body, Button, Card, Choice, Field, Muted, Rule, Title } from '@/components/ui';
+import { Body, Button, Card, Choice, Field, Group, LinkRow, Muted, Rule, Title } from '@/components/ui';
 import { useCached } from '@/lib/cache';
 import { useComebacks } from '@/lib/comebacks';
 import { useDictation } from '@/lib/dictation';
 import { dayKey } from '@/lib/draft';
 import { dayContext, fetchDay, withPending, type PainRow } from '@/lib/history';
-import { readMisses } from '@/lib/misses';
+import { readMisses, useMisses } from '@/lib/misses';
 import { useOutbox } from '@/lib/outbox';
 import { endDay, withCheck } from '@/lib/pains';
 import { readPrefs, usePrefs } from '@/lib/prefs';
@@ -41,6 +42,16 @@ async function askCloud(text: string, today: string): Promise<CoachRead | null> 
   }
 }
 
+/** Lo que Hoy proponía al abrir esto; null si se abrió de otra forma. */
+function optionFrom(json: string | undefined): DayOption | null {
+  try {
+    const o = json ? (JSON.parse(json) as DayOption) : null;
+    return o && typeof o.title === 'string' && Array.isArray(o.reasons) ? o : null;
+  } catch {
+    return null;
+  }
+}
+
 export default function Entrenador() {
   const styles = useStyles();
   const userId = useSession().session!.user.id;
@@ -52,6 +63,8 @@ export default function Entrenador() {
   const [pick, setPick] = useState(0);
   const [, changePrefs] = usePrefs();
   const { lowered } = useComebacks();
+  const { misses, add: addMiss, undo: undoMiss } = useMisses();
+  const proposed = optionFrom(useLocalSearchParams<{ propuso?: string }>().propuso);
   const { minutes, setMinutes } = useTimeToday(localDate(new Date()));
 
   // Una frase dictada se suma a lo escrito; se apaga sola al terminar.
@@ -133,7 +146,7 @@ export default function Entrenador() {
 
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-      <Title>Cuéntame cómo llegas</Title>
+      <Title>Cómo llegas hoy</Title>
       {data && (
         <Choice
           label="Cómo llegas hoy"
@@ -180,6 +193,31 @@ export default function Entrenador() {
       )}
       {!!(dictation.error || dictation.partial) && <Muted>{dictation.error ?? dictation.partial}</Muted>}
       {!result && <Button label="Listo" onPress={text.trim() ? listen : () => router.back()} disabled={!data || (!text.trim() && !energy && !minutes)} busy={busy} />}
+      {!result && proposed && (
+        <Group title="Lo que propuse no va" note={`Propuse: ${proposed.title}. Se acomoda ahora mismo y queda anotado en este teléfono.`} style={styles.wrong}>
+          {missesFor(proposed).map((kind) => (
+            <LinkRow
+              key={kind}
+              label={MISS_NAME[kind]}
+              value=""
+              onPress={() => {
+                addMiss(missOf(proposed, kind, localDate(new Date())));
+                router.back();
+              }}
+            />
+          ))}
+          {misses.some((m) => m.day === localDate(new Date())) && (
+            <LinkRow
+              label="Deshacer lo que dije hoy"
+              value=""
+              onPress={() => {
+                undoMiss(localDate(new Date()));
+                router.back();
+              }}
+            />
+          )}
+        </Group>
+      )}
       {!data && !day.error && <Muted>Cargando tu día.</Muted>}
 
       {plan?.answer && <Text style={styles.answer}>{plan.answer}</Text>}
@@ -224,6 +262,7 @@ const useStyles = makeStyles(({ color }) => ({
   content: { padding: space.xl, gap: space.md, paddingBottom: space.xxl },
   input: { minHeight: 104, paddingTop: space.md, textAlignVertical: 'top' },
   block: { marginTop: space.md },
+  wrong: { marginTop: space.lg },
   label: { ...type.label, color: color.muted },
   line: { ...type.body, color: color.text },
   title: { ...type.title, color: color.text },

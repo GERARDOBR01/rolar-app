@@ -104,7 +104,7 @@ La app sale con la voz en beta ([decisión 0008](decisions/0008-beta-con-mejora-
 | La versión de verdad: contrato con la nube, humo y candado del APK | `tools/prueba/{nube.mjs,humo.sh,apk-real.sh}`, workflows «Humo» y «APK» | ✅ |
 | Publicar sin sustos: solo lo que pasó por el emulador; volver atrás; respaldo semanal cifrado; aviso de errores nuevos | `tools/prueba/{probado.sh,errores.mjs}`, `tools/nube/`, `tools/respaldo/`, workflows «OTA», «Volver atrás», «Respaldo» y «Vigilancia» | ✅ |
 | Cómo estás: barras por parte del cuerpo y tu fuerza | `packages/core/src/panel.ts`, `components/{BodyPanel,LoadBar}.tsx` | ✅ |
-| «No me tocaba»: acomoda el día y queda anotado en el teléfono | `packages/core/src/misses.ts`, `lib/misses.ts` | ✅ |
+| «No me tocaba» (en «Cambiar el día»): acomoda el día y queda anotado en el teléfono | `packages/core/src/misses.ts`, `lib/misses.ts` | ✅ |
 | Calentar y estirar con dibujos y reloj | `packages/core/src/guide.ts`, `figures/moves.ts`, `components/MoveFigure.tsx`, `app/guia/paso.tsx` | ✅ |
 | Fechas en español, semana y línea de cierre | `packages/core/src/{dates,progress}.ts` | ✅ Con tests |
 | Cola sin conexión (audio en Documentos, estado en SQLite) | `apps/mobile/src/lib/{uploads.tsx,upload-steps.ts}` | ✅ Pasos con tests |

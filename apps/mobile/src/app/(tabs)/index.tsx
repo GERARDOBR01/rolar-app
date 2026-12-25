@@ -1,7 +1,7 @@
 // Hoy: qué toca hoy y un botón para empezar. Nada más compite con eso (decisiones 0014 y 0015): arriba la semana en sellos,
 // lo pendiente solo si hay algo, la persona del día y su botón. Deslizarla recorre las otras opciones.
-// Cómo llegas y «Me duele», a un toque: lo que duele sale de la rutina al momento (decisión 0017). Si hoy es distinto,
-// el entrenador. El detalle de los dolores y el próximo jiu jitsu viven en Tú.
+// Dos botones más (decisión 0050): «Me duele», que saca de la rutina lo que carga esa zona al momento (0017), y «Cambiar el
+// día» (app/entrenador.tsx): cómo llegas, cuánto tiempo tienes, o que lo que propuso no tocaba. El detalle de los dolores y el próximo jiu jitsu viven en Tú.
 // Las reglas deciden (packages/core): aquí solo se pintan. Funciona sin señal con lo último guardado y lo del buzón.
 import type { Joint } from '@rolar/catalog';
 import {
@@ -29,9 +29,6 @@ import {
   matDays,
   energyFromBody,
   matReminder,
-  MISS_NAME,
-  missesFor,
-  missOf,
   nearness,
   parseBjjNote,
   nextInPlan,
@@ -57,7 +54,6 @@ import {
   type DayStamp as Day,
   type Draft,
   type Energy,
-  type MissKind,
 } from '@rolar/core';
 import { randomUUID } from 'expo-crypto';
 import { router, useFocusEffect } from 'expo-router';
@@ -72,10 +68,9 @@ import { Icon } from '@/components/Icon';
 import { Persona } from '@/components/Persona';
 import { SceneHero } from '@/components/Scene';
 import { useTabRoom } from '@/components/TabBar';
-import { ask, BottomSheet, Button, Card, Group, LinkRow, Muted, SelectList, StatusBand, Toggles } from '@/components/ui';
+import { ask, BottomSheet, Button, Card, Group, LinkRow, Muted, StatusBand, Toggles } from '@/components/ui';
 import { FIGURE_BOX, type Pose } from '@/figures';
 import { SCENE_BOX } from '@/figures/scenes';
-import { ENERGY } from '@/lib/profile-options';
 import { endDay, putPain, withCheck } from '@/lib/pains';
 import { useAthleteDays } from '@/lib/athlete';
 import { useCached } from '@/lib/cache';
@@ -179,13 +174,26 @@ export default function Hoy() {
   const bodySays = body && !data?.energy[today] ? body : null;
   // Si tienes rutinas en tu plan, la que sigue toma el lugar del gym (decisión 0018).
   // Y encima, lo que dijiste hoy con «No me tocaba» (decisión 0044).
-  const { misses, add: addMiss, undo: undoMiss } = useMisses();
+  const { misses } = useMisses();
   const { minutes } = useTimeToday(today);
   const options = useMemo(() => {
     if (!ctx) return [];
     const routine = nextInPlan(routines.templates, ctx.pains);
     return withTime(withMisses(withPlan(recommend(ctx), routine, ctx.pains), misses, today), minutes, routine);
   }, [ctx, routines.templates, misses, today, minutes]);
+  // Si cambia algo de tu día (también desde «Cambiar el día»), se vuelve a lo primero que propone. «Era mucho» o «Muy largo»
+  // acomodan la opción que estabas viendo: esa se queda a la vista.
+  const dayKeyNow = JSON.stringify([
+    data?.energy[today] ?? null,
+    minutes,
+    data?.pains.filter((p) => p.level >= 2).map((p) => p.joint) ?? [],
+    misses.filter((m) => m.day === today && m.kind === 'other_day').length,
+  ]);
+  const [seenDay, setSeenDay] = useState(dayKeyNow);
+  if (seenDay !== dayKeyNow) {
+    setSeenDay(dayKeyNow);
+    setPick(0);
+  }
   const parts = useMemo(() => (ctx?.activities.length ? bodyParts(ctx.activities, now, ctx.pains) : null), [ctx, now]);
   const notice = ctx ? healthNotice({ activities: ctx.activities, pains: ctx.pains, today }) : null;
   const askBjj = ctx ? bjjToConfirm(ctx.askBjj ?? null, ctx.activities, today) : null;
@@ -285,7 +293,9 @@ export default function Hoy() {
     lugares && firstPose ? sceneFor(sceneKind({ mat: finishedToday ? !gymDone : mat, gym: firstPose !== 'rest' && firstPose !== 'bjj' }), today) : null;
   // Entera si cabe; si no, se recorta el cielo para que el botón no quede tan abajo (nunca menos que la fecha y el monito).
   const fullScene = (screen.width * SCENE_BOX.height) / SCENE_BOX.width;
-  const heroHeight = Math.round(Math.min(fullScene, Math.max(screen.height - room - BELOW_SCENE * fontScale, insets.top + MIN_SCENE)));
+  // Con una pregunta arriba, la escena le hace lugar: si no, el botón principal quedaba detrás de la barra.
+  const asks = unsurePain || askBjj || backSteps > 0 ? ASK_ROOM : 0;
+  const heroHeight = Math.round(Math.min(fullScene, Math.max(screen.height - room - (BELOW_SCENE + asks) * fontScale, insets.top + MIN_SCENE)));
   // Muy recortada (teléfono chico o letra grande), arriba queda solo «Hoy», con un fondo del color del lugar: la fecha caía
   // sobre lo que hay en la pared, y el día ya se ve en la semana.
   const tight = heroHeight < insets.top + 270;
@@ -443,36 +453,20 @@ export default function Hoy() {
             notice={notice}
             reminder={reminder}
             sheet={mine.mode === 'sheet'}
-            energy={data?.energy[today] ?? bodySays?.energy ?? null}
             bodyNote={bodySays?.reason ?? null}
-            onEnergy={(e) => {
-              outbox.put('checkin', `checkin:${today}`, { day: today, energy: e });
-              setPick(0);
-            }}
-            missed={misses.some((m) => m.day === today)}
-            onMiss={(o, kind) => {
-              addMiss(missOf(o, kind, today));
-              // Si no tocaba, sale la que sigue; lo demás se acomoda ahí mismo, a la vista.
-              if (kind === 'other_day') setPick(0);
-            }}
-            onUndoMiss={() => {
-              undoMiss(today);
-              setPick(0);
-            }}
             pains={data?.pains ?? []}
             onPain={(joint, on) => {
               // «Duele» aparta lo que carga esa zona; la recomendación se rehace con el buzón encima, al momento.
               const row = data?.pains.find((p) => p.joint === joint);
               lowered(row, on ? 2 : 0, today);
               putPain(outbox.put, row, joint, on ? 2 : 0, today, row ? endDay(row, mine.painChecks, today) : today);
-              setPick(0);
             }}
           />
         ) : null}
 
         {!draft && (
           <View style={styles.routines}>
-            <Group style={styles.routineGroup}>
+            <Group>
               <LinkRow label="Técnica de la semana" value={week.technique.name} onPress={() => router.push({ pathname: '/tecnica/[id]', params: { id: week.technique.id } })} />
               {parts && <LinkRow label="Cómo estás" value={bodyShort(parts)} onPress={() => router.push({ pathname: '/diario', params: { ver: String(Date.now()) } })} />}
               <LinkRow
@@ -510,7 +504,7 @@ function useHero(extra = 0) {
   const { width, height } = useScreen();
   const insets = useSafeAreaInsets();
   // Lo demás de Hoy: encabezado y semana, textos, botones y barra (`extra`: lo del tapete, si sale).
-  const room = height - insets.top - insets.bottom - 540 - extra;
+  const room = height - insets.top - insets.bottom - 512 - extra;
   const tall = Math.max(190, Math.min((width * FIGURE_BOX.height) / FIGURE_BOX.width, room));
   return { page: width, tall, wide: (tall * FIGURE_BOX.width) / FIGURE_BOX.height };
 }
@@ -519,7 +513,9 @@ const JOINTS = Object.keys(JOINT) as Joint[];
 
 /** «27/11». */
 /** Lo que va debajo de la escena de los lugares (semana, título, por qué y botones), para que el botón no se esconda. */
-const BELOW_SCENE = 400;
+const BELOW_SCENE = 376;
+/** Lo que se achica la escena cuando hay una tarjeta que contestar. */
+const ASK_ROOM = 76;
 /** Lo mínimo de escena debajo de la barra de estado: el «Hoy» y el monito. */
 const MIN_SCENE = 150;
 
@@ -546,13 +542,8 @@ function Today({
   reminder,
   bodyNote,
   sheet,
-  energy,
-  onEnergy,
   pains,
   onPain,
-  missed,
-  onMiss,
-  onUndoMiss,
 }: {
   options: DayOption[];
   at: number;
@@ -568,24 +559,15 @@ function Today({
   /** Lo que dice tu cuerpo (Health Connect), si no dijiste cómo llegas. */
   bodyNote: string | null;
   sheet: boolean;
-  /** Cómo llegas hoy, si ya lo dijiste. Opcional: sin tocarlo, «normal». */
-  energy: Energy | null;
-  onEnergy: (e: Energy) => void;
   /** Lo que duele ahora (con el buzón encima). */
   pains: PainRow[];
   onPain: (joint: Joint, on: boolean) => void;
-  /** Si hoy ya dijiste que algo no te tocaba. */
-  missed: boolean;
-  onMiss: (o: DayOption, kind: MissKind) => void;
-  onUndoMiss: () => void;
 }) {
   const styles = useStyles();
   const { scheme } = useTheme();
   const size = useHero((reminder ? 52 : 0) + (bodyNote ? 52 : 0));
   const pager = useRef<ComponentRef<typeof ScrollView>>(null);
-  const [asking, setAsking] = useState(false);
   const [hurting, setHurting] = useState(false);
-  const [missing, setMissing] = useState(false);
   // Solo «Duele» o «Fuerte» apartan ejercicios; una molestia se ve en Dolores.
   const hurt = pains.filter((p) => p.level >= 2).map((p) => p.joint);
   // Sin `hurt[0]!`: el compilador de React puede evaluarlo antes de la condición (ya tumbó Diario una vez).
@@ -664,14 +646,6 @@ function Today({
             <Button label="Anotar jiu jitsu" tone={tone} onPress={() => router.push({ pathname: '/jiu-jitsu', params: { modo: 'anotar' } })} />
           ) : null}
           <View style={styles.pills}>
-            {/* Un toque, opcional: cansado hace el día suave (recommend). Como el «readiness» de JuggernautAI, sin cuestionario. */}
-            <Button
-              variant="secondary"
-              icon="updown"
-              label={energy ? `Llegas ${ENERGY.find((e) => e.value === energy)!.label.toLowerCase()}` : 'Cómo llegas'}
-              onPress={() => setAsking(true)}
-              style={styles.pill}
-            />
             {/* Me duele: un toque y lo que carga esa zona sale de la rutina. Lo que define a Rolar. */}
             <Button
               variant="secondary"
@@ -680,47 +654,16 @@ function Today({
               onPress={() => setHurting(true)}
               style={styles.pill}
             />
-          </View>
-          <View style={styles.pills}>
-            <Button variant="ghost" label="Hoy es distinto" onPress={() => router.push('/entrenador')} style={styles.other} />
-            <Button variant="ghost" label="No me tocaba" onPress={() => setMissing(true)} style={styles.other} />
+            <Button
+              variant="secondary"
+              icon="updown"
+              label="Cambiar el día"
+              onPress={() => router.push({ pathname: '/entrenador', params: { propuso: JSON.stringify(option) } })}
+              style={styles.pill}
+            />
           </View>
         </View>
       </View>
-
-      <BottomSheet visible={asking} title="Cómo llegas hoy" onClose={() => setAsking(false)}>
-        <SelectList
-          options={ENERGY}
-          value={energy}
-          onChange={(e) => {
-            setAsking(false);
-            onEnergy(e);
-          }}
-        />
-        <Muted>Cansado hace el día suave. Es opcional.</Muted>
-      </BottomSheet>
-
-      <BottomSheet visible={missing} title="En qué me equivoqué" onClose={() => setMissing(false)}>
-        <SelectList
-          options={missesFor(option).map((k) => ({ value: k, label: MISS_NAME[k] }))}
-          value={null}
-          onChange={(k) => {
-            setMissing(false);
-            onMiss(option, k);
-          }}
-        />
-        <Muted>El día se acomoda ahora mismo y queda anotado en este teléfono, para afinar a Rolar.</Muted>
-        {missed && (
-          <Button
-            variant="ghost"
-            label="Deshacer lo que dije hoy"
-            onPress={() => {
-              setMissing(false);
-              onUndoMiss();
-            }}
-          />
-        )}
-      </BottomSheet>
 
       <BottomSheet visible={hurting} title="Qué te duele" onClose={() => setHurting(false)}>
         <Toggles
@@ -966,7 +909,6 @@ const useStyles = makeStyles(({ color }) => ({
   matNoteText: { ...type.callout, color: color.text },
   todayActions: { gap: space.sm, marginTop: space.lg },
   pills: { flexDirection: 'row', gap: space.sm },
-  other: { flex: 1, minHeight: 44, paddingVertical: space.xs, paddingHorizontal: space.xs },
   hurtNote: { paddingTop: space.md, paddingBottom: space.md },
   pill: { flex: 1, minHeight: 46, paddingHorizontal: space.md },
   sealed: { alignItems: 'center', justifyContent: 'center', marginTop: space.md },
@@ -974,6 +916,5 @@ const useStyles = makeStyles(({ color }) => ({
   closing: { ...type.heading, color: color.text, marginTop: space.sm },
   also: { marginTop: space.lg },
   routines: { paddingHorizontal: space.lg, paddingTop: space.xxl },
-  routineGroup: { backgroundColor: color.card, borderRadius: 30, paddingTop: space.lg, paddingBottom: space.md },
   campLine: { paddingHorizontal: space.lg, paddingTop: space.sm },
 }));

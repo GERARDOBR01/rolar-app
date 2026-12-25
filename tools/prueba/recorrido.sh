@@ -126,9 +126,9 @@ foto hoy-otra-opcion
 desliza "lugares"; foto hoy-deslizar
 dia 2026-12-02
 
-# ── «No me tocaba» (decisión 0044): el día se acomoda a la vista, y se puede deshacer ──
-toca "No me tocaba"; hay "En qué me equivoqué"; foto no-me-tocaba; toca "Muy largo"; contiene "Dijiste que era muy largo"; foto no-me-tocaba-acomodado
-toca "No me tocaba"; toca "Deshacer lo que dije hoy"; nohay "Dijiste que era"
+# ── «Cambiar el día» (decisiones 0044 y 0050): el día se acomoda a la vista, y se puede deshacer ──
+toca "Cambiar el día"; hay "30 min"; foto cambiar-el-dia; busca "Muy largo"; toca "Muy largo"; contiene "Dijiste que era muy largo"; foto no-me-tocaba-acomodado
+toca "Cambiar el día"; busca "Deshacer lo que dije hoy"; toca "Deshacer lo que dije hoy"; nohay "Dijiste que era"
 # ── Cómo estás (decisión 0043): las barras, desde Hoy ──
 busca "Cómo estás"; toca "Cómo estás"; hay "Qué tan cargado estás"; hay "Pierna"; foto como-estas
 toca "Pierna"; contiene "Lo que la cargó"; foto como-estas-pierna; busca "Tu fuerza"; adb shell input swipe 540 1600 540 1000 500; sleep 2; foto tu-fuerza
@@ -241,7 +241,7 @@ DESDE=1450; TAPA=1560; adb shell wm size 1080x1920; adb shell wm density 480; ad
   busca "Volver de un dolor"; toca "Volver de un dolor"; sleep 2; grande guia-volver ) || mal=1
 ( n=103; dia 2026-12-02; toca "Diario"; toca "Tu cuerpo"; sube; sube; grande diario-cuerpo-abajo ) || mal=1
 ( n=98; dia 2026-12-02; toca "Diario"; toca "Ejercicios"; toca "Guía"; toca "Estirar"; toca "Pierna"; busca "Paso a paso · 8 min"; toca "Paso a paso · 8 min"; pausa 886 1523; hay "Siguiente"; grande paso ) || mal=1
-( n=101; dia 2026-12-02; busca "No me tocaba"; toca "No me tocaba"; hay "En qué me equivoqué"; grande no-me-tocaba ) || mal=1
+( n=101; dia 2026-12-02; busca "Cambiar el día"; toca "Cambiar el día"; hay "30 min"; grande cambiar-el-dia; sube; grande cambiar-el-dia-abajo ) || mal=1
 ( n=104; dia 2026-12-02; toca "Mapa"; hay "Del suelo al final"; grande mapa; sube; grande mapa-abajo; toca "Hoy"; busca "Técnica de la semana"; toca "Técnica de la semana"; sleep 2; grande tecnica; sube; grande tecnica-abajo ) || mal=1
 # El guiado va al final: deja un entreno en curso, y con eso Hoy es otra.
 ( n=80; dia 2026-12-04; toca "Tú"; grande tu; sube; grande tu-medio; busca "Con la hoja"; toca "Con la hoja"; grande tu-menu; toca "Guiado"; toca "Hoy"

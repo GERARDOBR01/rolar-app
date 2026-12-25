@@ -1,4 +1,4 @@
-// Lo que has dicho con «No me tocaba» en Hoy: qué propuso Rolar y por qué. Se puede mandar para afinar las reglas; si no, no
+// Lo que has dicho en Hoy > «Cambiar el día» («No me tocaba», decisión 0044): qué propuso Rolar y por qué. Se puede mandar para afinar las reglas; si no, no
 // sale de este teléfono.
 import { dayMonth, MISS_NAME, missesText } from '@rolar/core';
 import { ScrollView, Share, Text } from 'react-native';
@@ -15,7 +15,7 @@ export default function NoMeTocaba() {
       <Muted style={styles.text}>
         {misses.length
           ? 'Si dices dos veces en cuatro semanas que fue muy largo, la rutina trae un ejercicio menos; si fue muy corto, uno más.'
-          : 'Cuando Hoy proponga algo que no te tocaba, dilo ahí con «No me tocaba». Aquí queda qué propuso y por qué.'}
+          : 'Cuando Hoy proponga algo que no te tocaba, dilo ahí en «Cambiar el día». Aquí queda qué propuso y por qué.'}
       </Muted>
       {misses.length > 0 && (
         <>
