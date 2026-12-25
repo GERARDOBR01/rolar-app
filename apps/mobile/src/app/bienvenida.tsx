@@ -122,10 +122,10 @@ export default function Bienvenida() {
     },
     {
       title: 'Tu semana',
-      help: 'Toca cada día. Los de gym te digo qué toca; el día antes de rolar, nada pesado de pierna ni de agarre.',
+      help: 'Marca lo que haces cada día. Los de gym te digo qué toca; el día antes de rolar, nada pesado de pierna ni de agarre.',
       body: (
         <>
-          <WeekPlan gymDays={gymDays} bjjDays={bjj.days} onChange={(gym, days) => change({ gymDays: gym, bjj: days.length ? { ...bjj, days } : null })} />
+          <WeekPlan gymDays={gymDays} bjjDays={bjj.days} bjjKind={bjj.kind} onChange={(gym, days) => change({ gymDays: gym, bjj: days.length ? { ...bjj, days } : null })} />
           {bjj.days.length > 0 && (
             <>
               <Text style={styles.ask}>Qué haces en jiu jitsu</Text>

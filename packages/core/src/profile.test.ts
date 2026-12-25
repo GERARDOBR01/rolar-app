@@ -98,6 +98,12 @@ describe('la bienvenida: lo que contestas cambia algo', () => {
     expect(plan.lines).toHaveLength(3);
   });
 
+  it('un día con gym y clase cuenta en los dos', () => {
+    const plan = planSummary({ goal: null, gymDays: [1, 3], bjjDays: [3], experience: null, place: null, minutes: null, pains: [] });
+    expect(plan.title).toBe('Dos días de gym y uno de jiu jitsu');
+    expect(plan.lines[1]).toBe('El miércoles llevas los dos: el gym va antes y suave.');
+  });
+
   it('un día de jiu jitsu se dice «uno» y dos dolores se juntan con «ni»', () => {
     const plan = planSummary({ goal: 'muscle', gymDays: [1, 2, 4, 5], bjjDays: [6], experience: null, place: 'dumbbells', minutes: null, pains: ['knee', 'shoulder'] });
     expect(plan.title).toBe('Cuatro días de gym y uno de jiu jitsu');

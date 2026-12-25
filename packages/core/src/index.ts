@@ -15,6 +15,7 @@ export * from './records';
 export * from './own';
 export * from './coach';
 export * from './week';
+export * from './weekfit';
 export * from './spoken';
 export * from './sets';
 export * from './plates';

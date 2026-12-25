@@ -212,6 +212,7 @@ export default function Tu() {
               <WeekPlan
                 gymDays={prefs.gymDays ?? []}
                 bjjDays={prefs.bjj?.days ?? []}
+                bjjKind={prefs.bjj?.kind ?? 'mixed'}
                 onChange={(gymDays, days) => {
                   change({ gymDays, bjj: days.length ? { kind: prefs.bjj?.kind ?? 'mixed', days } : null });
                   // El aviso sigue a tus días: si cambian, se vuelve a programar.

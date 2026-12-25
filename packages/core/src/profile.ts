@@ -177,7 +177,7 @@ export interface PlanAnswers {
 
 const byWeek = (days: number[]) => [...new Set(days)].sort((a, b) => mondayIndex(a) - mondayIndex(b));
 /** «lunes, miércoles y viernes». */
-const dayList = (days: number[]) => {
+export const dayList = (days: number[]) => {
   const names = byWeek(days).map(dayName);
   return names.length <= 1 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} y ${names.at(-1)}`;
 };
@@ -197,7 +197,8 @@ const GOAL_PLAN: Record<TrainingGoal, string> = {
  */
 export function planSummary(p: PlanAnswers): { title: string; lines: string[] } {
   const gym = byWeek(p.gymDays);
-  const bjj = byWeek(p.bjjDays.filter((d) => !gym.includes(d)));
+  const bjj = byWeek(p.bjjDays);
+  const both = bjj.filter((d) => gym.includes(d));
   const rest = [0, 1, 2, 3, 4, 5, 6].filter((d) => !gym.includes(d) && !bjj.includes(d));
   const title =
     gym.length && bjj.length
@@ -210,6 +211,7 @@ export function planSummary(p: PlanAnswers): { title: string; lines: string[] } 
   const week = [gym.length && `Gym el ${dayList(gym)}.`, bjj.length && `Jiu jitsu el ${dayList(bjj)}.`, rest.length && rest.length < 7 && `Descansas el ${dayList(rest)}.`];
   if (gym.length) lines.push(week.filter(Boolean).join(' '));
   else lines.push('Sin días fijos de gym: cada día te digo qué toca y tú decides si vas.');
+  if (both.length) lines.push(`El ${dayList(both)} llevas los dos: el gym va antes y suave.`);
 
   lines.push(
     bjj.length
