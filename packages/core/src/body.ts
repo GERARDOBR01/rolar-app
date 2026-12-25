@@ -153,9 +153,17 @@ function setsByMuscle(exercises: Logged[]): Map<Muscle, number> {
   return out;
 }
 
+/** Los grupos que nombra el título de cada día. Pierna ya tiene su propia regla. */
+const TITLE_MUSCLES: Partial<Record<Focus, Muscle[]>> = {
+  push: ['chest', 'shoulders', 'triceps'],
+  pull: ['back', 'biceps'],
+};
+
 /**
  * Cómo se llama una sesión por lo que trabajó: «Espalda y antebrazo», «Pecho, hombro y tríceps», «Pierna».
  * Entran los grupos con al menos una cuarta parte de las series, hasta tres. Null si no hay nada del catálogo.
+ * Si hizo todo lo que nombra el día (dos series o más de cada grupo) y nada más destaca, se llama como el día: Hoy decía
+ * «Pecho, hombro y tríceps» y al guardar salía «Pecho y hombro».
  */
 export function sessionTitle(exercises: Logged[]): string | null {
   const counts = [...setsByMuscle(exercises)].sort((a, b) => b[1] - a[1]);
@@ -163,6 +171,11 @@ export function sessionTitle(exercises: Logged[]): string | null {
   if (!total) return null;
   const top = counts.filter(([, c]) => c >= total / 4).slice(0, 3).map(([m]) => m);
   if (top.every((m) => LEG_MUSCLES.has(m))) return 'Pierna';
+  for (const f of FOCI) {
+    const named = TITLE_MUSCLES[f];
+    const all = new Map(counts);
+    if (named && top.every((m) => named.includes(m)) && named.every((m) => (all.get(m) ?? 0) >= 2)) return FOCUS[f].title;
+  }
   const names = top.map((m) => MUSCLE_NAME[m]);
   const text = names.length === 1 ? names[0]! : `${names.slice(0, -1).join(', ')} y ${names.at(-1)}`;
   return text.charAt(0).toUpperCase() + text.slice(1);

@@ -14,12 +14,14 @@ import { useCached } from '@/lib/cache';
 import { useDictation } from '@/lib/dictation';
 import { dayKey } from '@/lib/draft';
 import { dayContext, fetchDay, withPending, type PainRow } from '@/lib/history';
+import { readMisses } from '@/lib/misses';
 import { useOutbox } from '@/lib/outbox';
 import { endDay, withCheck } from '@/lib/pains';
 import { readPrefs, usePrefs } from '@/lib/prefs';
 import { ENERGY } from '@/lib/profile-options';
 import { useSession } from '@/lib/session';
 import { supabase, timeoutSignal } from '@/lib/supabase';
+import { readTemplates } from '@/lib/templates';
 import { makeStyles, space, type } from '@/theme';
 
 const MAX = 600;
@@ -58,6 +60,9 @@ export default function Entrenador() {
 
   const data = useMemo(() => (day.data ? withPending(day.data, outbox.entries) : null), [day.data, outbox.entries]);
 
+  // Ya se guardó al tocarlo: si solo dijiste esto, «Listo» regresa a Hoy, que ya se acomodó.
+  const energy = data?.energy[localDate(new Date())] ?? null;
+
   async function listen() {
     if (!data || !text.trim()) return;
     setBusy(true);
@@ -66,8 +71,9 @@ export default function Entrenador() {
     const cloud = await askCloud(text.trim(), today);
     const read = cloud ?? readByRules(text, today);
     const prefs = readPrefs(userId);
-    const ctx = dayContext(data, now, { schedule: prefs.bjj, answered: prefs.bjjAnswered }, prefs.painChecks);
-    setResult({ plan: coachPlan(ctx, read), byRules: !cloud, at: now.getTime() });
+    // Con lo mismo que Hoy (tus días de gym, tu plan, «No me tocaba»): si no, las dos pantallas dirían cosas distintas.
+    const ctx = { ...dayContext(data, now, { schedule: prefs.bjj, answered: prefs.bjjAnswered }, prefs.painChecks), gymDays: prefs.gymDays };
+    setResult({ plan: coachPlan(ctx, read, { templates: readTemplates(userId), misses: readMisses(userId) }), byRules: !cloud, at: now.getTime() });
     setPick(0);
     setBusy(false);
   }
@@ -106,7 +112,7 @@ export default function Entrenador() {
     save(plan);
     router.replace({
       pathname: '/entreno',
-      params: { focus: option.focus, suave: option.kind === 'light' ? '1' : '0', ...(option.grow ? { sube: '1' } : {}), ...(option.trim ? { quita: 'tercio' } : {}), ...(plan.size ? { n: String(plan.size) } : {}) },
+      params: { ...(option.template ? { rutina: option.template } : {}), focus: option.focus, suave: option.kind === 'light' ? '1' : '0', ...(option.grow ? { sube: '1' } : {}), ...(option.trim ? { quita: 'tercio' } : {}), ...(plan.size ? { n: String(plan.size) } : {}) },
     });
   }
 
@@ -123,7 +129,7 @@ export default function Entrenador() {
           label="Cómo llegas hoy"
           fill
           options={ENERGY}
-          value={data.energy[localDate(new Date())] ?? null}
+          value={energy}
           onChange={(energy) => {
             const today = localDate(new Date());
             outbox.put('checkin', `checkin:${today}`, { day: today, energy });
@@ -151,7 +157,7 @@ export default function Entrenador() {
         />
       )}
       {!!(dictation.error || dictation.partial) && <Muted>{dictation.error ?? dictation.partial}</Muted>}
-      {!result && <Button label="Listo" onPress={listen} disabled={!text.trim() || !data} busy={busy} />}
+      {!result && <Button label="Listo" onPress={text.trim() ? listen : () => router.back()} disabled={!data || (!text.trim() && !energy)} busy={busy} />}
       {!data && !day.error && <Muted>Cargando tu día.</Muted>}
 
       {plan?.answer && <Text style={styles.answer}>{plan.answer}</Text>}

@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { answerQuestion, cleanNote, coachPlan, isEmptyRead, readByRules, sizeFor } from './coach';
 import { addDays } from './dates';
 import type { DayContext } from './recommend';
+import type { Template } from './templates';
 import { bjj, gym, NOW, sets, TODAY } from './test-helpers';
 
 const ctx = (over: Partial<DayContext> = {}): DayContext => ({ now: NOW, today: TODAY, activities: [], nextBjj: null, energy: null, pains: [], ...over });
@@ -91,6 +92,33 @@ describe('coachPlan', () => {
     expect(plan.ops[0]).toMatchObject({ kind: 'bjj_done', bjj: 'sparring', minutes: 90, rpe: 8 });
     expect(Date.parse((plan.ops[0] as { at: string }).at)).toBeLessThan(NOW);
     expect(plan.options[0]!.kind).toBe('rest');
+  });
+
+  describe('con tu plan, como en Hoy', () => {
+    const legs: Template = {
+      id: 'r1',
+      name: 'Mi pierna',
+      focus: 'legs',
+      exercises: [{ exercise_id: 'back_squat', sets: sets(3, 5, 100) }],
+      saved_at: '2026-11-01T00:00:00.000Z',
+      in_plan: true,
+    };
+
+    it('propone tu rutina, no el día genérico', () => {
+      const plan = coachPlan(ctx(), { kind: 'checkin', energy: 'low' }, { templates: [legs] });
+      expect(plan.options[0]).toMatchObject({ template: 'r1', title: 'Mi pierna', kind: 'light' });
+    });
+
+    it('si pides otro día o tienes poco tiempo, no te la impone', () => {
+      expect(coachPlan(ctx(), { kind: 'checkin', wants: 'push' }, { templates: [legs] }).options[0]).toMatchObject({ focus: 'push' });
+      expect(coachPlan(ctx(), { kind: 'checkin', minutes: 30 }, { templates: [legs] }).options.some((o) => o.template)).toBe(false);
+    });
+
+    it('respeta lo que hoy dijiste que no tocaba', () => {
+      const first = coachPlan(ctx(), { kind: 'checkin' }).options[0]!;
+      const miss = { day: TODAY, kind: 'other_day' as const, focus: first.focus, title: first.title, intensity: first.kind, reasons: [] };
+      expect(coachPlan(ctx(), { kind: 'checkin' }, { misses: [miss] }).options[0]!.focus).not.toBe(first.focus);
+    });
   });
 
   it('con poco tiempo, sesión corta', () => {

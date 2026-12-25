@@ -7,14 +7,16 @@ import type { CoachRead, GymSet, Joint } from '@rolar/catalog';
 import { Joint as JointEnum } from '@rolar/catalog';
 
 import { BJJ_KIND_NAME, dateOf, type Activity, type BjjKind, type GymActivity } from './activity';
-import { FOCUS, JOINT } from './body';
+import { FOCUS, JOINT, sessionFocus } from './body';
 import { exerciseName, summarizeSets } from './confirm';
 import { addDays, capitalize, daysBetween, futureDay, relativeDay } from './dates';
 import { bjjDefaults } from './fatigue';
 import { PAIN_LEVEL_NAME, type Pain, type PainLevel } from './health';
+import { withMisses, type Miss } from './misses';
 import { exerciseHistory, markOf, recordsOf } from './records';
 import { sizeForMinutes } from './profile';
 import { recommend, type DayContext, type DayOption, type Energy } from './recommend';
+import { nextInPlan, withPlan, type Template } from './templates';
 import { setKg } from './weight';
 
 /** Lo que hay que guardar después de escuchar. La app lo manda por el buzón. */
@@ -90,7 +92,7 @@ function doneAt(date: string, now: number): string {
  * De lo que se entendió al plan del día. Todo pasa por guardas: fechas fuera de rango, dolores que no existen o un
  * jiu jitsu ya anotado se ignoran en vez de guardarse.
  */
-export function coachPlan(base: DayContext, read: CoachRead): CoachPlan {
+export function coachPlan(base: DayContext, read: CoachRead, mine: { templates?: Template[]; misses?: Miss[] } = {}): CoachPlan {
   const { today, now } = base;
   const understood: string[] = [];
   const ops: CoachOp[] = [];
@@ -150,7 +152,12 @@ export function coachPlan(base: DayContext, read: CoachRead): CoachPlan {
   const size = sizeFor(read.minutes);
   if (read.minutes !== undefined) understood.push(`Tienes ${read.minutes} minutos${read.minutes < 50 ? ': sesión corta' : ''}.`);
 
-  let options = recommend(ctx);
+  // Lo mismo que Hoy: tu rutina en el lugar del gym y lo que dijiste con «No me tocaba». Si pides otro día, no se te impone; y con
+  // poco tiempo va la sesión corta, porque una rutina tuya no se recorta sola.
+  const routine = nextInPlan(mine.templates ?? [], ctx.pains);
+  const routineFocus = routine && (routine.focus ?? sessionFocus(routine.exercises));
+  const other = (read.wants && read.wants !== 'rest' && read.wants !== routineFocus) || (read.minutes !== undefined && read.minutes < 50);
+  let options = withMisses(withPlan(recommend(ctx), other ? null : routine, ctx.pains), mine.misses ?? [], today);
   if (read.wants) {
     const wanted = options.find((o) => (read.wants === 'rest' ? o.kind === 'rest' : o.focus === read.wants));
     if (wanted) {

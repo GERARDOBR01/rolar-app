@@ -15,6 +15,11 @@ describe('sessionTitle', () => {
     expect(sessionTitle(gym(0, [['bench_press', sets(8, 8)], ['lateral_raise', sets(1, 12)]]).exercises)).toBe('Pecho');
   });
 
+  it('un día completo se llama como en Hoy, aunque el tríceps lleve pocas series', () => {
+    const day = gym(0, [['bench_press', sets(6, 8)], ['overhead_press', sets(6, 8)], ['triceps_pushdown', sets(3, 12)]]);
+    expect(sessionTitle(day.exercises)).toBe('Pecho, hombro y tríceps');
+  });
+
   it('sin nada del catálogo, no inventa', () => {
     expect(sessionTitle([{ exercise_id: 'u_algo', sets: [] }])).toBeNull();
   });
