@@ -154,7 +154,11 @@ export function recommend(ctx: DayContext): DayOption[] {
     const share = remainingShare(f, avoid);
     return (1 - share) * 8 + (share < MOSTLY_GONE ? 20 : 0);
   };
-  const score = (f: Focus) => -focusFatigue(fatigue, f) + owed(f) - bjjPenalty(f, until, bjjKind) - painPenalty(f);
+  // Repartir la semana (decisión 0056): repetir el último día o cargar uno más de la cuenta en tus últimas seis sesiones resta.
+  // Sin esto, con el tapete tres veces por semana más de la mitad de los días de gym eran de empuje.
+  const lastFoci = newest.flatMap((a) => (a.type === 'gym' ? [sessionFocus(a.exercises)] : [])).slice(0, 2 * FOCI.length);
+  const repeated = (f: Focus) => 2 * Math.max(0, lastFoci.filter((x) => x === f).length - 2) + (lastFoci[0] === f ? 2 : 0);
+  const score = (f: Focus) => -focusFatigue(fatigue, f) + owed(f) - bjjPenalty(f, until, bjjKind) - painPenalty(f) - repeated(f);
 
   // Un día antes de rolar (sparring, competencia, o técnica con rolas), pierna y espalda van suaves: llegar con el
   // agarre y las piernas al fallo es lo peor. Solo técnica no lo pide.

@@ -17,6 +17,7 @@ import {
   comebackDue,
   comebackSteps,
   dateOf,
+  daysAhead,
   exerciseList,
   FOCUS,
   foodPlan,
@@ -43,6 +44,7 @@ import {
   thousands,
   trainingFor,
   weekStamps,
+  tomorrowShort,
   weighInLines,
   weighInsOf,
   weightTrend,
@@ -64,6 +66,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } 
 import { Pressable, RefreshControl, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaFrame, useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { Ahead } from '@/components/Ahead';
 import { DayStamp } from '@/components/DayStamp';
 import { Disc } from '@/components/Disc';
 import { Icon } from '@/components/Icon';
@@ -198,6 +201,13 @@ export default function Hoy() {
     setPick(0);
   }
   const parts = useMemo(() => (ctx?.activities.length ? bodyParts(ctx.activities, now, ctx.pains) : null), [ctx, now]);
+  // Los próximos días, con las mismas reglas (core/ahead.ts).
+  const [aheadOpen, setAheadOpen] = useState(false);
+  const firstOption = options[0] ?? null;
+  const ahead = useMemo(
+    () => (ctx ? daysAhead({ ctx, marked: data?.nextBjj ?? null, schedule: mine.bjj, todayOption: firstOption, templates: routines.templates }) : []),
+    [ctx, data?.nextBjj, mine.bjj, firstOption, routines.templates],
+  );
   const notice = ctx ? healthNotice({ activities: ctx.activities, pains: ctx.pains, today }) : null;
   const askBjj = ctx ? bjjToConfirm(ctx.askBjj ?? null, ctx.activities, today) : null;
   const doneToday = ctx?.activities.filter((a) => dateOf(a) === today) ?? [];
@@ -350,7 +360,7 @@ export default function Hoy() {
               }
             />
             <View style={styles.head}>
-              <Week days={weekStamps(ctx?.activities ?? [], plan, today)} />
+              <Week days={weekStamps(ctx?.activities ?? [], plan, today)} onPress={() => setAheadOpen(true)} />
             </View>
           </>
         ) : (
@@ -359,7 +369,7 @@ export default function Hoy() {
             <Text accessibilityRole="header" style={styles.large}>
               {finishedToday ? 'Listo' : 'Hoy'}
             </Text>
-            <Week days={weekStamps(ctx?.activities ?? [], plan, today)} />
+            <Week days={weekStamps(ctx?.activities ?? [], plan, today)} onPress={() => setAheadOpen(true)} />
           </View>
         )}
 
@@ -474,6 +484,7 @@ export default function Hoy() {
         {!draft && (
           <View style={styles.routines}>
             <Group>
+              {ahead.length > 0 && <LinkRow label="Mañana" value={tomorrowShort(ahead)} onPress={() => setAheadOpen(true)} />}
               <LinkRow label="Técnica de la semana" value={week.technique.name} onPress={() => router.push({ pathname: '/tecnica/[id]', params: { id: week.technique.id } })} />
               {parts && <LinkRow label="Cómo estás" value={bodyShort(parts)} onPress={() => router.push({ pathname: '/diario', params: { ver: String(Date.now()) } })} />}
               <LinkRow
@@ -490,6 +501,19 @@ export default function Hoy() {
           </View>
         )}
       </ScrollView>
+      <Ahead
+        visible={aheadOpen}
+        days={ahead}
+        activities={ctx?.activities ?? []}
+        plan={plan}
+        today={today}
+        noGymDays={!mine.gymDays?.length}
+        onGymDays={() => {
+          setAheadOpen(false);
+          router.push('/tu');
+        }}
+        onClose={() => setAheadOpen(false)}
+      />
       <StatusBand color={lugares ? (scene?.top ?? sceneColors.paper) : color.bg} />
     </View>
   );
@@ -843,22 +867,28 @@ function MatNote({ label, text, tone, onPress }: { label: string; text: string; 
   );
 }
 
-/** La semana de lunes a domingo en sellos. */
-function Week({ days }: { days: Day[] }) {
+/** La semana de lunes a domingo en sellos. Al tocarla, lo que viene. */
+function Week({ days, onPress }: { days: Day[]; onPress: () => void }) {
   const styles = useStyles();
   const { color, scheme } = useTheme();
   const gym = days.filter((d) => d.done === 'gym').length;
   const mats = days.filter((d) => d.done === 'bjj').length;
   const said = [gym && `${gym} de gym`, mats && `${mats} de jiu jitsu`].filter(Boolean).join(' y ');
   return (
-    <View style={styles.week} accessible accessibilityLabel={said ? `Esta semana: ${said}` : 'Esta semana aún no entrenas'}>
+    <Pressable
+      style={styles.week}
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={said ? `Esta semana: ${said}` : 'Esta semana aún no entrenas'}
+      accessibilityHint="Ver lo que viene"
+    >
       {days.map((d) => (
         <View key={d.date} style={styles.weekDay}>
           <Text style={[styles.letter, { color: d.today ? toneOf(d.planned ? 1 : d.near, scheme).text : color.muted }]}>{d.letter}</Text>
           <DayStamp day={d} size={40} />
         </View>
       ))}
-    </View>
+    </Pressable>
   );
 }
 

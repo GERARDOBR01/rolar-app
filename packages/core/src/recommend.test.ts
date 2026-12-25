@@ -282,7 +282,10 @@ describe('recommend: suave solo por el jiu jitsu (decisión 0035)', () => {
 describe('recommend: volver y el campamento (decisión 0037)', () => {
   it('dos semanas sin gym: el primer día, suave y lo dice; el jiu jitsu de en medio no cuenta', () => {
     const [first] = recommend(ctx({ activities: [PUSH_DAY(15), bjj(6, 'mixed')] }));
-    expect(first).toMatchObject({ kind: 'light', reasons: ['15 días sin gym: hoy vuelves con menos series. La próxima, normal.', expect.any(String)] });
+    expect(first!.kind).toBe('light');
+    expect(first!.reasons[0]).toBe('15 días sin gym: hoy vuelves con menos series. La próxima, normal.');
+    // Lo último fue pecho: vuelve con otra cosa (decisión 0056).
+    expect(first!.focus).not.toBe('push');
     expect(first!.grow).toBeUndefined();
     expect(recommend(ctx({ activities: [PUSH_DAY(13)] }))[0]!.kind).toBe('train');
   });

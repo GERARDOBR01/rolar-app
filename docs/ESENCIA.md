@@ -40,7 +40,7 @@ Hoy: lo que toca y por qué ──(un botón)──► La hoja: el día entero d
                                Una línea de cierre ──► Hoy, con la sesión anotada
 ```
 
-- **Hoy:** la semana en sellos, lo pendiente solo si hay algo, y **qué toca hoy**: la persona del día, su porqué y un botón para empezar.
+- **Hoy:** la semana en sellos (al tocarla, lo que viene: [decisión 0056](decisions/0056-lo-que-viene.md)), lo pendiente solo si hay algo, y **qué toca hoy**: la persona del día, su porqué y un botón para empezar.
   Deslizarla enseña las otras opciones. Debajo, tus rutinas guardadas. Solo dos botones más: «Me duele» y «Cambiar el día»
   (cómo llegas, cuánto tiempo tienes, decirlo con tus palabras, o que lo propuesto no tocaba; [decisión 0050](decisions/0050-hoy-con-dos-botones.md)). En día de jiu jitsu lo dice por su nombre, y trae una intención
   para la clase, que cambias con un toque ([decisión 0054](decisions/0054-una-intencion-por-clase.md)).
