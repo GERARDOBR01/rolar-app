@@ -23,6 +23,7 @@ export const CLOUD_KEYS = [
   'welcome',
   'look',
   'painChecks',
+  'sick',
   'techLevels',
   'athlete',
 ] as const satisfies readonly (keyof Prefs)[];

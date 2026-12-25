@@ -37,6 +37,7 @@ import {
   painToRecheck,
   progressOf,
   recommend,
+  sickPhase,
   sceneKind,
   rulesetOf,
   sessionFocus,
@@ -76,6 +77,7 @@ import { useTabRoom } from '@/components/TabBar';
 import { BottomSheet, Button, Card, Choice, Field, Group, LinkRow, Muted, StatusBand, Toggles, ask, useLargeText } from '@/components/ui';
 import { FIGURE_BOX, type Pose } from '@/figures';
 import { SCENE_BOX } from '@/figures/scenes';
+import { scheduleGymReminders } from '@/lib/notify';
 import { endDay, putPain, withCheck } from '@/lib/pains';
 import { useAthleteDays } from '@/lib/athlete';
 import { useCached } from '@/lib/cache';
@@ -175,8 +177,10 @@ export default function Hoy() {
     // Y tus días de gym (bienvenida o Tú): un día que no es de gym va a descanso.
     const base = dayContext(data, new Date(now), { schedule: mine.bjj, answered: mine.bjjAnswered }, mine.painChecks);
     // Lo que tú digas manda; si no dijiste nada, lo que dice tu cuerpo.
-    return { ...base, energy: base.energy ?? body?.energy ?? null, gymDays: mine.gymDays };
-  }, [data, now, mine.bjj, mine.bjjAnswered, mine.gymDays, mine.painChecks, body]);
+    return { ...base, energy: base.energy ?? body?.energy ?? null, gymDays: mine.gymDays, sick: mine.sick };
+  }, [data, now, mine.bjj, mine.bjjAnswered, mine.gymDays, mine.painChecks, mine.sick, body]);
+  // Enfermo no hay clase, ni días que planear, ni intención: solo recuperarte (decisión 0061).
+  const ill = !!ctx && sickPhase(mine.sick, ctx.activities, today)?.phase === 'sick';
   const bodySays = body && !data?.energy[today] ? body : null;
   // Si tienes rutinas en tu plan, la que sigue toma el lugar del gym (decisión 0018).
   // Y encima, lo que dijiste hoy con «No me tocaba» (decisión 0044).
@@ -190,6 +194,7 @@ export default function Hoy() {
   // Si cambia algo de tu día (también desde «Cambiar el día»), se vuelve a lo primero que propone. «Era mucho» o «Muy largo»
   // acomodan la opción que estabas viendo: esa se queda a la vista.
   const dayKeyNow = JSON.stringify([
+    ill,
     data?.energy[today] ?? null,
     minutes,
     data?.pains.filter((p) => p.level >= 2).map((p) => p.joint) ?? [],
@@ -205,18 +210,18 @@ export default function Hoy() {
   const [aheadOpen, setAheadOpen] = useState(false);
   const firstOption = options[0] ?? null;
   const ahead = useMemo(
-    () => (ctx ? daysAhead({ ctx, marked: data?.nextBjj ?? null, schedule: mine.bjj, todayOption: firstOption, templates: routines.templates }) : []),
-    [ctx, data?.nextBjj, mine.bjj, firstOption, routines.templates],
+    () => (ctx && !ill ? daysAhead({ ctx, marked: data?.nextBjj ?? null, schedule: mine.bjj, todayOption: firstOption, templates: routines.templates }) : []),
+    [ctx, ill, data?.nextBjj, mine.bjj, firstOption, routines.templates],
   );
-  const notice = ctx ? healthNotice({ activities: ctx.activities, pains: ctx.pains, today }) : null;
-  const askBjj = ctx ? bjjToConfirm(ctx.askBjj ?? null, ctx.activities, today) : null;
+  const notice = ctx && !ill ? healthNotice({ activities: ctx.activities, pains: ctx.pains, today }) : null;
+  const askBjj = ctx && !ill ? bjjToConfirm(ctx.askBjj ?? null, ctx.activities, today) : null;
   const doneToday = ctx?.activities.filter((a) => dateOf(a) === today) ?? [];
   // Ya fuiste a jiu jitsu y quieres gym también: solo las opciones de gym (vienen suaves, ver recommend).
   const [alsoGym, setAlsoGym] = useState(false);
   const gymOptions = options.filter((o) => o.focus);
   const shownOptions = alsoGym ? gymOptions : options;
   const shown = shownOptions.length ? shownOptions[pick % shownOptions.length]! : null;
-  const matDay = !!ctx && isMatDay(ctx.nextBjj, ctx.activities, today);
+  const matDay = !!ctx && !ill && isMatDay(ctx.nextBjj, ctx.activities, today);
   const toReview = data?.toReview ?? [];
   // Lo que toca comer hoy (decisión 0030): la misma cuenta que Comida, con lo que te toca entrenar. Sin peso, nada.
   const athlete = useAthleteDays();
@@ -228,11 +233,11 @@ export default function Hoy() {
       day: today,
       dateOf: (at) => localDate(new Date(at)),
       matDay,
-      gymDays: mine.gymDays,
+      gymDays: ill ? null : mine.gymDays,
       gymMinutes: mine.minutes,
     });
     return foodPlan({ profile: mine.athlete, trend: weights, today, training, tournamentOn: data?.tournamentOn ?? null });
-  }, [ctx, today, matDay, mine.gymDays, mine.minutes, mine.athlete, weights, data?.tournamentOn]);
+  }, [ctx, ill, today, matDay, mine.gymDays, mine.minutes, mine.athlete, weights, data?.tournamentOn]);
   // En campamento, la primera línea del plan del pesaje va bajo la comida.
   const campLine =
     food?.camp && data?.tournamentOn
@@ -244,7 +249,7 @@ export default function Hoy() {
   const tone = toneOf(near, scheme);
   // Tu intención en el tapete, el día de tu clase y el día antes (core/intention.ts).
   const { chosen, choose } = useIntention();
-  const reminder = ctx ? matIntention(ctx.activities, plan, mine.belt, today, chosen, mine.techLevels) : null;
+  const reminder = ctx && !ill ? matIntention(ctx.activities, plan, mine.belt, today, chosen, mine.techLevels) : null;
 
   function answerBjj(went: boolean) {
     if (!askBjj) return;
@@ -272,8 +277,18 @@ export default function Hoy() {
 
   // Si uno ya bajó, sus ejercicios para volver (decisión 0048). Uno a la vez, y después de lo que haya que contestar.
   const { comebacks, lowered, answer: answerComeback } = useComebacks();
-  const back = ctx && !unsurePain && !askBjj ? comebackDue(comebacks, ctx.pains, today) : null;
+  const back = ctx && !ill && !unsurePain && !askBjj ? comebackDue(comebacks, ctx.pains, today) : null;
   const backSteps = back && ctx ? comebackSteps(back.joint, ctx.pains).length : 0;
+
+  /** Te enfermaste, o ya estás bien. Los avisos de gym callan mientras tanto. */
+  function setSick(on: boolean) {
+    // El mismo día es que lo tocaste por error (o no era nada): no deja sesiones suaves.
+    const sick = on ? { since: today, until: null } : mine.sick && mine.sick.since < today ? { ...mine.sick, until: today } : null;
+    change({ sick });
+    setMine((p) => ({ ...p, sick }));
+    scheduleGymReminders(on ? null : mine.gymDays, on ? null : mine.reminder);
+    setPick(0);
+  }
 
   function answerPain(say: 'same' | 'less' | 'gone') {
     if (!unsurePain || !data) return;
@@ -310,7 +325,7 @@ export default function Hoy() {
   // Entera si cabe; si no, se recorta el cielo para que el botón no quede tan abajo (nunca menos que la fecha y el monito).
   const fullScene = (screen.width * SCENE_BOX.height) / SCENE_BOX.width;
   // Con una pregunta arriba, la escena le hace lugar: si no, el botón principal quedaba detrás de la barra.
-  const asks = unsurePain || askBjj || backSteps > 0 ? ASK_ROOM : 0;
+  const asks = ill || unsurePain || askBjj || backSteps > 0 ? ASK_ROOM : 0;
   const heroHeight = Math.round(Math.min(fullScene, Math.max(screen.height - room - (BELOW_SCENE + (asks || (reminder ? NOTE_ROOM : 0))) * fontScale, insets.top + MIN_SCENE)));
   // Muy recortada (teléfono chico o letra grande), arriba queda solo «Hoy», con un fondo del color del lugar: la fecha caía
   // sobre lo que hay en la pared, y el día ya se ve en la semana.
@@ -362,7 +377,7 @@ export default function Hoy() {
               }
             />
             <View style={styles.head}>
-              <Week days={weekStamps(ctx?.activities ?? [], plan, today)} onPress={() => setAheadOpen(true)} />
+              <Week days={weekStamps(ctx?.activities ?? [], plan, today)} onPress={() => setAheadOpen(ahead.length > 0)} />
             </View>
           </>
         ) : (
@@ -371,7 +386,7 @@ export default function Hoy() {
             <Text accessibilityRole="header" style={styles.large}>
               {allDone ? 'Listo' : 'Hoy'}
             </Text>
-            <Week days={weekStamps(ctx?.activities ?? [], plan, today)} onPress={() => setAheadOpen(true)} />
+            <Week days={weekStamps(ctx?.activities ?? [], plan, today)} onPress={() => setAheadOpen(ahead.length > 0)} />
           </View>
         )}
 
@@ -398,7 +413,16 @@ export default function Hoy() {
               {uploading[0]!.last_error && <Button variant="secondary" label="Reintentar ahora" onPress={retryNow} style={styles.small} />}
             </Card>
           ) : null}
-          {unsurePain && (
+          {ill && (
+            <Card>
+              <Text style={styles.cardTitle}>¿Ya te sientes bien?</Text>
+              <Muted>Cuando estés bien, avísame y volvemos suave.</Muted>
+              <View style={styles.actions}>
+                <Button label="Ya estoy bien" onPress={() => setSick(false)} style={styles.small} />
+              </View>
+            </Card>
+          )}
+          {!ill && unsurePain && (
             <Card>
               <Text style={styles.cardTitle}>¿Te sigue doliendo {JOINT[unsurePain.joint].the}?</Text>
               <Muted>
@@ -476,6 +500,7 @@ export default function Hoy() {
             sheet={mine.mode === 'sheet'}
             bodyNote={bodySays?.reason ?? null}
             pains={data?.pains ?? []}
+            onSick={ill ? null : () => setSick(true)}
             onPain={(joint, on) => {
               // «Duele» aparta lo que carga esa zona; la recomendación se rehace con el buzón encima, al momento.
               const row = data?.pains.find((p) => p.joint === joint);
@@ -488,7 +513,7 @@ export default function Hoy() {
         {!draft && (
           <View style={styles.routines}>
             <Group>
-              {ahead.length > 0 && <LinkRow label="Mañana" value={tomorrowShort(ahead)} onPress={() => setAheadOpen(true)} />}
+              {ahead.length > 0 && <LinkRow label="Mañana" value={tomorrowShort(ahead)} onPress={() => setAheadOpen(ahead.length > 0)} />}
               <LinkRow label="Técnica de la semana" value={week.technique.name} onPress={() => router.push({ pathname: '/tecnica/[id]', params: { id: week.technique.id } })} />
               {parts && <LinkRow label="Cómo estás" value={bodyShort(parts)} onPress={() => router.push({ pathname: '/diario', params: { ver: String(Date.now()) } })} />}
               <LinkRow
@@ -583,6 +608,7 @@ function Today({
   sheet,
   pains,
   onPain,
+  onSick,
 }: {
   options: DayOption[];
   at: number;
@@ -604,6 +630,8 @@ function Today({
   /** Lo que duele ahora (con el buzón encima). */
   pains: PainRow[];
   onPain: (joint: Joint, on: boolean) => void;
+  /** «Me enfermé». Null si ya lo dijiste. */
+  onSick: (() => void) | null;
 }) {
   const styles = useStyles();
   const { scheme } = useTheme();
@@ -726,6 +754,16 @@ function Today({
           Lo que marques sale de la rutina hasta que lo quites. {hurt.some(painSign) ? 'Rolar no diagnostica.' : 'Rolar no diagnostica: si duele fuerte o dura más de una semana, que lo vea un profesional.'}
         </Muted>
         <Button label="Listo" onPress={() => setHurting(false)} />
+        {onSick && (
+          <Button
+            variant="secondary"
+            label="Me enfermé"
+            onPress={() => {
+              setHurting(false);
+              onSick();
+            }}
+          />
+        )}
       </BottomSheet>
     </View>
   );

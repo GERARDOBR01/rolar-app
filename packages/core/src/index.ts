@@ -36,6 +36,7 @@ export * from './ahead';
 export * from './balance';
 export * from './weight';
 export * from './sheet';
+export * from './sick';
 export * from './profile';
 export * from './mat';
 export * from './scene';

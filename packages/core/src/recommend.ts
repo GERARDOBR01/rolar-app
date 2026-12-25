@@ -8,6 +8,7 @@ import { capitalize, dayName, daysBetween, futureDay, mondayIndex, relativeDay, 
 import { fatigueAt, LOADED, RECOVERING, type ZoneLoad } from './fatigue';
 import { avoidedJoints, hardInARow, loadSpike, type Pain } from './health';
 import { remainingShare } from './routine';
+import { sickLines, sickPhase, type Sick } from './sick';
 import { deloadDue } from './week';
 
 export type Energy = 'low' | 'normal' | 'high';
@@ -37,6 +38,8 @@ export interface DayContext {
   gymDays?: number[] | null;
   /** Tu próximo torneo (YYYY-MM-DD), de Tú > Tu plan: campamento, puesta a punto y recuperación (camp.ts). */
   tournamentOn?: string | null;
+  /** Si te enfermaste (sick.ts): mientras dure, nada más descanso; al volver, suave. */
+  sick?: Sick | null;
 }
 
 /**
@@ -119,6 +122,8 @@ function joinNames(names: string[]): string {
 export function recommend(ctx: DayContext): DayOption[] {
   const { now, today, activities, nextBjj, energy, pains } = ctx;
   const newest = newestFirst(activities.filter((a) => Date.parse(a.at) <= now));
+  const ill = sickPhase(ctx.sick, newest, today);
+  if (ill?.phase === 'sick') return [{ kind: 'rest', focus: null, title: 'Recupérate', reasons: sickLines(ill.days) }];
   const fatigue = fatigueAt(newest, now);
   const avoid = avoidedJoints(pains);
   const until = nextBjj ? daysBetween(today, nextBjj.date) : null;
@@ -170,7 +175,7 @@ export function recommend(ctx: DayContext): DayOption[] {
   const lastGym = newest.find((a) => a.type === 'gym');
   const off = lastGym ? daysBetween(dateOf(lastGym), today) : 0;
   const comeback = off >= COMEBACK_DAYS;
-  const wholeBody = energy === 'low' || tough || taper || campLight || comeback;
+  const wholeBody = energy === 'low' || tough || taper || campLight || comeback || ill !== null;
   const intensity = (f: Focus): OptionKind => (wholeBody || focusFatigue(fatigue, f) >= RECOVERING || bjjBefore(f) ? 'light' : 'train');
   // Suave solo por el jiu jitsu de ayer o el que viene: rodando tres veces por semana pierna y espalda siempre caen junto a
   // uno, y si no pudieran subir no avanzarían nunca. Que puedes lo dicen tus reps: solo toca si las
@@ -178,7 +183,7 @@ export function recommend(ctx: DayContext): DayOption[] {
   const gymFatigue = fatigueAt(newest.filter((a) => a.type === 'gym'), now);
   // Un tercio menos solo si el campamento es la única razón; cansado o antes de rolar, la mitad.
   const onlyCamp = (f: Focus) =>
-    camp?.phase === 'camp' && energy !== 'low' && !tough && !taper && !comeback && focusFatigue(fatigue, f) < RECOVERING && !bjjBefore(f);
+    camp?.phase === 'camp' && energy !== 'low' && !tough && !taper && !comeback && !ill && focusFatigue(fatigue, f) < RECOVERING && !bjjBefore(f);
   const canGrow = (f: Focus) => !wholeBody && focusFatigue(gymFatigue, f) < RECOVERING;
 
   // Las frases que pueden explicar una opción de gym, en orden de importancia.
@@ -203,6 +208,7 @@ export function recommend(ctx: DayContext): DayOption[] {
     if (kind === 'light' && deload !== null) out.unshift(`Llevas ${deload} semanas fuertes seguidas: esta, de descarga.`);
     else if (kind === 'light' && tough) out.push('Vienes de días duros: hoy, suave.');
     if (comeback) out.unshift(`${off} días sin gym: hoy vuelves con menos series. La próxima, normal.`);
+    else if (ill) out.unshift('Vienes de enfermarte: hoy, menos series y sin forzar.');
     if (taper) out.unshift(camp?.phase === 'taper' ? campLine(camp) : `Compites en ${until} días: puesta a punto, menos volumen y sin llegar al fallo.`);
     else if (camp && campLight) out.unshift(campLine(camp));
     else if (camp?.phase === 'build') out.push(campLine(camp));
@@ -229,7 +235,7 @@ export function recommend(ctx: DayContext): DayOption[] {
     );
   }
   if (camp?.phase === 'fight') restWhy.push(campLine(camp));
-  else if (until === 0) restWhy.push('Hoy hay jiu jitsu: llega fresco.');
+  else if (until === 0) restWhy.push(ill ? 'Hoy hay jiu jitsu: vienes de enfermarte, mejor técnica y sin rolas duras.' : 'Hoy hay jiu jitsu: llega fresco.');
   if (streak >= 6) restWhy.push(`${streak} días seguidos: hoy, descanso.`);
   if (FOCI.every((f) => focusFatigue(fatigue, f) >= LOADED)) restWhy.push('Todo viene cargado: hoy, descanso o movilidad.');
   if (energy === 'low' && streak >= 2) restWhy.push(`Llegas con poca energía después de ${streak} días seguidos.`);

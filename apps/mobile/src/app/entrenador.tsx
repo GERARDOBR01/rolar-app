@@ -4,7 +4,7 @@
 // La IA solo lee lo que dijiste; qué entrenar lo deciden las reglas (packages/core/src/coach.ts, decisión 0012).
 // Sin señal o sin cuota, lee con las reglas del teléfono: entiende menos, pero no te deja sin respuesta.
 import { parseCoachRead, type CoachRead } from '@rolar/catalog';
-import { coachPlan, isEmptyRead, localDate, MISS_NAME, missesFor, missOf, readByRules, type CoachPlan, type DayOption } from '@rolar/core';
+import { coachPlan, isEmptyRead, localDate, MISS_NAME, missesFor, missOf, readByRules, saysSick, type CoachPlan, type DayOption } from '@rolar/core';
 import { randomUUID } from 'expo-crypto';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
@@ -25,6 +25,7 @@ import { useSession } from '@/lib/session';
 import { supabase, timeoutSignal } from '@/lib/supabase';
 import { readTemplates } from '@/lib/templates';
 import { useTimeToday } from '@/lib/time-today';
+import { scheduleGymReminders } from '@/lib/notify';
 import { makeStyles, space, type } from '@/theme';
 
 const MAX = 600;
@@ -86,6 +87,14 @@ export default function Entrenador() {
     setBusy(true);
     const now = new Date();
     const today = localDate(now);
+    // «Me enfermé»: no hay nada que acomodar. Hoy lo dice y pregunta cuándo estés bien.
+    if (saysSick(text)) {
+      changePrefs({ sick: { since: today, until: null } });
+      scheduleGymReminders(null, null);
+      setBusy(false);
+      router.back();
+      return;
+    }
     const cloud = await askCloud(text.trim(), today);
     const heard = cloud ?? readByRules(text, today);
     // Si no dijiste el tiempo, vale el del botón. Una pregunta de tu historial no lo lleva.
@@ -93,7 +102,7 @@ export default function Entrenador() {
     const read = time === null ? heard : { ...heard, minutes: time };
     const prefs = readPrefs(userId);
     // Con lo mismo que Hoy (tus días de gym, tu plan, «No me tocaba»): si no, las dos pantallas dirían cosas distintas.
-    const ctx = { ...dayContext(data, now, { schedule: prefs.bjj, answered: prefs.bjjAnswered }, prefs.painChecks), gymDays: prefs.gymDays };
+    const ctx = { ...dayContext(data, now, { schedule: prefs.bjj, answered: prefs.bjjAnswered }, prefs.painChecks), gymDays: prefs.gymDays, sick: prefs.sick };
     setResult({ plan: coachPlan(ctx, read, { templates: readTemplates(userId), misses: readMisses(userId) }), byRules: !cloud, at: now.getTime(), minutes: time });
     setPick(0);
     setBusy(false);

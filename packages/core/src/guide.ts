@@ -264,6 +264,7 @@ export const RECOVERY: { title: string; body: string }[] = [
   { title: 'Moverte suave', body: 'Al día siguiente de algo duro, caminar o hacer bici ligera de 20 a 30 minutos. Quita algo de lo adolorido, por un rato.' },
   { title: 'Masaje', body: 'De lo que se ha medido, es lo que más ayuda con las agujetas. El rodillo es la versión barata.' },
   { title: 'Agua fría', body: 'Baja las agujetas, pero justo después de las pesas puede quitarte algo de músculo y fuerza. Guárdala para torneos o semanas de mucho tapete.' },
+  { title: 'La piel', body: 'Báñate pronto después de rolar y lava el kimono cada vez. Si te sale una mancha, un grano o una herida que no conoces, no ruedes hasta que te la vean.' },
   { title: 'Estirar', body: 'Sirve para moverte mejor, no para quitar agujetas.' },
 ];
 
