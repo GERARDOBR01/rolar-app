@@ -12,6 +12,29 @@ if (!out) {
   process.exit(2);
 }
 
+// Textos a la vista que no caben: cortados con «…», más altos que su caja, o fuera de la orilla.
+function cortados() {
+  const out = new Set();
+  for (const el of document.querySelectorAll('div, span, button, a, h1, h2, h3')) {
+    if (![...el.childNodes].some((c) => c.nodeType === 3 && c.textContent.trim())) continue;
+    const r = el.getBoundingClientRect();
+    if (!r.width || !el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
+    const dice = el.textContent.trim().slice(0, 50);
+    if (el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).overflow !== 'visible') out.add(`cortado: ${dice}`);
+    else if (el.scrollHeight > el.clientHeight + 3 && getComputedStyle(el).overflow !== 'visible') out.add(`sin renglones: ${dice}`);
+    for (let p = el.parentElement, k = 0; p && k < 4; p = p.parentElement, k++) {
+      const q = p.getBoundingClientRect();
+      const s = getComputedStyle(p);
+      if (/auto|scroll/.test(s.overflowX + s.overflowY)) break;
+      if (q.width && (r.right > q.right + 2 || r.left < q.left - 2 || (s.backgroundColor !== 'rgba(0, 0, 0, 0)' && (r.bottom > q.bottom + 2 || r.top < q.top - 2)))) {
+        out.add(`se sale: ${dice}`);
+        break;
+      }
+    }
+  }
+  return [...out];
+}
+
 (async () => {
   fs.mkdirSync(out, { recursive: true });
   // Sin esta opción, la base del teléfono (expo-sqlite en WebAssembly) no abre en Chromium sin pantalla.
@@ -19,6 +42,8 @@ if (!out) {
   const context = await browser.newContext({ ...devices['Pixel 7'], deviceScaleFactor: 1, ...(process.env.CHICO ? { viewport: { width: 360, height: 640 } } : {}), colorScheme: process.env.OSCURO ? 'dark' : 'light' });
   // OSCURO=1, en modo oscuro. CHICO=1, en un teléfono de 360 x 640. DIA=2026-12-15 abre la app en otro día, a las 10 de la mañana.
   if (process.env.DIA) await context.clock.setSystemTime(new Date(`${process.env.DIA}T10:00:00`));
+  // LETRA=1.3: la letra grande del teléfono. Además de la foto, dice qué texto se corta o se sale de la pantalla.
+  if (process.env.LETRA) await context.addInitScript(`globalThis.__LETRA = ${Number(process.env.LETRA)}`);
   const page = await context.newPage();
   const errores = [];
   page.on('pageerror', (e) => errores.push(e.message));
@@ -29,6 +54,7 @@ if (!out) {
     const archivo = `${out}/${String(++n).padStart(2, '0')}-${nombre.replace(/[^\p{L}\p{N}]+/gu, '-').slice(0, 60)}.png`;
     await page.screenshot({ path: archivo });
     console.log(archivo);
+    if (process.env.LETRA) for (const t of await page.evaluate(cortados)) console.log(`  ${t}`);
   };
 
   try {

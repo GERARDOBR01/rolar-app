@@ -46,7 +46,9 @@ cd ../..
 ```
 
 Cuando responda, toma fotos recorriendo lo que cambiaste (cada texto es un toque; «atras» regresa; «escribe:hola» escribe;
-con `DIA=2026-12-15` antes de `node`, la app se abre en ese día; con `OSCURO=1`, en modo oscuro; con `CHICO=1`, en un teléfono chico):
+con `DIA=2026-12-15` antes de `node`, la app se abre en ese día; con `OSCURO=1`, en modo oscuro; con `CHICO=1`, en un teléfono chico;
+con `LETRA=1.3`, con la letra grande del teléfono, y dice qué texto se corta. `adjustsFontSizeToFit` no existe en el navegador:
+lo que lo usa sale «cortado» aquí y en el teléfono se encoge):
 
 ```bash
 node .claude/skills/verificar/web.cjs /tmp/rolar-fotos "Ver la hoja" "Salió como en la hoja"

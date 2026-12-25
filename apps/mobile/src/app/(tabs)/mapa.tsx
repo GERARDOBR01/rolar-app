@@ -143,7 +143,7 @@ export default function MapaScreen() {
 
 const useStyles = makeStyles((t) => ({
   screen: { flex: 1, backgroundColor: t.color.bg },
-  head: { flexDirection: 'row', justifyContent: 'space-between' },
+  head: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' },
   kicker: { ...type.kicker, color: t.color.muted },
   title: { ...type.poster, fontSize: 40, lineHeight: 42, color: t.color.text, marginTop: space.xs },
   lines: { position: 'absolute', left: 0, top: 0 },

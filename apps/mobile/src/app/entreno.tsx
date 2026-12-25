@@ -82,7 +82,7 @@ import type { Anchor } from '@/components/Menu';
 import { Persona } from '@/components/Persona';
 import { Sheet, SheetRow } from '@/components/Sheet';
 import { ExerciseLine, SessionFields } from '@/components/LogEditor';
-import { ask, askDelete, Button, Group, LinkRow, Muted, RoundButton, Rule, SectionTitle } from '@/components/ui';
+import { ask, askDelete, Button, Group, LinkRow, Muted, RoundButton, Rule, SectionTitle, useLargeText } from '@/components/ui';
 import { readCache } from '@/lib/cache';
 import { useDictation } from '@/lib/dictation';
 import { clearDraft, dayKey, historyKey, readDraft, saveDraft } from '@/lib/draft';
@@ -189,6 +189,8 @@ export default function Entreno() {
   const { scheme } = useTheme();
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<Params>();
+  // Con letra grande, la escena se encoge para dejarle lugar al título.
+  const large = useLargeText();
   const userId = useSession().session!.user.id;
   const outbox = useOutbox();
   // Se arma una vez, al abrir. Lo de la nube viene de lo último que leyeron Hoy y Diario, con el buzón encima:
@@ -471,9 +473,9 @@ export default function Entreno() {
     <View style={styles.screen}>
       {sheet ? (
         <View style={[styles.sheetHead, { paddingTop: insets.top }]}>
-          <Persona pose={draft.focus ?? 'push'} tone={tone} width={144} style={styles.sheetPersona} />
+          <Persona pose={draft.focus ?? 'push'} tone={tone} width={large ? 104 : 144} style={styles.sheetPersona} />
           <View style={styles.sheetTitles}>
-            <Text accessibilityRole="header" style={styles.sheetTitle}>
+            <Text accessibilityRole="header" maxFontSizeMultiplier={1.15} style={styles.sheetTitle}>
               {draft.focus ? title : (sessionTitle(draft.log.exercises) ?? title)}
             </Text>
             {clockLine ? <Text style={styles.clock}>{clockLine.replace(' · ', '\n')}</Text> : null}

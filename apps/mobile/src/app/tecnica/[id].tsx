@@ -5,7 +5,7 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Button, Choice, Muted } from '@/components/ui';
+import { Button, Choice, Muted, useLargeText } from '@/components/ui';
 import { Vignette } from '@/components/Vignette';
 import { usePrefs } from '@/lib/prefs';
 import { makeStyles, radius, space, type } from '@/theme';
@@ -14,6 +14,7 @@ export default function Tecnica() {
   const styles = useStyles();
   const insets = useSafeAreaInsets();
   const { id } = useLocalSearchParams<{ id: string }>();
+  const large = useLargeText();
   const [prefs, change] = usePrefs();
   const t = techniqueById(id);
   if (!t) {
@@ -46,7 +47,7 @@ export default function Tecnica() {
         <View style={styles.steps}>
           {t.steps.map((s, k) => (
             <View key={s} style={[styles.step, k > 0 && styles.stepLine]}>
-              <Text style={styles.stepNumber}>{k + 1}</Text>
+              <Text maxFontSizeMultiplier={1} style={styles.stepNumber}>{k + 1}</Text>
               <Text style={styles.stepText}>{s}</Text>
             </View>
           ))}
@@ -66,9 +67,9 @@ export default function Tecnica() {
           <Muted>{level?.means ?? 'Pule pocas. La que practiques sale entre las ideas para tu clase.'}</Muted>
         </View>
 
-        <View style={styles.actions}>
-          <Button variant="secondary" label="Ver en el mapa" onPress={() => router.dismissTo({ pathname: '/mapa', params: { pos: t.from, ver: String(Date.now()) } })} style={styles.action} />
-          <Button label="La practiqué" onPress={() => router.push({ pathname: '/jiu-jitsu', params: { modo: 'anotar' } })} style={styles.action} />
+        <View style={[styles.actions, large && styles.stack]}>
+          <Button variant="secondary" label="Ver en el mapa" onPress={() => router.dismissTo({ pathname: '/mapa', params: { pos: t.from, ver: String(Date.now()) } })} style={large ? styles.actionFull : styles.action} />
+          <Button label="La practiqué" onPress={() => router.push({ pathname: '/jiu-jitsu', params: { modo: 'anotar' } })} style={large ? styles.actionFull : styles.action} />
         </View>
       </ScrollView>
     </View>
@@ -92,4 +93,7 @@ const useStyles = makeStyles(({ color }) => ({
   levelTitle: { ...type.headline, color: color.text },
   actions: { flexDirection: 'row', gap: space.sm, marginTop: space.sm },
   action: { flex: 1 },
+  // Con letra grande, uno debajo del otro.
+  stack: { flexDirection: 'column' },
+  actionFull: { flex: 0 },
 }));

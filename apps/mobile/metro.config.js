@@ -25,6 +25,11 @@ if (process.env.ROLAR_DOBLES === '1') {
       return { type: 'sourceFile', filePath: webEntry };
     }
     const found = context.resolveRequest(context, moduleName, platform);
+    // La letra grande, también en el navegador (dobles/letra-web.js).
+    const letra = platform === 'web' && found.type === 'sourceFile' && /react-native-web[\\/]dist[\\/](?:cjs[\\/])?exports[\\/](Text|TextInput|useWindowDimensions)[\\/]index\.js$/.exec(found.filePath);
+    if (letra && !context.originModulePath.startsWith(path.resolve(__dirname, 'dobles'))) {
+      return { type: 'sourceFile', filePath: path.resolve(__dirname, `dobles/letra-${letra[1]}.js`) };
+    }
     return found.type === 'sourceFile' && found.filePath === real ? { type: 'sourceFile', filePath: doble } : found;
   };
 }

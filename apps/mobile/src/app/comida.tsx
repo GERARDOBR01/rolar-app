@@ -144,7 +144,7 @@ export default function Comida() {
             return (
               <View key={g.id} style={styles.row}>
                 <Pressable accessibilityRole="button" accessibilityHint="Qué es una porción" onPress={() => setAbout(g)} style={styles.grow}>
-                  <Text style={styles.name}>{g.name}</Text>
+                  <Text maxFontSizeMultiplier={1.3} style={styles.name}>{g.name}</Text>
                   <Text style={styles.example} numberOfLines={large ? 3 : 1}>
                     {g.examples[0]}
                   </Text>

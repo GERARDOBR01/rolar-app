@@ -70,7 +70,7 @@ import { Icon } from '@/components/Icon';
 import { Persona } from '@/components/Persona';
 import { SceneHero } from '@/components/Scene';
 import { useTabRoom } from '@/components/TabBar';
-import { BottomSheet, Button, Card, Choice, Field, Group, LinkRow, Muted, StatusBand, Toggles, ask } from '@/components/ui';
+import { BottomSheet, Button, Card, Choice, Field, Group, LinkRow, Muted, StatusBand, Toggles, ask, useLargeText } from '@/components/ui';
 import { FIGURE_BOX, type Pose } from '@/figures';
 import { SCENE_BOX } from '@/figures/scenes';
 import { endDay, putPain, withCheck } from '@/lib/pains';
@@ -582,6 +582,7 @@ function Today({
   const size = useHero((reminder ? 52 : 0) + (bodyNote ? 52 : 0));
   const pager = useRef<ComponentRef<typeof ScrollView>>(null);
   const [hurting, setHurting] = useState(false);
+  const large = useLargeText();
   const [aiming, setAiming] = useState(false);
   // Solo «Duele» o «Fuerte» apartan ejercicios; una molestia se ve en Dolores.
   const hurt = pains.filter((p) => p.level >= 2).map((p) => p.joint);
@@ -662,21 +663,21 @@ function Today({
           ) : pose === 'bjj' ? (
             <Button label="Anotar jiu jitsu" tone={tone} onPress={() => router.push({ pathname: '/jiu-jitsu', params: { modo: 'anotar' } })} />
           ) : null}
-          <View style={styles.pills}>
+          <View style={[styles.pills, large && styles.stack]}>
             {/* Me duele: un toque y lo que carga esa zona sale de la rutina. Lo que define a Rolar. */}
             <Button
               variant="secondary"
               icon="hurt"
               label={hurtLabel}
               onPress={() => setHurting(true)}
-              style={styles.pill}
+              style={[styles.pill, large && styles.pillFull]}
             />
             <Button
               variant="secondary"
               icon="updown"
               label="Cambiar el día"
               onPress={() => router.push({ pathname: '/entrenador', params: { propuso: JSON.stringify(option) } })}
-              style={[styles.pill, styles.pillWide]}
+              style={[styles.pill, large ? styles.pillFull : styles.pillWide]}
             />
           </View>
         </View>
@@ -966,6 +967,9 @@ const useStyles = makeStyles(({ color }) => ({
   pill: { flex: 1, minHeight: 46, paddingHorizontal: space.md },
   // Su nombre es más largo: en un teléfono chico se partía en dos líneas.
   pillWide: { flex: 1.35, paddingHorizontal: space.sm },
+  // Con letra grande, uno debajo del otro: lado a lado se partían en dos líneas.
+  stack: { flexDirection: 'column' },
+  pillFull: { flex: 0 },
   sealed: { alignItems: 'center', justifyContent: 'center', marginTop: space.md },
   sealedDisc: { position: 'absolute' },
   closing: { ...type.heading, color: color.text, marginTop: space.sm },

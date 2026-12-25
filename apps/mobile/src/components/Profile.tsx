@@ -55,7 +55,7 @@ export function ProfileCard({
           )}
         </Pressable>
         <Pressable accessibilityRole="button" accessibilityLabel={name ? `Tu nombre: ${name}. Cambiarlo` : 'Poner tu nombre'} onPress={onName} style={styles.who}>
-          <Text style={[styles.name, !name && { color: color.muted }]} numberOfLines={1}>
+          <Text style={[styles.name, !name && { color: color.muted }]} numberOfLines={2}>
             {name || 'Tu nombre'}
           </Text>
           <Text style={styles.meta} numberOfLines={2}>
@@ -72,7 +72,7 @@ export function ProfileCard({
         >
           {numbers.map((n) => (
             <View key={n.label} style={styles.number}>
-              <Text style={styles.value} numberOfLines={1} adjustsFontSizeToFit>
+              <Text maxFontSizeMultiplier={1.15} style={styles.value} numberOfLines={1} adjustsFontSizeToFit>
                 {n.value}
               </Text>
               <Text style={styles.label} numberOfLines={2}>

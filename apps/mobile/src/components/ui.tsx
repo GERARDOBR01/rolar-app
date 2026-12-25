@@ -213,7 +213,7 @@ export function Toggles<T extends string | number>({
 
 /**
  * Una opción entre pocas (tipo de jiu jitsu, cómo llegas, nivel de dolor). Con `fill`, un control de segmentos:
- * las opciones se reparten el ancho.
+ * las opciones se reparten el ancho, así que la letra crece poco: si no, se cortaban.
  */
 export function Choice<T extends string | number>({
   options,
@@ -243,7 +243,7 @@ export function Choice<T extends string | number>({
             onPress={() => onChange(o.value)}
             style={({ pressed }) => (fill ? [styles.segment, on && styles.segmentOn, pressed && !on && styles.pressed] : [styles.choice, on && styles.choiceOn, pressed && styles.pressed])}
           >
-            <Text style={fill ? styles.segmentText : [styles.choiceText, on && styles.choiceTextOn]} numberOfLines={1} adjustsFontSizeToFit={fill} minimumFontScale={0.75}>
+            <Text style={fill ? styles.segmentText : [styles.choiceText, on && styles.choiceTextOn]} numberOfLines={1} adjustsFontSizeToFit={fill} minimumFontScale={0.75} {...(fill && { maxFontSizeMultiplier: 1.15 })}>
               {o.label}
             </Text>
           </Pressable>

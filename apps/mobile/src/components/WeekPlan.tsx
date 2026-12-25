@@ -34,7 +34,7 @@ export function WeekPlan({ gymDays, bjjDays, onChange }: { gymDays: number[]; bj
     <View style={styles.week}>
       {WEEK.map((d) => (
         <View key={d} style={styles.day}>
-          <Text style={styles.name} accessible={false}>
+          <Text maxFontSizeMultiplier={1.15} style={styles.name} accessible={false}>
             {capitalize(dayName(d)).slice(0, 3)}
           </Text>
           <View style={styles.choice}>
