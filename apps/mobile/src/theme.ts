@@ -55,7 +55,6 @@ const claro = {
   bodyShade: 'rgba(40, 25, 0, 0.1)',
   // El mapa BJJ-gym (app/(tabs)/mapa.tsx): morado para lo de BJJ, naranja punteado para el gym que lo refuerza.
   mapMove: '#5B2BD1',
-  mapGym: '#A84E0E',
 };
 
 export type Palette = typeof claro;
@@ -93,7 +92,6 @@ const oscuro: Palette = {
   bodyFull: '#7A3BEA',
   bodyShade: 'rgba(0, 0, 0, 0.16)',
   mapMove: '#A88BFF',
-  mapGym: '#F0A05A',
 };
 
 export interface Theme {

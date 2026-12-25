@@ -152,7 +152,7 @@ toca "Tus rolas"; contiene "Lo que más te sale"; foto tus-rolas; atras
 dia 2026-12-01; toca "Anotar jiu jitsu"; hay "Qué fue"; hay "Con kimono"; foto anotar-jiu-jitsu; busca "Anotar tus rolas"; toca "Anotar tus rolas"; busca "Mataleón"; foto anotar-rolas; atras
 
 # ── Mapa BJJ-gym, técnica de la semana y la ficha de un ejercicio con su viñeta ──
-dia 2026-12-02; toca "Mapa"; hay "Del suelo al final"; foto mapa; busca "Ver el mapa completo"; toca "Ver el mapa completo"; foto mapa-completo
+dia 2026-12-02; toca "Mapa"; hay "Del suelo al final"; hay "El gym que la refuerza"; foto mapa; busca "Ver el mapa completo"; toca "Ver el mapa completo"; foto mapa-completo
 toca "Hoy"; busca "Técnica de la semana"; toca "Técnica de la semana"; foto tecnica; busca "Ver en el mapa"; toca "Ver en el mapa"; hay "Del suelo al final"; foto mapa-desde-tecnica
 toca "Diario"; toca "Ejercicios"; busca "Sentadilla con barra"; toca "Sentadilla con barra"; hay "1RM estimado"; foto ejercicio; atras
 

@@ -1,6 +1,6 @@
 // Las técnicas del mapa (bocetos «Técnica BJJ»): cada una es un camino del mapa en tres pasos cortos. La de la semana sale
 // de las que tu cinta ya abre, una distinta cada semana. Puro: la pantalla (app/tecnica/[id].tsx) solo pinta esto.
-import { MAP_POSITIONS, mapFor, type MapPositionId } from './bjjmap';
+import { MAP_POSITIONS, mapFor, type MapPositionId, type MapView } from './bjjmap';
 import { daysBetween, weekStart } from './dates';
 import type { Belt } from './profile';
 
@@ -49,3 +49,7 @@ export function techniquePath(t: Technique): string {
   const name = (id: MapPositionId) => MAP_POSITIONS.find((p) => p.id === id)!.name;
   return `${name(t.from)} → ${name(t.to)}`;
 }
+
+/** Las técnicas que salen de una posición y llegan a otra que ya ves en tu mapa. */
+export const techniquesFrom = (view: MapView, id: string): Technique[] =>
+  TECHNIQUES.filter((t) => t.from === id && view.positions.some((p) => p.id === t.to));

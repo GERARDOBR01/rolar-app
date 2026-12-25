@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
-import { MAP_MOVES } from './bjjmap';
+import { MAP_MOVES, mapFor } from './bjjmap';
 import { BELTS } from './profile';
-import { techniqueById, techniqueOfWeek, techniquePath, TECHNIQUES, techniquesFor } from './bjjtech';
+import { techniqueById, techniqueOfWeek, techniquePath, TECHNIQUES, techniquesFor, techniquesFrom } from './bjjtech';
 
 describe('técnicas del mapa', () => {
   it('los ids no se repiten y cada una tiene tres pasos cortos', () => {
@@ -47,5 +47,13 @@ describe('técnicas del mapa', () => {
     const t = techniqueById('scissor_sweep')!;
     expect(techniquePath(t)).toBe('Guardia cerrada → Montada');
     expect(techniqueById('nada')).toBeNull();
+  });
+});
+
+describe('techniquesFrom', () => {
+  it('las que salen de ahí, sin las que llevan a algo que tu cinta no abre', () => {
+    expect(techniquesFrom(mapFor('white'), 'closed_guard').map((t) => t.id)).toEqual(['scissor_sweep', 'hip_bump_sweep']);
+    expect(techniquesFrom(mapFor('blue'), 'mount')).toEqual([]);
+    expect(techniquesFrom(mapFor('purple'), 'mount').map((t) => t.id)).toEqual(['mount_to_back']);
   });
 });

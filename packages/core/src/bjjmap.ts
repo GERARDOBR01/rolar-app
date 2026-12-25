@@ -1,6 +1,6 @@
 // El mapa del tapete: las posiciones de jiu jitsu unidas por sus caminos, y el ejercicio de gym que refuerza cada una.
-// Es el que se aprobó en los bocetos (Rolar · bocetos de diseño, «Mapa»): siete posiciones, nueve caminos y cinco
-// ejercicios. Se abre por cinta para no abrumar: la blanca ve un camino, la azul suma el pase de guardia y la morada la
+// Siete posiciones, nueve caminos y cinco ejercicios. El dibujo solo lleva las posiciones; el gym y las técnicas de cada una
+// se leen al tocarla (decisión 0051). Se abre por cinta para no abrumar: la blanca ve un camino, la azul suma el pase de guardia y la morada la
 // espalda y el final. Todo aquí es puro: la pantalla (app/(tabs)/mapa.tsx) solo pinta lo que esto decide.
 import type { Belt } from './profile';
 import { BELTS } from './profile';
@@ -13,7 +13,7 @@ export interface MapPosition {
   name: string;
   /** Desde qué cinta sale en el mapa. */
   belt: Belt;
-  /** Lo que se lee al tocarla: de dónde llegas, a dónde sigues y qué la refuerza. */
+  /** Lo que se lee al tocarla: de dónde llegas y a dónde sigues. */
   info: string;
   /** Dónde va, en una caja de MAP_BOX (abajo el suelo, arriba el final). */
   x: number;
@@ -26,21 +26,19 @@ export interface MapGym {
   name: string;
   /** Las posiciones que refuerza. */
   helps: MapPositionId[];
-  x: number;
-  y: number;
 }
 
-/** La caja en la que están las coordenadas: la de los bocetos. La pantalla la escala a su ancho. */
-export const MAP_BOX = { width: 366, height: 430 };
+/** La caja en la que están las coordenadas: dos columnas y el final arriba, al centro. La pantalla la escala a su ancho. */
+export const MAP_BOX = { width: 366, height: 324 };
 
 export const MAP_POSITIONS: readonly MapPosition[] = [
-  { id: 'closed_guard', name: 'Guardia cerrada', belt: 'white', x: 90, y: 380, info: 'Desde aquí sale el raspado o te pasan la guardia. La refuerzan el agarre con toalla y el puente de cadera.' },
-  { id: 'sweep', name: 'Raspado', belt: 'white', x: 90, y: 260, info: 'Te lleva de guardia cerrada a montada. Lo empuja el puente de cadera.' },
-  { id: 'guard_pass', name: 'Pase de guardia', belt: 'blue', x: 265, y: 380, info: 'Sales de su guardia hacia cien kilos. Pierna fuerte: sentadilla.' },
-  { id: 'side_control', name: 'Cien kilos', belt: 'blue', x: 270, y: 245, info: 'Control de lado. De aquí a montada o a la espalda. Lo sostiene el core.' },
-  { id: 'mount', name: 'Montada', belt: 'white', x: 150, y: 165, info: 'Llegas desde el raspado o desde cien kilos. Sigue la espalda o la estrangulación. La sostiene el core.' },
-  { id: 'back', name: 'Espalda', belt: 'purple', x: 290, y: 110, info: 'La posición más fuerte. Abre la estrangulación. Para jalar fuerte: dominadas.' },
-  { id: 'choke', name: 'Estrangulación', belt: 'purple', x: 183, y: 40, info: 'El final del camino. La cierran las dominadas y el agarre con toalla.' },
+  { id: 'closed_guard', name: 'Guardia cerrada', belt: 'white', x: 92, y: 294, info: 'Desde aquí sale el raspado o te pasan la guardia.' },
+  { id: 'sweep', name: 'Raspado', belt: 'white', x: 92, y: 206, info: 'Te lleva de guardia cerrada a montada.' },
+  { id: 'guard_pass', name: 'Pase de guardia', belt: 'blue', x: 274, y: 294, info: 'Sales de su guardia hacia cien kilos.' },
+  { id: 'side_control', name: 'Cien kilos', belt: 'blue', x: 274, y: 206, info: 'Control de lado. De aquí a montada o a la espalda.' },
+  { id: 'mount', name: 'Montada', belt: 'white', x: 92, y: 118, info: 'Llegas desde el raspado o desde cien kilos. Sigue la espalda o la estrangulación.' },
+  { id: 'back', name: 'Espalda', belt: 'purple', x: 274, y: 118, info: 'La posición más fuerte. Abre la estrangulación.' },
+  { id: 'choke', name: 'Estrangulación', belt: 'purple', x: 183, y: 30, info: 'El final del camino.' },
 ];
 
 /** Los caminos entre posiciones, de abajo hacia arriba. */
@@ -57,11 +55,11 @@ export const MAP_MOVES: readonly (readonly [MapPositionId, MapPositionId])[] = [
 ];
 
 export const MAP_GYM: readonly MapGym[] = [
-  { exercise: 'pull_up', name: 'Dominadas', helps: ['back', 'choke'], x: 62, y: 95 },
-  { exercise: 'glute_bridge', name: 'Puente de cadera', helps: ['sweep', 'closed_guard'], x: 72, y: 205 },
-  { exercise: 'back_squat', name: 'Sentadilla', helps: ['guard_pass'], x: 300, y: 318 },
-  { exercise: 'plank', name: 'Core', helps: ['side_control', 'mount'], x: 322, y: 185 },
-  { exercise: 'towel_pull_up', name: 'Agarre con toalla', helps: ['closed_guard', 'choke'], x: 180, y: 315 },
+  { exercise: 'pull_up', name: 'Dominadas', helps: ['back', 'choke'] },
+  { exercise: 'glute_bridge', name: 'Puente de cadera', helps: ['sweep', 'closed_guard'] },
+  { exercise: 'back_squat', name: 'Sentadilla', helps: ['guard_pass'] },
+  { exercise: 'plank', name: 'Core', helps: ['side_control', 'mount'] },
+  { exercise: 'towel_pull_up', name: 'Agarre con toalla', helps: ['closed_guard', 'choke'] },
 ];
 
 const rank = (b: Belt) => BELTS.indexOf(b);
@@ -88,23 +86,17 @@ export function mapFor(belt: Belt, all = false): MapView {
   return { positions, moves, gym, next };
 }
 
-/** Lo que se ilumina al tocar algo: una posición (sus vecinas y sus ejercicios) o un ejercicio (lo que refuerza). */
+/** Lo que se ilumina al tocar una posición: ella y sus vecinas. */
 export function litBy(view: MapView, id: string): Set<string> {
   const lit = new Set<string>([id]);
-  const gym = view.gym.find((g) => g.exercise === id);
-  if (gym) {
-    for (const h of gym.helps) lit.add(h);
-    return lit;
-  }
   for (const [a, b] of view.moves) {
     if (a === id) lit.add(b);
     if (b === id) lit.add(a);
   }
-  for (const g of view.gym) if (g.helps.includes(id as MapPositionId)) lit.add(g.exercise);
   return lit;
 }
 
-/** Si una línea se ilumina: un camino, cuando toca lo elegido; una del gym, cuando une lo elegido con su ejercicio. */
+/** Si un camino se ilumina: cuando toca lo elegido. */
 export function lineLit(selected: string, from: string, to: string): boolean {
   return from === selected || to === selected;
 }

@@ -16,7 +16,7 @@ describe('el mapa del tapete', () => {
   });
 
   it('todo cabe en la caja', () => {
-    for (const n of [...MAP_POSITIONS, ...MAP_GYM]) {
+    for (const n of MAP_POSITIONS) {
       expect(n.x).toBeGreaterThanOrEqual(0);
       expect(n.x).toBeLessThanOrEqual(MAP_BOX.width);
       expect(n.y).toBeGreaterThanOrEqual(0);
@@ -56,13 +56,18 @@ describe('el mapa del tapete', () => {
     expect(towel?.helps).toEqual(['closed_guard']);
   });
 
-  it('tocar montada ilumina sus caminos y el core', () => {
+  it('tocar montada ilumina sus caminos', () => {
     const lit = litBy(mapFor('black'), 'mount');
-    expect([...lit].sort()).toEqual(['back', 'choke', 'mount', 'plank', 'side_control', 'sweep'].sort());
+    expect([...lit].sort()).toEqual(['back', 'choke', 'mount', 'side_control', 'sweep'].sort());
   });
 
-  it('tocar un ejercicio ilumina lo que refuerza', () => {
-    expect([...litBy(mapFor('black'), 'glute_bridge')].sort()).toEqual(['closed_guard', 'glute_bridge', 'sweep']);
+  it('los nombres no se enciman: cada posición tiene su lugar', () => {
+    for (const a of MAP_POSITIONS)
+      for (const b of MAP_POSITIONS) if (a !== b) expect(Math.abs(a.x - b.x) >= 170 || Math.abs(a.y - b.y) >= 60, `${a.id}, ${b.id}`).toBe(true);
+  });
+
+  it('cada posición tiene un ejercicio de gym que la refuerza', () => {
+    for (const p of MAP_POSITIONS) expect(MAP_GYM.some((g) => g.helps.includes(p.id)), p.id).toBe(true);
   });
 
   it('abre en montada', () => {

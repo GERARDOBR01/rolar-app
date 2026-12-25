@@ -109,7 +109,7 @@ La app sale con la voz en beta ([decisión 0008](decisions/0008-beta-con-mejora-
 | Fechas en español, semana y línea de cierre | `packages/core/src/{dates,progress}.ts` | ✅ Con tests |
 | Cola sin conexión (audio en Documentos, estado en SQLite) | `apps/mobile/src/lib/{uploads.tsx,upload-steps.ts}` | ✅ Pasos con tests |
 | BJJ: sesiones (tipo, minutos, esfuerzo) | `bjj_sessions` | ✅ Cuentan para la fatiga |
-| BJJ: posiciones, técnicas, mapa | `packages/core/src/bjjmap.ts` y `bjjtech.ts`; `app/(tabs)/mapa.tsx`, `app/tecnica/[id].tsx` | ✅ Siete posiciones y seis técnicas, por cinta |
+| BJJ: posiciones, técnicas, mapa | `packages/core/src/bjjmap.ts` y `bjjtech.ts`; `app/(tabs)/mapa.tsx`, `app/tecnica/[id].tsx` | ✅ Siete posiciones y seis técnicas, por cinta; el gym de cada una se lee al tocarla |
 
 ## Las capas que entienden cómo habla la gente
 
