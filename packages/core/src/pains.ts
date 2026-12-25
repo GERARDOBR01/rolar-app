@@ -30,6 +30,15 @@ export interface PainEntry extends PainSpan {
   unsure: boolean;
 }
 
+/**
+ * Lo que un dolor de espalda, cadera o cuello no debe hacer: correrse por la pierna o el brazo. Rolar no diagnostica; dice
+ * qué no hacer hoy y a quién ir. Null en las demás zonas.
+ */
+export function painSign(joint: Joint): string | null {
+  const down = joint === 'lower_back' || joint === 'hip' ? 'la pierna' : joint === 'neck' ? 'el brazo' : null;
+  return down && `Si baja por ${down}, hormiguea o se te duerme, hoy no cargues ni ruedes, y que te vea un profesional.`;
+}
+
 /** Un dolor que lleva esto o más abierto merece que lo vea un profesional (principio `pain` del libro). */
 /**
  * El dolor abierto por el que toca preguntar «¿Te sigue doliendo?»: de los que hace rato no confirmas, el más viejo.

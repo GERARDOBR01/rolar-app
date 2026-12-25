@@ -2,7 +2,7 @@
 // cuándo dura. «Duele» y «Fuerte» apartan de la rutina lo que carga esa articulación; una molestia no.
 // Cada cambio va al buzón de salida al momento: no hay botón de guardar.
 import type { Joint } from '@rolar/catalog';
-import { capitalize, JOINT, localDate, PAIN_LEVEL_NAME, type PainLevel } from '@rolar/core';
+import { capitalize, JOINT, localDate, PAIN_LEVEL_NAME, painSign, type PainLevel } from '@rolar/core';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView } from 'react-native';
@@ -63,7 +63,7 @@ export default function Dolores() {
               options={LEVELS}
               value={open?.level ?? 0}
               onChange={(l) => set(j, l)}
-              {...(open ? { help: `Anotado desde ${since(open)}.` } : {})}
+              {...(open ? { help: [`Anotado desde ${since(open)}.`, painSign(j)].filter(Boolean).join(' ') } : {})}
             />
           );
         })}

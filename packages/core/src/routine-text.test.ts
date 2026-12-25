@@ -161,3 +161,32 @@ describe('compartir solo el equipo no es parecerse', () => {
     expect(matchExercise('Remo en máquina')?.id).toBeTruthy();
   });
 });
+
+describe('como se escriben de verdad las rutinas largas', () => {
+  const one = (text: string) => readRoutineText(text)[0]!.lines[0]!;
+  it('el ejercicio es la primera palabra, no el equipo ni la zona', () => {
+    expect(matchExercise('Plancha con peso')?.id).toBe('plank');
+    expect(matchExercise('Remo en máquina con apoyo de pecho')?.id).toBe('chest_supported_row');
+    expect(matchExercise('Press militar sentado con mancuernas')?.id).toBe('dumbbell_shoulder_press');
+    expect(matchExercise('Press militar sentado con barra')?.id).toBe('overhead_press');
+    expect(matchExercise('Tibialis Raises')?.id).toBe('tibialis_raise');
+  });
+  it('lo que va después de la raya es una nota, salvo que sea el peso', () => {
+    expect(one('2. Prensa de piernas · 4 x 8 — no despegues la cadera')).toMatchObject({ exercise_id: 'leg_press', name: 'Prensa de piernas' });
+    expect(one('Press banca 4x8 - 80 kg').sets[0]).toEqual({ reps: 8, weight: 80, unit: 'kg' });
+  });
+  it('los metros no son repeticiones, y «máximas» es al fallo', () => {
+    expect(one('Empuje de trineo · 3 x 20 m').sets).toEqual([{ reps: 1 }, { reps: 1 }, { reps: 1 }]);
+    expect(one('Dominadas · 4 x máximas').sets[0]).toEqual({ to_failure: true });
+  });
+  it('el nombre entre paréntesis también cuenta', () => {
+    expect(one('Giro de tronco (pallof press) · 3 x 12')).toMatchObject({ exercise_id: 'pallof_press', guess: true });
+  });
+  it('«A3 · Pierna» es el nombre, y «Prescripción» no lo cambia', () => {
+    expect(readRoutineText('A3 · Pierna\n\n## Prescripción\nHip Thrust · 4 x 10').map((r) => r.name)).toEqual(['A3 Pierna']);
+  });
+  it('las tablas vacías para llenar cargas no son otra rutina', () => {
+    const r = readRoutineText('# Pierna\n## 2\\. Prensa de piernas · 4 x 8\nSerie\tPeso\tReps\n1\t\t\n2\t\t\n## 3B. Hip Thrust · 4 x 10\nBaja lento.');
+    expect(r.map((x) => [x.name, ...x.lines.map((l) => l.exercise_id)])).toEqual([['Pierna', 'leg_press', 'hip_thrust']]);
+  });
+});

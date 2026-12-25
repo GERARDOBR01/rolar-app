@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { LONG_PAIN_DAYS, painHistory, painPatterns, painToRecheck, patternLine } from './pains';
+import { LONG_PAIN_DAYS, painHistory, painPatterns, painToRecheck, patternLine, painSign } from './pains';
 
 const TODAY = '2026-11-26';
 
@@ -75,5 +75,13 @@ describe('painToRecheck', () => {
   it('el que dijiste que sigue hace poco no se pregunta; uno anotado ayer tampoco', () => {
     expect(painToRecheck([back, knee], { a: '2026-12-14' }, TODAY)).toBe(knee);
     expect(painToRecheck([fresh], {}, TODAY)).toBeNull();
+  });
+});
+
+describe('painSign', () => {
+  it('avisa del dolor que se corre, solo donde puede pasar', () => {
+    expect(painSign('lower_back')).toContain('la pierna');
+    expect(painSign('neck')).toContain('el brazo');
+    expect(painSign('knee')).toBeNull();
   });
 });

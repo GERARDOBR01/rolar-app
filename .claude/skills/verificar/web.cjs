@@ -26,7 +26,7 @@ if (!out) {
   let n = 0;
   const foto = async (nombre) => {
     await page.waitForTimeout(2500);
-    const archivo = `${out}/${String(++n).padStart(2, '0')}-${nombre.replace(/[^\p{L}\p{N}]+/gu, '-')}.png`;
+    const archivo = `${out}/${String(++n).padStart(2, '0')}-${nombre.replace(/[^\p{L}\p{N}]+/gu, '-').slice(0, 60)}.png`;
     await page.screenshot({ path: archivo });
     console.log(archivo);
   };

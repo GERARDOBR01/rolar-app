@@ -54,6 +54,7 @@ import {
   type DayStamp as Day,
   type Draft,
   type Energy,
+  painSign,
 } from '@rolar/core';
 import { randomUUID } from 'expo-crypto';
 import { router, useFocusEffect } from 'expo-router';
@@ -674,7 +675,10 @@ function Today({
             for (const j of JOINTS) if (next.includes(j) !== hurt.includes(j)) onPain(j, next.includes(j));
           }}
         />
-        <Muted style={styles.hurtNote}>Lo que marques sale de la rutina hasta que lo quites. Rolar no diagnostica: si duele fuerte o dura más de una semana, que lo vea un profesional.</Muted>
+        {[...new Set(hurt.map(painSign))].map((sign) => sign && <Muted key={sign} style={styles.hurtSign}>{sign}</Muted>)}
+        <Muted style={styles.hurtNote}>
+          Lo que marques sale de la rutina hasta que lo quites. {hurt.some(painSign) ? 'Rolar no diagnostica.' : 'Rolar no diagnostica: si duele fuerte o dura más de una semana, que lo vea un profesional.'}
+        </Muted>
         <Button label="Listo" onPress={() => setHurting(false)} />
       </BottomSheet>
     </View>
@@ -910,6 +914,7 @@ const useStyles = makeStyles(({ color }) => ({
   todayActions: { gap: space.sm, marginTop: space.lg },
   pills: { flexDirection: 'row', gap: space.sm },
   hurtNote: { paddingTop: space.md, paddingBottom: space.md },
+  hurtSign: { color: color.text },
   pill: { flex: 1, minHeight: 46, paddingHorizontal: space.md },
   // Su nombre es más largo: en un teléfono chico se partía en dos líneas.
   pillWide: { flex: 1.35, paddingHorizontal: space.sm },

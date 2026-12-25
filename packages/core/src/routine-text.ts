@@ -27,6 +27,10 @@ export interface ReadRoutine {
   lines: ReadLine[];
 }
 
+const GENERIC = /^(la )?(prescripcion|ejercicios?|rutina|entrenamiento|entreno|workout)$/;
+// «A3 · Pierna»: la clave con que se nombra un día.
+const CODE = /^\W*[A-Z]\d\b/;
+
 /** Cuántas series si la línea no lo dice (solo el nombre). */
 const DEFAULT_SETS = 3;
 const DEFAULT_REPS = 10;
@@ -34,8 +38,8 @@ const MAX_SETS = 10;
 
 // Encabezados: «Día 1», «Day A», «Rutina B», «Semana 2», un día de la semana o algo que termina en dos puntos.
 const HEADER = /^(d[ií]a|day|rutina|sesi[oó]n|semana|entreno|workout|lunes|martes|mi[eé]rcoles|jueves|viernes|s[aá]bado|domingo)\b/i;
-// «4x8», «4 x 8-10», «3×12», «3*10», «4x30s», «3 x 30 seg».
-const SETS_X = /(\d{1,2})\s*[x×*]\s*(\d{1,3})(?:\s*(?:-|–|a)\s*(\d{1,3}))?\s*(s|seg|segs|segundos|"|''|min)?\b/i;
+// «4x8», «4 x 8-10», «3×12», «3*10», «4x30s», «3 x 30 seg». En «4x8 - 80 kg», el 80 es el peso, no el rango.
+const SETS_X = /(\d{1,2})\s*[x×*]\s*(\d{1,3})(?:\s*(?:-|–|a)\s*(\d{1,3})(?![\d.,]*\s*(?:kg|kilo|lb|libra)))?\s*(s|seg|segs|segundos|"|''|min)?\b/i;
 // «4 series de 8», «3 series x 12», «3 series de 30 segundos», «4 series al fallo».
 const SETS_WORDS = /(\d{1,2})\s*series?\s*(?:de|x|×)?\s*(?:(\d{1,3})(?:\s*(?:-|–|a)\s*(\d{1,3}))?\s*(reps?|repeticiones|s|seg|segundos|min)?)?/i;
 // «3 x al fallo», «4x máximo», «3 x AMRAP»: series sin un número de repeticiones.
@@ -53,6 +57,9 @@ const NOISE = [
   /\b(?:descanso|desc\.?|rest)\s*:?\s*\d[\d:'".,]*\s*(?:s|seg|segundos|min|minutos)?(?=\s|$)/gi,
   /\b(?:rir|rpe)\s*\d+(?:[.,]\d)?\b/gi,
   /\btempo\s*[\d-]+/gi,
+  // «Plancha con peso» es una plancha: salía como peso muerto.
+  /\bcon peso\b(?! corporal)/gi,
+  /\bexplosiv[oa]s?\b/gi,
 ];
 const unnoise = (s: string) => NOISE.reduce((acc, re) => acc.replace(re, ' '), s).replace(/\s+/g, ' ').trim();
 // «Alterno» o «alternado» en el gym es con una mancuerna en cada mano («curl alternado» = curl con mancuernas).
@@ -65,7 +72,13 @@ function alternating(s: string): string {
 
 // Cómo se dice en el gym y el catálogo entiende otra cosa. «Sentadilla libre» es con barra, no sin peso (el alias de
 // sentadilla sin peso es de la voz y no se cambia aquí: la voz se midió así).
-const SLANG: [RegExp, string][] = [[/^sentadillas? libres?$/i, 'back_squat']];
+const SLANG: [RegExp, string][] = [
+  [/^sentadillas? libres?$/i, 'back_squat'],
+  [/^press (militar|de hombros?)\b.*\bmancuernas?\b/i, 'dumbbell_shoulder_press'],
+  [/^remo\b.*\b(apoyo (de|en el) pecho|pecho apoyado)\b/i, 'chest_supported_row'],
+  [/^extension(es)? de triceps\b.*\bmancuernas?\b.*\bcabeza\b/i, 'overhead_triceps_extension'],
+  [/^tibial(is|es)?\b/i, 'tibialis_raise'],
+];
 
 const STOP = new Set(['de', 'del', 'con', 'en', 'la', 'el', 'los', 'las', 'a', 'al', 'y', 'para', 'por', 'una', 'un']);
 /** Las palabras que cuentan de un nombre: sin acentos, sin palabras vacías y en singular («mancuernas» = «mancuerna»). */
@@ -101,6 +114,8 @@ export function matchExercise(raw: string): { id: string; guess: boolean } | nul
   for (const { id, terms } of TERMS) {
     for (const t of terms) {
       if (!t.length) continue;
+      // La primera palabra dice qué ejercicio es: un remo no es un press, aunque los dos digan «pecho» y «máquina».
+      if (!t.includes(mine[0]!) && !mine.includes(t[0]!)) continue;
       const same = mine.filter((w) => t.includes(w));
       const shared = same.length;
       // Lo mismo dicho igual pero en otro orden, o en plural, cuenta como exacto.
@@ -131,8 +146,15 @@ function readSets(line: string, unit: 'kg' | 'lb'): { sets: GymSet[]; rest: stri
     else reps = low;
   }
   // «Al fallo» puede venir dentro de las series («3 x al fallo») o después: se busca en toda la línea.
-  const failure = FAILURE.test(line);
-  rest = rest.replace(x[0], ' ');
+  const failure = FAILURE.test(line) || SETS_FAIL.test(x[0]);
+  // Lo que sigue a la raya después de las series es una nota («3 x 10 — baja lento»), salvo que traiga el peso.
+  const after = rest.slice(x.index + x[0].length);
+  const dash = /\s[—–-]\s+/.exec(after);
+  const kept = dash && !WEIGHT.test(after.slice(dash.index)) ? after.slice(0, dash.index) : after;
+  // «20 m» de trineo son metros, no 20 repeticiones: cada serie es una vuelta.
+  const metres = reps !== undefined && /^\s*(?:m|mts?|metros)\b/i.exec(kept);
+  if (metres) reps = 1;
+  rest = `${rest.slice(0, x.index)} ${metres ? kept.slice(metres[0].length) : kept}`;
   rest = rest.replace(FAILURE, ' ');
   const w = WEIGHT.exec(rest);
   let weight: number | undefined;
@@ -153,7 +175,8 @@ function readSets(line: string, unit: 'kg' | 'lb'): { sets: GymSet[]; rest: stri
 const clean = (s: string) =>
   s
     .replace(/^[\s\-–—•*·>]+/, '')
-    .replace(/^\d{1,2}[.)]\s+/, '')
+    .replace(/^\d{1,2}[a-z]?\\?[.)]\s+/i, '')
+    .replace(/\s·(?=\s|$)/g, ' ')
     .replace(/\(\s*\)|\[\s*\]/g, ' ')
     .replace(/[\s\-–—:,;|/]+$/, '')
     .replace(/^[\s\-–—:,;|/]+/, '')
@@ -195,11 +218,15 @@ function plain(line: string): string {
 function toLines(text: string, unit: 'kg' | 'lb'): string[] {
   const out: string[] = [];
   let table: { at: Partial<Record<Column, number>>; unit: 'kg' | 'lb'; comma: boolean; day: string } | null = null;
+  // Una tabla sin ejercicio («Serie, Peso, Reps») es para llenar cargas: no es la rutina.
+  let log = false;
   for (const raw of text.split(/\r?\n/)) {
     const line = plain(raw);
+    if (!line.trim()) log = false;
     const cells = cellsOf(line, table ? table.comma : true);
-    if (!cells) {
+    if (!cells || (log && !/[\t|]/.test(line))) {
       if (line.trim()) table = null;
+      log = false;
       out.push(line);
       continue;
     }
@@ -215,7 +242,11 @@ function toLines(text: string, unit: 'kg' | 'lb'): string[] {
       table = { at, unit: /\b(lbs?|libras?)\b/.test(w) ? 'lb' : /\b(kgs?|kilos?)\b/.test(w) ? 'kg' : unit, comma: !line.includes('\t') && !line.includes('|'), day: '' };
       continue;
     }
-    if (cells.every((c) => /^:?-*:?$/.test(c))) continue;
+    if (at.name === undefined && at.sets !== undefined && (at.reps ?? at.weight) !== undefined && !/\d/.test(line) && /[\t|]/.test(line)) {
+      log = true;
+      continue;
+    }
+    if (log || cells.every((c) => /^:?-*:?$/.test(c))) continue;
     if (!table) {
       // Con comas es una frase normal; con barras o tabuladores, las celdas van seguidas.
       out.push(line.includes('\t') || line.includes('|') ? cells.join(' ') : line);
@@ -248,6 +279,8 @@ export function readRoutineText(text: string, opts: { unit?: 'kg' | 'lb' } = {})
   const out: ReadRoutine[] = [];
   let current: ReadRoutine | null = null;
   const open = (name: string) => {
+    // «Prescripción» o «Ejercicios» bajo un título no es otra rutina: se queda el título.
+    if (current && !current.lines.length && GENERIC.test(normalizeTerm(name))) return current;
     current = { name, lines: [] };
     out.push(current);
     return current;
@@ -271,11 +304,15 @@ export function readRoutineText(text: string, opts: { unit?: 'kg' | 'lb' } = {})
       bare = null;
       continue;
     }
-    const match = name ? matchExercise(name) : null;
+    // Si no se reconoce bien, el nombre puede venir entre paréntesis: «Rotación en polea (pallof press)».
+    const inside = /\(([^)]+)\)/.exec(name)?.[1];
+    const aside = inside ? exactExercise(inside.trim()) : null;
+    const direct = name ? matchExercise(name) : null;
+    const match = aside && (!direct || direct.guess) ? { id: aside, guess: true } : direct;
     // Sin series, solo cuenta el nombre exacto: «Pierna A» se parece a «Prensa de pierna», pero es un título.
     if (!parsed && (!match || match.guess)) {
       // Un título suelto («Torso», «Pierna A»), si es corto y sin números; si no, se ignora.
-      if (!/\d/.test(line) && line.length <= 40) open(line);
+      if (!/\d|,|\.$/.test(raw.replace(CODE, '')) && line.length <= 40) open(line);
       continue;
     }
     const target: ReadRoutine = current ?? open(`Rutina ${out.length + 1}`);
