@@ -4,7 +4,7 @@ import { buildRoutine } from './routine';
 import { bjjToConfirm, recommend, type DayContext } from './recommend';
 import { catalogItem } from './body';
 import { bjj, LEG_DAY, NOW, PULL_DAY, PUSH_DAY, TODAY } from './test-helpers';
-import { addDays, capitalize, futureDay } from './dates';
+import { addDays, weekday, capitalize, futureDay } from './dates';
 
 const ctx = (over: Partial<DayContext> = {}): DayContext => ({
   now: NOW,
@@ -160,6 +160,18 @@ describe('gym y jiu jitsu el mismo día (decisión 0042)', () => {
     for (const o of both({ activities: [bjj(0, 'mixed')], now: NOW + 6 * 3_600_000 })) expect(o.reasons[0]).toContain('unas horas después');
     const legs = both({ nextBjj: { date: TODAY, kind: 'mixed' }, pains: [{ joint: 'knee', level: 2, since: TODAY }] }).find((o) => o.focus === 'legs')!;
     expect(legs.reasons).toEqual(['Sin ejercicios que carguen la rodilla.', expect.stringContaining('pesas primero')]);
+  });
+  it('si también es tu día de gym, va el gym primero, suave (decisión 0059)', () => {
+    const over = { nextBjj: { date: TODAY, kind: 'mixed' as const }, gymDays: [weekday(TODAY)] };
+    const out = recommend(ctx(over));
+    expect(out[0]).toMatchObject({ kind: 'light', focus: 'push' });
+    expect(out[0]!.reasons[0]).toContain('pesas primero');
+    expect(out.at(-1)!.kind).toBe('rest');
+    // Con poca energía, en competencia, después de la clase o si no es tu día de gym, el descanso sigue primero.
+    expect(recommend(ctx({ ...over, energy: 'low' }))[0]!.kind).toBe('rest');
+    expect(recommend(ctx({ ...over, nextBjj: { date: TODAY, kind: 'competition' } }))[0]!.kind).toBe('rest');
+    expect(recommend(ctx({ ...over, activities: [bjj(0, 'mixed')], now: NOW + 6 * 3_600_000 }))[0]!.kind).toBe('rest');
+    expect(recommend(ctx({ ...over, gymDays: [(weekday(TODAY) + 1) % 7] }))[0]!.kind).toBe('rest');
   });
   it('en competencia no se sugiere combinar', () => {
     for (const o of both({ nextBjj: { date: TODAY, kind: 'competition' } })) expect(o.reasons.join()).not.toContain('pesas primero');

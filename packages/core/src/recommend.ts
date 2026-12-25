@@ -89,9 +89,9 @@ export const TAPER_DAYS = 14;
 
 /** Cuánto estorba el jiu jitsu que viene a cada día de gym. Pierna y agarre al fallo un día antes de rolar son lo peor. */
 function bjjPenalty(focus: Focus, until: number | null, kind: BjjKind | null): number {
-  if (until === null || kind === null || until < 1 || until > 2) return 0;
+  if (until === null || kind === null || until < 0 || until > 2) return 0;
   const hard = HARD_BJJ.includes(kind) ? 1 : kind === 'mixed' ? 2 / 3 : 1 / 3;
-  if (until === 1) return { legs: 6, pull: 3, push: 0 }[focus] * hard;
+  if (until <= 1) return { legs: 6, pull: 3, push: 0 }[focus] * hard;
   return { legs: 3, pull: 0, push: 0 }[focus] * hard;
 }
 
@@ -237,6 +237,21 @@ export function recommend(ctx: DayContext): DayOption[] {
   // Tu semana: si ya hiciste tus días de gym, descanso; si hoy no es de gym, también, salvo que te haya quedado uno pendiente.
   const week = ctx.gymDays?.length && !doneToday ? gymWeek(newest, today, ctx.gymDays) : null;
   if (week && week.done >= week.planned) restWhy.push(`Ya hiciste tus ${week.planned} de gym de la semana.`);
+
+  // Tu día de gym también es de jiu jitsu (decisión 0059): escogiste los dos, así que va el gym, suave y antes de la clase.
+  // Solo si la clase es la única razón para descansar; en competencia, no.
+  if (week?.isGymDay && until === 0 && restWhy.length === 1 && bjjKind !== 'competition' && camp?.phase !== 'fight' && energy !== 'low') {
+    const pain = (r: string) => r.startsWith('Sin ejercicios que carguen');
+    return [
+      ...gym.map(({ trim: _t, ...o }): DayOption => ({
+        ...o,
+        kind: 'light',
+        reasons: [...o.reasons.filter(pain), BEFORE_MAT, ...o.reasons.filter((r) => !pain(r))].slice(0, 2),
+        ...(canGrow(o.focus!) ? { grow: true as const } : {}),
+      })),
+      { kind: 'rest', focus: null, title: 'Descanso', reasons: ['Solo el jiu jitsu de hoy: también cuenta.'] },
+    ];
+  }
 
   if (restWhy.length) {
     const rest: DayOption = { kind: 'rest', focus: null, title: 'Descanso', reasons: restWhy.slice(0, 2) };

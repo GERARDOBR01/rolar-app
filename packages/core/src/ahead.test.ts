@@ -49,6 +49,13 @@ describe('lo que viene', () => {
     expect(activities).toEqual([]);
   });
 
+  it('un día de gym y de jiu jitsu trae los dos', () => {
+    const days = daysAhead(input({ gymDays: [1, 2, 5] }));
+    expect(days[0]).toMatchObject({ kind: 'gym', mat: true, why: 'Suave, y después jiu jitsu.' });
+    expect(tomorrowShort(days)).toMatch(/, y jiu jitsu$/);
+    expect(days[2]).toMatchObject({ kind: 'bjj' });
+  });
+
   it('en pocas palabras', () => {
     expect(tomorrowShort(daysAhead(input()))).toBe('Jiu jitsu');
     expect(tomorrowShort([])).toBe('');

@@ -22,6 +22,8 @@ export interface AheadDay {
   title: string;
   /** Por qué va suave, en una frase. Null si es un día normal. */
   why: string | null;
+  /** Ese día también hay jiu jitsu: gym primero (decisión 0059). */
+  mat?: true;
 }
 
 export interface AheadInput {
@@ -61,8 +63,8 @@ export function daysAhead({ ctx, marked, schedule, todayOption, templates, days 
 
   // Hoy, si todavía no haces nada: lo que toca.
   if (!ctx.activities.some((a) => dateOf(a) === today)) {
+    if (todayOption) doGym(todayOption, today);
     if (ctx.nextBjj?.date === today) doMat(ctx.nextBjj);
-    else if (todayOption) doGym(todayOption, today);
   }
 
   return Array.from({ length: days }, (_, k): AheadDay => {
@@ -73,12 +75,14 @@ export function daysAhead({ ctx, marked, schedule, todayOption, templates, days 
       doMat({ date, kind: 'competition' });
       return { date, when, kind: 'tournament', focus: null, title: 'Tu torneo', why: null };
     }
-    if (nextBjj?.date === date) {
-      doMat(nextBjj);
-      return { date, when, kind: 'bjj', focus: null, title: nextBjj.kind === 'competition' ? 'Competencia' : 'Jiu jitsu', why: null };
-    }
     const options = recommend({ ...ctx, now: at(date, 12).getTime(), today: date, activities: acts, nextBjj, askBjj: null, energy: null });
     const o = withPlan(options, nextInPlan(plan, pains), pains)[0]!;
+    if (nextBjj?.date === date) {
+      doGym(o, date);
+      doMat(nextBjj);
+      if (o.focus) return { date, when, kind: 'gym', focus: o.focus, title: o.title, why: 'Suave, y después jiu jitsu.', mat: true };
+      return { date, when, kind: 'bjj', focus: null, title: nextBjj.kind === 'competition' ? 'Competencia' : 'Jiu jitsu', why: null };
+    }
     if (!o.focus) return { date, when, kind: 'rest', focus: null, title: 'Descanso', why: null };
     doGym(o, date);
     return { date, when, kind: 'gym', focus: o.focus, title: o.title, why: o.kind === 'light' ? lightWhy(o, date, nextBjj, ctx.tournamentOn) : null };
@@ -100,5 +104,6 @@ export function tomorrowShort(days: AheadDay[]): string {
   const d = days[0];
   if (!d) return '';
   const title = d.focus && d.title === FOCUS[d.focus].title ? capitalize(FOCUS[d.focus].short) : d.title;
+  if (d.mat) return `${title}, y jiu jitsu`;
   return d.why ? `${title}, suave` : title;
 }

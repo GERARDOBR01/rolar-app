@@ -293,6 +293,8 @@ export default function Hoy() {
   const finishedToday = !draft && doneToday.length > 0 && !!data && !alsoGym;
 
   // El monito de la escena: el del entreno en curso, el de lo que ya hiciste o el de cada opción del día.
+  // Hiciste el gym y falta la clase: el día todavía no está listo (decisión 0059).
+  const allDone = finishedToday && !matDay;
   const mat = matDay && !alsoGym;
   const gymDone = doneToday.find((a) => a.type === 'gym');
   const heroPoses: Pose[] = draft
@@ -352,8 +354,8 @@ export default function Hoy() {
                         {longDate(today)}
                       </Text>
                     )}
-                    <Text accessibilityRole="header" {...(tight && { accessibilityLabel: `${finishedToday ? 'Listo' : 'Hoy'}, ${longDate(today)}` })} maxFontSizeMultiplier={1} style={[styles.sceneTitle, scene ? styles.bandTitle : sceneInk]}>
-                      {finishedToday ? 'Listo' : 'Hoy'}
+                    <Text accessibilityRole="header" {...(tight && { accessibilityLabel: `${allDone ? 'Listo' : 'Hoy'}, ${longDate(today)}` })} maxFontSizeMultiplier={1} style={[styles.sceneTitle, scene ? styles.bandTitle : sceneInk]}>
+                      {allDone ? 'Listo' : 'Hoy'}
                     </Text>
                   </View>
                 </View>
@@ -367,7 +369,7 @@ export default function Hoy() {
           <View style={styles.head}>
             <Text style={styles.date}>{capitalize(longDate(today))}</Text>
             <Text accessibilityRole="header" style={styles.large}>
-              {finishedToday ? 'Listo' : 'Hoy'}
+              {allDone ? 'Listo' : 'Hoy'}
             </Text>
             <Week days={weekStamps(ctx?.activities ?? [], plan, today)} onPress={() => setAheadOpen(true)} />
           </View>
@@ -447,6 +449,7 @@ export default function Hoy() {
             reminder={reminder}
             // Hay quien hace técnica en la mañana y pesas en la tarde: el gym sigue a un toque, en suave.
             tomorrow={tomorrowShort(ahead)}
+            classLeft={matDay}
             onGym={
               !doneToday.some((a) => a.type === 'gym') && gymOptions.length > 0
                 ? () => {
@@ -765,6 +768,7 @@ function Finished({
   hero,
   reminder,
   tomorrow,
+  classLeft,
   onGym,
 }: {
   done: Activity[];
@@ -777,6 +781,8 @@ function Finished({
   reminder: Reminder | null;
   /** Lo que viene mañana, en pocas palabras. */
   tomorrow: string;
+  /** Hoy todavía falta el jiu jitsu. */
+  classLeft: boolean;
   onGym: (() => void) | null;
 }) {
   const styles = useStyles();
@@ -818,7 +824,7 @@ function Finished({
         ) : next ? (
           <MatNote label="Para la próxima" text={next} tone={tone} />
         ) : null}
-        <Text style={styles.reason}>{tomorrow ? `Descansa bien. Mañana: ${tomorrow.charAt(0).toLowerCase()}${tomorrow.slice(1)}.` : 'Descansa bien.'}</Text>
+        <Text style={styles.reason}>{classLeft ? 'Falta el jiu jitsu de hoy: come algo y llega fresco.' : tomorrow ? `Descansa bien. Mañana: ${tomorrow.charAt(0).toLowerCase()}${tomorrow.slice(1)}.` : 'Descansa bien.'}</Text>
         {onGym && <Button variant="secondary" label="Entrenar gym también" onPress={onGym} style={styles.also} />}
       </View>
     </View>
