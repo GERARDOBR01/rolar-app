@@ -13,7 +13,7 @@ cuidarse y cómo le ayuda al tapete. Se afina lo que ya hay antes de sumar panta
 | Entenderte | Tus rutinas viejas ya se pueden pegar desde Notion o una tabla (decisión 0053). El dueño no tiene historial que importar |
 | Cuidarte | Hoy ya ofrece los ejercicios para volver de un dolor (decisión 0048). Falta que los revise un fisioterapeuta |
 | Calentar y estirar | Ya respetan lo que duele (0047) y parten de lo que traes cargado (0052). Falta que lo revise un fisioterapeuta |
-| Jiu jitsu | El mapa trae 6 técnicas y nada de defensa. Hay un borrador para que lo revise un profe: [`defensa-borrador.md`](docs/research/defensa-borrador.md) |
+| Jiu jitsu | El mapa trae 6 técnicas, con su nivel, y nada de defensa. Hay un borrador para que lo revise un profe: [`defensa-borrador.md`](docs/research/defensa-borrador.md) |
 
 ## En orden
 

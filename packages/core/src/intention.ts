@@ -6,6 +6,7 @@ import { techniqueOfWeek } from './bjjtech';
 import { addDays, daysBetween, localDate } from './dates';
 import { isPlannedMat, type MatPlan } from './mat';
 import type { Belt } from './profile';
+import { polishing, type TechLevels } from './techlevel';
 
 /** La que escogiste, con el momento en que lo hiciste (ISO). */
 export interface ChosenIntention {
@@ -28,14 +29,16 @@ export function liveIntention(chosen: ChosenIntention | null, activities: Activi
 }
 
 /**
- * De qué escoger, en orden: lo que dejaste «Para la próxima», lo que más te hacen en tus rolas, la técnica de la semana y
- * dos de siempre. La primera es la que Rolar propone.
+ * De qué escoger, en orden: lo que dejaste «Para la próxima», lo que más te hacen en tus rolas, la técnica que
+ * pules, la de la semana (si no es ya tu juego) y dos de siempre. La primera es la que Rolar propone.
  */
-export function intentionIdeas(activities: Activity[], belt: Belt, today: string): string[] {
+export function intentionIdeas(activities: Activity[], belt: Belt, today: string, levels: TechLevels = {}): string[] {
+  const week = techniqueOfWeek(belt, today).technique;
   const ideas = [
     matHomework(activities, today)?.text,
     rollInsight(rollStats(activities, today))?.work,
-    techniqueOfWeek(belt, today).technique.name.toLowerCase(),
+    polishing(levels)?.name.toLowerCase(),
+    levels[week.id] === 'game' ? null : week.name.toLowerCase(),
     ...STARTERS,
   ];
   return [...new Set(ideas.filter((x): x is string => !!x))].slice(0, 4);
@@ -50,10 +53,17 @@ export interface Intention {
  * La intención que enseña Hoy: el día de tu clase, siempre, hasta que la anotas. El día antes, solo si ya hay algo tuyo
  * (la escogiste o lo dejaste para la próxima). Otros días no estorba.
  */
-export function matIntention(activities: Activity[], plan: MatPlan, belt: Belt, today: string, chosen: ChosenIntention | null = null): Intention | null {
+export function matIntention(
+  activities: Activity[],
+  plan: MatPlan,
+  belt: Belt,
+  today: string,
+  chosen: ChosenIntention | null = null,
+  levels: TechLevels = {},
+): Intention | null {
   const live = liveIntention(chosen, activities, today);
   const loggedToday = activities.some((a) => a.type === 'bjj' && dateOf(a) === today);
-  if (isPlannedMat(today, today, plan) && !loggedToday) return { when: 'today', text: live ?? intentionIdeas(activities, belt, today)[0]! };
+  if (isPlannedMat(today, today, plan) && !loggedToday) return { when: 'today', text: live ?? intentionIdeas(activities, belt, today, levels)[0]! };
   const mine = live ?? matHomework(activities, today)?.text;
   return mine && isPlannedMat(addDays(today, 1), today, plan) ? { when: 'tomorrow', text: mine } : null;
 }

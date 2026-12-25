@@ -102,7 +102,7 @@ function Log() {
     const prefs = readPrefs(userId);
     const live = liveIntention(readIntention(userId), acts, today);
     const seen = before || isPlannedMat(today, today, { nextBjj: data.nextBjj, schedule: prefs.bjj });
-    return live ?? (seen ? intentionIdeas(acts, prefs.belt, today)[0]! : null);
+    return live ?? (seen ? intentionIdeas(acts, prefs.belt, today, prefs.techLevels)[0]! : null);
   });
 
   const days = [today, addDays(today, -1), addDays(today, -2)];

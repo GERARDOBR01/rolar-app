@@ -30,6 +30,7 @@ export * from './body-signals';
 export * from './lockscreen';
 export * from './bjjlog';
 export * from './intention';
+export * from './techlevel';
 export * from './weight';
 export * from './sheet';
 export * from './profile';

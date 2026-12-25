@@ -234,7 +234,7 @@ export default function Hoy() {
   const tone = toneOf(near, scheme);
   // Tu intención en el tapete, el día de tu clase y el día antes (core/intention.ts).
   const { chosen, choose } = useIntention();
-  const reminder = ctx ? matIntention(ctx.activities, plan, mine.belt, today, chosen) : null;
+  const reminder = ctx ? matIntention(ctx.activities, plan, mine.belt, today, chosen, mine.techLevels) : null;
 
   function answerBjj(went: boolean) {
     if (!askBjj) return;
@@ -457,7 +457,7 @@ export default function Hoy() {
             notice={notice}
             // Una cosa a la vez: con una pregunta arriba, la intención espera.
             reminder={asks ? null : reminder}
-            ideas={reminder && ctx ? intentionIdeas(ctx.activities, mine.belt, today) : []}
+            ideas={reminder && ctx ? intentionIdeas(ctx.activities, mine.belt, today, mine.techLevels) : []}
             onIntention={choose}
             sheet={mine.mode === 'sheet'}
             bodyNote={bodySays?.reason ?? null}

@@ -1,6 +1,6 @@
 // El mapa del tapete: las posiciones de jiu jitsu y los caminos entre ellas. Tocar una dice de dónde llegas y a dónde
 // sigues, sus técnicas y el gym que la refuerza (decisión 0051). Se abre por cinta para no abrumar (packages/core/src/bjjmap.ts).
-import { BELT_NAME, litBy, lineLit, MAP_BOX, mapFor, mapStart, techniquesFrom } from '@rolar/core';
+import { BELT_NAME, levelInfo, litBy, lineLit, MAP_BOX, mapFor, mapStart, techniquesFrom } from '@rolar/core';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
@@ -118,7 +118,7 @@ export default function MapaScreen() {
         {techniques.length > 0 && (
           <Group title="Técnicas desde aquí" style={styles.group}>
             {techniques.map((t) => (
-              <LinkRow key={t.id} label={t.name} value="" onPress={() => router.push({ pathname: '/tecnica/[id]', params: { id: t.id } })} />
+              <LinkRow key={t.id} label={t.name} value={levelInfo(prefs.techLevels[t.id])?.label ?? ''} onPress={() => router.push({ pathname: '/tecnica/[id]', params: { id: t.id } })} />
             ))}
           </Group>
         )}

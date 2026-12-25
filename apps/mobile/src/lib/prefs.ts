@@ -1,6 +1,6 @@
 // Tus preferencias: se guardan en el teléfono, por cuenta, y lo de cómo entrenas también en tu cuenta (prefs-cloud.ts),
 // para que al reinstalar o cambiar de teléfono no tengas que contestar la bienvenida otra vez.
-import { EMPTY_ATHLETE, fitFor, styleFor, type AthleteProfile, type Belt, type BjjSchedule, type Experience, type Fit, type Gear, type Place, type TrainingGoal, type TrainingStyle } from '@rolar/core';
+import { EMPTY_ATHLETE, fitFor, styleFor, type AthleteProfile, type Belt, type BjjSchedule, type Experience, type Fit, type Gear, type Place, type TechLevels, type TrainingGoal, type TrainingStyle } from '@rolar/core';
 import type { User } from '@supabase/supabase-js';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useState, useSyncExternalStore } from 'react';
@@ -72,6 +72,8 @@ export interface Prefs {
    * sabe y pregunta «¿Sigue?» cuando hace rato que no dices. Solo los dolores abiertos.
    */
   painChecks: Record<string, string>;
+  /** Qué tan tuya es cada técnica, por id (decisión 0055). */
+  techLevels: TechLevels;
   /** Tus datos de atleta (Tú > Atleta, decisión 0030): altura, edad, categoría y qué quieres con tu peso. */
   athlete: AthleteProfile;
   /** Si avisa cuando algo falla, sin datos tuyos (lib/errors.ts). Solo en este teléfono. */
@@ -104,6 +106,7 @@ export const DEFAULT_PREFS: Prefs = {
   name: '',
   health: false,
   painChecks: {},
+  techLevels: {},
   athlete: EMPTY_ATHLETE,
   errorReports: true,
 };
