@@ -11,7 +11,7 @@ cuidarse y cómo le ayuda al tapete. Se afina lo que ya hay antes de sumar panta
 |---|---|
 | Rutinas y decisiones | Con poco tiempo, tu rutina no se recorta: sale el día genérico |
 | Entenderte | Traer tu historial de Strong o Hevy, para no empezar de cero |
-| Cuidarte | Los ejercicios para volver de un dolor hay que ir a buscarlos: Hoy no los ofrece cuando baja |
+| Cuidarte | Hoy ya ofrece los ejercicios para volver de un dolor (decisión 0048). Falta que los revise un fisioterapeuta |
 | Calentar y estirar | Ya respetan lo que duele (decisión 0047). Falta que partan de lo que traes cargado |
 | Jiu jitsu | El mapa trae 6 técnicas; la blanca abre 2, y no hay defensa ni escapes. Que las revise un profe |
 

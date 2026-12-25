@@ -9,6 +9,7 @@ import { ScrollView } from 'react-native';
 
 import { Button, Group, LinkRow, Muted, SelectRow } from '@/components/ui';
 import { readCache } from '@/lib/cache';
+import { useComebacks } from '@/lib/comebacks';
 import { dayKey } from '@/lib/draft';
 import { withPending, type DayData, type PainRow } from '@/lib/history';
 import { useOutbox } from '@/lib/outbox';
@@ -37,9 +38,11 @@ export default function Dolores() {
   const today = localDate(new Date());
 
   const [prefs, change] = usePrefs();
+  const { lowered } = useComebacks();
 
   function set(joint: Joint, level: PainLevel | 0) {
     const open = pains.find((p) => p.joint === joint);
+    lowered(open, level, today);
     const row = putPain(outbox.put, open, joint, level, today, open ? endDay(open, prefs.painChecks, today) : today);
     // Cambiar el nivel de uno que ya estaba también dice que sigue.
     if (row && open) change({ painChecks: withCheck(prefs.painChecks, row.id, today, pains.map((p) => p.id)) });

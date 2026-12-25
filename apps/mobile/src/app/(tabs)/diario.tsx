@@ -71,6 +71,7 @@ import {
 } from '@/lib/history';
 import { endDay, putPain } from '@/lib/pains';
 import { scheduleSundayLetter } from '@/lib/notify';
+import { useComebacks } from '@/lib/comebacks';
 import { useOutbox } from '@/lib/outbox';
 import { usePrefs } from '@/lib/prefs';
 import { useSession } from '@/lib/session';
@@ -156,10 +157,12 @@ export default function Diario() {
     () => painsWithPending(data?.pains ?? [], outbox.entries).map((p) => (p.ended_on ? p : { ...p, checked_on: prefs.painChecks[p.id] ?? null })),
     [data, outbox.entries, prefs.painChecks],
   );
+  const { lowered } = useComebacks();
   const endPain = (row: PainRow) =>
-    ask(`¿Ya no te duele ${JOINT[row.joint].the}?`, 'Vuelve a entrar en tu rutina lo que lo carga.', 'Ya no duele', () =>
-      putPain(outbox.put, row, row.joint, 0, today, endDay(row, prefs.painChecks, today)),
-    );
+    ask(`¿Ya no te duele ${JOINT[row.joint].the}?`, 'Vuelve a entrar en tu rutina lo que lo carga.', 'Ya no duele', () => {
+      lowered(row, 0, today);
+      putPain(outbox.put, row, row.joint, 0, today, endDay(row, prefs.painChecks, today));
+    });
   const thisWeek = weeks?.at(-1);
   // Tu racha y tus insignias (decisión 0022): del mismo historial, nada se guarda aparte.
   const streak = useMemo(() => (activities ? weekStreak(activities, today) : null), [activities, today]);

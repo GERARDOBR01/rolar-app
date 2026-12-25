@@ -259,3 +259,6 @@ export const COMEBACK: Record<Joint, GuideStep[]> = {
     move('tibialis_raise', '3 de 15', 'Espalda en la pared y levanta las puntas.'),
   ],
 };
+
+/** Los de esa zona, sin los que cargan otra que también te duele. */
+export const comebackSteps = (joint: Joint, pains: Pain[] = []): GuideStep[] => clear(COMEBACK[joint], avoidedJoints(pains));

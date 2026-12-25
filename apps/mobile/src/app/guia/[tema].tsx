@@ -2,12 +2,14 @@
 // /guia/volver?zona=knee, de «Qué te duele». Los demás temas son los principios del libro.
 import { PRINCIPLES, type Joint } from '@rolar/catalog';
 import {
+  activeComebacks,
   capitalize,
-  COMEBACK,
+  comebackSteps,
   exerciseName,
   FOCI,
   FOCUS,
   JOINT,
+  localDate,
   guideMinutes,
   guideWithout,
   RECOVERY,
@@ -26,6 +28,7 @@ import { Pressable, ScrollView, Text, View } from 'react-native';
 import { Icon } from '@/components/Icon';
 import { MoveFigure } from '@/components/MoveFigure';
 import { Button, Choice, Group, GroupBox, Muted, SelectRow } from '@/components/ui';
+import { useComebacks } from '@/lib/comebacks';
 import { usePainsNow } from '@/lib/pains-now';
 import { makeStyles, space, type, useTheme } from '@/theme';
 
@@ -38,7 +41,7 @@ export default function Tema() {
   const { tema, dia, zona, ejercicio, series } = useLocalSearchParams<{ tema: string; dia?: string; zona?: string; ejercicio?: string; series?: string }>();
   if (tema === 'calentar') return <Warm from={DAYS.find((d) => d.value === dia)?.value ?? 'push'} exercise={ejercicio} sets={series} pains={pains} />;
   // Si algo ya te duele, abre en eso.
-  if (tema === 'volver') return <Back from={ZONES.find((z) => z.value === zona)?.value ?? pains[0]?.joint ?? null} />;
+  if (tema === 'volver') return <Back from={ZONES.find((z) => z.value === zona)?.value ?? pains[0]?.joint ?? null} pains={pains} />;
   if (tema === 'estirar') return <Stretch from={DAYS.find((d) => d.value === dia)?.value ?? 'all'} pains={pains} />;
   if (tema === 'recuperar')
     return (
@@ -114,10 +117,18 @@ const Go = ({ tema, dia, steps }: { tema: 'calentar' | 'estirar'; dia: string; s
   <Button label={`Paso a paso · ${guideMinutes(steps)} min`} onPress={() => router.push({ pathname: '/guia/paso', params: { tema, dia } })} />
 );
 
-function Back({ from }: { from: Joint | null }) {
+function Back({ from, pains }: { from: Joint | null; pains: Pain[] }) {
   const [zone, setZone] = useState<Joint | null>(from);
+  // Si vienes de regreso de esa zona, se anota que los hiciste y Hoy los vuelve a ofrecer en tres días.
+  const today = localDate(new Date());
+  const { comebacks, answer } = useComebacks();
+  const mine = activeComebacks(comebacks, pains, today).find((c) => c.joint === zone);
+  // La primera vez se lee antes cuándo ver a alguien; ya que los hiciste, los ejercicios van arriba.
+  const again = !!mine?.done;
+  const exercises = zone && <Steps steps={comebackSteps(zone, pains)} />;
   return (
     <Page title="Volver de un dolor" foot="Es información general, no consejo médico ni un diagnóstico.">
+      {again && exercises}
       <Group title="Que lo vea alguien si">
         {SEE_SOMEONE.map((t) => (
           <GroupBox key={t}>
@@ -135,7 +146,16 @@ function Back({ from }: { from: Joint | null }) {
       <Group>
         <SelectRow label="Zona" options={ZONES} value={zone} onChange={setZone} empty="Escoge" />
       </Group>
-      {zone && <Steps steps={COMEBACK[zone]} />}
+      {!again && exercises}
+      {mine && mine.next <= today && (
+        <Button
+          label="Hecho por hoy"
+          onPress={() => {
+            answer(mine.joint, today, true);
+            router.back();
+          }}
+        />
+      )}
     </Page>
   );
 }

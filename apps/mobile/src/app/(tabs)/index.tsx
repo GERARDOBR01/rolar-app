@@ -14,6 +14,8 @@ import {
   BJJ_KIND_NAME,
   capitalize,
   closingLine,
+  comebackDue,
+  comebackSteps,
   dateOf,
   exerciseList,
   FOCUS,
@@ -76,6 +78,7 @@ import { ENERGY } from '@/lib/profile-options';
 import { endDay, putPain, withCheck } from '@/lib/pains';
 import { useAthleteDays } from '@/lib/athlete';
 import { useCached } from '@/lib/cache';
+import { useComebacks } from '@/lib/comebacks';
 import { dayKey, readDraft } from '@/lib/draft';
 import { dayContext, fetchDay, toLogged, withPending, type PainRow, type PendingParse } from '@/lib/history';
 import { readBody } from '@/lib/health';
@@ -241,9 +244,16 @@ export default function Hoy() {
   // Un dolor que anotaste hace días y no has vuelto a confirmar: se pregunta si sigue (el más viejo primero).
   const unsurePain = data ? painToRecheck(data.pains, mine.painChecks, today) : null;
 
-  function answerPain(still: boolean) {
+  // Si uno ya bajó, sus ejercicios para volver (decisión 0048). Uno a la vez, y después de lo que haya que contestar.
+  const { comebacks, lowered, answer: answerComeback } = useComebacks();
+  const back = ctx && !unsurePain && !askBjj ? comebackDue(comebacks, ctx.pains, today) : null;
+  const backSteps = back && ctx ? comebackSteps(back.joint, ctx.pains).length : 0;
+
+  function answerPain(say: 'same' | 'less' | 'gone') {
     if (!unsurePain || !data) return;
-    if (still) {
+    if (say !== 'same') lowered(unsurePain, say === 'less' ? 1 : 0, today);
+    if (say === 'less') putPain(outbox.put, unsurePain, unsurePain.joint, 1, today);
+    if (say !== 'gone') {
       const painChecks = withCheck(mine.painChecks, unsurePain.id, today, data.pains.map((p) => p.id));
       change({ painChecks });
       setMine((p) => ({ ...p, painChecks }));
@@ -362,11 +372,25 @@ export default function Hoy() {
             <Card>
               <Text style={styles.cardTitle}>¿Te sigue doliendo {JOINT[unsurePain.joint].the}?</Text>
               <Muted>
-                Lo anotaste el {dayMonth(unsurePain.started_on)}. Mientras no digas, la rutina sigue sin lo que {JOINT[unsurePain.joint].it} carga.
+                Lo anotaste el {dayMonth(unsurePain.started_on)}.
+                {unsurePain.level >= 2 ? ` Mientras no digas, la rutina sigue sin lo que ${JOINT[unsurePain.joint].it} carga.` : ''}
               </Muted>
               <View style={styles.actions}>
-                <Button label="Sigue" onPress={() => answerPain(true)} style={styles.small} />
-                <Button variant="secondary" label="Ya no" onPress={() => answerPain(false)} style={styles.small} />
+                <Button label="Sigue" onPress={() => answerPain('same')} style={styles.small} />
+                {unsurePain.level >= 2 && <Button variant="secondary" label="Ya bajó" onPress={() => answerPain('less')} style={styles.small} />}
+                <Button variant="secondary" label="Ya no" onPress={() => answerPain('gone')} style={styles.small} />
+              </View>
+            </Card>
+          )}
+          {back && backSteps > 0 && (
+            <Card>
+              <Text style={styles.cardTitle}>Para que {JOINT[back.joint].the} vuelva bien</Text>
+              <Muted>
+                {backSteps === 1 ? 'Un ejercicio suave' : `${backSteps} ejercicios suaves`}. Una molestia leve está bien; si sube, paras.
+              </Muted>
+              <View style={styles.actions}>
+                <Button label="Ver ejercicios" onPress={() => router.push({ pathname: '/guia/[tema]', params: { tema: 'volver', zona: back.joint } })} style={styles.small} />
+                <Button variant="secondary" label="Hoy no" onPress={() => answerComeback(back.joint, today, false)} style={styles.small} />
               </View>
             </Card>
           )}
@@ -435,6 +459,7 @@ export default function Hoy() {
             onPain={(joint, on) => {
               // «Duele» aparta lo que carga esa zona; la recomendación se rehace con el buzón encima, al momento.
               const row = data?.pains.find((p) => p.joint === joint);
+              lowered(row, on ? 2 : 0, today);
               putPain(outbox.put, row, joint, on ? 2 : 0, today, row ? endDay(row, mine.painChecks, today) : today);
               setPick(0);
             }}
@@ -917,7 +942,7 @@ const useStyles = makeStyles(({ color }) => ({
   status: { paddingHorizontal: space.lg, gap: space.md, paddingTop: space.lg },
   error: { ...type.sub, color: color.danger },
   cardTitle: { ...type.headline, color: color.text },
-  actions: { flexDirection: 'row', gap: space.sm, marginTop: space.xs },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, marginTop: space.xs },
   small: { minHeight: 44, paddingHorizontal: space.lg + 2 },
   pressed: { opacity: 0.7 },
   review: { flexDirection: 'row', alignItems: 'center' },

@@ -11,6 +11,7 @@ import { ScrollView, Text, View } from 'react-native';
 
 import { Body, Button, Card, Choice, Field, Muted, Rule, Title } from '@/components/ui';
 import { useCached } from '@/lib/cache';
+import { useComebacks } from '@/lib/comebacks';
 import { useDictation } from '@/lib/dictation';
 import { dayKey } from '@/lib/draft';
 import { dayContext, fetchDay, withPending, type PainRow } from '@/lib/history';
@@ -48,6 +49,7 @@ export default function Entrenador() {
   const [result, setResult] = useState<{ plan: CoachPlan; byRules: boolean; at: number } | null>(null);
   const [pick, setPick] = useState(0);
   const [, changePrefs] = usePrefs();
+  const { lowered } = useComebacks();
 
   // Una frase dictada se suma a lo escrito; se apaga sola al terminar.
   const dictation = useDictation(
@@ -90,6 +92,7 @@ export default function Entrenador() {
       } else {
         const open = data?.pains.find((p) => p.joint === op.joint);
         const checks = readPrefs(userId).painChecks;
+        lowered(open, op.level, today);
         if (op.level === 0) {
           // Como en Hoy y en Dolores: si hacía días que no decías que seguía, se quita el último día que se supo.
           if (open) outbox.put('pain', `pain:${open.id}`, { ...open, ended_on: endDay(open, checks, today) });

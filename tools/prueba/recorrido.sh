@@ -159,7 +159,9 @@ toca "Diario"; toca "Ejercicios"; busca "Sentadilla con barra"; toca "Sentadilla
 # ── Lo que se vio en el teléfono el 5 de diciembre (escena del doble: martes 15) ──
 # Un jiu jitsu marcado que ya pasó no tapa el de hoy; la espalda anotada hace 8 días pregunta si sigue y no cuenta días.
 dia 2026-12-15; hay "Jiu jitsu"; hay "Anotar jiu jitsu"; busca "¿Te sigue doliendo la espalda baja?"; nohay "Llevas"; foto fallos-jiu-jitsu-y-dolor
-toca "Ya no"; sleep 2; nohay "Te sigue doliendo"; foto dolor-ya-no
+toca "Ya bajó"; sleep 2; nohay "Te sigue doliendo"; foto dolor-ya-bajo
+# Volver de un dolor (decisión 0048): al bajar, Hoy ofrece sus ejercicios; hechos, se quita la tarjeta.
+busca "Ver ejercicios"; toca "Ver ejercicios"; busca "Hecho por hoy"; foto volver-de-la-espalda; toca "Hecho por hoy"; nohay "Ver ejercicios"
 
 # ── Tus rutinas: un programa del libro, abrir una y pegar la de tu entrenador ──
 dia 2026-12-02; busca "Tus rutinas"; toca "Tus rutinas"; hay "Un programa del libro"; foto rutinas-vacio

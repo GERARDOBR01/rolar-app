@@ -6,6 +6,7 @@ export * from './activity';
 export * from './body';
 export * from './fatigue';
 export * from './health';
+export * from './comeback';
 export * from './routine';
 export * from './recommend';
 export * from './guided';
