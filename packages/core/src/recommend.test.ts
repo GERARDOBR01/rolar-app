@@ -145,6 +145,27 @@ describe('recommend: rotación', () => {
   });
 });
 
+describe('gym y jiu jitsu el mismo día (decisión 0042)', () => {
+  const both = (over: Partial<DayContext>) => recommend(ctx(over)).filter((o) => o.focus);
+  it('hoy hay jiu jitsu: el descanso va primero y cada opción de gym dice qué conviene primero', () => {
+    const over = { nextBjj: { date: TODAY, kind: 'mixed' as const } };
+    expect(recommend(ctx(over))[0]!.kind).toBe('rest');
+    for (const o of both(over)) {
+      expect(o.kind).toBe('light');
+      expect(o.reasons[0]).toContain('pesas primero');
+      expect(o.reasons.length).toBeLessThanOrEqual(2);
+    }
+  });
+  it('si ya fuiste, pide unas horas; y lo que duele sigue yendo antes', () => {
+    for (const o of both({ activities: [bjj(0, 'mixed')], now: NOW + 6 * 3_600_000 })) expect(o.reasons[0]).toContain('unas horas después');
+    const legs = both({ nextBjj: { date: TODAY, kind: 'mixed' }, pains: [{ joint: 'knee', level: 2, since: TODAY }] }).find((o) => o.focus === 'legs')!;
+    expect(legs.reasons).toEqual(['Sin ejercicios que carguen la rodilla.', expect.stringContaining('pesas primero')]);
+  });
+  it('en competencia no se sugiere combinar', () => {
+    for (const o of both({ nextBjj: { date: TODAY, kind: 'competition' } })) expect(o.reasons.join()).not.toContain('pesas primero');
+  });
+});
+
 describe('bjjToConfirm', () => {
   it('pregunta por el jiu jitsu que ya pasó y no se anotó', () => {
     const yesterday = addDays(TODAY, -1);

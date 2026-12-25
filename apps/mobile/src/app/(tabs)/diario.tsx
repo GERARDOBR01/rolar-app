@@ -1,8 +1,8 @@
 // Diario: lo que hiciste y cómo vas, en tres vistas (decisión 0015; antes eran Historial y Progreso).
 //   Sesiones    el mes en sellos y tus sesiones, gym y jiu jitsu. Tocar una la abre para verla o corregirla: las de voz en
 //               Revisar, las guiadas o escritas en Entreno, el jiu jitsu en su pantalla.
-//   Tu cuerpo   cómo está cada zona, en el cuerpo y en palabras, nunca en números (son una estimación, decisión 0010),
-//               y lo que te ha dolido: lo que se repite y cada dolor con cuánto duró (decisión 0018).
+//   Tu cuerpo   cómo estás: una barra por parte del cuerpo, de azul a rojo, siempre con su palabra y nunca con números (son
+//               una estimación, decisiones 0010 y 0043), tu fuerza, el cuerpo y lo que te ha dolido: lo que se repite y cada dolor con cuánto duró (decisión 0018).
 //   Ejercicios  tus semanas y la mejor marca de cada ejercicio, que se abre para ver su historia.
 // Lo que aún espera en el buzón se ve igual, marcado como «por subir». Funciona sin señal.
 import {
@@ -34,25 +34,21 @@ import {
   shortDay,
   weeklyCounts,
   weekStreak,
-  ZONE_NAME,
-  ZONE_STATE_NAME,
-  zoneDetail,
   zoneState,
   ZONES,
   type DayStamp as Day,
   type Badge,
   type GymActivity,
   type WeekStreak,
-  type Zone,
-  type ZoneState,
 } from '@rolar/core';
-import { router, useFocusEffect } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Bars } from '@/components/Bars';
 import { BodyMap } from '@/components/BodyMap';
+import { BodyPanel } from '@/components/BodyPanel';
 import { DayStamp, StampDisc } from '@/components/DayStamp';
 import { BadgeGrid, StreakCard } from '@/components/Rewards';
 import { Icon } from '@/components/Icon';
@@ -112,7 +108,14 @@ export default function Diario() {
   const { data, reload: load } = history;
   const [refreshing, setRefreshing] = useState(false);
   const [now, setNow] = useState(() => Date.now());
-  const [view, setView] = useState<View3>('sessions');
+  // Desde Hoy, «Cómo estás» llega directo a Tu cuerpo. `ver` trae la hora: tocarlo otra vez vuelve a abrirlo.
+  const { ver } = useLocalSearchParams<{ ver?: string }>();
+  const [view, setView] = useState<View3>(ver ? 'body' : 'sessions');
+  const [seen, setSeen] = useState(ver);
+  if (ver !== seen) {
+    setSeen(ver);
+    if (ver) setView('body');
+  }
   const today = localDate(new Date(now));
   const [month, setMonth] = useState(today.slice(0, 7));
 
@@ -281,7 +284,7 @@ function Session({ item, today, near, first, last }: { item: HistoryItem; today:
   );
 }
 
-/** Cómo está cada zona. Tocar una dice qué la cargó y cuándo vuelve a estar fresca. */
+/** Cómo estás: el panel de barras (components/BodyPanel.tsx), el cuerpo y lo que te ha dolido. */
 function Cuerpo({
   activities,
   now,
@@ -296,8 +299,7 @@ function Cuerpo({
   onEndPain: (row: PainRow) => void;
 }) {
   const styles = useStyles();
-  const { color } = useTheme();
-  const [openZone, setOpenZone] = useState<Zone | null>(null);
+  const open = useMemo(() => pains.filter((p) => !p.ended_on), [pains]);
   const zones = useMemo(() => {
     const fatigue = fatigueAt(activities, now);
     return ZONES.map((z) => ({ z, state: zoneState(fatigue[z]) }));
@@ -309,41 +311,11 @@ function Cuerpo({
         <Dolores pains={pains} today={today} onEnd={onEndPain} />
       </>
     );
-  const dot: Record<ZoneState, object> = {
-    fresh: { borderWidth: 1.5, borderColor: color.faint },
-    recovering: { backgroundColor: color.bodyMid },
-    loaded: { backgroundColor: color.bodyFull },
-  };
   return (
     <>
+      <BodyPanel activities={activities} now={now} today={today} pains={open} />
       <Group style={styles.block} note="Es una estimación con lo que anotas, gym y jiu jitsu. Tu cuerpo manda.">
         <BodyMap zones={zones} />
-      </Group>
-      <Group style={styles.block} inset={48} note="Toca una zona para ver qué la cargó.">
-        {zones.map(({ z, state }) => {
-          const detail = openZone === z ? zoneDetail(activities, z, now, today) : null;
-          return (
-            <Pressable
-              key={z}
-              accessibilityRole="button"
-              accessibilityState={{ expanded: openZone === z }}
-              onPress={() => setOpenZone((o) => (o === z ? null : z))}
-              style={({ pressed }) => [styles.zone, pressed && styles.sessionPressed]}
-            >
-              <View style={styles.zoneRow}>
-                <View style={[styles.dot, dot[state]]} />
-                <Text style={styles.zoneName}>{capitalize(ZONE_NAME[z])}</Text>
-                <Text style={styles.zoneState}>{ZONE_STATE_NAME[state]}</Text>
-              </View>
-              {detail && (
-                <View style={styles.zoneDetail}>
-                  <Muted>{detail.sources.length ? `Lo que la cargó: ${detail.sources.join('; ')}.` : 'Nada reciente la cargó.'}</Muted>
-                  {detail.freshOn && <Muted>Vuelve a estar fresca {detail.freshOn}.</Muted>}
-                </View>
-              )}
-            </Pressable>
-          );
-        })}
       </Group>
       <Dolores pains={pains} today={today} onEnd={onEndPain} />
     </>

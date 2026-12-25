@@ -1,4 +1,4 @@
-// Un ejercicio: cómo se hace (el libro), tus mejores marcas, cómo ha ido sesión a sesión y lo que hiciste cada vez.
+// Un ejercicio: la viñeta fija del Cartel afinado (tu monito en el piso, con la flecha del movimiento), cómo se hace (el libro), tus mejores marcas, cómo ha ido sesión a sesión y lo que hiciste cada vez.
 // La tendencia es el 1RM estimado de cada sesión (o reps, o segundos, si no lleva peso).
 import {
   currentTrend,
@@ -11,6 +11,7 @@ import {
   longDate,
   recordsOf,
   relativeStrength,
+  sessionFocus,
   summarizeSets,
   trendOf,
   weighInsOf,
@@ -23,9 +24,11 @@ import { ActivityIndicator, ScrollView, Text, View } from 'react-native';
 
 import { Bars } from '@/components/Bars';
 import { Group, GroupBox, Muted } from '@/components/ui';
+import { Vignette } from '@/components/Vignette';
 import { useAthleteDays } from '@/lib/athlete';
 import { useCached } from '@/lib/cache';
 import { historyKey } from '@/lib/draft';
+import { usePrefs } from '@/lib/prefs';
 import { activitiesOf, fetchHistory, historyWithPending } from '@/lib/history';
 import { useOutbox } from '@/lib/outbox';
 import { useSession } from '@/lib/session';
@@ -38,6 +41,11 @@ export default function Ejercicio() {
   const { color } = useTheme();
   const { id } = useLocalSearchParams<{ id: string }>();
   const userId = useSession().session!.user.id;
+  const [prefs] = usePrefs();
+  // El monito del grupo que más trabaja (empuje, jalón o pierna). Lo que no cae en ninguno (la plancha) va sin viñeta: un
+  // monito con mancuernas ahí enseñaría otra cosa.
+  const pose = sessionFocus([{ exercise_id: id, sets: [{}] }]);
+  const timed = exerciseSheet(id)?.timed ?? false;
   const outbox = useOutbox();
   // Lo guardado (Hoy y Diario lo tienen al día); si no hay nada, se pide (abajo).
   const history = useCached(historyKey(userId), fetchHistory);
@@ -71,6 +79,7 @@ export default function Ejercicio() {
     <>
       <Stack.Screen options={{ title: exerciseName(id) }} />
       <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
+        {pose && <Vignette pose={pose} belt={prefs.belt} height={260} arrow={timed ? undefined : 'updown'} />}
         {done && r && (
           <>
             <View style={styles.marks}>

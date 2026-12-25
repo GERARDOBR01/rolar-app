@@ -19,7 +19,9 @@ export * from './gym-log';
 // 6: siete para el jiu jitsu (decisión 0021): caminatas Zercher y con costal, rotación en landmine, arrastre de trineo,
 //    nórdico inverso, pies a la barra y zancada lateral. De 154 a 161.
 // 7: «Tres de gym y jiu jitsu» deja de ser una copia de empuje, jalón y pierna: agarre, cuello, cadera y menos volumen.
-export const CATALOG_VERSION = 7;
+// 8: trece para entrenar con un dolor, casi todos con liga o sin equipo: empuje sin cargar la muñeca, tríceps sin cargar el
+//    hombro y espalda sin cargar el codo o la mano (decisión 0041). De 161 a 174.
+export const CATALOG_VERSION = 8;
 
 /**
  * Hasta qué versión del catálogo conoce la voz (`since`). Los ejercicios que entraron después existen en toda la app,

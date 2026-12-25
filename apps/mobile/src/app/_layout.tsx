@@ -87,6 +87,7 @@ function Gate() {
             <Stack.Screen name="hecho" options={{ headerShown: false, animation: 'fade', contentStyle: { backgroundColor: color.bg } }} />
             <Stack.Screen name="tu-ano" options={{ title: 'Tu año' }} />
             <Stack.Screen name="atleta" options={{ title: 'Atleta' }} />
+            <Stack.Screen name="tecnica/[id]" options={{ title: 'Técnica' }} />
             <Stack.Screen name="comida" options={{ title: 'Comida' }} />
             <Stack.Screen name="jiu-jitsu" options={{ title: 'Jiu jitsu', presentation: 'modal' }} />
             <Stack.Screen name="rolas" options={{ title: 'Tus rolas' }} />
@@ -94,6 +95,8 @@ function Gate() {
             <Stack.Screen name="dolores" options={{ title: 'Qué te duele', presentation: 'modal' }} />
             <Stack.Screen name="guia/index" options={{ title: 'Guía' }} />
             <Stack.Screen name="guia/[tema]" options={{ title: '' }} />
+            <Stack.Screen name="guia/paso" options={{ title: '', presentation: 'modal', ...white }} />
+            <Stack.Screen name="no-me-tocaba" options={{ title: 'Lo que no te tocaba' }} />
             <Stack.Screen name="ejercicio/[id]" options={{ title: '' }} />
             <Stack.Screen name="bienvenida" options={{ title: '', headerShown: false }} />
             <Stack.Screen name="rutinas/index" options={{ title: 'Tus rutinas' }} />

@@ -1,0 +1,39 @@
+# El respaldo de cada domingo (decisión 0045): el plan gratis de Supabase no hace copias. Se cifra aquí mismo con una llave
+# pública y solo la abre la privada, que tiene el dueño. Queda como borrador de release, que en un repo público solo ve el
+# dueño, y se conservan las últimas cuatro.
+name: Respaldo
+
+on:
+  schedule:
+    - cron: '43 9 * * 0'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: respaldo
+  cancel-in-progress: false
+
+jobs:
+  respaldar:
+    # Nunca desde otra rama: una rama podría cambiar la llave.
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node tools/respaldo/respaldar.mjs respaldo.rolar
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      - name: Guardarlo y dejar solo cuatro
+        run: |
+          dia=$(date -u +%Y-%m-%d)
+          gh release create "respaldo-$dia-$GITHUB_RUN_NUMBER" respaldo.rolar --draft --title "Respaldo $dia" --notes "Cifrado. Se abre con tools/respaldo/abrir.mjs y tu llave."
+          gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" -q '[.[] | select(.draft and (.name | startswith("Respaldo ")))] | sort_by(.id) | reverse | .[4:][].id' |
+            while read -r id; do gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/$id"; done

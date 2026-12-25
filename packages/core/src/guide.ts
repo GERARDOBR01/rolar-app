@@ -13,32 +13,39 @@ export interface GuideStep {
   how: string;
   /** El ejercicio del libro, si lo hay: abre su ficha. */
   exercise?: string;
+  /** El dibujo (apps/mobile/src/figures/moves.ts). */
+  art?: string;
+  /** Con reloj: segundos de cada vez, si va por lados y cuántas veces. */
+  seconds?: number;
+  sides?: boolean;
+  times?: number;
 }
 
 // ============ CALENTAR ============
 
-const step = (name: string, dose: string, how: string): GuideStep => ({ name, dose, how });
+const step = (name: string, dose: string, how: string, more: Pick<GuideStep, 'art' | 'seconds' | 'sides' | 'times'> = {}): GuideStep => ({ name, dose, how, ...more });
+const DRAWN = new Set(['band_pull_apart', 'push_up', 'glute_bridge', 'bodyweight_squat']);
 /** Un ejercicio del libro: el nombre sale de ahí y se puede abrir su ficha. */
-const move = (exercise: string, dose: string, how: string): GuideStep => ({ name: exerciseName(exercise), dose, how, exercise });
+const move = (exercise: string, dose: string, how: string): GuideStep => ({ name: exerciseName(exercise), dose, how, exercise, ...(DRAWN.has(exercise) ? { art: exercise } : {}) });
 
-const EASY = step('Entrar en calor', '3 a 5 min', 'Bici, remo, cuerda o caminar rápido, hasta sentir el cuerpo caliente. Todavía puedes platicar.');
+const EASY = step('Entrar en calor', '3 a 5 min', 'Bici, remo, cuerda o caminar rápido, hasta sentir el cuerpo caliente. Todavía puedes platicar.', { art: 'cardio', seconds: 180 });
 
 export const WARMUP: Record<Focus, GuideStep[]> = {
   push: [
     EASY,
-    step('Círculos de brazos', '10 por lado', 'De chicos a grandes, hacia adelante y hacia atrás.'),
+    step('Círculos de brazos', '10 por lado', 'De chicos a grandes, hacia adelante y hacia atrás.', { art: 'arm_circles' }),
     move('band_pull_apart', '15', 'Con una liga ligera. Sin liga, junta las escápulas con los brazos al frente.'),
     move('push_up', '8 a 10', 'Lejos de cansarte. Con las manos en un banco si hace falta.'),
   ],
   pull: [
     EASY,
-    step('Gato y camello', '8', 'En cuatro puntos, redondea y arquea la espalda despacio.'),
-    step('Colgarte y juntar escápulas', '6 a 8', 'Brazos rectos: baja los hombros lejos de las orejas y suelta.'),
+    step('Gato y camello', '8', 'En cuatro puntos, redondea y arquea la espalda despacio.', { art: 'cat_camel' }),
+    step('Colgarte y juntar escápulas', '6 a 8', 'Brazos rectos: baja los hombros lejos de las orejas y suelta.', { art: 'scap_pull' }),
     move('band_pull_apart', '15', 'Con una liga ligera.'),
   ],
   legs: [
     EASY,
-    step('Balanceos de pierna', '10 por lado', 'Al frente y atrás, y luego de lado, agarrado de algo.'),
+    step('Balanceos de pierna', '10 por lado', 'Al frente y atrás, y luego de lado, agarrado de algo.', { art: 'leg_swing' }),
     move('glute_bridge', '12', 'Sin peso. Aprieta arriba un segundo.'),
     move('bodyweight_squat', '10', 'Baja despacio y quédate abajo dos segundos en las últimas.'),
   ],
@@ -46,12 +53,12 @@ export const WARMUP: Record<Focus, GuideStep[]> = {
 
 /** Antes de rolar: lo que el tapete pide mover. */
 export const MAT_WARMUP: GuideStep[] = [
-  step('Entrar en calor', '3 a 5 min', 'Trote, desplazamientos o cuerda.'),
-  step('Escapes de cadera', '10 por lado', 'Camarones a lo largo del tapete, sin prisa.'),
+  step('Entrar en calor', '3 a 5 min', 'Trote, desplazamientos o cuerda.', { art: 'cardio', seconds: 180 }),
+  step('Escapes de cadera', '10 por lado', 'Camarones a lo largo del tapete, sin prisa.', { art: 'hip_escape' }),
   move('glute_bridge', '10', 'Con giro al hombro en las últimas, como al salir de la montada.'),
-  step('Cuello', '5 por lado', 'Di que sí, di que no y lleva la oreja al hombro, despacio y sin forzar.'),
-  step('Muñecas y tobillos', '10 círculos', 'Los dos lados.'),
-  step('Primera rola suave', '1 ronda', 'A medio ritmo, para que lo duro no te agarre frío.'),
+  step('Cuello', '5 por lado', 'Di que sí, di que no y lleva la oreja al hombro, despacio y sin forzar.', { art: 'neck_tilt' }),
+  step('Muñecas y tobillos', '10 círculos', 'Los dos lados.', { art: 'wrists_ankles' }),
+  step('Primera rola suave', '1 ronda', 'A medio ritmo, para que lo duro no te agarre frío.', { art: 'roll' }),
 ];
 
 /** Las series de aproximación: [parte del peso, repeticiones]. Criterio nuestro: no hay una receta probada. */
@@ -96,16 +103,50 @@ export function rampFor(exercises: { exercise_id: string; sets: { weight?: numbe
 // ============ ESTIRAR ============
 
 export const STRETCHES: GuideStep[] = [
-  step('Cadera al frente', '30 s por lado, 2 veces', 'Una rodilla en el piso, la otra al frente. Aprieta el glúteo de atrás y avanza la cadera.'),
-  step('Femoral', '30 s por lado, 2 veces', 'Boca arriba, sube una pierna con una toalla o tu cinta. La rodilla casi recta.'),
-  step('Aductor', '45 s, 2 veces', 'Rana: rodillas abiertas en el tapete y la cadera hacia atrás. Ayuda a la guardia.'),
-  step('Glúteo', '30 s por lado, 2 veces', 'Boca arriba, cruza un tobillo sobre la otra rodilla y jala el muslo. No fuerces la rodilla.'),
-  step('Espalda alta', '8 por lado', 'De lado, rodillas dobladas: abre el brazo de arriba hasta el otro lado y sigue la mano con la vista.'),
-  step('Dorsal', '30 s por lado, 2 veces', 'Manos en un banco, cadera atrás y deja caer el pecho.'),
-  step('Pecho', '30 s por lado, 2 veces', 'Antebrazo en el marco de una puerta y gira el cuerpo hacia el otro lado.'),
-  step('Pantorrilla', '30 s por lado, 2 veces', 'Manos en la pared, talón de atrás en el piso.'),
-  step('Antebrazo', '30 s por lado, 2 veces', 'Brazo recto, jala los dedos hacia ti y luego hacia abajo. Bien después de rolar con kimono.'),
+  step('Cadera al frente', '30 s por lado, 2 veces', 'Una rodilla en el piso, la otra al frente. Aprieta el glúteo de atrás y avanza la cadera.', { art: 'hip_flexor', seconds: 30, sides: true, times: 2 }),
+  step('Femoral', '30 s por lado, 2 veces', 'Boca arriba, sube una pierna con una toalla o tu cinta. La rodilla casi recta.', { art: 'hamstring', seconds: 30, sides: true, times: 2 }),
+  step('Aductor', '45 s, 2 veces', 'Rana: rodillas abiertas en el tapete y la cadera hacia atrás. Ayuda a la guardia.', { art: 'frog', seconds: 45, times: 2 }),
+  step('Glúteo', '30 s por lado, 2 veces', 'Boca arriba, cruza un tobillo sobre la otra rodilla y jala el muslo. No fuerces la rodilla.', { art: 'figure_four', seconds: 30, sides: true, times: 2 }),
+  step('Espalda alta', '8 por lado', 'De lado, rodillas dobladas: abre el brazo de arriba hasta el otro lado y sigue la mano con la vista.', { art: 'open_book' }),
+  step('Dorsal', '30 s, 2 veces', 'Manos en un banco, cadera atrás y deja caer el pecho.', { art: 'lat_bench', seconds: 30, times: 2 }),
+  step('Pecho', '30 s por lado, 2 veces', 'Antebrazo en el marco de una puerta y gira el cuerpo hacia el otro lado.', { art: 'chest_door', seconds: 30, sides: true, times: 2 }),
+  step('Pantorrilla', '30 s por lado, 2 veces', 'Manos en la pared, talón de atrás en el piso.', { art: 'calf_wall', seconds: 30, sides: true, times: 2 }),
+  step('Antebrazo', '30 s por lado, 2 veces', 'Brazo recto, jala los dedos hacia ti y luego hacia abajo. Bien después de rolar con kimono.', { art: 'forearm', seconds: 30, sides: true, times: 2 }),
 ];
+
+/** Qué estirar según lo que hiciste: con tres o cuatro basta. */
+const STRETCH_FOR: Record<Focus | 'bjj', string[]> = {
+  push: ['Pecho', 'Dorsal', 'Espalda alta'],
+  pull: ['Dorsal', 'Antebrazo', 'Espalda alta'],
+  legs: ['Cadera al frente', 'Femoral', 'Glúteo', 'Pantorrilla'],
+  bjj: ['Cadera al frente', 'Aductor', 'Glúteo', 'Antebrazo'],
+};
+export const stretchesFor = (day: Focus | 'bjj' | null): GuideStep[] => (day ? STRETCHES.filter((s) => STRETCH_FOR[day].includes(s.name)) : STRETCHES);
+export const warmupFor = (day: Focus | 'bjj'): GuideStep[] => (day === 'bjj' ? MAT_WARMUP : WARMUP[day]);
+
+// ============ PASO A PASO ============
+
+/** Una pantalla del paso a paso: un ejercicio, o una vez de un estiramiento con su lado y su reloj. */
+export interface GuidePhase {
+  step: GuideStep;
+  /** «Un lado · 1 de 2», o vacío. */
+  label: string;
+  /** Null: sin reloj, avanzas tú. */
+  seconds: number | null;
+}
+
+export function guidePhases(steps: GuideStep[]): GuidePhase[] {
+  return steps.flatMap((s): GuidePhase[] => {
+    if (!s.seconds) return [{ step: s, label: '', seconds: null }];
+    const times = s.times ?? 1;
+    return Array.from({ length: times }, (_, k) => k + 1).flatMap((n) =>
+      (s.sides ? ['Un lado', 'El otro lado'] : ['']).map((side) => ({ step: s, label: [side, times > 1 && `${n} de ${times}`].filter(Boolean).join(' · '), seconds: s.seconds! })),
+    );
+  });
+}
+
+/** Lo que dura más o menos, en minutos: el reloj y medio minuto por lo que va contado. */
+export const guideMinutes = (steps: GuideStep[]): number => Math.max(1, Math.round(guidePhases(steps).reduce((n, p) => n + (p.seconds ?? 30), 0) / 60));
 
 // ============ RECUPERARTE ============
 

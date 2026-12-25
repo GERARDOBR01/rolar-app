@@ -15,13 +15,35 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: ota
   cancel-in-progress: false
 
 jobs:
+  # Nada llega a los teléfonos sin haberse abierto en el emulador (decisión 0045). Si este mismo código ya pasó el recorrido
+  # en su pull request, se publica de una vez; si no, se recorre aquí.
+  probado:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      ok: ${{ steps.ver.outputs.ok }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: ver
+        run: tools/prueba/probado.sh
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  recorrer:
+    needs: probado
+    if: needs.probado.outputs.ok != 'true'
+    uses: ./.github/workflows/recorrido.yml
+
   ota:
+    needs: [probado, recorrer]
+    if: ${{ !cancelled() && needs.probado.result == 'success' && (needs.probado.outputs.ok == 'true' || needs.recorrer.result == 'success') }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:

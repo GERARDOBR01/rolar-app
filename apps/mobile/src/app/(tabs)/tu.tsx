@@ -242,6 +242,7 @@ export default function Tu() {
             />
             <LinkRow label="Tus rutinas" value="Crear, pegar o editar" onPress={() => router.push('/rutinas')} />
             <LinkRow label="Contestar otra vez" value="" onPress={() => router.push('/bienvenida')} />
+            <LinkRow label="Lo que no te tocaba" value="" onPress={() => router.push('/no-me-tocaba')} />
           </Group>
 
           <Group title="Tu cuerpo y tu tapete" note="El gym del día antes cuida pierna y agarre, y al otro día te pregunta cómo te fue.">

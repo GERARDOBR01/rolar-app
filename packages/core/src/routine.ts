@@ -281,6 +281,8 @@ export interface RoutineInput {
   today: string;
   /** Cuántos ejercicios, según el tiempo que hay (`sizeForMinutes`). Sin esto, los de siempre. */
   size?: number;
+  /** Uno más o uno menos (misses.ts, «Muy largo» o «Muy corto»). */
+  nudge?: -1 | 0 | 1;
   /** Tu estilo (Tú > Cómo entrenas). Sin esto, bodybuilding. */
   style?: TrainingStyle;
   /** Lo que no te gusta («No me gusta» al tocar un ejercicio): no entra aunque sea de los tuyos. */
@@ -291,7 +293,7 @@ export interface RoutineInput {
   fit?: Fit;
 }
 
-export function buildRoutine({ focus, intensity, grow = false, trim, history, pains, today, size: wanted, style = 'bodybuilding', exclude, goal, fit = {} }: RoutineInput): Routine {
+export function buildRoutine({ focus, intensity, grow = false, trim, history, pains, today, size: wanted, nudge = 0, style = 'bodybuilding', exclude, goal, fit = {} }: RoutineInput): Routine {
   const newest = [...history].sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
   const recent = newest.filter((s) => daysBetween(localDate(new Date(s.at)), today) <= USUAL_DAYS);
   // Los tuyos: los que más repites y, entre iguales, los más recientes.
@@ -319,7 +321,8 @@ export function buildRoutine({ focus, intensity, grow = false, trim, history, pa
   );
 
   // Primero uno por cada grupo principal del día; luego se llena en orden, sin cargar de más un mismo grupo.
-  const size = Math.min(wanted ?? STYLE_SIZE[style] ?? SIZE[trim ? 'train' : intensity], intensity === 'light' && !trim ? SIZE.light : MAX_SIZE);
+  const base = Math.min(wanted ?? STYLE_SIZE[style] ?? SIZE[trim ? 'train' : intensity], intensity === 'light' && !trim ? SIZE.light : MAX_SIZE);
+  const size = nudge ? Math.max(Math.min(2, base), Math.min(MAX_SIZE, base + nudge)) : base;
   const chosen: CatalogItem[] = [];
   const perMuscle = new Map<string, number>();
   const take = (e: CatalogItem) => {

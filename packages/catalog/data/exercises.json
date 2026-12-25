@@ -6713,5 +6713,512 @@
       "Que la rodilla se vaya hacia adentro.",
       "Levantar el talón de la pierna que trabaja."
     ]
+  },
+  {
+    "id": "band_chest_press",
+    "kind": "exercise",
+    "since": 8,
+    "names": {
+      "es": "Press de pecho con liga",
+      "en": "Band chest press"
+    },
+    "aliases": [
+      "press con liga",
+      "press de pecho con banda",
+      "banded chest press"
+    ],
+    "muscle": "chest",
+    "secondary": [
+      "triceps",
+      "shoulders"
+    ],
+    "regions": [
+      "push"
+    ],
+    "joints": [
+      "shoulder",
+      "elbow"
+    ],
+    "equipment": "band",
+    "pattern": "push_horizontal",
+    "mechanic": "compound",
+    "level": "beginner",
+    "tracking": "bodyweight",
+    "unilateral": false,
+    "cues": [
+      "Pasa la liga por la espalda, a la altura del pecho, y toma una punta en cada mano.",
+      "Empuja al frente con la muñeca recta, en línea con el antebrazo.",
+      "Regresa despacio, sin que la liga te jale."
+    ],
+    "avoid": [
+      "Doblar la muñeca hacia atrás.",
+      "Subir los hombros a las orejas."
+    ]
+  },
+  {
+    "id": "doorway_chest_press",
+    "kind": "exercise",
+    "since": 8,
+    "names": {
+      "es": "Press isométrico en marco de puerta",
+      "en": "Doorway isometric chest press"
+    },
+    "aliases": [
+      "isométrico de pecho",
+      "pecho en marco de puerta",
+      "doorway chest press"
+    ],
+    "muscle": "chest",
+    "secondary": [
+      "shoulders"
+    ],
+    "regions": [
+      "push"
+    ],
+    "joints": [
+      "shoulder"
+    ],
+    "equipment": "bodyweight",
+    "pattern": "push_horizontal",
+    "mechanic": "isolation",
+    "level": "beginner",
+    "tracking": "time",
+    "unilateral": false,
+    "cues": [
+      "Parado en una puerta, apoya los antebrazos en el marco, codos abajo de los hombros.",
+      "Empuja el marco como si lo quisieras cerrar, sin moverte.",
+      "Fuerza media y respirando."
+    ],
+    "avoid": [
+      "Aguantar la respiración.",
+      "Echar el cuerpo al frente hasta estirar de más el hombro."
+    ]
+  },
+  {
+    "id": "band_overhead_press",
+    "kind": "exercise",
+    "since": 8,
+    "names": {
+      "es": "Press militar con liga",
+      "en": "Band overhead press"
+    },
+    "aliases": [
+      "press de hombro con liga",
+      "press militar con banda",
+      "banded overhead press"
+    ],
+    "muscle": "shoulders",
+    "secondary": [
+      "triceps"
+    ],
+    "regions": [
+      "push"
+    ],
+    "joints": [
+      "shoulder",
+      "elbow"
+    ],
+    "equipment": "band",
+    "pattern": "push_vertical",
+    "mechanic": "compound",
+    "level": "beginner",
+    "tracking": "bodyweight",
+    "unilateral": false,
+    "cues": [
+      "Pisa la liga y lleva las puntas a los hombros, con la muñeca recta.",
+      "Empuja arriba hasta estirar los brazos, con el abdomen apretado.",
+      "Baja despacio."
+    ],
+    "avoid": [
+      "Arquear la espalda para terminar."
+    ]
+  },
+  {
+    "id": "band_lateral_raise",
+    "kind": "exercise",
+    "since": 8,
+    "names": {
+      "es": "Elevación lateral con liga",
+      "en": "Band lateral raise"
+    },
+    "aliases": [
+      "laterales con liga",
+      "elevaciones laterales con banda",
+      "banded lateral raise"
+    ],
+    "muscle": "shoulders",
+    "secondary": [
+      "traps"
+    ],
+    "regions": [
+      "push"
+    ],
+    "joints": [
+      "shoulder"
+    ],
+    "equipment": "band",
+    "pattern": "isolation",
+    "mechanic": "isolation",
+    "level": "beginner",
+    "tracking": "bodyweight",
+    "unilateral": false,
+    "cues": [
+      "Pisa la liga y toma una punta en cada mano.",
+      "Sube los brazos a los lados hasta la altura del hombro, codos apenas doblados.",
+      "Baja despacio."
+    ],
+    "avoid": [
+      "Balancearte para subir.",
+      "Pasar de la altura del hombro si molesta."
+    ]
+  },
+  {
+    "id": "band_external_rotation",
+    "kind": "exercise",
+    "since": 8,
+    "names": {
+      "es": "Rotación externa con liga",
+      "en": "Band external rotation"
+    },
+    "aliases": [
+      "rotación externa de hombro con liga",
+      "rotación externa con banda",
+      "banded external rotation"
+    ],
+    "muscle": "shoulders",
+    "secondary": [],
+    "regions": [
+      "push"
+    ],
+    "joints": [
+      "shoulder"
+    ],
+    "equipment": "band",
+    "pattern": "isolation",
+    "mechanic": "isolation",
+    "level": "beginner",
+    "tracking": "bodyweight",
+    "unilateral": true,
+    "cues": [
+      "Ata la liga a la altura del codo y pega el codo al cuerpo, doblado a 90 grados.",
+      "Gira el antebrazo hacia afuera sin despegar el codo.",
+      "Regresa despacio."
+    ],
+    "avoid": [
+      "Usar una liga tan dura que gire el tronco."
+    ]
+  },
+  {
+    "id": "dolphin_push_up",
+    "kind": "exercise",
+    "since": 8,
+    "names": {
+      "es": "Lagartija delfín",
+      "en": "Dolphin push-up"
+    },
+    "aliases": [
+      "lagartijas delfín",
+      "flexión delfín",
+      "dolphin push ups"
+    ],
+    "muscle": "shoulders",
+    "secondary": [
+      "abs",
+      "triceps"
+    ],
+    "regions": [
+      "push",
+      "core"
+    ],
+    "joints": [
+      "shoulder",
+      "elbow"
+    ],
+    "equipment": "bodyweight",
+    "pattern": "push_vertical",
+    "mechanic": "compound",
+    "level": "intermediate",
+    "tracking": "bodyweight",
+    "unilateral": false,
+    "cues": [
+      "Antebrazos en el piso, cadera arriba, como una V invertida.",
+      "Lleva la cabeza al frente de las manos y empuja con los antebrazos para volver.",
+      "El peso va en los antebrazos, no en las muñecas."
+    ],
+    "avoid": [
+      "Hundir la espalda al ir al frente."
+    ]
+  },
+  {
+    "id": "band_triceps_pushdown",
+    "kind": "exercise",
+    "since": 8,
+    "names": {
+      "es": "Extensión de tríceps con liga",
+      "en": "Band triceps pushdown"
+    },
+    "aliases": [
+      "tríceps con liga",
+      "jalón de tríceps con liga",
+      "extensión de tríceps con banda",
+      "banded triceps pushdown"
+    ],
+    "muscle": "triceps",
+    "secondary": [],
+    "regions": [
+      "push"
+    ],
+    "joints": [
+      "elbow"
+    ],
+    "equipment": "band",
+    "pattern": "isolation",
+    "mechanic": "isolation",
+    "level": "beginner",
+    "tracking": "bodyweight",
+    "unilateral": false,
+    "cues": [
+      "Ata la liga arriba, por ejemplo en una barra, y pega los codos al cuerpo.",
+      "Estira los brazos hacia abajo y aprieta un segundo.",
+      "Sube solo hasta que el antebrazo quede paralelo al piso."
+    ],
+    "avoid": [
+      "Despegar los codos del cuerpo."
+    ]
+  },
+  {
+    "id": "table_triceps_press",
+    "kind": "exercise",
+    "since": 8,
+    "names": {
+      "es": "Isométrico de tríceps en mesa",
+      "en": "Isometric triceps press"
+    },
+    "aliases": [
+      "isométrico de tríceps",
+      "tríceps en mesa",
+      "triceps isometric"
+    ],
+    "muscle": "triceps",
+    "secondary": [],
+    "regions": [
+      "push"
+    ],
+    "joints": [
+      "elbow"
+    ],
+    "equipment": "bodyweight",
+    "pattern": "isolation",
+    "mechanic": "isolation",
+    "level": "beginner",
+    "tracking": "time",
+    "unilateral": false,
+    "cues": [
+      "Sentado o parado, con los codos junto al cuerpo y doblados a 90 grados.",
+      "Apoya los antebrazos en una mesa firme y empújala hacia abajo, sin que nada se mueva.",
+      "Fuerza media y respirando."
+    ],
+    "avoid": [
+      "Encorvarte sobre la mesa.",
+      "Aguantar la respiración."
+    ]
+  },
+  {
+    "id": "lying_dumbbell_triceps_extension",
+    "kind": "exercise",
+    "since": 8,
+    "names": {
+      "es": "Rompecráneos con mancuernas",
+      "en": "Lying dumbbell triceps extension"
+    },
+    "aliases": [
+      "extensión de tríceps acostado",
+      "rompecráneos con mancuerna",
+      "dumbbell skull crusher"
+    ],
+    "muscle": "triceps",
+    "secondary": [],
+    "regions": [
+      "push"
+    ],
+    "joints": [
+      "elbow"
+    ],
+    "equipment": "dumbbell",
+    "pattern": "isolation",
+    "mechanic": "isolation",
+    "level": "beginner",
+    "tracking": "weight",
+    "unilateral": false,
+    "cues": [
+      "Acostado, brazos arriba y las palmas viéndose.",
+      "Dobla solo los codos y baja las mancuernas a los lados de la cabeza.",
+      "Sube sin mover el brazo de arriba."
+    ],
+    "avoid": [
+      "Abrir los codos.",
+      "Empezar con mucho peso."
+    ],
+    "load": "per_hand"
+  },
+  {
+    "id": "band_straight_arm_pulldown",
+    "kind": "exercise",
+    "since": 8,
+    "names": {
+      "es": "Jalón con brazos rectos y liga",
+      "en": "Band straight-arm pulldown"
+    },
+    "aliases": [
+      "pullover con liga",
+      "jalón de brazos rectos con banda",
+      "banded straight arm pulldown"
+    ],
+    "muscle": "back",
+    "secondary": [
+      "triceps",
+      "abs"
+    ],
+    "regions": [
+      "pull"
+    ],
+    "joints": [
+      "shoulder"
+    ],
+    "equipment": "band",
+    "pattern": "isolation",
+    "mechanic": "isolation",
+    "level": "beginner",
+    "tracking": "bodyweight",
+    "unilateral": false,
+    "cues": [
+      "Ata la liga arriba y toma las puntas con los brazos casi rectos.",
+      "Llévala a los muslos empujando con la espalda, no con los brazos.",
+      "Regresa despacio hasta sentir que la espalda se estira."
+    ],
+    "avoid": [
+      "Doblar los codos para ayudarte."
+    ]
+  },
+  {
+    "id": "scapular_pull_up",
+    "kind": "exercise",
+    "since": 8,
+    "names": {
+      "es": "Dominada escapular",
+      "en": "Scapular pull-up"
+    },
+    "aliases": [
+      "dominadas escapulares",
+      "retracción escapular colgado",
+      "scap pull ups"
+    ],
+    "muscle": "back",
+    "secondary": [
+      "traps",
+      "forearms"
+    ],
+    "regions": [
+      "pull",
+      "grip"
+    ],
+    "joints": [
+      "shoulder",
+      "hand"
+    ],
+    "equipment": "bodyweight",
+    "pattern": "pull_vertical",
+    "mechanic": "isolation",
+    "level": "beginner",
+    "tracking": "bodyweight",
+    "unilateral": false,
+    "cues": [
+      "Cuélgate de la barra con los brazos rectos.",
+      "Baja los hombros lejos de las orejas: el cuerpo sube unos centímetros.",
+      "Aguanta un segundo y suelta despacio."
+    ],
+    "avoid": [
+      "Doblar los codos.",
+      "Balancearte."
+    ]
+  },
+  {
+    "id": "prone_y_raise",
+    "kind": "exercise",
+    "since": 8,
+    "names": {
+      "es": "Elevación en Y boca abajo",
+      "en": "Prone Y raise"
+    },
+    "aliases": [
+      "elevación en y",
+      "y boca abajo",
+      "prone y"
+    ],
+    "muscle": "traps",
+    "secondary": [
+      "shoulders",
+      "back"
+    ],
+    "regions": [
+      "pull"
+    ],
+    "joints": [
+      "shoulder"
+    ],
+    "equipment": "bodyweight",
+    "pattern": "isolation",
+    "mechanic": "isolation",
+    "level": "beginner",
+    "tracking": "bodyweight",
+    "unilateral": false,
+    "cues": [
+      "Boca abajo, brazos al frente en forma de Y, pulgares arriba.",
+      "Levanta los brazos unos centímetros juntando las escápulas hacia abajo.",
+      "Aguanta un segundo y baja despacio."
+    ],
+    "avoid": [
+      "Levantar el pecho o la cabeza.",
+      "Subir los hombros a las orejas."
+    ]
+  },
+  {
+    "id": "band_curl",
+    "kind": "exercise",
+    "since": 8,
+    "names": {
+      "es": "Curl con liga",
+      "en": "Band curl"
+    },
+    "aliases": [
+      "curl de bíceps con liga",
+      "bíceps con liga",
+      "curl con banda",
+      "banded curl"
+    ],
+    "muscle": "biceps",
+    "secondary": [
+      "forearms"
+    ],
+    "regions": [
+      "pull"
+    ],
+    "joints": [
+      "elbow"
+    ],
+    "equipment": "band",
+    "pattern": "isolation",
+    "mechanic": "isolation",
+    "level": "beginner",
+    "tracking": "bodyweight",
+    "unilateral": false,
+    "cues": [
+      "Pisa la liga y toma las puntas con las palmas al frente.",
+      "Sube sin mover los codos y aprieta arriba.",
+      "Baja despacio, hasta estirar."
+    ],
+    "avoid": [
+      "Balancear la espalda."
+    ]
   }
 ]

@@ -55,6 +55,10 @@ function setEffort(s: GymSet, sessionRpe: number): number {
   return sessionRpe / 10;
 }
 
+/** Las series duras de un ejercicio: cada una según su esfuerzo. */
+export const hardSets = (e: { sets: GymSet[] }, rpe: number): number =>
+  e.sets.length ? e.sets.reduce((n, s) => n + setEffort(s, rpe), 0) : DEFAULT_SETS * (rpe / 10);
+
 /** Cuánto cargó una sesión a cada zona, recién terminada. */
 export function activityLoad(a: Activity): ZoneLoad {
   const out = zero();
@@ -69,7 +73,7 @@ export function activityLoad(a: Activity): ZoneLoad {
   for (const e of a.exercises) {
     // Los propios (u_*) cargan las zonas que les pusiste al crearlos; si no se conocen, no suman.
     const regions = catalogItem(e.exercise_id)?.regions ?? ownExercise(e.exercise_id)?.regions ?? [];
-    const hard = e.sets.length ? e.sets.reduce((n, s) => n + setEffort(s, rpe), 0) : DEFAULT_SETS * (rpe / 10);
+    const hard = hardSets(e, rpe);
     regions.forEach((z, i) => (out[z] += hard * (i === 0 ? 1 : SECONDARY)));
   }
   return out;

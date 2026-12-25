@@ -27,20 +27,31 @@ toca() {
   sleep 2
   viva "después de tocar «$1»"
 }
+# Pausa el reloj del paso a paso tocando donde está el botón: mientras corre, la pantalla cambia cada segundo y uiautomator no
+# alcanza a leerla (tardaba tanto que el paso avanzaba solo).
+pausa() { sleep 1; adb shell input tap "$1" "$2"; sleep 1; hay "En pausa"; }
 atras() { adb shell input keyevent 4; sleep 2; }
 # Desde dónde desliza: por encima de la barra de abajo, que no deja pasar el dedo.
 DESDE=1750
-# Desde qué altura tapa la barra (solo se usa en la pantalla chica).
-TAPA=9999
+# Desde qué altura tapa la barra de abajo: lo que quede detrás se sube antes de tocarlo.
+TAPA=2080
 # Baja la pantalla (o la hoja que sube) hasta que aparezca un texto; hasta 16 veces.
 busca() {
-  local x y
+  local x y antes
   for _ in $(seq 1 16); do
     leer
     if python3 "$AQUI/ui.py" hay "$1" ui.xml; then
+      # Ya está, pero puede seguir moviéndose o quedar detrás de la barra: se espera a que quede quieto y a la vista, para que
+      # el toque le dé a él.
       read -r x y < <(python3 "$AQUI/ui.py" donde "$1" ui.xml)
-      # Ya está, pero detrás de la barra: se sube para que el toque le dé a él.
-      if [ "$y" -gt "$TAPA" ]; then adb shell input swipe 540 $DESDE 540 $((DESDE - 400)) 500; sleep 2; fi
+      for _ in 1 2 3 4; do
+        antes=$y
+        if [ "$y" -gt "$TAPA" ]; then adb shell input swipe 540 $DESDE 540 $((DESDE - 400)) 500; fi
+        sleep 2; leer
+        read -r x y < <(python3 "$AQUI/ui.py" donde "$1" ui.xml) || true
+        [ -n "$y" ] || { y=$antes; continue; }
+        if [ "$y" = "$antes" ] && [ "$y" -le "$TAPA" ]; then break; fi
+      done
       return 0
     fi
     adb shell input swipe 540 $DESDE 540 750 500; sleep 2
@@ -115,6 +126,14 @@ foto hoy-otra-opcion
 desliza "lugares"; foto hoy-deslizar
 dia 2026-12-02
 
+# ── «No me tocaba» (decisión 0044): el día se acomoda a la vista, y se puede deshacer ──
+toca "No me tocaba"; hay "En qué me equivoqué"; foto no-me-tocaba; toca "Muy largo"; contiene "Dijiste que era muy largo"; foto no-me-tocaba-acomodado
+toca "No me tocaba"; toca "Deshacer lo que dije hoy"; nohay "Dijiste que era"
+# ── Cómo estás (decisión 0043): las barras, desde Hoy ──
+busca "Cómo estás"; toca "Cómo estás"; hay "Qué tan cargado estás"; hay "Pierna"; foto como-estas
+toca "Pierna"; contiene "Lo que la cargó"; foto como-estas-pierna; busca "Tu fuerza"; adb shell input swipe 540 1600 540 1000 500; sleep 2; foto tu-fuerza
+toca "Hoy"; dia 2026-12-02
+
 # ── Un entreno de principio a fin ──
 toca "Ver la hoja"; hay "Salió como en la hoja"; foto la-hoja
 # Cómo se sintió, desde la hoja (decisión 0036): un toque y la fila lo dice.
@@ -124,9 +143,18 @@ toca "Listo"; hay "Listo"; foto hoy-listo
 
 # ── Diario y jiu jitsu ──
 toca "Diario"; hay "Sesiones"; foto diario
-toca "Ejercicios"; toca "Guía"; hay "Calentar"; foto guia; toca "Volver de un dolor"; hay "Que lo vea alguien si"; foto guia-volver; atras; atras; toca "Sesiones"
+toca "Ejercicios"; toca "Guía"; hay "Calentar"; foto guia; toca "Volver de un dolor"; hay "Que lo vea alguien si"; foto guia-volver; atras
+# Estirar y calentar con dibujos y reloj (decisión 0046).
+toca "Estirar"; toca "Pierna"; hay "Paso a paso · 8 min"; foto estirar; toca "Paso a paso · 8 min"; pausa 910 2050; hay "Un lado · 1 de 2"; foto paso-reloj
+toca "Siguiente"; pausa 910 2050; hay "El otro lado · 1 de 2"; foto paso-siguiente; atras; atras
+toca "Calentar"; hay "Paso a paso · 5 min"; foto calentar; toca "Paso a paso · 5 min"; pausa 910 2050; toca "Siguiente"; hay "Círculos de brazos"; foto paso-calentar; atras; atras; atras; toca "Sesiones"
 toca "Tus rolas"; contiene "Lo que más te sale"; foto tus-rolas; atras
 dia 2026-12-01; toca "Anotar jiu jitsu"; hay "Qué fue"; hay "Con kimono"; foto anotar-jiu-jitsu; busca "Anotar tus rolas"; toca "Anotar tus rolas"; busca "Mataleón"; foto anotar-rolas; atras
+
+# ── Mapa BJJ-gym, técnica de la semana y la ficha de un ejercicio con su viñeta ──
+dia 2026-12-02; toca "Mapa"; hay "Del suelo al final"; foto mapa; busca "Ver el mapa completo"; toca "Ver el mapa completo"; foto mapa-completo
+toca "Hoy"; busca "Técnica de la semana"; toca "Técnica de la semana"; foto tecnica; busca "Ver en el mapa"; toca "Ver en el mapa"; hay "Del suelo al final"; foto mapa-desde-tecnica
+toca "Diario"; toca "Ejercicios"; busca "Sentadilla con barra"; toca "Sentadilla con barra"; hay "1RM estimado"; foto ejercicio; atras
 
 # ── Lo que se vio en el teléfono el 5 de diciembre (escena del doble: martes 15) ──
 # Un jiu jitsu marcado que ya pasó no tapa el de hoy; la espalda anotada hace 8 días pregunta si sigue y no cuenta días.
@@ -209,6 +237,10 @@ DESDE=1450; TAPA=1560; adb shell wm size 1080x1920; adb shell wm density 480; ad
 ( n=93; dia 2026-12-01; busca "Anotar jiu jitsu"; toca "Anotar jiu jitsu"; busca "Anotar tus rolas"; toca "Anotar tus rolas"; busca "Mataleón"; grande anotar-rolas ) || mal=1
 ( n=95; dia 2026-12-02; toca "Diario"; toca "Ejercicios"; toca "Guía"; hay "Calentar"; grande guia; toca "Calentar"; sleep 2; grande guia-calentar; atras
   busca "Volver de un dolor"; toca "Volver de un dolor"; sleep 2; grande guia-volver ) || mal=1
+( n=103; dia 2026-12-02; toca "Diario"; toca "Tu cuerpo"; sube; sube; grande diario-cuerpo-abajo ) || mal=1
+( n=98; dia 2026-12-02; toca "Diario"; toca "Ejercicios"; toca "Guía"; toca "Estirar"; toca "Pierna"; busca "Paso a paso · 8 min"; toca "Paso a paso · 8 min"; pausa 886 1523; hay "Siguiente"; grande paso ) || mal=1
+( n=101; dia 2026-12-02; busca "No me tocaba"; toca "No me tocaba"; hay "En qué me equivoqué"; grande no-me-tocaba ) || mal=1
+( n=104; dia 2026-12-02; toca "Mapa"; hay "Del suelo al final"; grande mapa; sube; grande mapa-abajo; toca "Hoy"; busca "Técnica de la semana"; toca "Técnica de la semana"; sleep 2; grande tecnica; sube; grande tecnica-abajo ) || mal=1
 # El guiado va al final: deja un entreno en curso, y con eso Hoy es otra.
 ( n=80; dia 2026-12-04; toca "Tú"; grande tu; sube; grande tu-medio; busca "Con la hoja"; toca "Con la hoja"; grande tu-menu; toca "Guiado"; toca "Hoy"
   busca "Empezar entreno"; toca "Empezar entreno"; hay "Serie hecha"; grande serie; toca "Serie hecha"; grande descanso ) || mal=1

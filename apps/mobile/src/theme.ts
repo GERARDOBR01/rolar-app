@@ -53,6 +53,9 @@ const claro = {
   bodyMid: '#8F96FF',
   bodyFull: '#6D2BE0',
   bodyShade: 'rgba(40, 25, 0, 0.1)',
+  // El mapa BJJ-gym (app/(tabs)/mapa.tsx): morado para lo de BJJ, naranja punteado para el gym que lo refuerza.
+  mapMove: '#5B2BD1',
+  mapGym: '#A84E0E',
 };
 
 export type Palette = typeof claro;
@@ -89,6 +92,8 @@ const oscuro: Palette = {
   bodyMid: '#8F96FF',
   bodyFull: '#7A3BEA',
   bodyShade: 'rgba(0, 0, 0, 0.16)',
+  mapMove: '#A88BFF',
+  mapGym: '#F0A05A',
 };
 
 export interface Theme {
@@ -130,6 +135,15 @@ export interface Tone {
 const mix = (a: string, b: string, t: number) => {
   const part = (h: string, i: number) => parseInt(h.slice(i, i + 2), 16);
   return `#${[1, 3, 5].map((i) => Math.round(part(a, i) + (part(b, i) - part(a, i)) * t).toString(16).padStart(2, '0')).join('')}`;
+};
+
+/**
+ * Las barras de cómo estás (components/LoadBar.tsx): azul fresca, roja cargada. Siempre con su palabra al lado: el color no va
+ * solo. Se ven sobre la fila en los dos modos (theme.test.ts).
+ */
+export const loadColors: Record<Scheme, { from: string; mid: string; to: string }> = {
+  light: { from: '#1F6FF2', mid: '#8A3FD6', to: '#D3203A' },
+  dark: { from: '#4B93FF', mid: '#A868F0', to: '#FF4D5E' },
 };
 
 /** Azul lejos del tapete, índigo a un par de días, morado en el tapete. */
@@ -193,6 +207,15 @@ export function spritePalette(belt: Belt): Readonly<Record<string, string>> {
   const [e, E, d] = SPRITE_BELT[belt];
   return (beltPalettes[belt] ??= { ...SPRITE_BASE, e, E, d });
 }
+
+/**
+ * La viñeta fija del Cartel afinado (Ejercicio y Técnica): papel tostado con puntos naranjas, una franja morada de piso y
+ * la flecha naranja del movimiento. Es impresa, como las escenas: igual en claro y en oscuro.
+ */
+export const vignetteColors = { paper: '#EFD9BD', dots: '#E8812A', band: '#5B2BD1', arrow: '#E8812A', chip: '#FBF7EF', ink: '#16130E', bandText: '#FFFFFF', bandSoft: '#E6DDFF' };
+
+/** La sombra de contacto bajo el apoyo del monito (MONITOS.md, regla del suelo): el morado del contorno, translúcido. */
+export const spriteShadow = { color: SPRITE_BASE.o!, opacity: 0.28 };
 
 /**
  * Lo que la app pinta junto a las escenas: el grano del emblema, el halo del disco del atardecer, y el papel y la tinta

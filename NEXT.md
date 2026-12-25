@@ -8,29 +8,31 @@ Lo de antes está en [`docs/historial.md`](docs/historial.md); las razones, en [
 
 1. **La nube, viva.** El proyecto gratis de Supabase se pausó en diciembre por falta de uso. El flujo «Vigilancia» la revisa
    dos veces al día. Antes de abrirla a más gente, decidir si se paga el plan que no se pausa.
-2. **El motor.** Que la descarga termine y que el volumen vuelva después de un día suave (auditoría del 23 de diciembre).
+2. **El motor.** Lo de la auditoría del 23 de diciembre ya está en main. Falta verlo con uso real.
 3. **Lo que falta para publicar** (abajo, «Tu parte»).
 4. **Dos semanas de uso propio**, anotando en qué se equivocó Hoy. Luego, 3 a 5 compañeros del tapete.
 5. **Prueba cerrada en Google Play** (12 personas durante 14 días, si la cuenta es personal y nueva).
 
 ## Tu parte
 
+- [ ] Guardar en una USB la llave de los respaldos (`Documents\Rolar-respaldos`): sin ella no se abren.
 - [ ] `bash subir-secretos.sh` en `Documents\Palestra-Play`: los cuatro `ROLAR_UPLOAD_*` que pide `play.yml`.
 - [ ] Supabase > SQL Editor, si no lo has hecho: `insert into public.app_admins (user_id) values ('<tu id>');` para publicar
       programas del libro.
 - [ ] Supabase > Authentication > URL Configuration: Site URL `https://gerardobr01.github.io/rolar/legal/confirmada.html` y,
       en Redirect URLs, `rolar://**` y `https://gerardobr01.github.io/rolar/**`.
-- [ ] La cuenta de Google Play Console, y ahí declarar Health Connect y llenar Data safety.
+- [ ] La cuenta de Google Play Console, y ahí declarar Health Connect y llenar Data safety (con «Registros de fallos»).
 
 ## Por decidir
 
-- **El motor a fondo** (PR #20): el campamento baja poco a poco y no a la mitad de golpe, entre otras reglas ([investigación](docs/research/fuerza-para-competir.md)).
+- **El respaldo semanal** guarda, cifrados, datos de todas las cuentas en GitHub (decisión 0045). La política ya lo dice en
+  `web/legal`; al mergear hay que copiarla a `GERARDOBR01/rolar`. Falta decidir si se vuelve a pedir el permiso (`CONSENT_VERSION`).
+- **Qué sigue:** traer el historial de Strong o Hevy, y el rediseño, que lo lleva el dueño ([`que-sigue.md`](docs/research/que-sigue.md)).
 - **La voz:** el parser `gym-5` está sin medir en el Lab. No se despliega `parse-recording` sin medirlo.
-- **Errores en teléfonos ajenos:** propuesta lista en el PR #24, sin mergear porque cambia la base y la privacidad.
+- Que un fisioterapeuta lea «Volver de un dolor» y las articulaciones de los ejercicios nuevos (decisión 0041).
 
 ## Después de que la usen
 
-- El tema de la temporada, de la rama `jiu-jitsu`. «Tus rolas» y la fuerza para el tapete están en el PR #23; la guía de gym,
-  en el #25.
+- El tema de la temporada, de la rama `jiu-jitsu`.
 - El widget «Hoy toca», una pose por ejercicio y los sellos en pixel art.
 - MMA e Hyrox, con su propio catálogo.
