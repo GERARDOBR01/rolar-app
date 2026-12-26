@@ -4,8 +4,9 @@
 // - Bajar a lo más 1 % de tu peso por semana: más rápido se pierde músculo y fuerza justo cuando más importan.
 // - Nada de cortes de agua. En jiu jitsu te pesan con el kimono justo antes de tu primera lucha: lo que quites de agua
 //   lo peleas deshidratado. En MMA el pesaje es un día antes, pero un corte de agua se hace con un profesional, no con una app.
+// - A un menor de edad no se le arma plan para bajar, le falte lo que le falte: compite donde da el peso hoy. Si no se sabe la edad, primero se pregunta (decisión 0075).
 // - Si no llegas sin riesgo, Rolar te dice la categoría de arriba en vez de apretarte más.
-import { bodyLimitOf, currentTrend, divisionById, divisionsFor, kgIn, round1, weeklyRate, type AthleteProfile, type Division, type TrendPoint } from './athlete';
+import { bodyLimitOf, currentTrend, divisionById, divisionsFor, kgIn, mayLose, round1, weeklyRate, type AthleteProfile, type Division, type TrendPoint } from './athlete';
 import { daysBetween, longDate } from './dates';
 import { dayEnergy, dayTargets, KCAL_PER_KG, type DayTraining, type Macros } from './nutrition';
 
@@ -18,7 +19,7 @@ export const MAX_DEFICIT = 0.25;
 /** La última semana ya no se baja: se llega. */
 export const HOLD_DAYS = 7;
 
-export type WeighInStatus = 'made' | 'easy' | 'tight' | 'unsafe' | 'late';
+export type WeighInStatus = 'made' | 'easy' | 'tight' | 'unsafe' | 'late' | 'minor' | 'age';
 
 export interface WeighInPlan {
   status: WeighInStatus;
@@ -36,7 +37,7 @@ export interface WeighInPlan {
   projected: number | null;
   /** Cuánto quitarle a tu energía del día (kcal), o 0. */
   deficit: number;
-  /** Si no llegas sin riesgo: la categoría de arriba. */
+  /** Si no llegas sin riesgo, o eres menor: la categoría de arriba. */
   above: Division | null;
 }
 
@@ -56,14 +57,16 @@ export function weighInPlan(args: { profile: AthleteProfile; trend: TrendPoint[]
   const projected = weeklyNow === null ? null : round1(trend + (weeklyNow * daysLeft) / 7);
   const weeksToLose = Math.max(0, daysLeft - HOLD_DAYS) / 7;
   const weeklyNeeded = toLose === 0 ? 0 : weeksToLose > 0 ? round1(toLose / weeksToLose) : toLose;
+  const may = mayLose(profile.born_year, today);
   let status: WeighInStatus;
   if (toLose === 0) status = 'made';
+  else if (may !== 'yes') status = may === 'minor' ? 'minor' : 'age';
   else if (weeksToLose === 0) status = 'late';
   else if (weeklyNeeded <= trend * EASY_WEEKLY_LOSS) status = 'easy';
   else if (weeklyNeeded <= trend * MAX_WEEKLY_LOSS) status = 'tight';
   else status = 'unsafe';
   const deficit = status === 'easy' || status === 'tight' ? Math.round(Math.min((weeklyNeeded * KCAL_PER_KG) / 7, args.energy * MAX_DEFICIT) / 10) * 10 : 0;
-  return { status, target, trend, toLose, daysLeft, weeklyNeeded, weeklyNow, projected, deficit, above: status === 'unsafe' || status === 'late' ? divisionAbove(profile) : null };
+  return { status, target, trend, toLose, daysLeft, weeklyNeeded, weeklyNow, projected, deficit, above: status === 'unsafe' || status === 'late' || status === 'minor' ? divisionAbove(profile) : null };
 }
 
 /** La categoría de arriba de la tuya (en las mismas reglas), o null si ya es la última o es un límite propio. */
@@ -98,12 +101,19 @@ export function weighInLines(plan: WeighInPlan, args: { unit: 'kg' | 'lb'; tourn
       out.push(`Te faltan ${fmt(plan.toLose, unit)} y no da tiempo de bajarlos sin perder fuerza.`);
       if (plan.above) out.push(`Piensa en ${plan.above.name.toLowerCase()}: llegas fuerte y sin cortar.`);
       break;
+    case 'minor':
+      out.push(`Estás creciendo: no bajes de peso para competir${plan.above ? `. Ve en ${plan.above.name.toLowerCase()}` : ''}.`);
+      out.push('Si tu profe te pide bajar, háblalo antes en tu casa y con un médico.');
+      break;
+    case 'age':
+      out.push('Para armarte un plan de peso falta el año en que naciste. Mientras, tu comida va para mantener.');
+      break;
     case 'late':
       out.push(`Faltan ${plan.daysLeft} días y te sobran ${fmt(plan.toLose, unit)}. A estas alturas no se baja: se llega.`);
       if (plan.above) out.push(`Si se puede, cámbiate a ${plan.above.name.toLowerCase()}.`);
       break;
   }
-  if (plan.weeklyNow !== null && plan.status !== 'unsafe' && plan.status !== 'late') {
+  if (plan.weeklyNow !== null && !['unsafe', 'late', 'minor', 'age'].includes(plan.status)) {
     const pace = plan.weeklyNow;
     if (plan.status === 'made') {
       if (pace < -0.2) out.push(`Vas bajando ${fmt(-pace, unit)} por semana: ya no hace falta, sube un poco la comida.`);
@@ -131,7 +141,7 @@ export function foodPlan(args: { profile: AthleteProfile; trend: TrendPoint[]; t
   const { profile, today, training } = args;
   const energy = dayEnergy(kg, profile, today, training);
   const camp = args.tournamentOn ? weighInPlan({ profile, trend: args.trend, tournamentOn: args.tournamentOn, today, energy }) : null;
-  if (camp && camp.status !== 'made') return { targets: dayTargets({ kg, profile, today, training, goal: 'lose', kcal: energy - camp.deficit }), camp };
+  if (camp && !['made', 'minor', 'age'].includes(camp.status)) return { targets: dayTargets({ kg, profile, today, training, goal: 'lose', kcal: energy - camp.deficit }), camp };
   if (camp) return { targets: dayTargets({ kg, profile, today, training, goal: 'keep' }), camp };
   return { targets: dayTargets({ kg, profile, today, training }), camp: null };
 }

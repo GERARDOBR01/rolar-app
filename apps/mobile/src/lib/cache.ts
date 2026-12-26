@@ -118,6 +118,7 @@ export function useCached<T>(key: string | null, fetcher: () => Promise<T>): Cac
 export function clearCache(key: string) {
   memo.forget(key);
   db.runSync('delete from cache where key = ?', [key]);
+  for (const f of listeners.get(key) ?? []) f();
 }
 
 /** Todo lo de una cuenta (`…:<id>`), del disco y de la memoria abierta: al borrarla no debe quedar nada que enseñar. */

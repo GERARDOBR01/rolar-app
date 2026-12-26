@@ -93,7 +93,7 @@ import { readBody } from '@/lib/health';
 import { useMisses } from '@/lib/misses';
 import { useTimeToday } from '@/lib/time-today';
 import { useOutbox } from '@/lib/outbox';
-import { OUTBOX_NAME, type OutboxKind } from '@/lib/outbox-steps';
+import { outboxName, type OutboxKind } from '@/lib/outbox-steps';
 import { readPrefs, useLook, usePrefs, WELCOME_VERSION } from '@/lib/prefs';
 import { sceneFor } from '@/lib/scenes';
 import { useSession } from '@/lib/session';
@@ -164,7 +164,7 @@ export default function Hoy() {
   }
 
   function discardFailed(item: { id: string; kind: OutboxKind }) {
-    ask('¿Descartarlo?', `Se borra de este teléfono ${OUTBOX_NAME[item.kind]}. No se puede deshacer.`, 'Descartar', () => outbox.discard(item.id));
+    ask('¿Descartarlo?', `Se borra de este teléfono ${outboxName(item.kind)}. No se puede deshacer.`, 'Descartar', () => outbox.discard(item.id));
   }
 
   const today = localDate(new Date(now));
@@ -404,7 +404,7 @@ export default function Hoy() {
             {outbox.failed.length > 0 && (
               <Card>
                 <Text style={styles.cardTitle}>No se pudo guardar algo</Text>
-                <Muted>{capitalize(OUTBOX_NAME[outbox.failed[0]!.kind])} sigue en este teléfono, pero la nube no lo aceptó.</Muted>
+                <Muted>{capitalize(outboxName(outbox.failed[0]!.kind))} sigue en este teléfono, pero la nube no lo aceptó.</Muted>
                 <View style={styles.actions}>
                   <Button label="Reintentar" onPress={() => outbox.retry(outbox.failed[0]!.id)} style={styles.small} />
                   <Button variant="secondary" label="Descartar" onPress={() => discardFailed(outbox.failed[0]!)} style={styles.small} />

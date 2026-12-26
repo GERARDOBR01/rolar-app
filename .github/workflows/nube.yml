@@ -5,7 +5,7 @@
 #   SUPABASE_PROJECT_REF    opcional: el id del proyecto (si falta, el de Rolar, que no es secreto)
 #   SUPABASE_DB_PASSWORD    opcional: la contraseña de la base (Project Settings > Database)
 # Sin el token no hace nada y lo dice (a mano, en rojo); el id del proyecto, si falta, es el conocido. Sin la contraseña despliega las funciones e intenta las migraciones
-# con el puro token; si no se puede, avisa y sigue (el entrenador funciona sin su tabla, solo no guarda los turnos).
+# con el puro token; si no se puede, sale en rojo y la app nueva espera.
 # Los secretos de la IA no pasan por aquí: ya viven en Supabase.
 #
 # Cuándo corre:
@@ -98,7 +98,7 @@ jobs:
         if: steps.listo.outputs.ok == 'true'
         run: |
           npm ci
-          npm test -w @rolar/parser -w @rolar/catalog
+          npm test -w @rolar/parser -w @rolar/catalog -w @rolar/nube
           npm run fn:build
       - name: Migraciones
         if: steps.listo.outputs.ok == 'true' && env.MIGRACIONES == 'true'
@@ -111,13 +111,15 @@ jobs:
             # El CLI nuevo apunta a una base local si no se le dice --remote; el viejo usaba --linked.
             supabase db push --remote --password "$SUPABASE_DB_PASSWORD" --yes || supabase db push --linked --password "$SUPABASE_DB_PASSWORD" --yes
           else
-            # Sin contraseña: el CLI reciente entra con un rol temporal que saca del token. Si no puede, no se detiene lo demás.
+            # Sin contraseña: el CLI reciente entra con un rol temporal que saca del token. Si no puede, se detiene.
             unset SUPABASE_DB_PASSWORD
             if supabase link --project-ref "$SUPABASE_PROJECT_REF" < /dev/null &&
               { supabase db push --remote --yes < /dev/null || supabase db push --linked --yes < /dev/null; }; then
               echo "Migraciones aplicadas con el token."
             else
-              echo "::warning::Falta SUPABASE_DB_PASSWORD y el token no bastó: las migraciones quedan pendientes."
+              # En rojo: en verde nadie se enteraba, y la app que las usa salía igual (decisión 0075).
+              echo "::error::Falta SUPABASE_DB_PASSWORD y el token no bastó: las migraciones quedan pendientes."
+              exit 1
             fi
           fi
       - name: Entrenador

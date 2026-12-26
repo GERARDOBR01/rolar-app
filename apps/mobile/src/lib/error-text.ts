@@ -43,3 +43,9 @@ export function addNote(waiting: ErrorNote[], note: ErrorNote): ErrorNote[] {
   const same = (n: ErrorNote) => n.message === note.message && n.screen === note.screen && n.version === note.version;
   return [...waiting.filter((n) => !same(n)), note].slice(-MAX_WAITING);
 }
+
+/**
+ * La versión que va en un aviso de error: la de la app y los primeros ocho del id de la actualización, que es el mismo para todos los
+ * que la tienen. Sin eso todos los errores decían «1.0.0» y no se sabía qué publicación los trajo (decisión 0075).
+ */
+export const versionTag = (version: string | undefined, updateId: string | null | undefined) => [version ?? '', updateId?.slice(0, 8)].filter(Boolean).join('+').slice(0, 40);

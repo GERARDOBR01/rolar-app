@@ -13,6 +13,7 @@ import {
   buildRoutine,
   clock,
   draftAddExercise,
+  draftAddPlanned,
   draftAddSet,
   draftApplyHint,
   draftFromRoutine,
@@ -43,6 +44,7 @@ import {
   nextSet,
   parseSpokenSet,
   planWith,
+  recentExercises,
   progressionVerb,
   progressOf,
   rampFor,
@@ -215,7 +217,9 @@ export default function Entreno() {
   }, []);
   const [problems, setProblems] = useState<string[]>([]);
   const [prefs] = usePrefs();
-  const rest = useRestTimer();
+  const rest = useRestTimer(userId);
+  // Lo último que se quitó o se marcó, para deshacerlo. Cualquier otro cambio lo olvida: así deshacer nunca se lleva algo más.
+  const [undo, setUndo] = useState<{ text: string; back: Draft } | null>(null);
   const routines = useTemplates();
   const { notes, setNote } = useExerciseNotes();
   const [savedAs, setSavedAs] = useState<string | null>(null);
@@ -274,9 +278,16 @@ export default function Entreno() {
   );
 
   const edit = (next: Draft) => {
+    setUndo(null);
     setDraft(next);
     setProblems([]);
     if (!next.editing) saveDraft(userId, next);
+  };
+
+  /** Un cambio que se puede deshacer con un toque: en vez de preguntar «¿seguro?» con las manos sudadas. */
+  const editWithUndo = (next: Draft, text: string) => {
+    edit(next);
+    setUndo({ text, back: draft! });
   };
 
   /**
@@ -327,7 +338,9 @@ export default function Entreno() {
   function toggle(i: number, j: number) {
     const marking = !draft!.done[i]![j];
     const next = toggleDone(draft!, i, j);
-    edit(next);
+    // En la lista se corrige tocándola otra vez; en foco ya no está a la vista.
+    if (marking && inFocus) editWithUndo(next, `Serie ${j + 1} marcada.`);
+    else edit(next);
     if (marking) {
       // Un golpe corto al marcar: se siente sin mirar la pantalla.
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
@@ -335,12 +348,21 @@ export default function Entreno() {
     }
   }
 
+  function undoLast() {
+    if (!undo) return;
+    edit(undo.back);
+    // Si era una serie marcada sin querer, el descanso que arrancó con ella tampoco va.
+    if (inFocus) rest.skip();
+  }
+
   function pick(exerciseId: string) {
     if (!picking) return;
     if (picking.kind === 'add') {
-      edit(draftAddExercise(draft!, exerciseId));
+      // En tu rutina llega con lo de tu última vez, sin marcar. A mano, vacío: ahí toda serie escrita cuenta como hecha.
+      edit(marks ? draftAddPlanned(draft!, planFor(draft!)(exerciseId)) : draftAddExercise(draft!, exerciseId));
       setOpen(draft!.log.exercises.length);
-    } else edit(draftReplaceExercise(draft!, picking.exercise, exerciseId));
+    } else if (marks) edit(draftReplaceWithPlan(draft!, picking.exercise, planFor(draft!)(exerciseId)));
+    else edit(draftReplaceExercise(draft!, picking.exercise, exerciseId));
     setPicking(null);
   }
 
@@ -379,7 +401,7 @@ export default function Entreno() {
     if (!id) return;
     if (action === 'replace') return setPicking({ kind: 'replace', exercise: i });
     if (action === 'remove') {
-      edit(draftRemoveExercise(draft, i));
+      editWithUndo(draftRemoveExercise(draft, i), `Quitaste ${exerciseName(id)}.`);
       return setOpen(null);
     }
     const pains = openPains();
@@ -420,11 +442,15 @@ export default function Entreno() {
     if (!id) return d;
     const other = replacementFor(id, { avoid, exclude, inRoutine: d.log.exercises.map((e) => e.exercise_id), fit: routineProfile(prefs).fit });
     if (!other) return draftRemoveExercise(d, k);
-    // El que llega trae sus series: lo de su última vez o unas de partida, con la intensidad de hoy.
+    return draftReplaceWithPlan(d, k, planFor(d)(other));
+  }
+
+  /** Planea un ejercicio que entra a la rutina: lo de su última vez o unas series de partida, con la intensidad de hoy. */
+  function planFor(d: Draft) {
     const day = readCache<DayData>(dayKey(userId))?.value;
     const merged = day ? withPending(day, outbox.entries) : null;
-    const plan = planWith({
-      history: activitiesOf(merged ?? { gym: [], bjj: [] }).filter((a): a is GymActivity => a.type === 'gym'),
+    return planWith({
+      history: gymHistory(),
       intensity: d.light ? 'light' : 'train',
       grow: params.sube === '1',
       ...(params.quita === 'tercio' ? { trim: 'third' as const } : {}),
@@ -432,7 +458,12 @@ export default function Entreno() {
       today: localDate(new Date()),
       ...routineProfile(prefs),
     });
-    return draftReplaceWithPlan(d, k, plan(other));
+  }
+
+  /** Tus sesiones de gym que están en el teléfono, con lo que aún no sube. */
+  function gymHistory(): GymActivity[] {
+    const day = readCache<DayData>(dayKey(userId))?.value;
+    return day ? activitiesOf(withPending(day, outbox.entries)).filter((a): a is GymActivity => a.type === 'gym') : [];
   }
 
   /** La hoja: cambió algo. Todo queda hecho y se corrige solo lo distinto, en la lista. */
@@ -559,11 +590,11 @@ export default function Entreno() {
                   open={open === i}
                   onToggle={() => setOpen(open === i ? null : i)}
                   onChangeSet={(j, patch) => edit(draftUpdateSet(draft, i, j, patch))}
-                  onRemoveSet={(j) => edit(draftRemoveSet(draft, i, j))}
+                  onRemoveSet={(j) => editWithUndo(draftRemoveSet(draft, i, j), `Quitaste la serie ${j + 1}.`)}
                   onAddSet={() => edit(draftAddSet(draft, i))}
                   onReplace={() => setPicking({ kind: 'replace', exercise: i })}
                   onRemove={() => {
-                    edit(draftRemoveExercise(draft, i));
+                    editWithUndo(draftRemoveExercise(draft, i), `Quitaste ${exerciseName(ex.exercise_id)}.`);
                     setOpen(null);
                   }}
                   onUnit={(u) => edit({ ...draft, log: setUnit(draft.log, i, u) })}
@@ -620,7 +651,15 @@ export default function Entreno() {
       )}
 
       <View style={[styles.footer, inFocus && styles.footerFocus, { paddingBottom: Math.max(insets.bottom, space.lg) }]}>
-        {rest.running && !inFocus && (
+        {undo && !sheet && (
+          <View style={styles.dictation}>
+            <Text style={styles.heard} numberOfLines={2} accessibilityLiveRegion="polite">
+              {undo.text}
+            </Text>
+            <Button variant="ghost" label="Deshacer" onPress={undoLast} style={styles.restButton} />
+          </View>
+        )}
+        {rest.running && !inFocus && !draft.editing && (
           <View style={styles.rest}>
             <View style={styles.restTrack}>
               <View style={[styles.restFill, { width: `${Math.round((rest.left / Math.max(1, rest.total)) * 100)}%`, backgroundColor: tone.solid }]} />
@@ -683,6 +722,7 @@ export default function Entreno() {
         title={picking?.kind === 'replace' ? 'Cambiar ejercicio' : 'Elige el ejercicio'}
         similarTo={picking?.kind === 'replace' ? draft.log.exercises[picking.exercise]?.exercise_id : undefined}
         exclude={excludedIds(exercisePrefs.prefs)}
+        recent={picking?.kind === 'add' ? recentExercises(gymHistory()) : []}
         onPick={pick}
         onClose={() => setPicking(null)}
       />

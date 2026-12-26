@@ -29,6 +29,7 @@ export function ExercisePicker({
   initialQuery = '',
   similarTo,
   exclude,
+  recent = [],
   onPick,
   onClose,
 }: {
@@ -39,6 +40,8 @@ export function ExercisePicker({
   similarTo?: string | undefined;
   /** Lo que no te gusta: no sale entre los parecidos (buscándolo por nombre, sí). */
   exclude?: ReadonlySet<string>;
+  /** Lo que has hecho hace poco (`recentExercises`): sin escribir nada, sale primero. */
+  recent?: { id: string; name: string }[];
   onPick: (exerciseId: string) => void;
   onClose: () => void;
 }) {
@@ -57,7 +60,9 @@ export function ExercisePicker({
   // Los parecidos que puedes hacer donde entrenas y con tu experiencia; buscando, sale todo.
   const fit = routineProfile(readPrefs(userId)).fit;
   const similar = !query.trim() && similarTo ? similarExercises(similarTo, new Set(), 6, exclude, fit).map((e) => ({ id: e.id, name: exerciseName(e.id) })) : [];
-  const results = similar.length ? similar : [...mine.map((e) => ({ id: e.id, name: e.name })), ...searchExercises(query, 30)];
+  const lately = !query.trim() && !similar.length ? recent : [];
+  const shown = new Set(lately.map((e) => e.id));
+  const results = similar.length ? similar : [...lately, ...[...mine.map((e) => ({ id: e.id, name: e.name })), ...searchExercises(query, 30)].filter((e) => !shown.has(e.id))];
   const name = capitalize(query.trim().replace(/\s+/g, ' '));
   // Ya existe si se llama así uno de los resultados, o si es el nombre o un alias de uno del catálogo
   // («sentadilla» ya es la sentadilla con barra: crearla la duplicaría).
@@ -102,6 +107,7 @@ export function ExercisePicker({
           <>
             <Field placeholder="Busca: sentadilla, jalón, curl…" autoFocus={!similarTo} value={query} onChangeText={setQuery} autoCorrect={false} />
             {similar.length > 0 && <Muted>Parecidos, por si el tuyo está ocupado. O busca otro.</Muted>}
+            {lately.length > 0 && <Muted>Primero, los que hiciste hace poco.</Muted>}
             <FlatList
               data={results}
               keyExtractor={(e) => e.id}

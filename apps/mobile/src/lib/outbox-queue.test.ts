@@ -198,6 +198,23 @@ describe('la cola del buzón', () => {
   });
 });
 
+describe('lo que dejó una versión más nueva', () => {
+  it('no se da por enviado ni detiene lo demás: espera, también si la app se cierra', async () => {
+    const store = phone();
+    const sent: string[] = [];
+    const deps: OutboxDeps = { send: async (kind) => void sent.push(kind) };
+    const base = { user_id: 'u', payload: '{}', version: 1, attempts: 0, last_error: null, next_try_at: 0, failed_at: null };
+    store.save({ ...base, id: 'futuro', kind: 'algo_de_manana' as OutboxItem['kind'], created_at: 1 });
+    const first = createQueue('u', store, deps, quiet);
+    first.put('gym_session', 'gym:a', session('a'));
+    await first.run(true);
+    // Se cierra y se abre dos veces: sigue ahí.
+    for (let n = 0; n < 2; n++) await createQueue('u', store, deps, quiet).run(true);
+    expect(sent).toEqual(['gym_session']);
+    expect(store.all()).toEqual([expect.objectContaining({ id: 'futuro', attempts: 0, failed_at: null })]);
+  });
+});
+
 describe('qué lectura de la nube vale', () => {
   it('la vieja que llega tarde no pisa a la nueva', () => {
     const o = new ReadOrder();

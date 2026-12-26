@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { addNote, cleanMessage, MAX_MESSAGE, MAX_WAITING, screenOf } from './error-text';
+import { addNote, cleanMessage, MAX_MESSAGE, MAX_WAITING, screenOf, versionTag } from './error-text';
 
 describe('lo que sale del teléfono no lleva nada tuyo', () => {
   it.each([
@@ -31,5 +31,14 @@ describe('lo que sale del teléfono no lleva nada tuyo', () => {
     let all: ReturnType<typeof note>[] = [];
     for (let k = 0; k < 30; k++) all = addNote(all, note(`e${k}`));
     expect(all).toHaveLength(MAX_WAITING);
+  });
+});
+
+describe('la versión del aviso', () => {
+  it('dice qué actualización, cabe en la base y sin actualización queda la de la app', () => {
+    expect(versionTag('1.0.0', '1f0c8a52-9d3e-4b7a-8c11-2a6b7c8d9e0f')).toBe('1.0.0+1f0c8a52');
+    expect(versionTag('1.0.0', null)).toBe('1.0.0');
+    expect(versionTag(undefined, undefined)).toBe('');
+    expect(versionTag('x'.repeat(60), '1f0c8a52').length).toBeLessThanOrEqual(40);
   });
 });

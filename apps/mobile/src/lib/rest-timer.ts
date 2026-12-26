@@ -1,34 +1,52 @@
 // El descanso entre series. Arranca al marcar una serie; con la pantalla encendida se ve el reloj y vibra al terminar.
 // Con la pantalla apagada avisa una notificación local programada en el teléfono: sin servidor y sin costo.
+// Vive fuera de la pantalla (decisión 0075): si sales a ver otra cosa, o si Android cierra la app, sigue contando y avisa.
 // Cuánto dura sale de packages/core (restSeconds) o de lo que elegiste en Tú.
 import * as Haptics from 'expo-haptics';
-import * as Notifications from 'expo-notifications';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Platform, Vibration } from 'react-native';
 
 import { restLeft } from '@rolar/core';
 
-import { CHANNEL, prepareNotifications } from './notify';
+import { clearCache, readCache, useSaved, writeCache } from './cache';
+import { scheduleRest } from './notify';
 
-async function schedule(seconds: number): Promise<string | null> {
-  if (!(await prepareNotifications())) return null;
-  try {
-    return await Notifications.scheduleNotificationAsync({
-      content: { title: 'Descanso terminado', body: 'A la siguiente serie.' },
-      trigger: { type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL, seconds: Math.max(1, seconds), channelId: CHANNEL.rest },
-    });
-  } catch {
-    return null;
-  }
+interface Rest {
+  endsAt: number;
+  total: number;
 }
+const key = (userId: string) => `descanso:${userId}`;
 
-function cancel(id: string | null) {
-  if (id) Notifications.cancelScheduledNotificationAsync(id).catch(() => {});
-}
+let alarm: ReturnType<typeof setTimeout> | null = null;
 
 function buzz() {
   Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
   if (Platform.OS === 'android') Vibration.vibrate([0, 300, 150, 300]);
+}
+
+/** Vibra al terminar con la app abierta, en la pantalla que sea. */
+function arm(endsAt: number | null) {
+  if (alarm) clearTimeout(alarm);
+  alarm = null;
+  if (endsAt === null) return;
+  alarm = setTimeout(() => {
+    alarm = null;
+    // Si la app estuvo en segundo plano, ya avisó la notificación: no se vibra tarde.
+    if (Date.now() - endsAt < 3000) buzz();
+  }, Math.max(0, endsAt - Date.now()));
+}
+
+function setRest(userId: string, rest: Rest) {
+  writeCache(key(userId), rest);
+  arm(rest.endsAt);
+  scheduleRest(rest.endsAt);
+}
+
+/** Se acaba el descanso: al saltarlo, al guardar o descartar el entreno y al salir de la cuenta. */
+export function endRest(userId: string) {
+  if (readCache(key(userId))) clearCache(key(userId));
+  arm(null);
+  scheduleRest(null);
 }
 
 export interface RestTimer {
@@ -45,65 +63,39 @@ export interface RestTimer {
   skip(): void;
 }
 
-export function useRestTimer(): RestTimer {
-  const [rest, setRest] = useState<{ endsAt: number; total: number } | null>(null);
+export function useRestTimer(userId: string): RestTimer {
+  const saved = useSaved<Rest>(key(userId));
   const [now, setNow] = useState(() => Date.now());
-  const notification = useRef<string | null>(null);
-  /** Sube con cada cambio: así una notificación que se programó tarde no queda viva. */
-  const generation = useRef(0);
-
-  const reschedule = useCallback((endsAt: number | null) => {
-    const g = ++generation.current;
-    cancel(notification.current);
-    notification.current = null;
-    if (endsAt === null) return;
-    schedule(Math.round((endsAt - Date.now()) / 1000)).then((id) => {
-      if (g === generation.current) notification.current = id;
-      else cancel(id);
-    });
-  }, []);
+  const rest = saved && saved.endsAt > now ? saved : null;
+  const endsAt = rest?.endsAt ?? null;
 
   useEffect(() => {
-    if (!rest) return;
-    const t = setInterval(() => {
-      const n = Date.now();
-      setNow(n);
-      if (n >= rest.endsAt) {
-        // Si la app estuvo en segundo plano, ya avisó la notificación: no se vibra tarde.
-        if (n - rest.endsAt < 3000) buzz();
-        notification.current = null;
-        setRest(null);
-      }
-    }, 250);
+    if (endsAt === null) return;
+    // Al volver con la app recién abierta, el que vibra ya no estaba.
+    if (!alarm) arm(endsAt);
+    const t = setInterval(() => setNow(Date.now()), 250);
     return () => clearInterval(t);
-  }, [rest]);
-
-  useEffect(() => () => reschedule(null), [reschedule]);
+  }, [endsAt]);
 
   const start = useCallback(
     (seconds: number) => {
       const n = Date.now();
       setNow(n);
-      setRest({ endsAt: n + seconds * 1000, total: seconds });
-      reschedule(n + seconds * 1000);
+      setRest(userId, { endsAt: n + seconds * 1000, total: seconds });
     },
-    [reschedule],
+    [userId],
   );
 
   const add = useCallback(
     (seconds: number) => {
       if (!rest) return;
-      const endsAt = Math.max(Date.now() + 1000, rest.endsAt + seconds * 1000);
-      setRest({ endsAt, total: Math.max(rest.total, Math.ceil((endsAt - Date.now()) / 1000)) });
-      reschedule(endsAt);
+      const next = Math.max(Date.now() + 1000, rest.endsAt + seconds * 1000);
+      setRest(userId, { endsAt: next, total: Math.max(rest.total, Math.ceil((next - Date.now()) / 1000)) });
     },
-    [rest, reschedule],
+    [rest, userId],
   );
 
-  const skip = useCallback(() => {
-    setRest(null);
-    reschedule(null);
-  }, [reschedule]);
+  const skip = useCallback(() => endRest(userId), [userId]);
 
-  return { running: !!rest, left: rest ? restLeft(rest.endsAt, now) : 0, total: rest?.total ?? 0, endsAt: rest?.endsAt ?? null, start, add, skip };
+  return { running: !!rest, left: rest ? restLeft(rest.endsAt, now) : 0, total: rest?.total ?? 0, endsAt, start, add, skip };
 }

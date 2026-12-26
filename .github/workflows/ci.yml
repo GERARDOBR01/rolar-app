@@ -28,7 +28,7 @@ jobs:
       - run: npm test
       - run: npm run lint -w @rolar/mobile
       # El respaldo cifrado y «Volver atrás».
-      - run: node --test tools/respaldo/*.test.mjs tools/nube/*.test.mjs
+      - run: node --test tools/respaldo/*.test.mjs tools/nube/*.test.mjs tools/prueba/*.test.mjs
       # La oficina de seguridad (docs/oficinas): sus reglas contra este código, y que cada regla sí se dé cuenta.
       - run: git fetch --depth=1 origin +main:refs/remotes/origin/main
       - run: node --test tools/oficinas/*.test.mjs tools/oficinas/*/*.test.mjs

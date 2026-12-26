@@ -31,6 +31,7 @@ import { Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-na
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle } from 'react-native-svg';
 
+import { useOnce } from '@/lib/once';
 import { usePrefs } from '@/lib/prefs';
 import type { RestTimer } from '@/lib/rest-timer';
 import { makeStyles, radius, space, type, useTheme, type Tone } from '@/theme';
@@ -88,6 +89,8 @@ export function FocusSet({
   const styles = useStyles();
   const [prefs] = usePrefs();
   const [more, setMore] = useState(false);
+  // Sin descanso en medio (superserie, o el reloj a mano) el disco sigue ahí: dos toques pegados marcaban dos series.
+  const markSet = useOnce(() => at && onDone(at[0], at[1]));
   const win = useWindowDimensions();
   const insets = useSafeAreaInsets();
   // El disco, tan grande como quepa con lo demás a la vista.
@@ -159,7 +162,7 @@ export function FocusSet({
         {rest.running ? (
           <Ring size={size} left={rest.left} total={rest.total} tone={tone} next={roomy ? next : undefined} />
         ) : (
-          <Pressable accessibilityRole="button" accessibilityLabel="Serie hecha" onPress={() => onDone(i, j)} style={({ pressed }) => pressed && styles.pressedDisc}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Serie hecha" accessibilityValue={{ text: summarizeSets([set], ex.exercise_id) }} onPress={markSet} style={({ pressed }) => pressed && styles.pressedDisc}>
             <Disc size={size} tone={tone} deep />
             <View style={styles.over}>
               <Text maxFontSizeMultiplier={1.15} style={styles.over1}>{weighted ? `${set.reps ?? '–'} reps` : kind !== 'normal' ? SET_KIND_NAME[kind] : ' '}</Text>

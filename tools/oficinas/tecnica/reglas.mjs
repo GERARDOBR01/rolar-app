@@ -12,7 +12,7 @@ const REPO = 'GERARDOBR01/rolar-app';
 
 /** Las pruebas de las que vive esta oficina: si alguien quita una, se sabe. */
 export const ATLETAS = ['ninguna parte del cuerpo se queda olvidada', 'el peso avanza', 'nunca más de seis días seguidos', 'la sesión cabe en el tiempo que dijiste', 'con un dolor largo', 'se recuerda como tal', 'también tiene su día fuerte'];
-export const ROBOT = ['cada pantalla abre', 'en la mañana es otro día', 'la red muy lenta', 'sin señal la primera vez', 'un entreno sin señal no se pierde', 'no tapa el día siguiente', 'sigue siendo rápida', 'toques al azar', 'salir sin guardar', 'cada cosa sube una sola vez', 'a medio pintar', 'en un teléfono chico', 'no pierde nada'];
+export const ROBOT = ['cada pantalla abre', 'en la mañana es otro día', 'la red muy lenta', 'sin señal la primera vez', 'un entreno sin señal no se pierde', 'no tapa el día siguiente', 'sigue siendo rápida', 'toques al azar', 'salir sin guardar', 'cada cosa sube una sola vez', 'a medio pintar', 'en un teléfono chico', 'no pierde nada', 'un toque es una serie'];
 
 export const FECHAS = [
   { que: 'revisar si Expo ya va dos versiones adelante: subir de una en una es barato, de cuatro no', fecha: '2027-04-26', antes: 0 },
@@ -40,6 +40,13 @@ async function corridasDe(flujo) {
   if (!r.ok) throw sinRevisar(`GitHub contestó ${r.status}`);
   return (await r.json()).workflow_runs;
 }
+
+/** Las filas de docs/oficinas/ideas.md: idea, auditoría, estado, prueba y desde cuándo. */
+export const leerIdeas = (md) =>
+  md.split('\n').filter((l) => /^\| .*\d{4}-\d{2}-\d{2} \|$/.test(l)).map((l) => {
+    const [idea, , auditoria, estado, prueba, desde] = l.split('|').slice(1, -1).map((x) => x.trim());
+    return { idea, auditoria, estado, prueba, desde };
+  });
 
 export const reglas = [
   {
@@ -124,6 +131,42 @@ export const reglas = [
       const falta = (f, lista) => lista.filter((t) => !c.existe(f) || !c.leer(f).includes(t)).map((t) => falla(`${f}: falta «${t}»`));
       const apagadas = c.archivos(/\.test\.(ts|tsx|mjs)$/).filter((f) => !f.startsWith('tools/oficinas/')).flatMap((f) => [...c.leer(f).matchAll(/\b(?:it|test|describe)\.(only|skip|todo)\b/g)].map((m) => falla(`${f}: hay un .${m[1]}`)));
       return [...falta('packages/core/src/atletas.test.ts', ATLETAS), ...falta('tools/oficinas/tecnica/robot.mjs', ROBOT), ...apagadas];
+    },
+  },
+  {
+    id: 'ideas',
+    que: 'ninguna idea se da por hecha sin su auditoría de seguridad y su prueba',
+    donde: 'repo',
+    revisar(c) {
+      const filas = leerIdeas(c.leer('docs/oficinas/ideas.md'));
+      if (!filas.length) return [falla('docs/oficinas/ideas.md: no pude leer ninguna idea')];
+      return filas.flatMap(({ idea, auditoria, estado, prueba, desde }) => {
+        const h = [];
+        if (!/^(pasa|pasa con condiciones|no pasa|pendiente)\b/i.test(auditoria)) h.push(falla(`«${idea}»: su auditoría no dice pasa, pasa con condiciones, no pasa o pendiente`));
+        if (!/^(hecha|elegida|en espera|descartada)$/i.test(estado)) h.push(falla(`«${idea}»: estado «${estado}» desconocido`));
+        if (/^(hecha|elegida)$/i.test(estado) && !/^pasa\b/i.test(auditoria)) h.push(falla(`«${idea}»: ${estado.toLowerCase()} sin haber pasado la auditoría de seguridad`));
+        if (/^hecha$/i.test(estado)) {
+          const archivos = [...prueba.matchAll(/`([^`]+)`/g)].map((m) => m[1]);
+          if (!archivos.length || archivos.some((f) => !c.existe(f))) h.push(falla(`«${idea}»: hecha, y su prueba no existe (${prueba || 'vacía'})`));
+        }
+        if (/^elegida$/i.test(estado) && diasPara(desde, c.hoy) < -60) h.push(aviso(`«${idea}»: elegida desde ${desde} y sin hacerse; hazla o suéltala`));
+        return h;
+      });
+    },
+  },
+  {
+    id: 'publicar',
+    que: 'la app no sale antes que su base, y se publica el mismo paquete que se revisó',
+    donde: 'repo',
+    revisar(c) {
+      const ota = c.leer('.github/workflows/ota.yml');
+      const nube = c.leer('.github/workflows/nube.yml');
+      const orden = ['tools/prueba/nube-lista.sh', 'expo export --platform android', 'tools/prueba/paquete-real.sh', '--skip-bundler'].map((x) => ota.indexOf(x));
+      return [
+        ...(orden.some((n, i) => n < 0 || n < (orden[i - 1] ?? 0)) ? [falla('ota.yml: antes de publicar va la nube lista, armar el paquete, revisarlo y publicar ese mismo')] : []),
+        ...(/npm test[^\n]*@rolar\/nube/.test(nube) ? [] : [falla('nube.yml: las migraciones se aplican sin correr sus pruebas (@rolar/nube)')]),
+        ...(/las migraciones quedan pendientes[^\n]*\n\s*exit 1/.test(nube) ? [] : [falla('nube.yml: si las migraciones no se aplican, tiene que salir en rojo')]),
+      ];
     },
   },
   {

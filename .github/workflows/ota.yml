@@ -77,6 +77,16 @@ jobs:
         run: |
           rv=$(npx expo-updates runtimeversion:resolve --platform android | tail -1 | node -pe 'JSON.parse(require("fs").readFileSync(0,"utf8")).runtimeVersion')
           echo "Versión nativa: \`$rv\` (le llega a los APK con esta misma)" >> "$GITHUB_STEP_SUMMARY"
+      # Que la base ya tenga lo que esta versión usa: las migraciones van en otro flujo y nadie esperaba a nadie (decisión 0075).
+      - name: La nube, lista
+        run: tools/prueba/nube-lista.sh
+        env:
+          GH_TOKEN: ${{ github.token }}
+      # Sin el token de Expo: se arma, se revisa por dentro y se publica ese mismo paquete.
+      - name: Armar y revisar el paquete
+        run: |
+          (cd apps/mobile && npx expo export --platform android --output-dir dist)
+          tools/prueba/paquete-real.sh apps/mobile/dist "$EXPO_PUBLIC_SUPABASE_URL"
       - name: Publicar
         working-directory: apps/mobile
         env:
@@ -85,4 +95,5 @@ jobs:
           MENSAJE: ${{ github.event.head_commit.message || 'A mano' }}
         run: |
           npx -y eas-cli@28.5.0 update --channel production --environment production --platform android \
+            --input-dir dist --skip-bundler \
             --message "$(printf '%s' "$MENSAJE" | head -1 | cut -c1-200)" --non-interactive

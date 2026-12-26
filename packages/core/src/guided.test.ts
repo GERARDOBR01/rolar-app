@@ -1,9 +1,10 @@
 import type { GymLog } from '@rolar/catalog';
 import { describe, expect, it } from 'vitest';
 
-import { nudge, setUnit, stepFor } from './confirm';
+import { nudge, recentExercises, setUnit, stepFor } from './confirm';
 import {
   draftAddExercise,
+  draftAddPlanned,
   draftAddSet,
   draftApplyHint,
   draftFromRoutine,
@@ -23,6 +24,7 @@ import {
   nextPending,
   progressOf,
   toggleDone,
+  type Draft,
 } from './guided';
 import { buildRoutine } from './routine';
 import { at, gym, NOW, PUSH_DAY, sets, TODAY } from './test-helpers';
@@ -243,5 +245,23 @@ describe('preguntar cómo se sintió', () => {
   });
   it('en una sesión a mano o al corregir, no pregunta', () => {
     expect(feelAt({ ...finish(start, 0), editing: true })).toBeNull();
+  });
+});
+
+describe('agregar un ejercicio a tu rutina', () => {
+  const planned = { exercise_id: 'lat_pulldown', sets: [{ reps: 10, weight: 60 }, { reps: 9, weight: 60 }], last: '10 y 9 con 60 kg, el lunes', progression: null };
+
+  it('llega con lo de tu última vez y sin marcar: nada cuenta como hecho hasta que lo marcas', () => {
+    const d: Draft = { ...emptyDraft('x', '2026-12-26T10:00:00Z'), source: 'guided' };
+    const next = draftAddPlanned(draftAddPlanned(d, { ...planned, exercise_id: 'bench_press' }), planned);
+    expect(next.log.exercises.map((e) => e.exercise_id)).toEqual(['bench_press', 'lat_pulldown']);
+    expect(next.log.exercises[1]!.sets).toEqual(planned.sets);
+    expect(next.done).toEqual([[false, false], [false, false]]);
+    expect(next.last[1]).toBe(planned.last);
+  });
+
+  it('los recientes salen del más nuevo al más viejo y sin repetir', () => {
+    const at = (day: number, ...ids: string[]) => ({ at: `2026-12-${day}T10:00:00Z`, exercises: ids.map((exercise_id) => ({ exercise_id })) });
+    expect(recentExercises([at(10, 'squat', 'bench_press'), at(20, 'lat_pulldown', 'bench_press')], 3).map((e) => e.id)).toEqual(['lat_pulldown', 'bench_press', 'squat']);
   });
 });

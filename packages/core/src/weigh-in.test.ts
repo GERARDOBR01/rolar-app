@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
 import { addDays } from './dates';
-import { EMPTY_ATHLETE, weightTrend, type AthleteProfile } from './athlete';
+import { EMPTY_ATHLETE, lastBornYear, weightTrend, type AthleteProfile } from './athlete';
 import { divisionAbove, foodPlan, weighInLines, weighInPlan } from './weigh-in';
 
 const TODAY = '2026-12-06';
 const flat = (kg: number, n = 21) => weightTrend(Array.from({ length: n }, (_, i) => ({ day: addDays(TODAY, i - n + 1), kg })), TODAY);
-const ME: AthleteProfile = { ...EMPTY_ATHLETE, sex: 'male', division: 'gi_m_ligero' };
+const ME: AthleteProfile = { ...EMPTY_ATHLETE, born_year: 1996, sex: 'male', division: 'gi_m_ligero' };
 const plan = (trendKg: number, daysAhead: number, profile = ME) =>
   weighInPlan({ profile, trend: flat(trendKg), tournamentOn: addDays(TODAY, daysAhead), today: TODAY, energy: 2800 });
 
@@ -89,5 +89,45 @@ describe('lo que toca comer (Hoy y Comida)', () => {
     expect(p.camp?.status).toBe('made');
     const keep = foodPlan({ profile: { ...ME, division: null, weight_goal: 'keep' }, trend: flat(73), today: TODAY, training: bjj, tournamentOn: null })!;
     expect(p.targets.kcal).toBe(keep.targets.kcal);
+  });
+});
+
+describe('un menor de edad no baja de peso para competir (decisión 0075)', () => {
+  const born = (age: number) => ({ ...ME, born_year: 2026 - age, height_cm: 170 });
+  const training = [{ kind: 'bjj' as const, minutes: 90 }];
+
+  it.each([13, 14, 17, 18])('a los %i, sin déficit: se le dice la categoría de arriba', (age) => {
+    const p = plan(76, 63, born(age))!;
+    expect(p).toMatchObject({ status: 'minor', deficit: 0 });
+    const lines = weighInLines(p, { unit: 'kg', tournamentOn: addDays(TODAY, 63), today: TODAY, ruleset: 'gi' }).join(' ');
+    expect(lines).toContain(`Ve en ${p.above!.name.toLowerCase()}`);
+    expect(lines).not.toMatch(/por semana|bajar un poco más/);
+  });
+
+  it.each([13, 17])('a los %i come lo que gasta, con torneo, con meta de bajar o con las dos', (age) => {
+    for (const tournamentOn of [null, addDays(TODAY, 63)])
+      for (const weight_goal of ['lose', 'keep'] as const) {
+        const args = { trend: flat(76), today: TODAY, training, tournamentOn };
+        const keep = foodPlan({ ...args, tournamentOn: null, profile: { ...born(age), weight_goal: 'keep' } })!;
+        expect(foodPlan({ ...args, profile: { ...born(age), weight_goal } })!.targets).toEqual(keep.targets);
+      }
+  });
+
+  it('si ya da el peso, nada que decirle de más; y un adulto, como siempre', () => {
+    expect(plan(73, 63, born(15))!.status).toBe('made');
+    expect(plan(76, 63, born(25))!.status).toBe('easy');
+  });
+
+  it('sin saber la edad no se pide comer menos: primero se pregunta', () => {
+    const who = { ...ME, born_year: null, weight_goal: 'lose' as const };
+    const p = plan(76, 63, who)!;
+    expect(p).toMatchObject({ status: 'age', deficit: 0 });
+    expect(weighInLines(p, { unit: 'kg', tournamentOn: addDays(TODAY, 63), today: TODAY, ruleset: 'gi' })).toEqual([expect.stringMatching(/año en que naciste/)]);
+    const args = { trend: flat(76), today: TODAY, training, tournamentOn: null };
+    expect(foodPlan({ ...args, profile: who })!.targets).toEqual(foodPlan({ ...args, profile: { ...who, weight_goal: 'keep' } })!.targets);
+  });
+
+  it('el año más reciente que se acepta asegura los 13 cumplidos', () => {
+    expect(lastBornYear('2026-01-01')).toBe(2012);
   });
 });

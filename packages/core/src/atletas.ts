@@ -9,7 +9,7 @@ import { addDays, daysBetween, weekday } from './dates';
 import type { Pain } from './health';
 import { withMatWork } from './matwork';
 import { fitFor, sizeForMinutes, type Experience, type Place, type TrainingGoal, type TrainingStyle } from './profile';
-import { recommend, type DayOption, type Energy } from './recommend';
+import { recommend, type DayContext, type DayOption, type Energy } from './recommend';
 import { buildRoutine, type Routine } from './routine';
 import { at } from './test-helpers';
 
@@ -47,6 +47,8 @@ export interface Jornada {
   tapete: boolean;
   dolores: Pain[];
   pausa: boolean;
+  /** Lo que la app sabía al abrirla ese día. */
+  sabia: () => DayContext;
 }
 
 export const LUNES = '2026-08-03';
@@ -65,7 +67,9 @@ export function entrenar(a: Atleta, semanas = 16): Jornada[] {
     const k = [0, 1, 2, 3, 4, 5, 6].find((n) => a.tapete.includes(weekday(addDays(hoy, n))));
     const nextBjj = torneo && torneo >= hoy && (k === undefined || daysBetween(hoy, torneo) <= k) ? { date: torneo, kind: 'competition' as const } : k === undefined ? null : { date: addDays(hoy, k), kind: a.clase };
     const energy: Energy | null = a.cansado && i % a.cansado === a.cansado - 1 ? 'low' : null;
-    const base = recommend({ now: Date.parse(at(hoy, 9)), today: hoy, activities: acts, nextBjj, energy, pains: dolores, gymDays: a.gym, matDays: a.tapete, tournamentOn: torneo, sick: enfermo });
+    const ctx: DayContext = { now: Date.parse(at(hoy, 9)), today: hoy, activities: acts, nextBjj, energy, pains: dolores, gymDays: a.gym, matDays: a.tapete, tournamentOn: torneo, sick: enfermo };
+    const base = recommend(ctx);
+    const antes = acts.length;
     const opciones = withTime(base, a.minutos ?? null);
     const opcion = opciones[0]!;
     const entrena = !pausa && !enCama && opcion.focus !== null;
@@ -100,7 +104,7 @@ export function entrenar(a: Atleta, semanas = 16): Jornada[] {
     }
     const tapete = !pausa && !enCama && (a.tapete.includes(weekday(hoy)) || hoy === torneo);
     if (tapete) acts.push({ type: 'bjj', at: at(hoy, 20), kind: hoy === torneo ? 'competition' : a.clase, minutes: 90 });
-    out.push({ i, semana, hoy, opciones, opcion, rutina, tapete, dolores, pausa });
+    out.push({ i, semana, hoy, opciones, opcion, rutina, tapete, dolores, pausa, sabia: () => ({ ...ctx, activities: acts.slice(0, antes) }) });
   }
   return out;
 }

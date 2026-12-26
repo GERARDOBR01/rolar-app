@@ -116,7 +116,8 @@ let user = {
     health_consent_at: at(addDays(today, -60), 12),
     health_consent_version: 2,
     prefs: {
-      at: Date.now(),
+      // De antes: con la hora de ahora, al recargar la «nube» siempre era más nueva y borraba lo que acababas de elegir.
+      at: Date.parse(at(addDays(today, -60), 12)),
       prefs: { onboarded: true, welcome: 2, belt: mundo.__CINTA ?? 'blue', mode: 'sheet', gymDays: [1, 3, 5], bjj: { days: [2, 4], kind: 'mixed' } },
     },
   } as Row,

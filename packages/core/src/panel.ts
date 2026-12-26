@@ -7,7 +7,7 @@ import type { Joint, Muscle } from '@rolar/catalog';
 import { activityTitle, type Activity, type GymActivity } from './activity';
 import { catalogItem, sessionFocus, type Focus } from './body';
 import { addDays, capitalize, futureDay, localDate, relativeDay } from './dates';
-import { activityLoad, DEFAULT_GYM_RPE, hardSets, LOADED, RECOVERING, zoneState, type ZoneState } from './fatigue';
+import { activityLoad, assumedGymRpe, hardSets, LOADED, RECOVERING, zoneState, type ZoneState } from './fatigue';
 import type { Pain } from './health';
 import { exerciseHistory, recordsOf } from './records';
 
@@ -56,7 +56,7 @@ export function partLoad(a: Activity): Record<Part, number> {
   for (const e of a.exercises) {
     const item = catalogItem(e.exercise_id);
     if (!item?.muscle) continue;
-    const hard = hardSets(e, a.rpe ?? DEFAULT_GYM_RPE);
+    const hard = hardSets(e, a.rpe ?? assumedGymRpe(a));
     for (const p of ['chest', 'shoulder', 'arm'] as const) {
       if (SPLIT[p].includes(item.muscle)) out[p] += hard;
       else if (item.secondary?.some((m) => SPLIT[p].includes(m))) out[p] += hard / 2;

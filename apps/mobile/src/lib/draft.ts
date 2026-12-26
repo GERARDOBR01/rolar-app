@@ -3,6 +3,7 @@
 import { isLeftOpen, type Draft } from '@rolar/core';
 
 import { clearCache, readCache, writeCache } from './cache';
+import { endRest } from './rest-timer';
 
 const key = (userId: string) => `entreno:${userId}`;
 
@@ -13,7 +14,11 @@ export const liveDraft = (userId: string): Draft | null => {
   return d && isLeftOpen(d, Date.now()) ? null : d;
 };
 export const saveDraft = (userId: string, d: Draft) => writeCache(key(userId), d);
-export const clearDraft = (userId: string) => clearCache(key(userId));
+/** Al guardarlo o descartarlo. El descanso se va con él: sin entreno no hay a qué serie volver. */
+export const clearDraft = (userId: string) => {
+  endRest(userId);
+  clearCache(key(userId));
+};
 
 /** Dónde Hoy guarda lo último que leyó de la nube: el entreno lo usa para armar la rutina, también sin señal. */
 export const dayKey = (userId: string) => `dia:${userId}`;

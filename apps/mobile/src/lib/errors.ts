@@ -2,11 +2,12 @@
 // quién es. Se apaga en Tú > Cuenta. Primero se escribe en el teléfono: si la app se cierra por el error, sale al volver a
 // abrirla. Nada de aquí puede fallar hacia afuera: un aviso perdido no importa, uno que truene la app sí.
 import Constants from 'expo-constants';
+import * as Updates from 'expo-updates';
 import { useSegments } from 'expo-router';
 import { useEffect } from 'react';
 
 import { clearCache, readCache, writeCache } from './cache';
-import { addNote, cleanMessage, screenOf, type ErrorNote } from './error-text';
+import { addNote, cleanMessage, screenOf, versionTag, type ErrorNote } from './error-text';
 import { readPrefs } from './prefs';
 import { useSession } from './session';
 import { supabase, timeoutSignal } from './supabase';
@@ -23,7 +24,7 @@ const allowed = () => !!userId && !__DEV__ && readPrefs(userId).errorReports;
 export function reportError(e: unknown) {
   try {
     if (!allowed()) return;
-    const note = { message: cleanMessage(e), screen, version: Constants.expoConfig?.version ?? '' };
+    const note = { message: cleanMessage(e), screen, version: versionTag(Constants.expoConfig?.version, Updates.updateId) };
     writeCache(key(userId!), addNote(readCache<ErrorNote[]>(key(userId!))?.value ?? [], note));
     void flush();
   } catch {
@@ -59,6 +60,8 @@ export function useErrorReports() {
   useEffect(() => {
     userId = id;
     if (!id) return;
+    // La actualización no abrió y el teléfono regresó a la que trae el APK: antes nadie se enteraba.
+    if (Updates.isEmergencyLaunch) reportError(new Error(`La actualización no abrió: ${Updates.emergencyLaunchReason ?? 'sin decir por qué'}`));
     void flush();
     const utils = (globalThis as { ErrorUtils?: { getGlobalHandler(): (e: unknown, fatal?: boolean) => void; setGlobalHandler(f: (e: unknown, fatal?: boolean) => void): void } }).ErrorUtils;
     if (!utils) return;

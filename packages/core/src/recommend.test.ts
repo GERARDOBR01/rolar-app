@@ -319,3 +319,20 @@ describe('recommend: volver y el campamento (decisión 0037)', () => {
     expect(at(10).trim).toBeUndefined();
   });
 });
+
+describe('hoy hay clase y algo te duele (decisión 0075)', () => {
+  const pain = (level: 1 | 2 | 3) => [{ joint: 'knee' as const, level, since: TODAY }];
+  const said = (over: Partial<DayContext>) => recommend(ctx({ nextBjj: { date: TODAY, kind: 'mixed' }, ...over })).map((o) => o.reasons.join(' '));
+
+  it('fuerte: no ruedes; medio: técnica suave; una molestia: como siempre', () => {
+    expect(said({ pains: pain(3) })[0]).toContain('la rodilla te duele fuerte: no ruedes');
+    expect(said({ pains: pain(2) })[0]).toContain('técnica suave, sin rolas duras');
+    expect(said({ pains: pain(1) })[0]).toContain('llega fresco');
+  });
+
+  it('también si el mismo día toca gym: nadie dice «llega fresco» ni se calla el dolor', () => {
+    const gymDays = [weekday(TODAY)];
+    expect(said({ pains: pain(3), gymDays })[0]).toContain('no ruedes');
+    expect(said({ pains: pain(2), gymDays })[0]).toContain('sin rolas duras');
+  });
+});

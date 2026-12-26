@@ -1,6 +1,7 @@
 import type { Session } from '@supabase/supabase-js';
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 
+import { forgetNotifications } from './notify';
 import { syncPrefs } from './prefs';
 import { supabase } from './supabase';
 
@@ -26,7 +27,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       setState({ session, loading: false });
     };
     supabase.auth.getSession().then(({ data }) => set(data.session));
-    const { data } = supabase.auth.onAuthStateChange((_event, session) => set(session));
+    const { data } = supabase.auth.onAuthStateChange((event, session) => {
+      // Al salir, al vencer la sesión o al borrar la cuenta: sus avisos se van con ella.
+      if (event === 'SIGNED_OUT') forgetNotifications();
+      set(session);
+    });
     return () => data.subscription.unsubscribe();
   }, []);
 

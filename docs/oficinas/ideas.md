@@ -1,0 +1,33 @@
+# Ideas: qué se propuso y en qué quedó
+
+La salida de las estaciones 1 a 3 del [modo industria](proceso.md). La regla `ideas` de la oficina técnica no deja dar una por hecha sin
+auditoría y sin una prueba que exista. Estados: hecha, elegida, en espera, descartada.
+
+## Primera ronda (26 de diciembre de 2026)
+
+Tres investigadores (atleta, pruebas, experiencia) y un auditor de seguridad. Las razones están en la
+[decisión 0075](../decisions/0075-primera-ronda-de-ideas.md).
+
+| Idea | De quién | Auditoría | Estado | Prueba o qué falta | Desde |
+|---|---|---|---|---|---|
+| A un menor de edad no se le pide bajar de peso; sin saber la edad, tampoco | Atleta | pasa con condiciones | hecha | `packages/core/src/weigh-in.test.ts` | 2026-12-26 |
+| Lo que dejó una versión más nueva espera en el buzón, no se borra | Pruebas | pasa con condiciones | hecha | `apps/mobile/src/lib/outbox-queue.test.ts` | 2026-12-26 |
+| Revisar por dentro el paquete y la nube antes de publicar | Pruebas | pasa con condiciones | hecha | `tools/prueba/paquete-real.test.mjs` | 2026-12-26 |
+| Las migraciones no salen sin sus pruebas, y si no se aplican sale en rojo | Seguridad | pasa | hecha | `tools/oficinas/tecnica/reglas.test.mjs` | 2026-12-26 |
+| Saber qué actualización trajo un error | Pruebas | pasa con condiciones | hecha | `apps/mobile/src/lib/error-text.test.ts` | 2026-12-26 |
+| Miles de días del motor contra uno parecido | Pruebas | pasa con condiciones | hecha | `packages/core/src/parecidos.test.ts` | 2026-12-26 |
+| Hoy hay clase y algo te duele: qué hacer en el tapete | Atleta | pasa con condiciones | hecha | `packages/core/src/recommend.test.ts` | 2026-12-26 |
+| La comparación de tu semana espera 28 días, y un día suave cuenta como suave | Atleta | pasa | hecha | `packages/core/src/health.test.ts` | 2026-12-26 |
+| El ejercicio que agregas llega con tu última vez, y primero los recientes | Experiencia | pasa con condiciones | hecha | `packages/core/src/guided.test.ts` | 2026-12-26 |
+| Un toque es una serie, y se puede deshacer | Experiencia | pasa con condiciones | hecha | `tools/oficinas/tecnica/robot.mjs` | 2026-12-26 |
+| El descanso sigue si sales de la pantalla; al salir de la cuenta no queda ningún aviso | Experiencia | pasa con condiciones | hecha | `tools/oficinas/tecnica/robot.mjs` | 2026-12-26 |
+| Llevarte tus datos en un archivo | Experiencia | pasa con condiciones | en espera | Decide el dueño: agrega una línea a la privacidad | 2026-12-26 |
+| «Me pegué en la cabeza» o «me dormí en un estrangulamiento» | Atleta | pasa con condiciones | en espera | Decide el dueño: dato de salud nuevo, y los textos los tiene que leer alguien de salud | 2026-12-26 |
+| Preguntar la edad al crear la cuenta | Seguridad | pasa con condiciones | en espera | Decide el dueño: edad mínima y permiso de un tutor | 2026-12-26 |
+| Una pregunta opcional de esfuerzo al terminar el gym | Atleta | pasa con condiciones | en espera | Ya se puede poner en la lista; ver con uso real si hace falta | 2026-12-26 |
+| Migraciones en un Postgres de verdad dentro de CI | Pruebas | pasa con condiciones | en espera | Ya se prueban desde cero en PGlite; falta lo propio de Supabase | 2026-12-26 |
+| Publicar primero a un porcentaje de teléfonos | Pruebas | pendiente | descartada | Con tan poca gente un 10 % no enseña nada; volver a verla con más de 100 personas | 2026-12-26 |
+| Regresar solo de versión si suben los errores | Pruebas | pendiente | descartada | Con pocos datos se equivocaría; el flujo «Volver atrás» lo decide una persona | 2026-12-26 |
+| Puntaje de riesgo de lesión o de recuperación | Atleta | pendiente | descartada | Sin respaldo suficiente, y agrega estrés | 2026-12-26 |
+| Guía para cortar agua antes del pesaje | Atleta | pendiente | descartada | Es para hacerse con un profesional presente | 2026-12-26 |
+| Rankings, rachas diarias o red social | Experiencia | pendiente | descartada | Va contra la esencia | 2026-12-26 |

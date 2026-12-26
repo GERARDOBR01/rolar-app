@@ -5,7 +5,7 @@
 // Unidad: «series duras». Una serie al esfuerzo 10 es 1; al 7, 0.7. Un día fuerte de un grupo son unas 10 a 15.
 import { BodyRegion, type GymSet } from '@rolar/catalog';
 
-import { activityTitle, type Activity, type BjjKind } from './activity';
+import { activityTitle, type Activity, type BjjKind, type Intensity } from './activity';
 import { parseBjjNote } from './bjjlog';
 import { catalogItem } from './body';
 import { futureDay, localDate, relativeDay } from './dates';
@@ -19,6 +19,10 @@ const zero = (): ZoneLoad => ({ legs: 0, push: 0, pull: 0, grip: 0, core: 0, nec
 
 /** Si no se dijo el esfuerzo, se supone uno normal de gym. */
 export const DEFAULT_GYM_RPE = 7;
+/** Y en un día que la app propuso suave, uno suave: contarlo como normal te dejaba «cargado» por descansar. */
+export const LIGHT_GYM_RPE = 5;
+/** El esfuerzo que se supone si no lo dijiste. */
+export const assumedGymRpe = (a: { intensity?: Intensity | null }) => (a.intensity === 'light' ? LIGHT_GYM_RPE : DEFAULT_GYM_RPE);
 /** Si se mencionó un ejercicio sin series, se suponen tres. */
 const DEFAULT_SETS = 3;
 /** Las zonas que no son la principal de un ejercicio cargan la mitad (el agarre en un remo). */
@@ -69,7 +73,7 @@ export function activityLoad(a: Activity): ZoneLoad {
     if (a.note && parseBjjNote(a.note).gi === false) out.grip *= NO_GI_GRIP;
     return out;
   }
-  const rpe = a.rpe ?? DEFAULT_GYM_RPE;
+  const rpe = a.rpe ?? assumedGymRpe(a);
   for (const e of a.exercises) {
     // Los propios (u_*) cargan las zonas que les pusiste al crearlos; si no se conocen, no suman.
     const regions = catalogItem(e.exercise_id)?.regions ?? ownExercise(e.exercise_id)?.regions ?? [];

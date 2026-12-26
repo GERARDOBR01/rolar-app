@@ -257,6 +257,21 @@ export function weeklyRate(points: TrendPoint[], days = 14): number | null {
 
 // ── Lo demás ──────────────────────────────────────────────────────────────────────────────────────────────────────
 
+/** Rolar no es para menores de 13 (web/legal): la misma edad aquí y allá. */
+export const MIN_AGE = 13;
+/** El año más reciente que se acepta: con solo el año, el único que asegura los 13 cumplidos. */
+export const lastBornYear = (today: string) => Number(today.slice(0, 4)) - MIN_AGE - 1;
+/** Hasta esta edad Rolar no pide comer menos, ni para una categoría (decisión 0075). */
+export const ADULT_AGE = 18;
+/**
+ * Si se le puede pedir que coma menos: solo a quien se sabe que es mayor de edad. Solo se guarda el año, así que en el que
+ * cumple 18 cuenta todavía como menor; y sin año no se sabe, así que tampoco.
+ */
+export const mayLose = (bornYear: number | null, today: string): 'yes' | 'minor' | 'unknown' => {
+  const age = ageOf(bornYear, today);
+  return age === null ? 'unknown' : age <= ADULT_AGE ? 'minor' : 'yes';
+};
+
 export const ageOf = (bornYear: number | null, today: string): number | null => (bornYear ? Number(today.slice(0, 4)) - bornYear : null);
 
 /**

@@ -100,6 +100,14 @@ export const COMEBACK_DAYS = 14;
  * El mismo día: las pesas primero y con horas en medio. Sale de estudios de fuerza con resistencia, no de jiu jitsu: por eso
  * es un consejo y no cambia lo que toca (docs/research/que-sigue.md).
  */
+/** Qué hacer en la clase con algo que duele, o null si nada pasa de molestia. Habla de lo que más duele. */
+export function matWithPain(pains: Pain[]): string | null {
+  const worst = pains.filter((p) => p.level >= 2).sort((a, b) => b.level - a.level)[0];
+  if (!worst) return null;
+  const j = JOINT[worst.joint].the;
+  return worst.level === 3 ? `Hoy hay jiu jitsu, pero ${j} te duele fuerte: no ruedes.` : `Hoy hay jiu jitsu y te duele ${j}: técnica suave, sin rolas duras.`;
+}
+
 const BEFORE_MAT = 'Hoy también hay jiu jitsu: pesas primero y, si puedes, tres horas o más en medio.';
 /** El día fuerte de quien no tiene uno lejos del tapete (decisión 0073). */
 const STRONG_BEFORE_MAT = 'Tu día fuerte: pesas primero y, si puedes, seis horas antes de la clase.';
@@ -292,7 +300,7 @@ export function recommend(ctx: DayContext): DayOption[] {
     );
   }
   if (camp?.phase === 'fight') restWhy.push(campLine(camp));
-  else if (until === 0) restWhy.push(ill ? 'Hoy hay jiu jitsu: vienes de enfermarte, mejor técnica y sin rolas duras.' : 'Hoy hay jiu jitsu: llega fresco.');
+  else if (until === 0) restWhy.push(ill ? 'Hoy hay jiu jitsu: vienes de enfermarte, mejor técnica y sin rolas duras.' : (matWithPain(pains) ?? 'Hoy hay jiu jitsu: llega fresco.'));
   if (streak >= 6) restWhy.push(`${streak} días seguidos: hoy, descanso.`);
   if (FOCI.every((f) => focusFatigue(fatigue, f) >= LOADED)) restWhy.push('Todo viene cargado: hoy, descanso o movilidad.');
   if (energy === 'low' && streak >= 2) restWhy.push(`Llegas con poca energía después de ${streak} días seguidos.`);
@@ -318,7 +326,7 @@ export function recommend(ctx: DayContext): DayOption[] {
       ...gym.map(({ trim: _t, grow: _g, ...o }): DayOption => strong && o.whole ? { ...o, kind: 'train', trim: 'third', reasons: [STRONG_BEFORE_MAT, 'Pesado, pero sin llegar al fallo.'] } : ({
         ...o,
         kind: 'light',
-        reasons: [...o.reasons.filter(pain), BEFORE_MAT, ...o.reasons.filter((r) => !pain(r))].slice(0, 2),
+        reasons: [...o.reasons.filter(pain), matWithPain(pains) ?? BEFORE_MAT, ...o.reasons.filter((r) => !pain(r))].slice(0, 2),
         ...(canGrow(o.focus!) ? { grow: true as const } : {}),
       })),
       { kind: 'rest', focus: null, title: 'Descanso', reasons: ['Solo el jiu jitsu de hoy: también cuenta.'] },

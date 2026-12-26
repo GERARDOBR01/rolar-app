@@ -5,7 +5,7 @@ import type { Joint } from '@rolar/catalog';
 import { dateOf, newestFirst, streakDays, type Activity } from './activity';
 import { JOINT } from './body';
 import { daysBetween } from './dates';
-import { bjjDefaults, DEFAULT_GYM_RPE } from './fatigue';
+import { assumedGymRpe, bjjDefaults } from './fatigue';
 import { acuteChronicRatio, sessionLoad } from './load';
 
 /** 1: molestia. 2: duele (no se carga hoy). 3: dolor fuerte. */
@@ -44,15 +44,18 @@ function effort(a: Activity): number | undefined {
   return a.rpe ?? (a.type === 'bjj' ? bjjDefaults(a.kind).rpe : undefined);
 }
 
-/** Días de historia que hacen falta para comparar una semana con las anteriores sin falsas alarmas al empezar. */
-const MIN_HISTORY_DAYS = 21;
+/**
+ * Días de historia que hacen falta para comparar una semana con las anteriores. Los mismos 28 en que se reparte la cuenta: con
+ * menos, los días en que aún no usabas la app contaban como descanso y la semana salía inflada.
+ */
+const MIN_HISTORY_DAYS = 28;
 const GYM_MINUTES = 60;
 
-/** La última semana cargó mucho más que el promedio de las cuatro anteriores (ratio agudo:crónico de 1.5 o más). */
+/** La última semana cargó mucho más que tu costumbre (1.5 veces el promedio de 28 días). Es una señal para aflojar, no un riesgo de lesión: eso no lo predice. */
 export function loadSpike(activities: Activity[], today: string): boolean {
   if (!activities.some((a) => daysBetween(dateOf(a), today) >= MIN_HISTORY_DAYS)) return false;
   const days = activities.map((a) => {
-    const d = a.type === 'bjj' ? bjjDefaults(a.kind) : { rpe: DEFAULT_GYM_RPE, minutes: GYM_MINUTES };
+    const d = a.type === 'bjj' ? bjjDefaults(a.kind) : { rpe: assumedGymRpe(a), minutes: GYM_MINUTES };
     return { date: dateOf(a), load: sessionLoad(a.minutes ?? d.minutes, a.rpe ?? d.rpe) };
   });
   const ratio = acuteChronicRatio(days, today);

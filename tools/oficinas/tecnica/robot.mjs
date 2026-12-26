@@ -86,6 +86,15 @@ const revisarCabe = () => {
     const q = e.getBoundingClientRect();
     if ((q.right > innerWidth + 1 || q.left < -1) && !desliza(e)) out.push(`se sale: ${nombre(e)}`);
   }
+  // Lo que se asoma por el lado de su tarjeta, aunque quepa en la pantalla.
+  const fondo = (e) => !/rgba?\(.*, 0\)|transparent/.test(getComputedStyle(e).backgroundColor);
+  for (const e of letras) {
+    if (desliza(e)) continue;
+    let t = e.parentElement;
+    while (t && !(fondo(t) && t.getBoundingClientRect().width >= 200)) t = t.parentElement;
+    const [q, c] = [e.getBoundingClientRect(), t?.getBoundingClientRect()];
+    if (c && getComputedStyle(e).position !== 'absolute' && (q.right > c.right + 1 || q.left < c.left - 1)) out.push(`se sale de su tarjeta: ${nombre(e)}`);
+  }
   for (const e of letras) {
     const st = getComputedStyle(e);
     if (st.overflowX !== 'visible' && (e.scrollWidth > e.clientWidth + 2 || (st.webkitLineClamp !== 'none' && e.scrollHeight > e.clientHeight + 4))) out.push(`se corta: ${nombre(e)}`);
@@ -254,6 +263,70 @@ const pruebas = {
     const van = (await vasos()) - antes;
     if (van !== 3) mal.push(`tres vasos contaron ${van}`);
     if (mal.length || errores.length) await foto('prisa');
+    await context.close();
+    return [...mal, ...errores];
+  },
+  async 'serie por serie: un toque es una serie, se puede deshacer y el descanso sigue si sales'(b) {
+    const mal = [];
+    const { context, page, errores, foto } = await abrir(b, { ruta: '/tu' });
+    await toca(page, 'Con la hoja');
+    await toca(page, 'Guiado');
+    await espera(page, 'El descanso arranca').catch(() => mal.push('en guiado no sale cómo arranca el descanso'));
+    await page.waitForTimeout(500);
+    const hechas = async () => Number((await page.getByLabel(/^Serie \d+ de \d+$/).filter({ visible: true }).last().getAttribute('aria-label').catch(() => null))?.match(/\d+/)?.[0] ?? NaN);
+    const pega = (veces) => page.evaluate((n) => {
+      const e = [...document.querySelectorAll('[aria-label="Serie hecha"]')].filter((k) => k.checkVisibility()).at(-1);
+      for (let i = 0; i < n; i++) e?.click();
+      return !!e;
+    }, veces);
+    const elegir = async (a) => {
+      await page.goto(`${url}/tu`);
+      await espera(page, 'El descanso arranca');
+      await toca(page, 'El descanso arranca');
+      await toca(page, a);
+      await page.waitForTimeout(500);
+      await page.goto(`${url}/entreno?focus=push&suave=0`);
+      await page.getByLabel('Serie hecha').waitFor({ timeout: 15_000 });
+    };
+    // Con el descanso a mano el disco no se va: dos toques pegados marcaban dos series.
+    await elegir('Cuando lo pida');
+    if (!(await pega(2))) mal.push('no encontró el disco');
+    await page.waitForTimeout(700);
+    if ((await hechas()) !== 2) mal.push(`tras dos toques pegados va en la serie ${await hechas()}, no en la 2`);
+    await toca(page, 'Deshacer');
+    await page.waitForTimeout(400);
+    if ((await hechas()) !== 1) mal.push('deshacer no regresó la serie');
+    // Con el descanso solo: sales a otra pantalla y sigue contando.
+    await elegir('Solo');
+    await pega(1);
+    await page.getByText('Saltar', { exact: true }).last().waitFor({ timeout: 5000 }).catch(() => mal.push('no arrancó el descanso'));
+    await page.goto(`${url}/`);
+    await page.waitForTimeout(2500);
+    await page.goto(`${url}/entreno`);
+    await page.getByText('Saltar', { exact: true }).last().waitFor({ timeout: 10_000 }).catch(() => mal.push('al volver, el descanso ya no estaba'));
+    await foto('descanso-al-volver');
+    await toca(page, 'Saltar');
+    await page.getByLabel('Serie hecha').waitFor({ timeout: 5000 }).catch(() => mal.push('saltar no regresa a la serie'));
+    // Quitar un ejercicio en la lista también se deshace, entero.
+    await page.goto(`${url}/entreno`);
+    await toca(page, 'Esfuerzo, tipo de serie y más');
+    await toca(page, 'Ver el entreno como lista');
+    // La fila de cada serie es lo más apretado de la app: que quepa en los anchos de verdad.
+    for (const width of [320, 360, 393]) {
+      await page.setViewportSize({ width, height: 760 });
+      await page.waitForTimeout(500);
+      for (const x of await page.evaluate(revisarCabe)) mal.push(`lista, ${width} puntos: ${x}`);
+      await foto(`lista-${width}`);
+    }
+    const total = () => texto(page).then((t) => t.match(/\d+ de \d+ series/)?.[0]);
+    const antes = await total();
+    await page.getByLabel(/^Quitar serie 1$/).filter({ visible: true }).first().click({ timeout: 5000 }).catch(() => mal.push('no hay cómo quitar una serie'));
+    await page.waitForTimeout(400);
+    if ((await total()) === antes) mal.push('quitar la serie no la quitó');
+    await toca(page, 'Deshacer');
+    await page.waitForTimeout(400);
+    if ((await total()) !== antes) mal.push(`deshacer dejó ${await total()} y eran ${antes}`);
+    if (mal.length) await foto('serie-por-serie');
     await context.close();
     return [...mal, ...errores];
   },

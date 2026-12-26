@@ -5,7 +5,7 @@ import type { GymExerciseEntry, GymSet } from '@rolar/catalog';
 import { canSplitLoad, exerciseName, LOAD_NAME, loadMode, nextSetKind, SET_KIND_MARK, SET_KIND_NAME, setKind, setKindPatch, stepFor, summarizeSets, totalLine } from '@rolar/core';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, Text, useWindowDimensions, View } from 'react-native';
 
 import { NumField } from './NumField';
 import { Button, Choice, Field, Muted } from './ui';
@@ -17,6 +17,19 @@ const PER_SIDE = [
   { value: 'total' as const, label: 'Total' },
   { value: 'side' as const, label: 'Por lado' },
 ];
+
+/**
+ * Los anchos de la fila de una serie. En un teléfono de 390 puntos o más, los de siempre; en los angostos se reparte lo que hay:
+ * antes la ✕ se salía de la tarjeta en 360, y en 320 no se alcanzaba ni el + del peso.
+ */
+function rowFit(screen: number) {
+  // Lo que queda para los dos campos: sin los márgenes, el número de la serie, la ✕ y los espacios.
+  const free = screen - 2 * (space.lg + space.lg + 2) - 73;
+  if (free >= 248) return { button: 34, reps: 50, weight: 54 };
+  const button = Math.min(34, Math.floor((free - 82) / 4));
+  const field = free - 8 - 4 * button;
+  return { button, reps: Math.floor(field * 0.38), weight: Math.floor(field * 0.62) };
+}
 
 export function ExerciseLine({
   ex,
@@ -82,6 +95,7 @@ export function ExerciseLine({
   const styles = useStyles();
   const doubtful = ex.confidence === 'doubtful';
   const [prefs] = usePrefs();
+  const fit = rowFit(useWindowDimensions().width);
   const unit = ex.sets.find((s) => s.unit)?.unit ?? prefs.unit;
   const timed = ex.sets.length > 0 && ex.sets.every((s) => s.duration_s !== undefined);
   // Cómo se cuenta el peso: en mancuernas y a una mano lo dice el ejercicio; en lo demás se elige total o por lado.
@@ -186,13 +200,13 @@ export function ExerciseLine({
           {ex.sets.length > 0 && (
             <View style={styles.setRow}>
               <Text style={styles.setNum} />
-              <Text style={styles.colHead}>{timed ? 'segundos' : 'reps'}</Text>
+              <Text style={[styles.colHead, { width: fit.reps + 2 * fit.button + 4 }]}>{timed ? 'segundos' : 'reps'}</Text>
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={`Peso en ${unit === 'kg' ? 'kilos' : 'libras'}. Toca para cambiar`}
                 onPress={() => onUnit(unit === 'kg' ? 'lb' : 'kg')}
                 hitSlop={13}
-                style={styles.colHeadBox}
+                style={{ width: fit.weight + 2 * fit.button + 4 }}
               >
                 <Text style={[styles.colHead, styles.unitHead]}>peso · {unit}</Text>
               </Pressable>
@@ -209,7 +223,7 @@ export function ExerciseLine({
                     accessibilityHint="Mantén presionado para cambiar el tipo de serie"
                     onPress={() => onToggleDone(j)}
                     onLongPress={() => onChangeSet(j, setKindPatch(nextSetKind(setKind(s))))}
-                    hitSlop={6}
+                    hitSlop={8}
                     style={[styles.check, done?.[j] && styles.checkOn]}
                   >
                     <Text style={[styles.checkText, done?.[j] && styles.checkTextOn]}>{SET_KIND_MARK[setKind(s)] ?? j + 1}</Text>
@@ -221,23 +235,25 @@ export function ExerciseLine({
                   <NumField
                     label={`segundos, serie ${j + 1}`}
                     showLabel={false}
-                    width={50}
+                    width={fit.reps}
+                    button={fit.button}
                     step={stepFor('duration_s')}
                     value={s.duration_s}
                     onChange={(v) => change(j, { duration_s: v })}
                   />
                 ) : (
-                  <NumField label={`reps, serie ${j + 1}`} showLabel={false} int width={50} step={stepFor('reps')} value={s.reps} onChange={(v) => change(j, { reps: v })} />
+                  <NumField label={`reps, serie ${j + 1}`} showLabel={false} int width={fit.reps} button={fit.button} step={stepFor('reps')} value={s.reps} onChange={(v) => change(j, { reps: v })} />
                 )}
                 <NumField
                   label={`peso, serie ${j + 1}`}
                   showLabel={false}
-                  width={54}
+                  width={fit.weight}
+                  button={fit.button}
                   step={stepFor('weight', s.unit ?? unit)}
                   value={s.weight}
                   onChange={(v) => change(j, { weight: v })}
                 />
-                <Pressable accessibilityRole="button" accessibilityLabel={`Quitar serie ${j + 1}`} onPress={() => onRemoveSet(j)} hitSlop={10}>
+                <Pressable accessibilityRole="button" accessibilityLabel={`Quitar serie ${j + 1}`} onPress={() => onRemoveSet(j)} hitSlop={{ top: 14, bottom: 14, left: 4, right: 16 }}>
                   <Text style={styles.remove}>✕</Text>
                 </Pressable>
               </View>
@@ -343,15 +359,14 @@ const useStyles = makeStyles(({ color }) => ({
   editor: { gap: space.sm, paddingBottom: space.md },
   setRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   setNum: { fontFamily: font.medium, color: color.muted, width: 32, textAlign: 'center', fontVariant: ['tabular-nums'] },
-  colHeadBox: { width: 126 },
-  colHead: { width: 122, textAlign: 'center', ...type.small, color: color.muted },
+  colHead: { textAlign: 'center', ...type.small, color: color.muted },
   lastRow: { flexDirection: 'row', alignItems: 'baseline', gap: space.md },
   lastText: { flex: 1 },
   link: { ...type.sub, fontFamily: font.medium, color: color.accent },
   hint: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.xs },
   hintText: { ...type.sub, color: color.accent, flex: 1 },
   hintButton: { minHeight: 40, paddingHorizontal: space.md },
-  unitHead: { width: 126, color: color.accent, fontFamily: font.medium },
+  unitHead: { color: color.accent, fontFamily: font.medium },
   check: { width: 32, height: 32, borderRadius: 16, borderWidth: 1.5, borderColor: color.faint, alignItems: 'center', justifyContent: 'center' },
   checkOn: { backgroundColor: color.accentSolid, borderColor: color.accentSolid },
   checkText: { fontFamily: font.medium, fontSize: 13, color: color.muted, fontVariant: ['tabular-nums'] },

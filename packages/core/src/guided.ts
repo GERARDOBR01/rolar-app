@@ -125,6 +125,9 @@ export function draftReplaceExercise(d: Draft, i: number, exerciseId: string): D
   return perExercise(d, replaceExercise(d.log, i, exerciseId), (row, blank) => row.map((v, k) => (k === i ? blank : v)), d.done);
 }
 
+/** Agrega un ejercicio ya planeado (`planWith`): con las series y el peso de su última vez, sin marcar. Solo en una rutina guiada. */
+export const draftAddPlanned = (d: Draft, planned: PlannedExercise): Draft => draftReplaceWithPlan(draftAddExercise(d, planned.exercise_id), d.log.exercises.length, planned);
+
 /**
  * Cambia el ejercicio i por otro ya planeado (`planWith`): con sus propias series, lo de su última vez y si toca subir.
  * Lo usa «Me duele» o «No me gusta» al tocar un ejercicio: las series del que se fue no le sirven al que llega.

@@ -5,6 +5,7 @@ Habla en español con el usuario.
 
 Antes de empezar, lee [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) (cómo encaja todo) y [`NEXT.md`](NEXT.md) (qué sigue).
 Las decisiones y sus razones están en `docs/decisions/`; la investigación de proveedores, en `docs/research/voz.md`.
+Se trabaja en **modo industria**: oficinas, auditoría y guardián, según [`docs/oficinas/proceso.md`](docs/oficinas/proceso.md) (skill `industria`).
 Antes de tocar una pantalla o un texto de la app, lee [`docs/ESENCIA.md`](docs/ESENCIA.md): el carácter, cómo habla y cómo se ve.
 
 ## Diseño de la app

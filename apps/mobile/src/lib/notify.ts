@@ -93,6 +93,42 @@ export async function scheduleSundayLetter(on: boolean): Promise<void> {
   }
 }
 
+const REST_ID = 'descanso-terminado';
+let restEndsAt: number | null = null;
+let working: Promise<void> = Promise.resolve();
+
+/**
+ * El aviso de que terminó el descanso, o null para quitarlo. En fila y mirando siempre lo último que se pidió: si saltas el
+ * descanso mientras aún se programaba, no queda un aviso suelto.
+ */
+export function scheduleRest(endsAt: number | null): void {
+  if (Platform.OS === 'web') return;
+  restEndsAt = endsAt;
+  working = working.then(async () => {
+    try {
+      await Notifications.cancelScheduledNotificationAsync(REST_ID);
+      if (restEndsAt === null || !(await prepareNotifications()) || restEndsAt === null) return;
+      await Notifications.scheduleNotificationAsync({
+        identifier: REST_ID,
+        content: { title: 'Descanso terminado', body: 'A la siguiente serie.' },
+        trigger: { type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL, seconds: Math.max(1, Math.round((restEndsAt - Date.now()) / 1000)), channelId: CHANNEL.rest },
+      });
+    } catch {
+      // Si no se pudo, el reloj de la pantalla sigue igual.
+    }
+  });
+}
+
+/** Al salir de la cuenta no queda ningún aviso suyo: ni el de los días de gym, ni la carta, ni el descanso, ni el entreno. */
+export function forgetNotifications(): void {
+  if (Platform.OS === 'web') return;
+  scheduleRest(null);
+  working = working.then(async () => {
+    await Notifications.cancelAllScheduledNotificationsAsync().catch(() => {});
+    await Notifications.dismissAllNotificationsAsync().catch(() => {});
+  });
+}
+
 /** El id del aviso de cada día de la semana (0 = domingo): así se reemplazan en vez de apilarse. */
 const gymReminderId = (day: number) => `aviso-gym-${day}`;
 

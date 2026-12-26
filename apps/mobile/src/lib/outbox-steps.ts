@@ -6,7 +6,7 @@ import { backoffMs, isTime, MAX_ATTEMPTS } from './upload-steps';
 
 export type OutboxKind = 'gym_session' | 'bjj_session' | 'checkin' | 'pain' | 'next_bjj' | 'delete' | 'user_exercise' | 'routines' | 'tournament' | 'athlete_day';
 
-/** Cómo se llama cada cosa al hablarte de ella. */
+/** Cómo se llama cada cosa al hablarte de ella. Lo que no está aquí, esta versión no lo sabe mandar. */
 export const OUTBOX_NAME: Record<OutboxKind, string> = {
   gym_session: 'tu sesión de gym',
   bjj_session: 'tu clase de jiu jitsu',
@@ -19,6 +19,13 @@ export const OUTBOX_NAME: Record<OutboxKind, string> = {
   tournament: 'tu torneo',
   athlete_day: 'tu peso y tu comida de ese día',
 };
+
+/**
+ * Si esta versión sabe mandarlo. Lo que dejó una versión más nueva (se publicó algo y se volvió atrás) no se toca: espera a
+ * que la app se actualice. Antes se daba por enviado y se borraba sin haber subido.
+ */
+export const isKnown = (kind: string): kind is OutboxKind => Object.hasOwn(OUTBOX_NAME, kind);
+export const outboxName = (kind: string) => (isKnown(kind) ? OUTBOX_NAME[kind] : 'algo que anotaste');
 
 export interface OutboxItem {
   /**
@@ -51,7 +58,7 @@ export const SEND_TIMEOUT_MS = 30_000;
  * Si ya toca mandarlo. Al abrir la app o volver a ella (`awake`) lo que falló por falta de señal no espera su turno: quien sale
  * del sótano del gym la abre unos segundos, y en ese momento tiene que subir.
  */
-export const isDueItem = (i: OutboxItem, now: number, awake = false) => i.failed_at === null && (isTime(i.next_try_at, now) || (awake && wasOffline(i.last_error)));
+export const isDueItem = (i: OutboxItem, now: number, awake = false) => isKnown(i.kind) && i.failed_at === null && (isTime(i.next_try_at, now) || (awake && wasOffline(i.last_error)));
 
 /** Lo nuevo que se guarda con una llave: si ya había algo pendiente con ella, lo reemplaza y empieza de cero. */
 export function replaceItem(

@@ -16,6 +16,7 @@ export function NumField({
   width = 72,
   showLabel = true,
   step,
+  button = 34,
   max,
 }: {
   value: number | undefined;
@@ -27,6 +28,8 @@ export function NumField({
   showLabel?: boolean;
   /** Cuánto sube o baja cada toque de ± (ver stepFor en packages/core). Sin `step`, no hay botones. */
   step?: number;
+  /** El ancho de ±, donde la fila va apretada. */
+  button?: number;
   max?: number;
 }) {
   const styles = useStyles();
@@ -64,11 +67,11 @@ export function NumField({
         field
       ) : (
         <View style={styles.stepper}>
-          <Pressable accessibilityRole="button" accessibilityLabel={`Menos ${label}`} onPress={() => bump(-1)} style={({ pressed }) => [styles.btn, pressed && styles.pressed]}>
+          <Pressable accessibilityRole="button" accessibilityLabel={`Menos ${label}`} hitSlop={{ top: 2, bottom: 2, left: 8 }} onPress={() => bump(-1)} style={({ pressed }) => [styles.btn, { width: button }, pressed && styles.pressed]}>
             <Text style={styles.btnText}>−</Text>
           </Pressable>
           {field}
-          <Pressable accessibilityRole="button" accessibilityLabel={`Más ${label}`} onPress={() => bump(1)} style={({ pressed }) => [styles.btn, pressed && styles.pressed]}>
+          <Pressable accessibilityRole="button" accessibilityLabel={`Más ${label}`} hitSlop={{ top: 2, bottom: 2, right: 8 }} onPress={() => bump(1)} style={({ pressed }) => [styles.btn, { width: button }, pressed && styles.pressed]}>
             <Text style={styles.btnText}>+</Text>
           </Pressable>
         </View>
@@ -80,10 +83,10 @@ export function NumField({
 
 const useStyles = makeStyles(({ color }) => ({
   box: { alignItems: 'center', gap: 2 },
-  field: { textAlign: 'center', fontFamily: font.medium, fontVariant: ['tabular-nums'], paddingHorizontal: 4 },
+  field: { textAlign: 'center', fontFamily: font.medium, fontVariant: ['tabular-nums'], paddingHorizontal: 0 },
   fieldInStepper: { minHeight: 44, borderRadius: radius.sm },
   stepper: { flexDirection: 'row', alignItems: 'center', gap: 2 },
-  btn: { width: 34, minHeight: 44, borderRadius: radius.sm, backgroundColor: color.fill, alignItems: 'center', justifyContent: 'center' },
+  btn: { minHeight: 44, borderRadius: radius.sm, backgroundColor: color.fill, alignItems: 'center', justifyContent: 'center' },
   pressed: { opacity: 0.6 },
   btnText: { fontFamily: font.medium, fontSize: 20, color: color.text, lineHeight: 24 },
   label: { ...type.small, color: color.muted },

@@ -27,6 +27,12 @@ export function exactExercise(query: string): string | null {
   return EXERCISES.find((e) => [e.names.es, e.names.en, ...e.aliases].some((t) => normalizeTerm(t) === q))?.id ?? null;
 }
 
+/** Los ejercicios que has hecho, del más reciente al más viejo, sin repetir: lo primero que se ofrece al agregar uno. */
+export function recentExercises(history: { at: string; exercises: { exercise_id: string }[] }[], limit = 12): { id: string; name: string }[] {
+  const ids = [...history].sort((a, b) => Date.parse(b.at) - Date.parse(a.at)).flatMap((s) => s.exercises.map((e) => e.exercise_id));
+  return [...new Set(ids)].slice(0, limit).map((id) => ({ id, name: exerciseName(id) }));
+}
+
 export function searchExercises(query: string, limit = 8): { id: string; name: string }[] {
   const q = normalizeTerm(query);
   if (!q) return EXERCISES.slice(0, limit).map((e) => ({ id: e.id, name: e.names.es }));

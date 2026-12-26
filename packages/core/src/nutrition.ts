@@ -12,7 +12,7 @@
 import type { Food } from '@rolar/catalog';
 
 import { addDays, daysBetween } from './dates';
-import { ageOf, type AthleteProfile, type Sex, type WeightGoal } from './athlete';
+import { ageOf, mayLose, type AthleteProfile, type Sex, type WeightGoal } from './athlete';
 
 export type FoodGroup = 'verduras' | 'frutas' | 'cereales' | 'leguminosas' | 'proteina' | 'lacteos' | 'grasas' | 'azucares';
 
@@ -156,10 +156,13 @@ const PROTEIN_PER_KG: Record<WeightGoal, number> = { keep: 2, lose: 2.2, gain: 1
  * Nunca por debajo de lo que gastas en reposo.
  */
 export function dayTargets(args: { kg: number; profile: AthleteProfile; today: string; training: DayTraining[]; goal?: WeightGoal; kcal?: number }): Macros {
-  const goal = args.goal ?? args.profile.weight_goal;
+  const wanted = args.goal ?? args.profile.weight_goal;
+  // Un menor está creciendo: come lo que gasta, aunque su meta diga bajar o el plan traiga menos. Sin saber la edad, también.
+  const hold = mayLose(args.profile.born_year, args.today) !== 'yes';
+  const goal = hold && wanted === 'lose' ? 'keep' : wanted;
   const resting = restingEnergy(args.kg, args.profile, args.today);
   const spend = dayEnergy(args.kg, args.profile, args.today, args.training);
-  const kcal = Math.round(Math.max(resting, args.kcal ?? spend * GOAL_FACTOR[goal]) / 10) * 10;
+  const kcal = Math.round(Math.max(resting, hold ? spend : 0, args.kcal ?? spend * GOAL_FACTOR[goal]) / 10) * 10;
   const protein = Math.round(args.kg * PROTEIN_PER_KG[goal]);
   const fat = Math.round(Math.max(args.kg * 0.6, (kcal * 0.25) / 9));
   const carbs = Math.max(0, Math.round((kcal - protein * 4 - fat * 9) / 4));

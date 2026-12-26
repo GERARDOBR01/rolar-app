@@ -27,6 +27,8 @@ import {
   WEIGHT_GOALS,
   weighInLines,
   weighInPlan,
+  lastBornYear,
+  mayLose,
   weighInsOf,
   weightTrend,
   type AthleteProfile,
@@ -68,6 +70,12 @@ const SPANS = [
   { value: 90, label: '90 días' },
   { value: 365, label: 'Un año' },
 ];
+
+const WEIGHT_GOAL_HELP = {
+  yes: 'Si tienes torneo y categoría, manda el plan para llegar a tu peso.',
+  minor: 'Estás creciendo: aunque digas bajar, tu comida va para mantener. Es un aproximado.',
+  unknown: 'Para bajar hace falta el año en que naciste. Mientras, tu comida va para mantener.',
+};
 
 export default function Atleta() {
   const styles = useStyles();
@@ -210,14 +218,14 @@ export default function Atleta() {
                 unit: '',
                 value: a.born_year ?? undefined,
                 min: Number(today.slice(0, 4)) - 90,
-                max: Number(today.slice(0, 4)) - 12,
+                max: lastBornYear(today),
                 int: true,
                 onSave: (n) => setAthlete({ born_year: n }),
               })
             }
           />
           <SelectRow label="Sexo" options={SEXES} value={a.sex ?? 'none'} onChange={(v) => setAthlete({ sex: v === 'none' ? null : v })} help="Cambia la fórmula de lo que gastas en reposo y tus categorías." />
-          <SelectRow label="Con tu peso" options={WEIGHT_GOALS.map((g) => ({ value: g, label: WEIGHT_GOAL_NAME[g] }))} value={a.weight_goal} onChange={(weight_goal) => setAthlete({ weight_goal })} help="Si tienes torneo y categoría, manda el plan para llegar a tu peso." />
+          <SelectRow label="Con tu peso" options={WEIGHT_GOALS.map((g) => ({ value: g, label: WEIGHT_GOAL_NAME[g] }))} value={a.weight_goal} onChange={(weight_goal) => setAthlete({ weight_goal })} help={WEIGHT_GOAL_HELP[mayLose(a.born_year, today)]} />
         </Group>
 
         <Group title="Si compites" note="Los límites son los de IBJJF (adultos) y las reglas unificadas de MMA. Revisa el reglamento de tu torneo: cada uno puede cambiarlos.">

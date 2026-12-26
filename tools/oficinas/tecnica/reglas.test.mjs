@@ -15,6 +15,7 @@ const cambiar = (f, de, a) => {
 };
 const X = 'apps/mobile/src/app/x.tsx';
 const HOYT = 'apps/mobile/src/app/(tabs)/index.tsx';
+const IDEAS = 'docs/oficinas/ideas.md';
 
 const ROTOS = [
   ['dia-vivo', 'Hoy sin volver a mirar la hora', cambiar(HOYT, 'useOnAwake(', 'useFocusEffect(')],
@@ -31,6 +32,14 @@ const ROTOS = [
   ['pruebas', 'sin atletas', { 'packages/core/src/atletas.test.ts': null }],
   ['pruebas', 'una del robot menos', cambiar('tools/oficinas/tecnica/robot.mjs', 'un entreno sin señal no se pierde', 'x')],
   ['pruebas', 'una apagada', { 'packages/core/src/x.test.ts': "it.skip('x')" }],
+  ['ideas', 'hecha sin auditoría', { [IDEAS]: '| x | u | pendiente | hecha | `package.json` | 2026-12-26 |' }],
+  ['ideas', 'hecha aunque no pasó', { [IDEAS]: '| x | u | no pasa: saca datos | hecha | `package.json` | 2026-12-26 |' }],
+  ['ideas', 'hecha con una prueba que no existe', { [IDEAS]: '| x | u | pasa | hecha | `no/hay.test.ts` | 2026-12-26 |' }],
+  ['ideas', 'elegida hace meses y olvidada', { [IDEAS]: '| x | u | pasa | elegida | | 2026-09-01 |' }],
+  ['publicar', 'sin esperar a la nube', cambiar('.github/workflows/ota.yml', 'tools/prueba/nube-lista.sh', 'true')],
+  ['publicar', 'otro paquete del que se revisó', cambiar('.github/workflows/ota.yml', '--skip-bundler', '')],
+  ['publicar', 'migraciones sin pruebas', cambiar('.github/workflows/nube.yml', ' -w @rolar/nube', '')],
+  ['publicar', 'migraciones pendientes en verde', cambiar('.github/workflows/nube.yml', 'exit 1\n            fi', 'fi')],
   ['guiones', 'uno que no existe', { '.github/workflows/x.yml': 'run: tools/no/existe.sh' }],
   ['peso', 'una pantalla enorme', { [X]: 'x\n'.repeat(1300) }],
 ];

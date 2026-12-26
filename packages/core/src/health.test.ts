@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { addDays } from './dates';
+import { activityLoad } from './fatigue';
 import { avoidedJoints, hardInARow, healthNotice, loadSpike, painLastKnown, painUnsure, type Pain } from './health';
 import { bjj, LEG_DAY, PULL_DAY, PUSH_DAY, TODAY } from './test-helpers';
 
@@ -50,7 +51,7 @@ describe('healthNotice', () => {
 });
 
 describe('loadSpike', () => {
-  const steady = [PUSH_DAY(27), PULL_DAY(20), LEG_DAY(13)];
+  const steady = [PUSH_DAY(28), PUSH_DAY(27), PULL_DAY(20), LEG_DAY(13)];
   const busyWeek = [PUSH_DAY(1), PULL_DAY(2), bjj(3, 'sparring'), LEG_DAY(4), PUSH_DAY(5)];
 
   it('una semana mucho más cargada que las anteriores', () => {
@@ -62,6 +63,19 @@ describe('loadSpike', () => {
 
   it('al empezar a usar la app no hay con qué comparar: no avisa', () => {
     expect(loadSpike(busyWeek, TODAY)).toBe(false);
+  });
+
+  it('con tres semanas entrenando siempre igual, tampoco: lo que falta de historia no es descanso', () => {
+    for (const weeks of [3, 4, 5, 8]) {
+      const same = Array.from({ length: weeks }, (_, w) => [1, 3, 5].map((d) => PUSH_DAY(d + w * 7))).flat();
+      expect(loadSpike(same, TODAY), `${weeks} semanas`).toBe(false);
+    }
+  });
+
+  it('un día suave sin esfuerzo anotado cuenta como suave', () => {
+    const light = { ...PUSH_DAY(1), intensity: 'light' as const };
+    expect(activityLoad(light).push).toBeLessThan(activityLoad(PUSH_DAY(1)).push);
+    expect(activityLoad({ ...light, rpe: 9 }).push).toBe(activityLoad({ ...PUSH_DAY(1), rpe: 9 }).push);
   });
 });
 
