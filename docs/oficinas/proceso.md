@@ -24,6 +24,11 @@ parte de la app. En [`ideas.md`](ideas.md) eso es «hecha».
 **Quién manda sobre quién.** Un veto del alfil o un «no» de la torre detienen a la dama. Solo el rey decide sobre un «dudoso». Un «no» se
 arregla; si el rey quiere otra cosa, lo dice y queda escrito. Los peones y los caballos se mandan cuando el rey pide trabajar con agentes.
 
+**Cuando el rey no está** (26-dic-2026), quedan a cargo la dama y la torre. La dama reparte, construye y mergea lo que el guardián contesta con
+«mergea». Un «dudoso» no se vuelve sí porque el rey no esté: se le avisa y espera, y mientras se avanza en otra cosa. También esperan siempre el
+dinero, la privacidad, lo que borra datos y lo que se publica fuera de la app. Al volver, el rey encuentra un reporte corto: qué entró, qué se detuvo
+y qué le toca decidir.
+
 ### Con qué piensa cada pieza
 
 El modelo es qué tan capaz es quien trabaja; el esfuerzo, cuánto lo piensa. Se paga por los dos, así que cada pieza lleva lo que su error cuesta.
