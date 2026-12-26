@@ -7,7 +7,9 @@ import { Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/Icon';
+import { PlanNotes } from '@/components/PlanNotes';
 import { Group, LinkRow, Muted, useLargeText } from '@/components/ui';
+import { useSession } from '@/lib/session';
 import { useTemplates } from '@/lib/templates';
 import { hairline, makeStyles, space, type, useTheme } from '@/theme';
 
@@ -17,6 +19,7 @@ export default function Rutinas() {
   const styles = useStyles();
   const insets = useSafeAreaInsets();
   const routines = useTemplates();
+  const userId = useSession().session!.user.id;
   const { reload } = routines;
   // Al volver del editor, lo que se guardó ahí.
   useFocusEffect(useCallback(() => reload(), [reload]));
@@ -49,6 +52,8 @@ export default function Rutinas() {
           ))}
         </Group>
       )}
+
+      {plan.length > 0 && <PlanNotes userId={userId} templates={routines.templates} onPut={routines.put} />}
 
       {saved.length > 0 && (
         <Group title="Guardadas" note="No salen solas en Hoy: las empiezas tú, o las pones en tu plan.">

@@ -5,7 +5,7 @@
 import type { GymLog, GymSet, Joint, Program } from '@rolar/catalog';
 
 import type { GymActivity, Intensity } from './activity';
-import { catalogItem, FOCI, JOINT, sessionFocus, type Focus } from './body';
+import { catalogItem, FOCI, isWhole, JOINT, sessionFocus, type Focus } from './body';
 import { exerciseName } from './confirm';
 import { avoidedJoints, type Pain } from './health';
 import type { Fit } from './profile';
@@ -283,7 +283,8 @@ export function withPlan(options: DayOption[], next: Template | null, pains: Pai
   const gym = options.find((o) => o.focus);
   if (!next || !gym) return options;
   const focus = next.focus ?? sessionFocus(next.exercises) ?? gym.focus;
-  const same = options.find((o) => o.focus === focus && !o.whole) ?? gym;
+  // Una tuya de cuerpo completo va con la intensidad y las razones de ese día, si lo hay (0063).
+  const same = (isWhole(next.exercises) && options.find((o) => o.whole)) || (options.find((o) => o.focus === focus && !o.whole) ?? gym);
   const avoid = avoidedJoints(pains);
   const hurt = [...avoid].filter((j) => next.exercises.some((e) => (catalogItem(e.exercise_id)?.joints ?? []).includes(j)));
   const swap = hurt.length ? [`Lo que carga ${hurt.map((j) => JOINT[j].the).join(' y ')} se cambia por un parecido.`] : [];
