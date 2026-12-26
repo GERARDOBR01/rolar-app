@@ -7,7 +7,7 @@ import test from 'node:test';
 
 import { as, newBase } from '../../../packages/nube/src/base.ts';
 import { calificar, contexto, correr, falla, reporte, sinRevisar } from '../oficina.mjs';
-import { DATOS, ESPACIO, evaluarAuth, evaluarBase, evaluarDatos, evaluarEspacio, LIMITES, PERMISOS } from './nube.mjs';
+import { CONTAR, DATOS, ESPACIO, evaluarAuth, evaluarBase, evaluarDatos, evaluarEspacio, LIMITES, PERMISOS } from './nube.mjs';
 import { evaluarAudit, reglas, reglasDelRepo } from './reglas.mjs';
 
 const HOY = new Date('2026-12-26T12:00:00Z');
@@ -113,6 +113,7 @@ test('nube: las consultas corren en la base de verdad y ven lo que está mal', a
   const [ANA, BETO] = ['a', 'b'].map((x) => `00000000-0000-4000-8000-00000000000${x}`);
   assert.deepEqual(evaluarBase(await uno(PERMISOS)), []);
   assert.deepEqual(evaluarDatos(await uno(DATOS)), []);
+  assert.deepEqual(await uno(CONTAR), { salta_rls: true, ve_audios: true, ve_cuentas: true });
   assert.deepEqual(evaluarEspacio(await uno(ESPACIO)), []);
   await db.exec(`insert into auth.users (id) values ('${ANA}');
     alter table public.recordings drop constraint recordings_path_propia;

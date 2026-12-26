@@ -34,8 +34,7 @@ export const PERMISOS = `with t as (select oid, relrowsecurity from pg_class whe
           (select count(*) from pg_proc where pronamespace = 'public'::regnamespace and prosecdef and has_function_privilege('anon', oid, 'EXECUTE')) as dueno_anon,
           (select count(*) from t where has_table_privilege('anon', oid, 'INSERT, UPDATE, DELETE, TRUNCATE')) as anon_escribe,
           (select count(*) from t where has_table_privilege('authenticated', oid, 'TRUNCATE')) as truncate,
-          (select count(*) from storage.buckets where public or file_size_limit is null or allowed_mime_types is null) as bucket_mal,
-          (select rolbypassrls or rolsuper from pg_roles where rolname = 'postgres') as salta_rls`;
+          (select count(*) from storage.buckets where public or file_size_limit is null or allowed_mime_types is null) as bucket_mal`;
 export const DATOS = `select (select count(*) from public.recordings where not starts_with(storage_path, user_id::text || '/') or storage_path like '%..%') as ruta_ajena,
           (select count(*) from storage.objects o where o.bucket_id = 'recordings' and not exists (select 1 from auth.users u where u.id::text = split_part(o.name, '/', 1))) as huerfanos,
           (select count(*) from public.gym_exercises e join public.gym_sessions s on s.id = e.session_id where s.user_id <> e.user_id)
@@ -43,12 +42,15 @@ export const DATOS = `select (select count(*) from public.recordings where not s
           (select count(*) from public.app_admins) as admins`;
 export const ESPACIO = `select pg_database_size(current_database()) as base, (select coalesce(sum((metadata ->> 'size')::bigint), 0) from storage.objects) as audios`;
 
+/** El tope de audios (interno.cabe_audio) cuenta con los permisos de `postgres`. Si no pudiera ver todo, no dejaría subir a nadie. */
+export const CONTAR = `select rolbypassrls or rolsuper as salta_rls, has_schema_privilege('postgres', 'storage', 'USAGE') and has_table_privilege('postgres', 'storage.objects', 'SELECT') as ve_audios,
+    has_schema_privilege('postgres', 'auth', 'USAGE') and has_table_privilege('postgres', 'auth.users', 'SELECT') as ve_cuentas from pg_roles where rolname = 'postgres'`;
+
 /** Qué dice cada número que devuelve la base. Aparte, para probarlo sin red. */
 export function evaluarBase(r) {
   const h = [];
   const cero = { sin_rls: 'tablas sin RLS', politicas_abiertas: 'políticas que no miran de quién es la fila', dueno_anon: 'funciones con permisos de dueño que corren sin sesión', anon_escribe: 'tablas donde se puede escribir sin sesión', truncate: 'tablas que se pueden vaciar con sesión', bucket_mal: 'bucket de audios público o sin tope' };
   for (const [k, que] of Object.entries(cero)) if (Number(r[k]) !== 0) h.push(falla(`${r[k]} ${que}`));
-  if (!r.salta_rls) h.push(falla('el dueño de las funciones no salta RLS: el tope de audios no contaría bien'));
   return h;
 }
 export function evaluarDatos(r) {
@@ -131,6 +133,15 @@ export const reglasDeLaNube = [
     },
   },
   {
+    id: 'nube-topes',
+    que: 'la base puede contar los audios de cada quien, para el tope',
+    donde: 'nube',
+    async revisar() {
+      const [r] = await dueño(CONTAR);
+      return r.salta_rls && r.ve_audios && r.ve_cuentas ? [] : [falla('postgres no ve los audios o las cuentas: interno.cabe_audio no dejaría subir a nadie')];
+    },
+  },
+  {
     id: 'nube-datos',
     que: 'nadie usó las fallas que ya cerramos, y borrar una cuenta no deja nada',
     donde: 'nube',
@@ -163,7 +174,7 @@ export const reglasDeLaNube = [
     id: 'nube-cuentas',
     que: 'entrar y crear cuenta en Supabase está bien configurado',
     donde: 'nube',
-    reservado: true,
+    // Sin `reservado`: todo esto lo puede comprobar cualquiera desde fuera, y así el dueño sabe qué cambiar.
     async revisar() {
       const token = process.env.SUPABASE_ACCESS_TOKEN;
       if (!token) throw sinRevisar('falta SUPABASE_ACCESS_TOKEN');
