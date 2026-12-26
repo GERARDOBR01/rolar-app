@@ -23,7 +23,8 @@ jobs:
       fail-fast: false
       matrix:
         # Lo que mide tiempos va en su propia máquina.
-        parte: ['--menos=rápida', '--solo=rápida']
+        # «actualizar» abre primero la versión que ya está en los teléfonos y encima pone esta.
+        parte: ['--menos=rápida', '--solo=rápida', '--solo=actualizar']
     env:
       ROLAR_DOBLES: '1'
       EXPO_PUBLIC_SUPABASE_URL: https://prueba.supabase.co
@@ -39,7 +40,17 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: npx expo export --platform web --output-dir "$RUNNER_TEMP/web"
         working-directory: apps/mobile
-      - run: node tools/oficinas/tecnica/robot.mjs --app="$RUNNER_TEMP/web" "$PARTE" --fotos=fotos-robot
+      - name: La versión de los teléfonos
+        if: matrix.parte == '--solo=actualizar'
+        # En main, la de antes de este cambio; en una rama, la de main.
+        env:
+          ANTES: ${{ github.ref == 'refs/heads/main' && github.event.before || 'main' }}
+        run: |
+          case "$ANTES" in ''|0000000*) ANTES=main ;; esac
+          git fetch --depth=1 origin "$ANTES"
+          tools/oficinas/tecnica/version-de-antes.sh FETCH_HEAD "$RUNNER_TEMP/antes"
+          echo "ANTES_APP=--antes=$RUNNER_TEMP/antes" >> "$GITHUB_ENV"
+      - run: node tools/oficinas/tecnica/robot.mjs --app="$RUNNER_TEMP/web" "$PARTE" ${ANTES_APP:-} --fotos=fotos-robot
         env:
           PARTE: ${{ matrix.parte }}
       # Solo si algo salió mal: la app con datos inventados, para ver qué pasó.

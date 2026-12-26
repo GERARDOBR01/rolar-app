@@ -21,6 +21,12 @@
 - **El robot** ahora también usa la app con prisa, en 320 puntos, con la nube contestando a destiempo, y al azar escribe cosas
   raras, pierde la señal y entra por cualquier pantalla.
 
+- **Al abrir la app, lo pendiente sube ya.** Lo que falló sin señal esperaba hasta 75 segundos; quien sale del sótano del gym abre la
+  app unos segundos y la cierra, y no subía. Lo que la nube rechazó sí espera su turno, para no insistirle.
+- **Actualizar se prueba.** El robot abre la versión de los teléfonos, guarda cosas sin señal, pone encima la nueva y revisa que todo
+  siga ahí y suba una vez. También al revés, que es lo que hace el flujo «Volver».
+- **El guardián** (`npm run guardian`, [oficinas](../oficinas/README.md)) decide si una rama se puede mergear.
+
 ## Lo que no cubre
 
 El resumen de cada sesión en Diario se corta a dos renglones a propósito: al tocarlo se abre completo.

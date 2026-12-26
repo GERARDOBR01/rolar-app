@@ -8,7 +8,7 @@ sentido semana tras semana**, que **la app responda** en un teléfono modesto y 
 | Quién | Qué hace | Dónde |
 |---|---|---|
 | **Los atletas** | 91 semanas distintas de gym y tapete obedecen a Rolar doce semanas. Se busca lo que un preparador no firmaría: una parte olvidada, pocas o demasiadas series, un peso que no avanza, días de más, sesiones que no caben en tu tiempo, un dolor, una enfermedad, un torneo | `packages/core/src/atletas.test.ts` |
-| **El robot** | Usa la app como alguien con prisa: sin señal, con la red lenta, de un día para otro, con tres años de datos y un procesador seis veces más lento, a toques al azar, con prisa (tres toques a la vez) y en un teléfono de 320 puntos | `tools/oficinas/tecnica/robot.mjs`, flujo «Robot» |
+| **El robot** | Usa la app como alguien con prisa: sin señal, con la red lenta, de un día para otro, con tres años de datos y un procesador seis veces más lento, a toques al azar, con prisa (tres toques a la vez) en un teléfono de 320 puntos, y encima de la versión que ya está en los teléfonos | `tools/oficinas/tecnica/robot.mjs`, flujo «Robot» |
 | **Las reglas** | Que lo ya arreglado no regrese y que lo que viene se sepa antes | `tools/oficinas/tecnica/reglas.mjs` |
 | **El recorrido** | La app compilada, en un Android | `tools/prueba/recorrido.sh` |
 

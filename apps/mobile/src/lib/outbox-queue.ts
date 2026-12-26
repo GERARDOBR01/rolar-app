@@ -25,8 +25,8 @@ export interface OutboxHooks {
 
 export interface OutboxQueue {
   put<K extends OutboxKind>(kind: K, key: string, payload: OutboxPayloads[K]): void;
-  /** Manda lo que toque. Si ya está mandando, al terminar da otra vuelta. */
-  run(): Promise<void>;
+  /** Manda lo que toque. Si ya está mandando, al terminar da otra vuelta. `awake`: se acaba de abrir la app o de volver a ella. */
+  run(awake?: boolean): Promise<void>;
   retry(key: string): void;
   discard(key: string): void;
 }
@@ -34,13 +34,16 @@ export interface OutboxQueue {
 export function createQueue(userId: string, store: OutboxStore, deps: OutboxDeps, hooks: OutboxHooks, now: () => number = Date.now): OutboxQueue {
   let running: Promise<void> | null = null;
   let again = false;
+  let awake = false;
 
   /** Una vuelta. Falso si no hay red: seguir no serviría. */
   async function pass(): Promise<boolean> {
+    const eager = awake;
+    awake = false;
     for (const { id } of store.all()) {
       // Se lee otra vez: mientras se mandaba lo anterior, esto pudo cambiar o borrarse.
       const item = store.get(id);
-      if (!item || !isDueItem(item, now())) continue;
+      if (!item || !isDueItem(item, now(), eager)) continue;
       const r = await deliver(item, deps, now);
       // Solo se toca si nadie lo reemplazó mientras se mandaba: si no, lo nuevo se manda en la siguiente vuelta.
       const same = store.get(id)?.version === item.version;
@@ -70,7 +73,8 @@ export function createQueue(userId: string, store: OutboxStore, deps: OutboxDeps
     }
   }
 
-  function run(): Promise<void> {
+  function run(opened = false): Promise<void> {
+    if (opened) awake = true;
     if (running) again = true;
     // En el siguiente turno: si no hay nada que mandar, `loop` termina antes de que `running` se asigne y quedaría trabada.
     else running = Promise.resolve().then(loop);

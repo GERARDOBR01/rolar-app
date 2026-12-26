@@ -108,7 +108,8 @@ export function UploadsProvider({ userId, children }: { userId: string | null; c
   const refresh = useCallback(() => setPending(userId ? pendingFor(userId) : []), [userId]);
 
   const run = useCallback(
-    async (force = false) => {
+    // `awake`: se acaba de abrir la app. `force`: lo pidió la persona, va todo.
+    async (awake = false, force = false) => {
       if (!userId) return;
       if (running.current) {
         again.current = true;
@@ -120,7 +121,7 @@ export function UploadsProvider({ userId, children }: { userId: string | null; c
         do {
           again.current = false;
           for (const item of pendingFor(userId)) {
-            if (tried.has(item.id) || !isDue(item, force ? Number.MAX_SAFE_INTEGER : Date.now())) continue;
+            if (tried.has(item.id) || !isDue(item, force ? Number.MAX_SAFE_INTEGER : Date.now(), awake)) continue;
             tried.add(item.id);
             const next = await advance(item, deps);
             // Si se descartó mientras subía, no vuelve.
@@ -200,7 +201,7 @@ export function UploadsProvider({ userId, children }: { userId: string | null; c
   );
 
   const value = useMemo(
-    () => ({ pending, finished, enqueue, retryNow: () => run(true), retry, discard }),
+    () => ({ pending, finished, enqueue, retryNow: () => run(true, true), retry, discard }),
     [pending, finished, enqueue, run, retry, discard],
   );
   return <UploadsContext.Provider value={value}>{children}</UploadsContext.Provider>;

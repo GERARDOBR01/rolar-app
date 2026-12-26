@@ -1,6 +1,7 @@
 // El robot de la oficina Técnica: abre la app en el navegador con la Supabase de mentira y la usa como alguien con prisa.
-//   node tools/oficinas/tecnica/robot.mjs [url] [--app=carpeta] [--solo=nombre] [--menos=nombre] [--fotos=carpeta]
+//   node tools/oficinas/tecnica/robot.mjs [url] [--app=carpeta] [--antes=carpeta] [--solo=nombre] [--menos=nombre] [--fotos=carpeta]
 // Con --app abre la app exportada (`expo export --platform web`, con ROLAR_DOBLES=1); sin eso, el servidor web de esa url.
+// Con --antes, la app exportada de la versión que ya está en los teléfonos: prueba que actualizar no pierde nada.
 // Cada prueba abre su propia app, limpia. Sale con error si alguna no pasa.
 import fs from 'node:fs';
 import http from 'node:http';
@@ -12,9 +13,11 @@ const op = (n) => process.argv.find((a) => a.startsWith(`--${n}=`))?.split('=')[
 const url = op('app') ? await servir(path.resolve(op('app'))) : (process.argv.slice(2).find((a) => a.startsWith('http')) ?? 'http://localhost:8081');
 
 /** La app exportada, en un puerto libre. Con estos encabezados el navegador deja usar la base local (expo-sqlite). */
-function servir(raiz) {
+function servir(carpeta) {
   const TIPO = { '.html': 'text/html', '.js': 'text/javascript', '.wasm': 'application/wasm', '.css': 'text/css', '.png': 'image/png', '.ttf': 'font/ttf', '.json': 'application/json' };
+  // Puede cambiar de carpeta sin cambiar de dirección: así se actualiza la app con lo guardado en su lugar.
   const s = http.createServer((req, res) => {
+    const raiz = typeof carpeta === 'function' ? carpeta() : carpeta;
     const pedido = path.join(raiz, decodeURIComponent(new URL(req.url, 'http://x').pathname));
     const existe = pedido.startsWith(raiz) && fs.existsSync(pedido) && fs.statSync(pedido).isFile();
     if (!existe && path.extname(pedido)) return res.writeHead(404).end();
@@ -37,7 +40,7 @@ const PANTALLAS = [
   '/rutinas/pegar', '/tu-ano', '/ejercicio/bench_press', '/entreno?focus=push&suave=0', '/bienvenida', '/grabar',
 ];
 
-async function abrir(browser, { hora = LUNES, mundo = {}, ruta = '/', reloj = false, cpu = 1, pantalla = {} } = {}) {
+async function abrir(browser, { hora = LUNES, mundo = {}, ruta = '/', sitio = url, reloj = false, cpu = 1, pantalla = {} } = {}) {
   const context = await browser.newContext({ ...devices['Pixel 7'], deviceScaleFactor: 1, ...pantalla });
   if (reloj) await context.clock.install({ time: new Date(hora) });
   else await context.clock.setSystemTime(new Date(hora));
@@ -47,7 +50,7 @@ async function abrir(browser, { hora = LUNES, mundo = {}, ruta = '/', reloj = fa
   page.on('pageerror', (e) => errores.push(e.message));
   page.on('console', (m) => m.type() === 'error' && !/favicon|404|net::ERR/.test(m.text()) && errores.push(m.text().slice(0, 200)));
   if (cpu > 1) await (await context.newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: cpu });
-  await page.goto(url + ruta, { waitUntil: 'load', timeout: 240_000 });
+  await page.goto(sitio + ruta, { waitUntil: 'load', timeout: 240_000 });
   return { context, page, errores, foto: (n) => fotos && page.screenshot({ path: `${fotos}/${n}.png` }) };
 }
 
@@ -260,6 +263,68 @@ const pruebas = {
     }));
     return mal.filter(Boolean);
   },
+  async 'actualizar la app, o volver a la de antes, no pierde nada'(b) {
+    if (!op('antes')) return ['falta --antes: la app de la versión que está en los teléfonos'];
+    const [vieja, nueva] = [path.resolve(op('antes')), path.resolve(op('app'))];
+    const mal = [];
+    // De ida (llega una actualización) y de vuelta (flujo «Volver»).
+    await Promise.all([['al actualizar', vieja, nueva], ['al volver a la de antes', nueva, vieja]].map(async ([que, de, a]) => {
+      let carpeta = de;
+      const sitio = await servir(() => carpeta);
+      const { context, page, errores, foto } = await abrir(b, { sitio });
+      page.on('dialog', (d) => d.accept().catch(() => {}));
+      const boton = (n) => page.getByRole('button', { name: n }).filter({ visible: true }).last().click({ timeout: 15_000 });
+      await espera(page, 'Ver la hoja');
+      // Sin señal: un entreno que se queda a medias, un jiu jitsu y una rutina. Nada de esto llegó a la nube.
+      await context.addInitScript(() => { globalThis.__SIN_RED ??= true; });
+      await page.goto(sitio);
+      await toca(page, 'Ver la hoja');
+      await espera(page, 'Salió como en la hoja');
+      await page.waitForTimeout(1000);
+      await page.goto(`${sitio}/jiu-jitsu`);
+      await page.getByLabel('Nota').last().fill('Clase de antes');
+      await boton('Guardar');
+      await page.waitForTimeout(1500);
+      await page.goto(`${sitio}/rutinas/nueva`);
+      await page.getByLabel('Nombre de la rutina').last().fill('Rutina de antes');
+      await toca(page, '+ Agregar ejercicio');
+      await page.getByRole('button', { name: /^Sentadilla/ }).first().click();
+      await page.waitForTimeout(500);
+      await boton('Guardar');
+      await page.waitForTimeout(1500);
+      if (errores.length) mal.push(`${que}, antes del cambio: ${errores.splice(0).join(' | ').slice(0, 200)}`);
+
+      carpeta = a;
+      await page.goto(`${sitio}/rutinas`);
+      if (!(await espera(page, 'Rutina de antes').then(() => true, () => false))) mal.push(`${que}, la rutina no está`);
+      await page.goto(sitio);
+      if (!(await page.getByText('Seguir', { exact: true }).or(page.getByLabel(/^Seguir/)).filter({ visible: true }).first().waitFor({ timeout: 15_000 }).then(() => true, () => false))) mal.push(`${que}, el entreno a medias no está`);
+      for (const ruta of ['/diario', '/tu', '/atleta', '/comida', '/dolores']) {
+        await page.goto(sitio + ruta);
+        await page.waitForFunction(() => document.body.innerText.trim().length >= 20, null, { timeout: 15_000 }).catch(() => mal.push(`${que}, ${ruta} sale vacía`));
+        await page.waitForTimeout(500);
+      }
+      // Vuelve la señal: lo que esperaba sube una vez.
+      await page.evaluate(() => { globalThis.__SIN_RED = false; });
+      const nube = () => page.evaluate(() => {
+        const t = globalThis.__TABLAS;
+        return t && { clase: t.bjj_sessions.filter((x) => String(x.note).includes('Clase de antes')).length, rutina: t.user_routines.flatMap((x) => x.templates).filter((x) => x?.name === 'Rutina de antes').length };
+      });
+      for (let i = 0; i < 40; i++) {
+        const n = await nube();
+        if (!n || (n.clase && n.rutina)) break;
+        await page.evaluate(() => { for (const v of ['hidden', 'visible']) { Object.defineProperty(document, 'visibilityState', { value: v, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); } });
+        await page.waitForTimeout(1000);
+      }
+      const n = await nube();
+      // La versión de antes puede no enseñar sus tablas: ahí solo se revisa lo que se ve.
+      if (n && (n.clase !== 1 || n.rutina !== 1)) mal.push(`${que}, a la nube llegó la clase ${n.clase} veces y la rutina ${n.rutina}`);
+      if (errores.length) mal.push(`${que}: ${errores.join(' | ').slice(0, 300)}`);
+      if (mal.length) await foto(`actualizar-${que.replace(/\W+/g, '-')}`);
+      await context.close();
+    }));
+    return mal;
+  },
   async 'una hoja que abriste y no hiciste no tapa el día siguiente'(b) {
     const { context, page, foto } = await abrir(b, { reloj: true });
     await context.clock.runFor(8000);
@@ -409,12 +474,17 @@ const pruebas = {
 const browser = await chromium.launch({ args: ['--enable-features=SharedArrayBuffer'] });
 let mal = 0;
 // Lo que mide tiempos va solo, para que las demás no le quiten procesador.
-const lista = Object.entries(pruebas).filter(([n]) => !op('solo') || n.includes(op('solo')))
+// Actualizar necesita las dos versiones: sin --antes no corre, y lo dice.
+if (!op('antes') && !op('solo')) console.log('· actualizar la app: sin revisar (falta --antes)');
+const lista = Object.entries(pruebas).filter(([n]) => (op('antes') || op('solo')) || !n.startsWith('actualizar')).filter(([n]) => !op('solo') || n.includes(op('solo')))
   .filter(([n]) => !op('menos') || !n.includes(op('menos')));
 if (!lista.length) throw new Error('ninguna prueba se llama así');
 const correr = async ([nombre, f]) => {
   let r;
-  try { r = await f(browser); } catch (e) { r = [e.message.split('\n')[0]]; }
+  try { r = await f(browser); } catch (e) {
+    // Con la línea del robot donde se atoró: «no encontró el botón» sin decir cuál no sirve.
+    r = [`${e.message.split('\n')[0]} ${e.message.match(/waiting for .*/)?.[0].slice(0, 140) ?? ''} (robot.mjs:${e.stack?.match(/robot\.mjs:(\d+)/)?.[1] ?? '?'})`];
+  }
   console.log(`${r.length ? '✗' : '✓'} ${nombre}`);
   for (const x of r) console.log(`    ${x}`);
   if (r.length) { mal++; if (process.env.GITHUB_ACTIONS) console.log(`::error::${nombre}`); }

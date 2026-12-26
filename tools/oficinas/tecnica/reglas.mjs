@@ -12,7 +12,7 @@ const REPO = 'GERARDOBR01/rolar-app';
 
 /** Las pruebas de las que vive esta oficina: si alguien quita una, se sabe. */
 export const ATLETAS = ['ninguna parte del cuerpo se queda olvidada', 'el peso avanza', 'nunca más de seis días seguidos', 'la sesión cabe en el tiempo que dijiste', 'con un dolor largo', 'se recuerda como tal', 'también tiene su día fuerte'];
-export const ROBOT = ['cada pantalla abre', 'en la mañana es otro día', 'la red muy lenta', 'sin señal la primera vez', 'un entreno sin señal no se pierde', 'no tapa el día siguiente', 'sigue siendo rápida', 'toques al azar', 'salir sin guardar', 'cada cosa sube una sola vez', 'a medio pintar', 'en un teléfono chico'];
+export const ROBOT = ['cada pantalla abre', 'en la mañana es otro día', 'la red muy lenta', 'sin señal la primera vez', 'un entreno sin señal no se pierde', 'no tapa el día siguiente', 'sigue siendo rápida', 'toques al azar', 'salir sin guardar', 'cada cosa sube una sola vez', 'a medio pintar', 'en un teléfono chico', 'no pierde nada'];
 
 export const FECHAS = [
   { que: 'revisar si Expo ya va dos versiones adelante: subir de una en una es barato, de cuatro no', fecha: '2027-04-26', antes: 0 },

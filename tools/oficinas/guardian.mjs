@@ -1,0 +1,126 @@
+// El guardián: antes de mergear a main, que es lo que manda la app a los teléfonos. Mira el commit exacto y contesta una de tres:
+//   mergea   todo pasó sobre este mismo código.
+//   dudoso   nada falla, pero toca algo que decide el dueño (datos que se borran, privacidad, paquetes nuevos, pruebas quitadas).
+//   no       algo falla, o no se ha probado.
+//   node tools/oficinas/guardian.mjs             contra origin/main; pregunta a GitHub (GITHUB_TOKEN o `gh`)
+// Sale con 0 (mergea), 2 (dudoso) o 1 (no). Lo que no pudo revisar cuenta como «no»: un guardián que no ve no abre la puerta.
+import { execFileSync } from 'node:child_process';
+import { pathToFileURL } from 'node:url';
+
+import { contexto, correr, git } from './oficina.mjs';
+
+const REPO = 'GERARDOBR01/rolar-app';
+/** Lo que tiene que haber pasado en GitHub, y con qué archivos hace falta. El recorrido es el emulador de Android. */
+const APP = /^(apps\/mobile|packages)\/|^package-lock\.json$/;
+export const FLUJOS = [
+  { archivo: 'ci.yml', nombre: 'CI', si: () => true },
+  { archivo: 'robot.yml', nombre: 'Robot', si: (f) => APP.test(f) },
+  { archivo: 'recorrido.yml', nombre: 'Recorrido (Android)', si: (f) => APP.test(f) },
+];
+
+/** Un cambio: { estado: 'A'|'M'|'D', archivo, mas: líneas nuevas, menos: líneas quitadas }. */
+export function dudas(cambios) {
+  const d = [];
+  const nuevas = (re, texto) => cambios.filter((c) => re.test(c.archivo)).forEach((c) => c.mas.filter((l) => texto.test(l)).forEach((l) => d.push(`${c.archivo}: ${l.trim().slice(0, 100)}`)));
+  const toca = (re, que) => cambios.filter((c) => re.test(c.archivo)).forEach((c) => d.push(`${c.archivo}: ${que}`));
+
+  for (const c of cambios.filter((x) => /^supabase\/migrations\//.test(x.archivo) && x.estado !== 'A')) d.push(`${c.archivo}: una migración ya aplicada no se edita ni se borra`);
+  nuevas(/^supabase\/migrations\//, /\b(drop\s+(table|column|schema)|truncate|delete\s+from|disable\s+row\s+level|alter\s+column\s+\w+\s+type|to\s+anon\b|security\s+definer)/i);
+  toca(/^(web\/legal\/|LICENCIA\.md$)/, 'cambia lo que se le promete a la gente');
+  toca(/^apps\/mobile\/(app\.json|eas\.json|plugins\/)/, 'cambia la app nativa: los teléfonos de ahora necesitan un APK nuevo');
+  nuevas(/(^|\/)package\.json$/, /^\s*"(@?[\w./-]+)":\s*"([~^]?\d|https?:|git|file:)/);
+  toca(/^tools\/oficinas\/seguridad\/aceptado\.mjs$/, 'se aceptó un riesgo, o cambió uno aceptado');
+  nuevas(/^\.github\/workflows\//, /^\s*(contents|actions|packages|id-token|pull-requests|deployments|secrets):\s*(write|inherit)|pull_request_target|\$\{\{\s*secrets\./);
+  toca(/(^|\/)CLAUDE\.md$/, 'cambian las reglas del proyecto');
+
+  // Pruebas: que no desaparezcan sin que alguien lo diga. Un archivo que se mueve sale como quitado y agregado: se compensa.
+  const PRUEBA = /\b(it|test|describe)(\.each)?\(/;
+  const deTest = cambios.filter((c) => /\.test\.(ts|tsx|mjs)$|robot\.mjs$/.test(c.archivo));
+  const cuenta = (k) => deTest.reduce((n, c) => n + c[k].filter((l) => PRUEBA.test(l)).length, 0);
+  if (cuenta('menos') > cuenta('mas')) d.push(`se quitan ${cuenta('menos') - cuenta('mas')} pruebas más de las que se agregan`);
+  for (const c of cambios.filter((x) => x.estado === 'D' && /\.test\./.test(x.archivo))) d.push(`${c.archivo}: se borró un archivo de pruebas`);
+  nuevas(/\.(test\.(ts|tsx|mjs)|test-d\.ts)$/, /^\s*(it|test|describe)\.(skip|only|todo)\(/);
+
+  // Los ids del catálogo son permanentes: los registros de la gente los guardan.
+  const ids = (k) => new Set(cambios.filter((c) => /^packages\/catalog\/src\//.test(c.archivo) && !/\.test\./.test(c.archivo)).flatMap((c) => c[k].flatMap((l) => [...l.matchAll(/\bid:\s*'([a-z0-9_]+)'/g)].map((m) => m[1]))));
+  const quedan = ids('mas');
+  for (const x of ids('menos')) if (!quedan.has(x)) d.push(`catálogo: desaparece el id «${x}», que puede estar en lo que ya anotó alguien`);
+  return [...new Set(d)];
+}
+
+/** De los resultados a una respuesta. `pruebas` son textos de lo que falta o falla. */
+export const responder = (fallas, dudosos) => (fallas.length ? 'no' : dudosos.length ? 'dudoso' : 'mergea');
+
+export function leerCambios(base, cabeza) {
+  const lista = git('diff', '--no-renames', '--name-status', `${base}...${cabeza}`).split('\n').filter(Boolean).map((l) => l.split('\t'));
+  return lista.map(([estado, archivo]) => {
+    const l = git('diff', '--no-renames', '-U0', `${base}...${cabeza}`, '--', archivo).split('\n').filter((x) => !/^(\+\+\+|---) /.test(x));
+    return { estado: estado[0], archivo, mas: l.filter((x) => x[0] === '+').map((x) => x.slice(1)), menos: l.filter((x) => x[0] === '-').map((x) => x.slice(1)) };
+  });
+}
+
+async function api(ruta) {
+  const token = process.env.GITHUB_TOKEN || process.env.GH_TOKEN;
+  if (token && process.env.GITHUB_ACTIONS) {
+    const r = await fetch(`https://api.github.com/${ruta}`, { headers: { authorization: `Bearer ${token}`, accept: 'application/vnd.github+json' } });
+    if (!r.ok) throw new Error(`GitHub contestó ${r.status}`);
+    return r.json();
+  }
+  return JSON.parse(execFileSync('gh', ['api', ruta], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }));
+}
+
+/** Qué falta en GitHub para este commit: cada flujo, su última corrida sobre él. */
+export function flujosQueFaltan(flujos, corridas, archivos) {
+  return flujos.filter((f) => archivos.some(f.si)).flatMap((f) => {
+    const c = corridas[f.archivo]?.[0];
+    if (!c) return [`${f.nombre}: no ha corrido sobre este commit`];
+    if (c.status !== 'completed') return [`${f.nombre}: sigue corriendo`];
+    return c.conclusion === 'success' ? [] : [`${f.nombre}: terminó en «${c.conclusion}»`];
+  });
+}
+
+async function principal() {
+  const fallas = [];
+  const bien = [];
+  const cabeza = git('rev-parse', 'HEAD').trim();
+  if (git('status', '--porcelain').trim()) fallas.push('hay cambios sin guardar: lo que se revisa no es lo que se mergea');
+  try {
+    git('fetch', '--quiet', 'origin', 'main');
+  } catch {
+    fallas.push('no pude traer main de GitHub');
+  }
+  const base = 'origin/main';
+  if (git('merge-base', base, 'HEAD').trim() !== git('rev-parse', base).trim()) fallas.push('main avanzó: hay que traerlo a la rama y volver a probar');
+  const cambios = leerCambios(base, cabeza);
+  const archivos = cambios.map((c) => c.archivo);
+
+  for (const nombre of ['seguridad', 'tecnica', 'diseno']) {
+    const { reglas } = await import(`./${nombre}/reglas.mjs`);
+    const r = await correr(reglas, contexto(), { codigo: true });
+    const mal = r.filter((x) => x.estado === 'falla');
+    for (const x of mal) fallas.push(`oficina de ${nombre}, ${x.regla.id}: ${x.hallazgos[0]?.texto ?? x.regla.que}`);
+    if (!mal.length) bien.push(`oficina de ${nombre}: ${r.filter((x) => x.estado !== 'sin revisar').length} reglas sin fallas`);
+  }
+
+  try {
+    const corridas = {};
+    for (const f of FLUJOS) corridas[f.archivo] = (await api(`repos/${REPO}/actions/workflows/${f.archivo}/runs?head_sha=${cabeza}&per_page=5`)).workflow_runs;
+    // Un push sin la palabra [recorrido] deja una corrida con todo saltado: no probó nada, así que no cuenta.
+    corridas['recorrido.yml'] = corridas['recorrido.yml'].filter((c) => c.conclusion !== 'skipped');
+    const faltan = flujosQueFaltan(FLUJOS, corridas, archivos);
+    fallas.push(...faltan);
+    if (!faltan.length) bien.push('en GitHub, todo en verde sobre este commit');
+  } catch (e) {
+    fallas.push(`no pude preguntarle a GitHub cómo salieron las pruebas: ${e.message.split('\n')[0]}`);
+  }
+
+  const dudosos = dudas(cambios);
+  const que = responder(fallas, dudosos);
+  console.log(`El guardián sobre ${cabeza.slice(0, 7)} (${archivos.length} archivos): ${que.toUpperCase()}\n`);
+  for (const x of bien) console.log(`✓ ${x}`);
+  for (const x of fallas) console.log(`✗ ${x}`);
+  for (const x of dudosos) console.log(`? ${x}`);
+  process.exit({ mergea: 0, dudoso: 2, no: 1 }[que]);
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) await principal();

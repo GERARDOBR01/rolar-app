@@ -142,7 +142,7 @@ export function OutboxProvider({ userId, children }: { userId: string | null; ch
     });
   }, [userId]);
 
-  const run = useCallback(() => queue?.run(), [queue]);
+  const run = useCallback((awake: boolean) => queue?.run(awake), [queue]);
   useQueueRunner(run);
 
   const put = useCallback<OutboxState['put']>((kind, key, payload) => queue?.put(kind, key, payload), [queue]);

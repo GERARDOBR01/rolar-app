@@ -7,7 +7,7 @@ import fs from 'node:fs';
 
 import { contexto, correr, reporte } from './oficina.mjs';
 
-const OFICINAS = { seguridad: () => import('./seguridad/reglas.mjs'), tecnica: () => import('./tecnica/reglas.mjs') };
+const OFICINAS = { seguridad: () => import('./seguridad/reglas.mjs'), tecnica: () => import('./tecnica/reglas.mjs'), diseno: () => import('./diseno/reglas.mjs') };
 
 const [nombre, ...op] = process.argv.slice(2);
 if (!OFICINAS[nombre]) {

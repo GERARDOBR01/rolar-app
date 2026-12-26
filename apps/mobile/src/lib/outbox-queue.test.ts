@@ -62,6 +62,25 @@ describe('la cola del buzón', () => {
     expect(failed).toEqual(['no cumple']);
   });
 
+  it('al volver a la app, lo que falló sin señal no espera su turno; lo que la nube rechazó por un rato sí', async () => {
+    for (const [falla, sube] of [[new TypeError('Network request failed'), true], [new Error('503 Service Unavailable'), false]] as const) {
+      let red = false;
+      const sent: string[] = [];
+      const send: OutboxDeps['send'] = async (kind) => {
+        if (!red) throw falla;
+        sent.push(kind);
+      };
+      const q = createQueue('u', phone(), { send }, quiet, () => 1_000_000);
+      q.put('gym_session', 'a', session('a'));
+      await q.run();
+      red = true;
+      await q.run();
+      expect(sent).toEqual([]);
+      await q.run(true);
+      expect(sent).toEqual(sube ? ['gym_session'] : []);
+    }
+  });
+
   it('lo que se guarda mientras se manda otra cosa sale en la misma vuelta', async () => {
     const sent: string[] = [];
     let release = () => {};

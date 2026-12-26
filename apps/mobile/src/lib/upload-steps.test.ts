@@ -156,3 +156,15 @@ group('describe y storagePath', () => {
     expect(storagePath({ ...BASE, mime: 'audio/webm' })).toBe('user-1/rec-1.webm');
   });
 });
+
+group('al abrir la app', () => {
+  const u = (last_error: string | null) => ({ step: 'parse', failed_at: null, next_try_at: 60_000, last_error }) as unknown as Upload;
+  it('lo que falló sin señal va ya', () => {
+    expect(isDue(u('Network request failed'), 0)).toBe(false);
+    expect(isDue(u('Network request failed'), 0, true)).toBe(true);
+  });
+  it('lo que tardó o falló en la nube espera su turno: no se le pide a la IA lo mismo cada vez que abres', () => {
+    expect(isDue(u('Interpretar: no respondió en 90 s'), 0, true)).toBe(false);
+    expect(isDue(u('503'), 0, true)).toBe(false);
+  });
+});

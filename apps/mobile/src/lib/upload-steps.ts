@@ -63,7 +63,12 @@ export function backoffMs(attempts: number): number {
  */
 export const isTime = (nextTryAt: number, now: number) => nextTryAt <= now || nextTryAt - now > MAX_WAIT_MS;
 
-export const isDue = (u: Upload, now: number) => u.step !== 'done' && u.failed_at === null && isTime(u.next_try_at, now);
+/**
+ * Si ya toca seguir con un audio. Al abrir la app (`awake`) no espera turno lo que falló sin señal; lo que solo tardó sí, para
+ * no pedirle a la IA lo mismo cada vez que abres.
+ */
+export const isDue = (u: Upload, now: number, awake = false) =>
+  u.step !== 'done' && u.failed_at === null && (isTime(u.next_try_at, now) || (awake && !!u.last_error && isOffline(u.last_error)));
 
 /** Volver a intentar un audio que se había dejado: empieza de cero la cuenta, desde el paso donde se quedó. */
 export const retry = (u: Upload): Upload => ({ ...u, attempts: 0, last_error: null, next_try_at: 0, failed_at: null });

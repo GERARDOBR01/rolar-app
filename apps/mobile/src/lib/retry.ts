@@ -31,6 +31,9 @@ export function isOffline(e: unknown): boolean {
 /** Sin señal se vuelve a probar a lo más cada minuto: en cuanto regresa la red, sube. */
 export const OFFLINE_RETRY_MS = 60_000;
 
+/** Lo mismo, con el error ya guardado como texto (así queda en la cola). */
+export const wasOffline = (lastError: string | null) => !!lastError && (isOffline(lastError) || /no respondió en \d+ s/.test(lastError));
+
 /** Respuestas HTTP que no cambian por más que se repita la llamada. 401, 408, 429 y 5xx sí pueden cambiar. */
 export function isPermanentStatus(status: number | undefined): boolean {
   return status === 400 || status === 404 || status === 413 || status === 415 || status === 422;

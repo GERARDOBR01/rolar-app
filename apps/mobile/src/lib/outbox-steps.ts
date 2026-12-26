@@ -1,7 +1,7 @@
 // El buzón de salida: lo que se anota sin audio (una sesión guiada o escrita, el jiu jitsu, cómo llegas) se guarda
 // primero en el teléfono y se manda cuando hay señal. Sin React Native: se prueba con Vitest (outbox-steps.test.ts).
 // Cada envío se puede repetir sin daño: el id lo pone el teléfono y la nube reemplaza en vez de duplicar.
-import { isOffline, OFFLINE_RETRY_MS, PermanentError, withTimeout } from './retry';
+import { isOffline, OFFLINE_RETRY_MS, PermanentError, wasOffline, withTimeout } from './retry';
 import { backoffMs, isTime, MAX_ATTEMPTS } from './upload-steps';
 
 export type OutboxKind = 'gym_session' | 'bjj_session' | 'checkin' | 'pain' | 'next_bjj' | 'delete' | 'user_exercise' | 'routines' | 'tournament' | 'athlete_day';
@@ -47,7 +47,11 @@ export interface OutboxDeps {
 
 export const SEND_TIMEOUT_MS = 30_000;
 
-export const isDueItem = (i: OutboxItem, now: number) => i.failed_at === null && isTime(i.next_try_at, now);
+/**
+ * Si ya toca mandarlo. Al abrir la app o volver a ella (`awake`) lo que falló por falta de señal no espera su turno: quien sale
+ * del sótano del gym la abre unos segundos, y en ese momento tiene que subir.
+ */
+export const isDueItem = (i: OutboxItem, now: number, awake = false) => i.failed_at === null && (isTime(i.next_try_at, now) || (awake && wasOffline(i.last_error)));
 
 /** Lo nuevo que se guarda con una llave: si ya había algo pendiente con ella, lo reemplaza y empieza de cero. */
 export function replaceItem(
