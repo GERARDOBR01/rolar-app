@@ -27,7 +27,7 @@ cuidarse y cómo le ayuda al tapete. Se afina lo que ya hay antes de sumar panta
 ## Tu parte
 
 - [ ] Abrir la cuenta para donaciones y poner su enlace en `DONAR` (`tools/marca/sitio.mjs`) y en `.github/FUNDING.yml`.
-- [ ] GitHub > Settings > Advanced Security: prender Dependabot alerts, secret scanning y push protection.
+- [ ] GitHub > Settings > Advanced Security: revisar que estén prendidos secret scanning y push protection (Dependabot ya avisa).
 - [ ] Al mergear, correr «Nube» a mano con «voz» marcada, cuando `gym-5` esté medido: mientras, el tope de la voz sigue siendo el de antes (decisión 0069).
 - [ ] Guardar en una USB la llave de los respaldos (`Documents\Rolar-respaldos`): sin ella no se abren.
 - [ ] `bash subir-secretos.sh` en `Documents\Palestra-Play`: los cuatro `ROLAR_UPLOAD_*` que pide `play.yml`.
