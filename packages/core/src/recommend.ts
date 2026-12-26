@@ -2,7 +2,7 @@
 // próximo jiu jitsu, cómo llegas y qué te duele. Devuelve las opciones en orden: la primera es la recomendación y las
 // demás son «Otra opción». Cada una dice por qué, en dos frases como máximo.
 import { BJJ_KIND_NAME, dateOf, newestFirst, streakDays, type Activity, type BjjKind } from './activity';
-import { campFor, campLine } from './camp';
+import { campFor, campLine, campRules } from './camp';
 import { FOCI, FOCUS, isWhole, JOINT, sessionFocus, sessionTitle, WHOLE_TITLE, type Focus } from './body';
 import { capitalize, dayName, daysBetween, futureDay, mondayIndex, relativeDay, weekday, weekStart } from './dates';
 import { fatigueAt, LOADED, RECOVERING, type ZoneLoad } from './fatigue';
@@ -83,6 +83,11 @@ export interface DayOption {
    * después hay clase (decisión 0073).
    */
   trim?: 'third';
+  /**
+   * Suave solo por una clase o solo por el campamento: cabe un ejercicio de cuello, tronco, cadera o agarre (matwork.ts). En el
+   * campamento salían semanas sin nada de eso, justo antes de competir (decisión 0077). En la puesta a punto, no.
+   */
+  matwork?: true;
   /** Si es una rutina de tu plan (`withPlan`), su id: se empieza esa. */
   template?: string;
   /** Cuántos ejercicios caben, si dijiste cuánto tiempo tienes hoy (`withTime`). */
@@ -156,7 +161,7 @@ export function recommend(ctx: DayContext): DayOption[] {
   const streak = streakDays(newest, today);
   const deload = deloadDue(newest, today);
   // Quien rueda mucho casi no tiene días fuertes de gym y nunca le tocaba aflojar (decisión 0072). Cerca de un torneo ya se baja.
-  const easyWeek = deload === null && !ctx.tournamentOn && easyWeekDue(newest, today);
+  const easyWeek = deload === null && !campRules(today, ctx.tournamentOn) && easyWeekDue(newest, today);
   const tough = hardInARow(newest, today) || loadSpike(newest, today) || deload !== null || easyWeek;
   // Puesta a punto: de 3 a 14 días antes de competir se baja el volumen. Los dos últimos días ya los cuidan las reglas de abajo.
   // Vale con tu próximo jiu jitsu marcado como competencia o con tu torneo de Tú > Tu plan.
@@ -212,6 +217,8 @@ export function recommend(ctx: DayContext): DayOption[] {
   // junto a una clase, y a la mitad el femoral se quedaba en una serie y media por semana. Cansado, la mitad.
   const onlyCamp = (f: Focus) =>
     camp?.phase === 'camp' && energy !== 'low' && !tough && !taper && !comeback && !ill && focusFatigue(fatigue, f) < RECOVERING && !bjjBefore(f);
+  const campMat = (f: Focus) =>
+    camp?.phase === 'camp' && energy !== 'low' && !tough && !taper && !comeback && !ill && focusFatigue(gymFatigue, f) < RECOVERING;
   const canGrow = (f: Focus) => !wholeBody && focusFatigue(gymFatigue, f) < RECOVERING;
 
   const planned = new Set(ctx.gymDays ?? []).size;
@@ -261,7 +268,7 @@ export function recommend(ctx: DayContext): DayOption[] {
     .sort((a, b) => score(b) - score(a))
     .map((f): DayOption => {
       const kind = intensity(f);
-      return { kind, focus: f, title: FOCUS[f].title, reasons: gymReasons(f, kind), ...(kind === 'light' && canGrow(f) ? { grow: true as const } : {}), ...(onlyCamp(f) || (kind === 'light' && canGrow(f)) ? { trim: 'third' as const } : {}) };
+      return { kind, focus: f, title: FOCUS[f].title, reasons: gymReasons(f, kind), ...(kind === 'light' && canGrow(f) ? { grow: true as const } : {}), ...(kind === 'light' && (canGrow(f) || campMat(f)) ? { matwork: true as const } : {}), ...(onlyCamp(f) || (kind === 'light' && canGrow(f)) ? { trim: 'third' as const } : {}) };
     });
 
   // Va todo el cuerpo, y los días sueltos quedan como otra opción.
@@ -286,6 +293,7 @@ export function recommend(ctx: DayContext): DayOption[] {
       title: WHOLE_TITLE,
       reasons: strongDay ? [...gymReasons(lead, kind, true).filter((r) => r.startsWith('Sin ejercicios que carguen')), 'Mañana no ruedas: hoy es tu día fuerte de la semana.', ...(last ? [lastActivityLine(last, today)] : [])].slice(0, 2) : gymReasons(lead, kind, true),
       ...(onlyMat ? { grow: true as const } : {}),
+      ...(onlyMat || FOCI.every(campMat) ? { matwork: true as const } : {}),
       ...(onlyMat || FOCI.every(onlyCamp) ? { trim: 'third' as const } : {}),
     });
   }
@@ -332,7 +340,7 @@ export function recommend(ctx: DayContext): DayOption[] {
         ...o,
         kind: 'light',
         reasons: [...o.reasons.filter(pain), matWithPain(pains) ?? BEFORE_MAT, ...o.reasons.filter((r) => !pain(r))].slice(0, 2),
-        ...(canGrow(o.focus!) ? { grow: true as const } : {}),
+        ...(canGrow(o.focus!) ? { grow: true as const, matwork: true as const } : {}),
       })),
       { kind: 'rest', focus: null, title: 'Descanso', reasons: ['Solo el jiu jitsu de hoy: también cuenta.'] },
     ];
@@ -348,7 +356,7 @@ export function recommend(ctx: DayContext): DayOption[] {
       return [...pain, both, ...reasons.filter((r) => !pain.includes(r))].slice(0, 2);
     };
     // Si de todos modos quieres entrenar, que sea suave y sin subir: tocaba descansar.
-    return [rest, ...gym.map(({ grow: _g, trim: _t, ...o }) => ({ ...o, kind: 'light' as const, reasons: order(o.reasons) }))];
+    return [rest, ...gym.map(({ grow: _g, trim: _t, matwork: _m, ...o }) => ({ ...o, kind: 'light' as const, reasons: order(o.reasons) }))];
   }
   if (week && !week.isGymDay) {
     if (week.due > week.done) {

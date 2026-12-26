@@ -39,6 +39,12 @@ export function campFor(today: string, tournamentOn: string | null | undefined):
   return { phase: 'build', days };
 }
 
+/** Si un torneo ya manda cuánto se entrena. Uno lejano o que ya pasó no quita la semana ligera (decisión 0077). */
+export function campRules(today: string, tournamentOn: string | null | undefined): boolean {
+  const camp = campFor(today, tournamentOn);
+  return camp !== null && camp.phase !== 'build';
+}
+
 const weeksText = (days: number) => {
   const w = Math.round(days / 7);
   return w <= 1 ? 'una semana' : `${w} semanas`;

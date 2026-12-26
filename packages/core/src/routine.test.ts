@@ -22,14 +22,15 @@ describe('buildRoutine', () => {
     expect(r.exercises.every((e) => e.last === null)).toBe(true);
   });
 
-  it('la intensidad de cada serie: aproximación ligera, pesadas y la última al fallo; nunca en la espalda baja ni en un día suave', () => {
-    const mine = gym(1, [['bench_press', [{ reps: 10, weight: 40, unit: 'kg', set_type: 'warmup' }, ...sets(2, 8, 80)]]]);
+  it('la intensidad de cada serie: aproximación ligera, pesadas, y la última al fallo solo en los aislados; nunca en un básico ni en un día suave', () => {
+    const mine = gym(1, [['bench_press', [{ reps: 10, weight: 40, unit: 'kg', set_type: 'warmup' }, ...sets(2, 8, 80)]], ['lateral_raise', sets(2, 12, 10)]]);
     const r = buildRoutine({ focus: 'push', intensity: 'train', history: [mine], pains: [], today: TODAY });
     expect(r.exercises.find((e) => e.exercise_id === 'bench_press')!.sets).toEqual([
       { set_type: 'warmup', reps: 10, weight: 40, unit: 'kg' },
       { reps: 8, weight: 80, unit: 'kg' },
-      { reps: 8, weight: 80, unit: 'kg', to_failure: true },
+      { reps: 8, weight: 80, unit: 'kg' },
     ]);
+    expect(r.exercises.find((e) => e.exercise_id === 'lateral_raise')!.sets.map((s) => !!s.to_failure)).toEqual([false, true]);
     const legs = buildRoutine({ focus: 'legs', intensity: 'train', history: [], pains: [], today: TODAY });
     expect(legs.exercises.find((e) => e.exercise_id === 'back_squat')!.sets.some((s) => s.to_failure)).toBe(false);
     const light = buildRoutine({ focus: 'push', intensity: 'light', history: [mine], pains: [], today: TODAY });
@@ -53,7 +54,7 @@ describe('buildRoutine', () => {
     expect(ids).toContain('dumbbell_bench_press');
     expect(ids).toContain('cable_crossover');
     const db = r.exercises.find((e) => e.exercise_id === 'dumbbell_bench_press')!;
-    expect(db.sets).toEqual([...sets(3, 10, 30), { ...sets(1, 10, 30)[0]!, to_failure: true }]);
+    expect(db.sets).toEqual(sets(4, 10, 30));
     expect(db.last).toBe('4 de 10 con 30 kg por mano, ayer');
   });
 

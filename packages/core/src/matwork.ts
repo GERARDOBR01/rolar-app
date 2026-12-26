@@ -36,7 +36,7 @@ const NECK_NEAR = 'neck_isometric';
 export interface MatWorkContext {
   /** Cuántos ejercicios caben en el tiempo que dijiste (`sizeForMinutes`). */
   size?: number;
-  /** El día va suave solo por el jiu jitsu de ayer o el que viene (DayOption.grow): entra uno. */
+  /** El día va suave solo por el jiu jitsu de ayer o el que viene, o solo por el campamento (DayOption.matwork): entra uno. */
   mild?: boolean;
   activities: Activity[];
   pains: Pain[];

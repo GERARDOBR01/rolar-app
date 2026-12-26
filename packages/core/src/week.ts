@@ -6,6 +6,7 @@ import { dateOf, type Activity, type GymActivity } from './activity';
 import { FOCI, FOCUS, sessionFocus, ZONE_NAME } from './body';
 import { exerciseName } from './confirm';
 import { addDays, daysBetween, longDate, weekStart } from './dates';
+import { campRules } from './camp';
 import { activityLoad, ZONES, type Zone } from './fatigue';
 import { TAPER_DAYS, type NextBjj } from './recommend';
 import { exerciseHistory, isWeightRecord, markOf, recordsOf } from './records';
@@ -112,7 +113,7 @@ export interface WeekLetter {
  * La carta de la semana. El domingo habla de la semana que termina; de lunes a sábado, de la anterior.
  * Null si todavía no hay nada que contar (sin historia).
  */
-export function weekLetter(activities: Activity[], today: string, nextBjj: NextBjj | null = null): WeekLetter | null {
+export function weekLetter(activities: Activity[], today: string, nextBjj: NextBjj | null = null, tournamentOn: string | null = null): WeekLetter | null {
   if (!activities.length) return null;
   const sunday = daysBetween(weekStart(today), today) === 6;
   const week = sunday ? weekStart(today) : addDays(weekStart(today), -7);
@@ -173,7 +174,7 @@ export function weekLetter(activities: Activity[], today: string, nextBjj: NextB
   // Una competencia cerca manda sobre la descarga: la puesta a punto ya baja el volumen.
   if (compete) lines.push(compete);
   else if (hard !== null) lines.push(`Llevas ${count(hard)} semanas fuertes seguidas: la que viene, de descarga.`);
-  else if (easyWeekDue(activities, addDays(week, 7))) lines.push('Llevas semanas seguidas de gym y tapete: la que viene, más ligera.');
+  else if (!campRules(addDays(week, 7), tournamentOn) && easyWeekDue(activities, addDays(week, 7))) lines.push('Llevas semanas seguidas de gym y tapete: la que viene, más ligera.');
 
   return { week, title, lines };
 }

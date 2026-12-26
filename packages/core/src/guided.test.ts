@@ -186,6 +186,7 @@ describe('subir el peso en la rutina', () => {
   it('aceptarla cambia solo las series que faltan y se quita', () => {
     let d = draftFromRoutine(strong, 's1', START);
     const i = d.log.exercises.findIndex((e) => e.exercise_id === 'bench_press');
+    d.log.exercises[i]!.sets.at(-1)!.to_failure = true;
     d = toggleDone(d, i, 0);
     d = draftApplyHint(d, i);
     expect(d.log.exercises[i]!.sets).toEqual([

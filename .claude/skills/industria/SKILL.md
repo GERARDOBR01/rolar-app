@@ -7,9 +7,9 @@ description: La línea de trabajo de Rolar, con oficinas, auditoría y guardián
 
 Lee [`docs/oficinas/proceso.md`](../../../docs/oficinas/proceso.md): son siete estaciones y ninguna se salta.
 
-1. **Recaudar.** Si se piden ideas y el dueño pidió agentes, manda uno por tema, de solo lectura y sin datos personales en las búsquedas. Si
+1. **Recaudar.** Si se piden ideas y el dueño pidió agentes, manda un **peón** por tema, de solo lectura y sin datos personales en las búsquedas. Si
    no, investiga tú. Antes, revisa `docs/oficinas/ideas.md` y `docs/decisions/`: lo ya descartado no se propone otra vez sin algo nuevo.
-   Los investigadores van con el modelo económico (`model: sonnet`); el auditor y el jefe, con el más capaz (`model: opus`).
+   Los peones van con el modelo económico (`model: sonnet`); el auditor y el jefe, con el más capaz (`model: opus`).
 2. **Auditar.** Otro agente (o una revisión aparte) mira cada idea como la oficina de seguridad: datos de salud, RLS, permisos, qué
    sale del teléfono, costo y abuso. Contesta pasa, pasa con condiciones o no pasa.
 3. **Elegir y anotar** en `docs/oficinas/ideas.md`, también lo que no.

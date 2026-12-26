@@ -91,7 +91,7 @@ export function entrenar(a: Atleta, semanas = 16): Jornada[] {
         ...(a.meta ? { goal: a.meta } : {}),
         fit: fitFor(a.nivel, a.lugar),
       });
-      rutina = withMatWork(armada, { ...(size ? { size } : {}), mild: !!opcion.grow, activities: acts, pains: dolores, today: hoy, now: Date.parse(at(hoy, 9)), nextBjj, fit: fitFor(a.nivel, a.lugar) });
+      rutina = withMatWork(armada, { ...(size ? { size } : {}), mild: !!opcion.matwork, activities: acts, pains: dolores, today: hoy, now: Date.parse(at(hoy, 9)), nextBjj, fit: fitFor(a.nivel, a.lugar) });
       // Alguien que avanza: si toca subir, sube; si no, una rep más por serie. La primera vez escoge un peso.
       const exercises = rutina.exercises.map((e) => ({
         exercise_id: e.exercise_id,

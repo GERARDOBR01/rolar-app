@@ -101,7 +101,7 @@ export const GOAL_NAME: Record<TrainingGoal, string> = {
 export const GOAL_HELP: Record<TrainingGoal, string> = {
   mat: 'Fuerza útil y sin llegar al fallo, para llegar fresco a rolar.',
   strength: 'Los básicos pesados primero, con pocas repeticiones.',
-  muscle: 'Más series y repeticiones; la última, al fallo.',
+  muscle: 'Más series y repeticiones; en los aislados, la última al fallo.',
   health: 'Todo el cuerpo, sin llegar al fallo, cuidando las articulaciones.',
 };
 
@@ -187,7 +187,7 @@ const days = (n: number) => `${COUNT[n] ?? n} ${n === 1 ? 'día' : 'días'}`;
 const GOAL_PLAN: Record<TrainingGoal, string> = {
   mat: 'Básicos pesados, de 5 a 8 repeticiones y sin llegar al fallo.',
   strength: 'Los básicos primero, con pocas repeticiones y más descanso.',
-  muscle: 'De 8 a 12 repeticiones, y la última serie de cada ejercicio al fallo.',
+  muscle: 'De 8 a 12 repeticiones, y al fallo solo la última serie de los aislados.',
   health: 'De 10 a 12 repeticiones, sin llegar al fallo.',
 };
 

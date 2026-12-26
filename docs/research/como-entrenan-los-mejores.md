@@ -17,6 +17,8 @@ Los números son aproximados: lo que vale es el patrón, no la cifra.
 - **Doble progresión:** sube el peso cuando llega a 10 reps o más.
 - **Descarga:** menos series y todas lejos del fallo.
 
+**Lo que ya no se toma (decisión 0077).** Ir al fallo en los básicos: él no rueda al otro día. Aquí, solo en los aislados.
+
 **Lo que toma Palestra.** Su forma de entrenar cabe en una hoja: «aproximación, 2 de trabajo al fallo, 1 descendente». Palestra ya tiene
 tipos de serie (`core/sets.ts`), cuándo subir (`progressionFor` en `core/training.ts`) y la semana de descarga (`core/week.ts`).
 Falta que la rutina **diga la intensidad de cada serie** y un estilo bodybuilding que arme el día con pocas series duras.

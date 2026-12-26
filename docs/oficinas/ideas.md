@@ -21,9 +21,9 @@ Tres investigadores (atleta, pruebas, experiencia) y un auditor de seguridad. La
 | El ejercicio que agregas llega con tu última vez, y primero los recientes | Experiencia | pasa con condiciones | hecha | `packages/core/src/guided.test.ts` | 2026-12-26 |
 | Un toque es una serie, y se puede deshacer | Experiencia | pasa con condiciones | hecha | `tools/oficinas/tecnica/robot.mjs` | 2026-12-26 |
 | El descanso sigue si sales de la pantalla; al salir de la cuenta no queda ningún aviso | Experiencia | pasa con condiciones | hecha | `tools/oficinas/tecnica/robot.mjs` | 2026-12-26 |
-| Llevarte tus datos en un archivo | Experiencia | pasa con condiciones | en espera | Decide el dueño: agrega una línea a la privacidad | 2026-12-26 |
+| Llevarte tus datos en un archivo | Experiencia | pasa con condiciones | hecha | `packages/core/src/export.test.ts` | 2026-12-26 |
 | «Me pegué en la cabeza» o «me dormí en un estrangulamiento» | Atleta | pasa con condiciones | en espera | Decide el dueño: dato de salud nuevo, y los textos los tiene que leer alguien de salud | 2026-12-26 |
-| Preguntar la edad al crear la cuenta | Seguridad | pasa con condiciones | en espera | Decide el dueño: edad mínima y permiso de un tutor | 2026-12-26 |
+| Preguntar la edad al crear la cuenta | Seguridad | pasa con condiciones | hecha | `tools/oficinas/tecnica/robot.mjs` | 2026-12-26 |
 | Una pregunta opcional de esfuerzo al terminar el gym | Atleta | pasa con condiciones | en espera | Ya se puede poner en la lista; ver con uso real si hace falta | 2026-12-26 |
 | Migraciones en un Postgres de verdad dentro de CI | Pruebas | pasa con condiciones | en espera | Ya se prueban desde cero en PGlite; falta lo propio de Supabase | 2026-12-26 |
 | «Me duele» a medio ejercicio conserva las series que ya hiciste | Seguridad | pasa | hecha | `packages/core/src/guided.test.ts` | 2026-12-26 |
@@ -33,3 +33,23 @@ Tres investigadores (atleta, pruebas, experiencia) y un auditor de seguridad. La
 | Puntaje de riesgo de lesión o de recuperación | Atleta | pendiente | descartada | Sin respaldo suficiente, y agrega estrés | 2026-12-26 |
 | Guía para cortar agua antes del pesaje | Atleta | pendiente | descartada | Es para hacerse con un profesional presente | 2026-12-26 |
 | Rankings, rachas diarias o red social | Experiencia | pendiente | descartada | Va contra la esencia | 2026-12-26 |
+
+## Segunda ronda (26 de diciembre de 2026): ¿un avanzado le confiaría su rutina?
+
+Dos peones, uno de gym y otro de tapete, y el auditor. **Los dos dieron 5 de 10.** Las razones de lo hecho, en la
+[decisión 0077](../decisions/0077-lo-que-pide-un-avanzado.md). Las quejas de otras apps salieron de pocas reseñas: orientan, no prueban.
+
+| Idea | De quién | Auditoría | Estado | Prueba o qué falta | Desde |
+|---|---|---|---|---|---|
+| El rango de repeticiones no se encoge al subir de peso | Peón de gym | pasa con condiciones | hecha | `packages/core/src/range.test.ts` | 2026-12-26 |
+| Al fallo, solo los aislados | Peón de gym | pasa con condiciones | hecha | `packages/core/src/avanzados.test.ts` | 2026-12-26 |
+| Un torneo viejo o lejano no quita la semana ligera | Peón de tapete | pasa | hecha | `packages/core/src/avanzados.test.ts` | 2026-12-26 |
+| Cuello, tronco y cadera también en el campamento | Peón de tapete | pasa | hecha | `packages/core/src/avanzados.test.ts` | 2026-12-26 |
+| Un torneo de seis horas no carga como seis horas de lucha | Peón de tapete | pasa con condiciones | hecha | `packages/core/src/avanzados.test.ts` | 2026-12-26 |
+| Volver a ofrecer la semana ligera si no la tomaste | Peón de gym | pasa con condiciones | elegida | Cada cinco semanas y como oferta; contar bien con el historial recortado del teléfono | 2026-12-26 |
+| La aproximación también en el guiado y en otros músculos | Peón de gym | pasa con condiciones | elegida | Solo consejo: no cuenta como serie, volumen ni récord | 2026-12-26 |
+| Un día fuerte para quien rueda a diario | Peón de tapete | pasa con condiciones | en espera | Con seis clases por semana, sus 35 sesiones de gym en 12 semanas salen suaves. Simular una regla y que la lea un entrenador | 2026-12-26 |
+| Dar prioridad a uno o dos músculos | Peón de gym | pasa con condiciones | en espera | Cambiar series de lugar, no sumarlas; que lo lea un entrenador | 2026-12-26 |
+| Contar cuántas luchas hubo en un torneo | Peón de tapete | pasa con condiciones | en espera | Es un dato nuevo; por ahora hay un tope | 2026-12-26 |
+| Volver a rodar por pasos después de un dolor | Peón de tapete | no pasa | descartada | Hasta que lo escriba o lo revise un fisioterapeuta | 2026-12-26 |
+| Cambiar ejercicios solo, cada tanto | Peón de gym | pendiente | descartada | Es queja en otras apps y no deja ver si avanzas | 2026-12-26 |

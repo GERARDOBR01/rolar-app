@@ -19,14 +19,15 @@ cuidarse y cómo le ayuda al tapete. Se afina lo que ya hay antes de sumar panta
 
 1. **La nube, viva.** El proyecto gratis de Supabase se pausó en diciembre por falta de uso. El flujo «Vigilancia» la revisa
    dos veces al día. Antes de abrirla a más gente, decidir si se paga el plan que no se pausa.
-2. **El motor.** Lo de la auditoría del 23 de diciembre ya está en main; lo de la oficina técnica (decisiones 0071 a 0075), en su rama. Falta verlo con uso real: [la prueba con gente](docs/oficinas/prueba-con-gente.md) está lista para hacerse.
+2. **El motor.** Lo de la auditoría del 23 de diciembre ya está en main; lo de la oficina técnica (decisiones 0071 a 0077), en su rama. Falta verlo con uso real: [la prueba con gente](docs/oficinas/prueba-con-gente.md) está lista para hacerse.
 3. **Lo que falta para publicar** (abajo, «Tu parte»). Los textos y la ficha de Google Play están en [`lanzamiento.md`](docs/lanzamiento.md).
 4. **Dos semanas de uso propio**, anotando en qué se equivocó Hoy. Luego, 3 a 5 compañeros del tapete.
 5. **Prueba cerrada en Google Play** (12 personas durante 14 días, si la cuenta es personal y nueva).
 
 ## Tu parte
 
-- [ ] Decidir tres ideas que ya pasaron la auditoría ([`ideas.md`](docs/oficinas/ideas.md)): llevarte tus datos, golpes en la cabeza y preguntar la edad al entrar.
+- [ ] Decidir la idea de los golpes en la cabeza ([`ideas.md`](docs/oficinas/ideas.md)): es un dato de salud nuevo y sus textos los tiene que leer alguien de salud.
+- [ ] Que un entrenador lea las dos ideas en espera para avanzados: un día fuerte para quien rueda diario y dar prioridad a un músculo.
 - [ ] Abrir la cuenta para donaciones y poner su enlace en `DONAR` (`tools/marca/sitio.mjs`) y en `.github/FUNDING.yml`.
 - [ ] GitHub > Settings > Advanced Security: revisar que estén prendidos secret scanning y push protection (Dependabot ya avisa).
 - [ ] Al mergear, correr «Nube» a mano con «voz» marcada, cuando `gym-5` esté medido: mientras, el tope de la voz sigue siendo el de antes (decisión 0069).

@@ -38,7 +38,8 @@ describe('cuando un ejercicio ya no da más (decisión 0066)', () => {
   });
   it('lo que nunca has hecho no va al fallo', () => {
     expect(build([]).exercises.some((e) => e.sets.some((s) => s.to_failure))).toBe(false);
-    expect(build(bench(() => 80)).exercises.find((e) => e.exercise_id === 'bench_press')!.sets.at(-1)!.to_failure).toBe(true);
+    const raise = build([gym(3, [['lateral_raise', kg(10, 12)]])]);
+    expect(raise.exercises.find((e) => e.exercise_id === 'lateral_raise')!.sets.at(-1)!.to_failure).toBe(true);
   });
   it('al cambiar, la próxima vez sigue el nuevo y el de antes descansa seis semanas', () => {
     const history = bench(() => 80);

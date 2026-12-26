@@ -5,7 +5,7 @@ import type { Joint } from '@rolar/catalog';
 import { dateOf, newestFirst, streakDays, type Activity } from './activity';
 import { JOINT } from './body';
 import { daysBetween } from './dates';
-import { assumedGymRpe, bjjDefaults } from './fatigue';
+import { assumedGymRpe, bjjDefaults, loadMinutes } from './fatigue';
 import { acuteChronicRatio, sessionLoad } from './load';
 
 /** 1: molestia. 2: duele (no se carga hoy). 3: dolor fuerte. */
@@ -56,7 +56,7 @@ export function loadSpike(activities: Activity[], today: string): boolean {
   if (!activities.some((a) => daysBetween(dateOf(a), today) >= MIN_HISTORY_DAYS)) return false;
   const days = activities.map((a) => {
     const d = a.type === 'bjj' ? bjjDefaults(a.kind) : { rpe: assumedGymRpe(a), minutes: GYM_MINUTES };
-    return { date: dateOf(a), load: sessionLoad(a.minutes ?? d.minutes, a.rpe ?? d.rpe) };
+    return { date: dateOf(a), load: sessionLoad(a.type === 'bjj' ? loadMinutes(a.kind, a.minutes ?? d.minutes) : (a.minutes ?? d.minutes), a.rpe ?? d.rpe) };
   });
   const ratio = acuteChronicRatio(days, today);
   return ratio !== null && ratio >= 1.5;

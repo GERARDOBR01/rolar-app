@@ -62,7 +62,7 @@ export function withMisses(options: DayOption[], misses: Miss[], today: string):
   };
   const changed = options.map((o): DayOption => {
     if (!o.focus) return o;
-    const { grow: _g, trim: _t, ...rest } = o;
+    const { grow: _g, trim: _t, matwork: _m, ...rest } = o;
     if (said(o, 'heavy') && o.kind === 'train') return { ...rest, kind: 'light', reasons: say(o, 'Dijiste que era mucho: hoy va suave.') };
     if (said(o, 'easy') && o.kind === 'light') return { ...rest, kind: 'train', reasons: say(o, 'Dijiste que era poco: hoy va completo.') };
     if (!o.template && said(o, 'long')) return { ...o, reasons: say(o, 'Dijiste que era muy largo: hoy va más corto.') };

@@ -739,8 +739,8 @@ function Today({
                   pathname: '/entreno',
                   params: option.template
                     ? // Con su día: si la rutina ya no está en el teléfono, sale la de ese día en vez de una hoja vacía.
-                      { rutina: option.template, focus: option.focus, suave: option.kind === 'light' ? '1' : '0', ...(option.grow ? { sube: '1' } : {}), ...(option.trim ? { quita: 'tercio' } : {}), ...(option.size ? { n: String(option.size) } : {}) }
-                    : { focus: option.focus ?? 'push', ...(option.whole ? { todo: '1' } : {}), suave: option.kind === 'light' ? '1' : '0', ...(option.grow ? { sube: '1' } : {}), ...(option.trim ? { quita: 'tercio' } : {}), ...(option.size ? { n: String(option.size) } : {}) },
+                      { rutina: option.template, focus: option.focus, suave: option.kind === 'light' ? '1' : '0', ...(option.grow ? { sube: '1' } : {}), ...(option.trim ? { quita: 'tercio' } : {}), ...(option.matwork ? { tapete: '1' } : {}), ...(option.size ? { n: String(option.size) } : {}) }
+                    : { focus: option.focus ?? 'push', ...(option.whole ? { todo: '1' } : {}), suave: option.kind === 'light' ? '1' : '0', ...(option.grow ? { sube: '1' } : {}), ...(option.trim ? { quita: 'tercio' } : {}), ...(option.matwork ? { tapete: '1' } : {}), ...(option.size ? { n: String(option.size) } : {}) },
                 })
               }
             />

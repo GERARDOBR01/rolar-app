@@ -45,6 +45,13 @@ const BJJ_PER_HOUR: Record<BjjKind, { rpe: number; minutes: number; load: ZoneLo
  */
 const NO_GI_GRIP = 0.7;
 
+/**
+ * En un torneo se lucha pocos minutos y se espera horas: quien anota las seis horas del evento no cargó seis veces más. Para la
+ * cuenta de la carga, una competencia pesa como mucho una hora (decisión 0077; el tope es criterio nuestro). Lo anotado no se toca.
+ */
+const COMPETITION_MINUTES = 60;
+export const loadMinutes = (kind: BjjKind, minutes: number): number => (kind === 'competition' ? Math.min(minutes, COMPETITION_MINUTES) : minutes);
+
 export const bjjDefaults = (kind: BjjKind) => ({ rpe: BJJ_PER_HOUR[kind].rpe, minutes: BJJ_PER_HOUR[kind].minutes });
 
 /** Horas en que se recupera la mitad. Pierna tarda más; agarre y abdomen, menos. */
@@ -68,7 +75,7 @@ export function activityLoad(a: Activity): ZoneLoad {
   const out = zero();
   if (a.type === 'bjj') {
     const p = BJJ_PER_HOUR[a.kind];
-    const scale = ((a.minutes ?? p.minutes) / 60) * ((a.rpe ?? p.rpe) / p.rpe);
+    const scale = (loadMinutes(a.kind, a.minutes ?? p.minutes) / 60) * ((a.rpe ?? p.rpe) / p.rpe);
     for (const z of ZONES) out[z] = p.load[z] * scale;
     if (a.note && parseBjjNote(a.note).gi === false) out.grip *= NO_GI_GRIP;
     return out;
