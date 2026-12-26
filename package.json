@@ -20,7 +20,8 @@
     "fn:deploy": "npm run fn:build && npx supabase functions deploy parse-recording --use-api && npx supabase functions deploy coach --use-api && npx supabase functions deploy delete-account --use-api",
     "lab:app": "npm run lab:app -w @rolar/evals --",
     "lab:deploy": "npm run lab:deploy -w @rolar/evals --",
-    "lab:pull": "npm run lab:pull -w @rolar/evals --"
+    "lab:pull": "npm run lab:pull -w @rolar/evals --",
+    "oficina": "node tools/oficinas/revisar.mjs"
   },
   "engines": {
     "node": ">=20"

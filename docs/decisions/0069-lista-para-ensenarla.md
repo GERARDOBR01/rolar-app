@@ -10,7 +10,7 @@
   el turno antes de llamar a la IA.
 - **La ruta de un audio no tenía que ser de tu carpeta.** La función lo baja con la service role, que salta RLS. Ahora lo exigen
   la base y la función. Para aprovecharlo había que conocer dos ids al azar de otra persona.
-- **`confirmed_json` no tenía tope de tamaño.** Ahora, 200 KB.
+- **`confirmed_json` no tenía tope de tamaño.** Ahora, 60 KB.
 - **Los secretos de GitHub** (Supabase y Expo) estaban a la vista de `npm ci`, que corre código de otros. Ahora van solo en los
   pasos que los usan.
 - **La política de privacidad** no nombraba el dictado del teléfono ni a Expo, y decía «nadie más recibe tus datos».

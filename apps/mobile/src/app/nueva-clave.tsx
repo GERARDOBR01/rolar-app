@@ -1,5 +1,6 @@
 // Poner una contraseña nueva: desde Tú, con la sesión abierta, o desde el correo de «Olvidé mi contraseña».
-// El correo abre rolar://nueva-clave#access_token=…&refresh_token=…&type=recovery: con eso se abre la sesión aquí.
+// El correo abre rolar://nueva-clave?code=…: el código se cambia por la sesión solo en el teléfono que lo pidió
+// (lib/recovery-link.ts dice por qué).
 // Para que el correo traiga a la app, Supabase debe permitir rolar://** (Authentication > URL Configuration).
 import { MIN_PASSWORD } from '@rolar/core';
 import * as Linking from 'expo-linking';
@@ -8,9 +9,13 @@ import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Text, View } from 'react-native';
 
 import { Body, Button, Field, Muted, Title } from '@/components/ui';
+import { readRecoveryLink } from '@/lib/recovery-link';
 import { useSession } from '@/lib/session';
 import { errorMessage, supabase } from '@/lib/supabase';
 import { makeStyles, space, type, useTheme } from '@/theme';
+
+// Cada código sirve una vez, y el teléfono recuerda el último enlace aunque vuelvas a esta pantalla desde Tú.
+const used = new Set<string>();
 
 const leave = () => (router.canGoBack() ? router.back() : router.replace('/'));
 
@@ -19,20 +24,28 @@ export default function NuevaClave() {
   const { color } = useTheme();
   const { session } = useSession();
   const url = Linking.useLinkingURL();
-  const link = useMemo(() => new URLSearchParams(url?.split('#')[1] ?? ''), [url]);
-  const linkError = link.get('error_description');
-  const fromLink = link.has('access_token');
+  const link = useMemo(() => readRecoveryLink(url), [url]);
+  // Los que ya se habían usado antes de abrir esta pantalla, y el que se terminó de cambiar en ella.
+  const [usedBefore] = useState(() => new Set(used));
+  const [tried, setTried] = useState<string | null>(null);
+  const stale = !!link.code && usedBefore.has(link.code);
+  const fromLink = link.fromMail && !stale;
+  const opening = !!link.code && !stale && tried !== link.code;
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
 
   useEffect(() => {
-    const access_token = link.get('access_token');
-    const refresh_token = link.get('refresh_token');
-    if (!access_token || !refresh_token) return;
-    supabase.auth.setSession({ access_token, refresh_token }).then(async ({ error }) => {
-      if (error) setMessage(await errorMessage(error));
-    });
+    const { code } = link;
+    if (!code || used.has(code)) return;
+    used.add(code);
+    supabase.auth
+      .exchangeCodeForSession(code)
+      .then(({ error }) => {
+        if (error) setMessage('Ese enlace no sirve aquí. Ábrelo en el teléfono donde lo pediste, o pide otro.');
+      })
+      .catch(async (e) => setMessage(await errorMessage(e)))
+      .finally(() => setTried(code));
   }, [link]);
 
   async function save() {
@@ -44,12 +57,21 @@ export default function NuevaClave() {
     leave();
   }
 
-  if (linkError) {
+  if (link.expired || (fromLink && message && !session)) {
     return (
       <View style={styles.screen}>
         <Title>El enlace ya no sirve.</Title>
-        <Muted>{linkError}. Pide otro desde «Olvidé mi contraseña».</Muted>
+        <Muted>{message ?? 'Pide otro desde «Olvidé mi contraseña».'}</Muted>
         <Button label="Volver" onPress={() => router.replace(session ? '/' : '/entrar')} />
+      </View>
+    );
+  }
+
+  // Mientras se cambia el código no se enseña el formulario: con otra sesión abierta, cambiaría la contraseña de esa cuenta.
+  if (opening || (fromLink && !session)) {
+    return (
+      <View style={styles.screen}>
+        <ActivityIndicator color={color.accent} />
       </View>
     );
   }
@@ -57,8 +79,8 @@ export default function NuevaClave() {
   if (!session) {
     return (
       <View style={styles.screen}>
-        {fromLink && !message ? <ActivityIndicator color={color.accent} /> : <Muted>{message ?? 'Abre en este teléfono el enlace que te mandamos por correo.'}</Muted>}
-        {(!fromLink || message) && <Button variant="ghost" label="Volver" onPress={() => router.replace('/entrar')} />}
+        <Muted>Abre en este teléfono el enlace que te mandamos por correo.</Muted>
+        <Button variant="ghost" label="Volver" onPress={() => router.replace('/entrar')} />
       </View>
     );
   }

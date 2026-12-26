@@ -29,7 +29,10 @@ cuidarse y cómo le ayuda al tapete. Se afina lo que ya hay antes de sumar panta
 - [ ] Abrir la cuenta para donaciones y poner su enlace en `DONAR` (`tools/marca/sitio.mjs`) y en `.github/FUNDING.yml`.
 - [ ] GitHub > Settings > Advanced Security: revisar que estén prendidos secret scanning y push protection (Dependabot ya avisa).
 - [ ] Al mergear, correr «Nube» a mano con «voz» marcada, cuando `gym-5` esté medido: mientras, el tope de la voz sigue siendo el de antes (decisión 0069).
-- [ ] Guardar en una USB la llave de los respaldos (`Documents\Rolar-respaldos`): sin ella no se abren.
+- [ ] **Antes de mergear:** `node tools/respaldo/llave.mjs "<tu llave privada>"` (está en `Documents\Rolar-respaldos`) y subir
+      `tools/respaldo/llave-publica.pem`. Sin eso el respaldo semanal no corre (decisión 0070). Y guardar la privada en una USB: sin ella no se abren.
+- [ ] GitHub > Settings > Emails: «Keep my email addresses private» y «Block command line pushes that expose my email».
+- [ ] Segundo factor en GitHub, Supabase, Expo y el correo del proyecto: quien entre ahí ve los datos de todos.
 - [ ] `bash subir-secretos.sh` en `Documents\Palestra-Play`: los cuatro `ROLAR_UPLOAD_*` que pide `play.yml`.
 - [ ] Supabase > SQL Editor, si no lo has hecho: `insert into public.app_admins (user_id) values ('<tu id>');` para publicar
       programas del libro.

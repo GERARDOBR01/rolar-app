@@ -2,6 +2,7 @@
 // expo-sqlite/localStorage y el refresco del token solo corre con la app abierta.
 // Solo lleva la publishable key (pública por diseño): lo que protege los datos es RLS. Ver .env.example.
 import 'expo-sqlite/localStorage/install';
+import './webcrypto';
 
 import { authErrorText } from '@rolar/core';
 import { createClient, isAuthError } from '@supabase/supabase-js';
@@ -23,6 +24,8 @@ export const supabase = createClient(url ?? 'https://falta-configurar.supabase.c
     autoRefreshToken: true,
     persistSession: true,
     detectSessionInUrl: false,
+    // Los enlaces de los correos traen un código que solo sirve en el teléfono que lo pidió (recovery-link.ts).
+    flowType: 'pkce',
   },
 });
 

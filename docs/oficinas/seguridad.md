@@ -1,0 +1,51 @@
+# Oficina de seguridad
+
+Cuida que nadie vea, cambie ni borre lo de otra persona, y que una sola cuenta no pueda tumbar lo de todos.
+Las reglas viven en `tools/oficinas/seguridad`; los ataques a la base, en `packages/nube/src/ataques.test.ts`.
+
+## De quién se defiende
+
+| Quién | Qué intentaría | Qué lo detiene |
+|---|---|---|
+| Un extraño, sin cuenta | Leer la base o los audios con la llave pública de la app | RLS en todas las tablas; bucket privado; las funciones piden una sesión válida |
+| Alguien con cuenta | Leer lo de otro, colgar datos en su sesión, usar la IA sin tope, llenar la base o los audios | Políticas por dueño, topes que no se pueden borrar, tope de filas, tamaños y espacio |
+| Quien te manda un enlace | Meterte en su cuenta para leer lo que anotes, o robarte la tuya | PKCE: el enlace del correo solo sirve en el teléfono que lo pidió |
+| Un paquete o una acción de otros | Robar los tokens de Supabase o Expo al compilar | SHA y versiones fijas, sello de cada paquete, secretos solo en su paso |
+| Un sitio que cargamos | Leer la contraseña en la página de borrar la cuenta | Sin código de terceros y con CSP cerrada |
+| Un descuido nuestro | Subir una llave, un correo o un audio al repo público | Las reglas «secretos» y «personal», en cada cambio |
+
+## Las reglas
+
+| Regla | Qué revisa |
+|---|---|
+| `secretos` · `personal` · `autores` | Nada privado en un repo público |
+| `flujos` · `acciones-fijas` | Lo que corre en GitHub: permisos, secretos, versiones, artefactos |
+| `paquetes` · `vulnerabilidades` | De dónde viene cada paquete y qué fallas se le conocen |
+| `sesion` · `telefono` · `llaves-de-la-app` | Cómo se entra, qué permisos se piden y qué va dentro de la app |
+| `funciones` · `paginas` | Quién puede llamar a la nube y qué cargan las páginas públicas |
+| `migraciones` · `ataques` | Que la base no cambie por detrás y que nadie apague una prueba |
+| `privacidad` · `fechas` · `respaldo-llave` | Lo que se prometió, lo que vence y con qué se cifra el respaldo |
+| `nube-*` | Lo mismo, contra la Supabase de verdad: permisos, configuración de cuentas, datos fuera de lugar, espacio, migraciones y respaldo |
+
+El registro de Actions es público: ahí, una falla de la nube dice qué regla fue y no su detalle.
+
+## Lo que queda fuera, y por qué
+
+Ninguna app es impenetrable. Esto se sabe y se acepta:
+
+- **Quien tenga tu teléfono desbloqueado, o tu contraseña, entra.** La sesión se guarda en el espacio privado de la app, sin otra
+  capa de cifrado: en un teléfono con acceso root se puede leer. Rolar no tiene segundo factor.
+- **El dueño del proyecto puede ver los datos** en el panel de Supabase. No van cifrados de punta a punta: la nube los necesita
+  para leer la voz. Lo dice la política. Por eso, la cuenta de Supabase, la de GitHub y la de Expo valen lo que valen los datos.
+- **Supabase, Cloudflare, Expo, GitHub y Google** guardan o procesan una parte. Si les falla a ellos, nos falla a nosotros.
+- **Muchas cuentas a la vez.** Los topes son por cuenta. Alguien que cree muchas, cada una con su correo confirmado, podría
+  gastar lo gratis de todos; «nube-espacio» avisa antes de que se llene. Contra eso es el captcha, si llega a hacer falta.
+- **Subidas al mismo tiempo.** Storage revisa el permiso antes de guardar cada archivo: una ráfaga puede pasarse del tope de 40,
+  y la siguiente ya no entra.
+- **El APK de pruebas** va firmado con una llave pública. No se reparte: lo que reciban otros sale de Google Play.
+
+## Revisión a mano
+
+Lo que una máquina no ve. Toca cada tres meses (la regla «fechas» avisa) y antes de abrir una función nueva:
+¿qué puede hacer alguien con cuenta y malas intenciones?, ¿qué pasa si lo hace mil veces?, ¿qué queda cuando se borra una cuenta?
+Quién tiene acceso a Supabase, GitHub y Expo, y si cada una tiene segundo factor.

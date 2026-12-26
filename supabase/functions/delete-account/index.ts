@@ -23,7 +23,17 @@ Deno.serve((req) =>
     async listRecordings(userId: string, offset: number, limit: number) {
       const { data, error } = await admin.storage.from('recordings').list(userId, { offset, limit });
       if (error) throw error;
-      return (data ?? []).map((f) => `${userId}/${f.name}`);
+      const paths: string[] = [];
+      for (const f of data ?? []) {
+        if (f.id) paths.push(`${userId}/${f.name}`);
+        else {
+          // Sin id es una carpeta. La base ya no deja crearlas (20261226210000); esto alcanza las que hubiera de antes.
+          const inside = await admin.storage.from('recordings').list(`${userId}/${f.name}`, { limit });
+          if (inside.error) throw inside.error;
+          paths.push(...inside.data.map((g) => `${userId}/${f.name}/${g.name}`));
+        }
+      }
+      return paths;
     },
     async removeRecordings(paths: string[]) {
       const { error } = await admin.storage.from('recordings').remove(paths);

@@ -1,0 +1,33 @@
+# La junta de los lunes: cada oficina (docs/oficinas) revisa todo lo suyo, y aquí también los avisos salen en rojo. Un aviso
+# es algo que todavía no falla y va a fallar: una fecha que se acerca, el espacio que se acaba, un riesgo que se aceptó y venció.
+# Las fallas de verdad no esperan al lunes: las ve la Vigilancia dos veces al día.
+name: Oficinas
+
+on:
+  schedule:
+    - cron: '23 15 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: oficinas
+  cancel-in-progress: true
+
+jobs:
+  seguridad:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # Con toda la historia: la regla «autores» la lee.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+      - run: node tools/oficinas/revisar.mjs seguridad --nube --estricto
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          GITHUB_TOKEN: ${{ github.token }}

@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
+import { INTERNAL } from './http';
 import { handleDeleteAccount, RECORDING_BATCH, type DeleteAccountDeps } from './account';
 
 const req = (body: unknown, token: string | null = 'tok', method = 'POST') =>
@@ -76,7 +77,24 @@ describe('handleDeleteAccount', () => {
     };
     const res = await handleDeleteAccount(req({ confirm: 'borrar' }), deps);
     expect(res.status).toBe(500);
-    expect(await res.json()).toEqual({ error: 'red' });
+    expect(await res.json()).toEqual({ error: INTERNAL });
+  });
+
+  it('un audio que otro teléfono sube mientras se borra la cuenta también se va', async () => {
+    const files = ['u1/a.m4a'];
+    const { deps } = fakes();
+    deps.listRecordings = async () => [...files];
+    deps.removeRecordings = async (paths) => void files.splice(0, files.length, ...files.filter((f) => !paths.includes(f)));
+    deps.deleteUser = async () => void files.push('u1/tarde.m4a');
+    expect(await (await handleDeleteAccount(req({ confirm: 'borrar' }), deps)).json()).toEqual({ deleted: true, recordings: 2 });
+    expect(files).toEqual([]);
+  });
+
+  it('si no logra vaciar los audios, no borra la cuenta: nadie los volvería a encontrar', async () => {
+    const { deps } = fakes();
+    deps.listRecordings = async () => Array.from({ length: RECORDING_BATCH }, (_, k) => `u1/${k}.m4a`);
+    expect((await handleDeleteAccount(req({ confirm: 'borrar' }), deps)).status).toBe(500);
+    expect(deps.deleteUser).not.toHaveBeenCalled();
   });
 
   it('solo POST (y OPTIONS para el navegador)', async () => {

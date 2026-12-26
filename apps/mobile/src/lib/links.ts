@@ -4,4 +4,5 @@
 const LEGAL = 'https://gerardobr01.github.io/rolar/legal/';
 
 export const PRIVACY_URL = LEGAL;
-export const CONFIRMED_URL = `${LEGAL}confirmada.html`;
+// `alta` le dice a la página que es una cuenta nueva y no «Olvidé mi contraseña»: los dos llegan con un código.
+export const CONFIRMED_URL = `${LEGAL}confirmada.html?alta=1`;

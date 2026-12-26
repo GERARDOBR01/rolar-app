@@ -46,4 +46,4 @@ alter table public.recordings
   add constraint recordings_path_propia check (starts_with(storage_path, user_id::text || '/') and storage_path !~ '\.\.' and char_length(storage_path) <= 200) not valid;
 
 alter table public.parses
-  add constraint parses_confirmed_size check (confirmed_json is null or octet_length(confirmed_json::text) <= 200000) not valid;
+  add constraint parses_confirmed_size check (confirmed_json is null or octet_length(confirmed_json::text) <= 60000) not valid;

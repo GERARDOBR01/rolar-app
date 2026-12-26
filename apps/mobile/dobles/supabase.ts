@@ -292,7 +292,7 @@ export const supabase = {
       return { data: { session: session(), user }, error: null };
     },
     signUp: () => ok({ session: null, user: null }),
-    setSession: () => ok({ session: session(), user }),
+    exchangeCodeForSession: () => ok({ session: session(), user }),
     resend: () => ok({}),
     resetPasswordForEmail: () => ok({}),
     startAutoRefresh: () => {},

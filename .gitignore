@@ -23,6 +23,7 @@ expo-env.d.ts
 *.p12
 *.key
 *.pem
+!/tools/respaldo/llave-publica.pem
 *.mobileprovision
 
 # Supabase

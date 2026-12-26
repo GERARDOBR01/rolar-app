@@ -1,0 +1,144 @@
+// node --test tools/oficinas
+// Una regla que nunca se ha visto en rojo no se sabe si mira. Aquí se rompe el repo de mentira, una cosa a la vez, y la regla
+// tiene que decirlo. (Las llaves falsas van partidas para que la regla «secretos» no encuentre este archivo.)
+import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
+import test from 'node:test';
+
+import { as, newBase } from '../../../packages/nube/src/base.ts';
+import { calificar, contexto, correr, falla, reporte, sinRevisar } from '../oficina.mjs';
+import { DATOS, ESPACIO, evaluarAuth, evaluarBase, evaluarDatos, evaluarEspacio, LIMITES, PERMISOS } from './nube.mjs';
+import { evaluarAudit, reglas, reglasDelRepo } from './reglas.mjs';
+
+const HOY = new Date('2026-12-26T12:00:00Z');
+const regla = (id) => reglas.find((r) => r.id === id);
+const mirar = async (id, cambios = {}, hoy = HOY) => regla(id).revisar(contexto({ cambios, hoy }));
+const real = contexto({ hoy: HOY });
+const cambiar = (f, de, a) => {
+  const s = real.leer(f);
+  assert.ok(typeof de === 'string' ? s.includes(de) : de.test(s), `${f} ya no tiene ${de}: esta prueba no rompe nada`);
+  return { [f]: s.replace(de, a) };
+};
+const nivel = (h) => h.map((x) => x.nivel);
+const LLAVE = { 'tools/respaldo/llave-publica.pem': crypto.generateKeyPairSync('rsa', { modulusLength: 3072 }).publicKey.export({ type: 'spki', format: 'pem' }) };
+const J = 'packages/core/src/x.ts';
+const NUBE = '.github/workflows/nube.yml';
+
+/** [regla, qué se rompe, el cambio] */
+const ROTOS = [
+  ['secretos', 'llave privada', { [J]: `-----BEGIN ${'PRIVATE'} KEY-----` }],
+  ['secretos', 'llave de Supabase', { [J]: `'sb_${'secret'}_abcdefghij12345'` }],
+  ['secretos', 'token firmado', { [J]: `eyJ${'a'.repeat(30)}.eyJ${'b'.repeat(30)}.${'c'.repeat(40)}` }],
+  ['secretos', 'un .env', { 'apps/mobile/.env.local': 'X=1' }],
+  ['personal', 'un correo', { [J]: `// de alguien${'@'}hotmail.com` }],
+  ['personal', 'un teléfono', { [J]: `// ${'55 1234'} 5678` }],
+  ['personal', 'un audio', { 'evals/voz.m4a': 'x' }],
+  ['flujos', 'secreto a la vista de todos', cambiar(NUBE, '    env:\n', '    env:\n      T: ${{ secrets.SUPABASE_ACCESS_TOKEN }}\n')],
+  ['flujos', 'secreto junto a npm ci', { '.github/workflows/x.yml': 'permissions:\n  contents: read\njobs:\n  a:\n    steps:\n      - run: npm ci\n        env:\n          T: ${{ secrets.X }}\n' }],
+  ['flujos', 'texto de fuera en un comando', { '.github/workflows/x.yml': 'permissions:\n  contents: read\njobs:\n  a:\n    steps:\n      - run: |\n          echo "${{ github.event.pull_request.title }}"\n' }],
+  ['flujos', 'pull_request_target', { '.github/workflows/x.yml': 'on:\n  pull_request_target:\npermissions:\n  contents: read\n' }],
+  ['flujos', 'sin permisos', { '.github/workflows/x.yml': 'on: push\n' }],
+  ['flujos', 'APK como artefacto', { '.github/workflows/x.yml': 'permissions:\n  contents: read\njobs:\n  a:\n    steps:\n      - uses: actions/upload-artifact@x\n        with:\n          path: rolar.apk\n' }],
+  ['acciones-fijas', 'una etiqueta', cambiar(NUBE, /actions\/checkout@\w+/, 'actions/checkout@v4')],
+  ['acciones-fijas', 'latest', cambiar(NUBE, 'version: 3.8.0', 'version: latest')],
+  ['acciones-fijas', 'eas-cli sin versión', cambiar('.github/workflows/ota.yml', 'eas-cli@28.5.0', 'eas-cli@28')],
+  ['acciones-fijas', 'sin dependabot', { '.github/dependabot.yml': null }],
+  ['paquetes', 'otro origen', cambiar('package-lock.json', /"resolved": "https:\/\/registry\.npmjs\.org\//, '"resolved": "https://otro.sitio/')],
+  ['paquetes', 'sin sello', cambiar('package-lock.json', /"integrity": "sha512-[^"]+",/, '')],
+  ['paquetes', 'script nuevo', cambiar('package-lock.json', /"node_modules\/zod": \{/, '"node_modules/zod": {\n      "hasInstallScript": true,')],
+  ['sesion', 'sin PKCE', cambiar('apps/mobile/src/lib/supabase.ts', "flowType: 'pkce'", "flowType: 'implicit'")],
+  ['sesion', 'sin webcrypto', cambiar('apps/mobile/src/lib/supabase.ts', "import './webcrypto';", '')],
+  ['sesion', 'setSession', { 'apps/mobile/src/app/x.tsx': 'supabase.auth.setSession({})' }],
+  ['sesion', 'http', { 'apps/mobile/src/app/x.tsx': "fetch('http://ejemplo.com')" }],
+  ['telefono', 'copia de Android', cambiar('apps/mobile/app.json', '"allowBackup": false', '"allowBackup": true')],
+  ['telefono', 'permiso nuevo', cambiar('apps/mobile/app.json', '"android.permission.health.READ_SLEEP"', '"android.permission.READ_CONTACTS"')],
+  ['llaves-de-la-app', 'service role', { 'apps/mobile/src/lib/x.ts': "'service_role'" }],
+  ['llaves-de-la-app', 'variable privada', { 'apps/mobile/src/lib/x.ts': 'process.env.GEMINI_API_KEY' }],
+  ['funciones', 'sin token', cambiar('supabase/functions/coach/index.ts', 'admin.auth.getUser(token)', 'decodificar(token)')],
+  ['funciones', 'cuenta el error', cambiar('packages/parser/src/coach.ts', "logInternal('coach', e)", 'errText(e)')],
+  ['funciones', 'función nueva', { 'supabase/functions/otra/index.ts': 'admin.auth.getUser(token)' }],
+  ['paginas', 'biblioteca de otro sitio', cambiar('web/legal/borrar-cuenta.html', '<script src="borrar-cuenta.js" defer>', '<script src="https://esm.sh/x">')],
+  ['paginas', 'código dentro', cambiar('web/legal/confirmada.html', '</main>', '</main><script>1</script>')],
+  ['paginas', 'sin CSP', cambiar('web/legal/index.html', "default-src 'none'", 'default-src *')],
+  ['privacidad', 'destino nuevo', { 'apps/mobile/src/lib/x.ts': "fetch('https://metricas.ejemplo.com/x')" }],
+  ['privacidad', 'política sin Cloudflare', { 'web/legal/index.html': real.leer('web/legal/index.html').replaceAll('Cloudflare', '') }],
+  ['migraciones', 'cambiar una aplicada', cambiar('supabase/migrations/20261108000000_profiles.sql', 'create table', 'create  table')],
+  ['migraciones', 'borrar una aplicada', { 'supabase/migrations/20261108000000_profiles.sql': null }],
+  ['ataques', 'quitar uno', cambiar('packages/nube/src/ataques.test.ts', "\n  it('", "\n  nada('")],
+  ['ataques', 'apagar uno', { 'packages/core/src/x.test.ts': "  it.skip('x')" }],
+  ['respaldo-llave', 'no está', { 'tools/respaldo/llave-publica.pem': null }],
+  ['respaldo-llave', 'es la privada', { 'tools/respaldo/llave-publica.pem': `-----BEGIN ${'PRIVATE'} KEY-----` }],
+];
+
+for (const [id, que, cambios] of ROTOS)
+  test(`${id}: se da cuenta de «${que}»`, async () => {
+    const h = await mirar(id, cambios);
+    assert.ok(nivel(h).includes('falla'), JSON.stringify(h));
+    // Lo que encontró nunca sale en el reporte.
+    if (id === 'secretos' || id === 'personal') for (const v of Object.values(cambios)) if (v.length > 12) assert.ok(!JSON.stringify(h).includes(v));
+  });
+
+test('cada regla del repo tiene su prueba de que se da cuenta', () => {
+  const probadas = new Set([...ROTOS.map((r) => r[0]), 'autores', 'vulnerabilidades', 'fechas']);
+  assert.deepEqual(reglasDelRepo.map((r) => r.id).filter((id) => !probadas.has(id)), []);
+});
+
+test('una llave pública de respaldo buena pasa', async () => assert.deepEqual(await mirar('respaldo-llave', LLAVE), []));
+
+test('el repo de hoy no tiene fallas', async () => {
+  const r = await correr(reglas, contexto({ hoy: HOY }), { codigo: true });
+  assert.ok(r.filter((x) => x.estado !== 'sin revisar').length >= 14);
+  assert.deepEqual(r.filter((x) => x.estado === 'falla').map((x) => [x.regla.id, x.hallazgos]), []);
+});
+
+test('fechas: calladas hoy, avisan antes de vencer', async () => {
+  assert.deepEqual(await mirar('fechas'), []);
+  assert.deepEqual(nivel(await mirar('fechas', {}, new Date('2027-02-15T00:00:00Z'))), ['aviso']);
+  assert.ok((await mirar('fechas', {}, new Date('2027-05-15T00:00:00Z'))).some((h) => h.texto.includes('venció')));
+});
+
+test('vulnerabilidades: lo aceptado vale mientras la app no lo alcance y no venza', () => {
+  const via = (name, severity) => ({ name, severity, title: 'x', url: `https://github.com/advisories/${name}` });
+  const audit = (...v) => ({ vulnerabilities: { a: { via: v } } });
+  const ver = (a, cambios = {}, hoy = HOY) => nivel(evaluarAudit(a, contexto({ cambios, hoy })));
+  assert.deepEqual(ver(audit(via('domutils', 'high'))), []);
+  assert.deepEqual(ver(audit(via('domutils', 'high')), { 'apps/mobile/src/app/x.tsx': "import { SvgCss } from 'react-native-svg/css'" }), ['falla']);
+  assert.deepEqual(ver(audit(via('domutils', 'high')), {}, new Date('2027-04-01T00:00:00Z')), ['aviso']);
+  assert.deepEqual(ver(audit(via('otro', 'critical'), via('otro2', 'moderate'))), ['falla', 'aviso']);
+});
+
+test('nube: las consultas corren en la base de verdad y ven lo que está mal', async () => {
+  const db = await newBase();
+  const uno = async (q) => (await db.query(q)).rows[0];
+  const [ANA, BETO] = ['a', 'b'].map((x) => `00000000-0000-4000-8000-00000000000${x}`);
+  assert.deepEqual(evaluarBase(await uno(PERMISOS)), []);
+  assert.deepEqual(evaluarDatos(await uno(DATOS)), []);
+  assert.deepEqual(evaluarEspacio(await uno(ESPACIO)), []);
+  await db.exec(`insert into auth.users (id) values ('${ANA}');
+    alter table public.recordings drop constraint recordings_path_propia;
+    insert into public.recordings (user_id, storage_path, mime) values ('${ANA}', '${BETO}/x.m4a', 'audio/mp4');
+    insert into storage.objects (bucket_id, name, metadata) values ('recordings', '${BETO}/x.m4a', '{"size": 700000000}');
+    create table public.descuidada (id int); grant all on public.descuidada to anon, authenticated;
+    update storage.buckets set public = true;`);
+  assert.equal(evaluarDatos(await uno(DATOS)).length, 2);
+  assert.equal(evaluarBase(await uno(PERMISOS)).length, 4);
+  assert.deepEqual(nivel(evaluarEspacio(await uno(ESPACIO))), ['aviso']);
+  assert.deepEqual(nivel(evaluarEspacio({ base: LIMITES.base * 0.9, audios: 0 })), ['falla']);
+  assert.ok(as);
+});
+
+test('nube: la configuración de las cuentas', () => {
+  const bien = { password_min_length: 8, mailer_autoconfirm: false, external_anonymous_users_enabled: false, refresh_token_rotation_enabled: true, jwt_exp: 3600, uri_allow_list: 'rolar://**,https://gerardobr01.github.io/rolar/**', security_captcha_enabled: true };
+  assert.deepEqual(evaluarAuth(bien), []);
+  for (const mal of [{ password_min_length: 6 }, { mailer_autoconfirm: true }, { external_anonymous_users_enabled: true }, { refresh_token_rotation_enabled: false }, { jwt_exp: 86400 }, { uri_allow_list: 'https://**' }]) assert.deepEqual(nivel(evaluarAuth({ ...bien, ...mal })), ['falla'], JSON.stringify(mal));
+  assert.deepEqual(nivel(evaluarAuth({ ...bien, security_captcha_enabled: false })), ['aviso']);
+});
+
+test('la nota: una falla la baja, lo que no se miró no la sube, y una regla que truena es falla', async () => {
+  const r = (id, f, mas = {}) => ({ id, que: id, donde: 'repo', revisar: f, ...mas });
+  const res = await correr([r('a', () => []), r('b', () => [falla('secreto interno')], { reservado: true }), r('c', () => { throw new Error('x'); }), r('d', () => { throw sinRevisar('sin red'); }), r('e', () => [], { donde: 'nube' })], real);
+  assert.deepEqual(res.map((x) => x.estado), ['bien', 'falla', 'falla', 'sin revisar', 'sin revisar']);
+  assert.deepEqual(calificar(res), { nota: 3.3, revisadas: 3, total: 5, fallas: 2, avisos: 0, completa: false });
+  assert.ok(!reporte('x', res, { publico: true }).texto.includes('secreto interno'));
+  assert.ok(reporte('x', res).texto.includes('secreto interno'));
+});

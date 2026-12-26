@@ -42,6 +42,8 @@ const deps: StepDeps = {
     if (!error) return 'ok';
     const status = statusOf(error);
     if (/exists|duplicate/i.test(error.message) || status === 409) return 'exists';
+    // El tope de audios por cuenta (interno.cabe_audio): no se pierde, y Hoy ofrece reintentar.
+    if (/row-level security/i.test(error.message)) throw new PermanentError('Hoy ya subiste muchos audios. Este sigue en tu teléfono: reinténtalo mañana.');
     if (isPermanentStatus(status)) throw new PermanentError(error.message);
     throw error;
   },

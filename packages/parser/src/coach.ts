@@ -3,6 +3,7 @@
 // Sin Deno ni Supabase, como edge.ts: `supabase/functions/coach/index.ts` lo conecta.
 import { COACH_VERSION, coachReadJsonSchema, parseCoachRead, VOICE_EXERCISES, type CoachRead } from '@rolar/catalog';
 
+import { logInternal, readJson } from './http';
 import type { JsonBrain } from './types';
 
 const DAYS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
@@ -111,7 +112,7 @@ export async function handleCoach(req: Request, deps: CoachDeps | (() => CoachDe
   try {
     return await handle(req, typeof deps === 'function' ? deps() : deps);
   } catch (e) {
-    return fail(500, errText(e));
+    return fail(500, logInternal('coach', e));
   }
 }
 
@@ -121,7 +122,7 @@ async function handle(req: Request, deps: CoachDeps): Promise<Response> {
   const user = await deps.userFromToken(token);
   if (!user) return fail(401, 'El token no es válido o ya venció.');
 
-  const body = (await req.json().catch(() => null)) as { text?: unknown; today?: unknown } | null;
+  const body = await readJson<{ text?: unknown; today?: unknown }>(req);
   const text = typeof body?.text === 'string' ? body.text.trim() : '';
   const today = body?.today;
   if (!text) return fail(400, 'Falta text.');
@@ -156,5 +157,6 @@ async function handle(req: Request, deps: CoachDeps): Promise<Response> {
   }
   const turn = { user_id: user.id, said: text, day: today, read_json: null, raw_json: null, brain: null, version: COACH_VERSION, errors: errors.join(' | ') || 'sin cerebros' };
   await deps.saveTurn(turn).catch(() => {});
-  return fail(502, `El entrenador no respondió: ${turn.errors}`);
+  logInternal('coach, sin respuesta', turn.errors);
+  return fail(502, 'El entrenador no respondió.');
 }

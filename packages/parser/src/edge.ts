@@ -1,6 +1,7 @@
 // Lógica HTTP de la Edge Function `parse-recording`, sin Deno ni Supabase: recibe todo como dependencias para poder
 // probarla en Node. `supabase/functions/parse-recording/index.ts` la conecta con la base de datos y el Storage.
 // Este archivo es la entrada del bundle (`npm run fn:build`): lo que exporta es lo que la función puede usar.
+import { logInternal, readJson } from './http';
 import { processRecording, toParseRow, type ParseRow } from './pipeline';
 import { PARSER_VERSION } from './prompt';
 import type { GymParser, SpeechToText, UserAlias } from './types';
@@ -82,8 +83,7 @@ export async function handleParseRecording(req: Request, deps: EdgeDeps | (() =>
   try {
     return await handle(req, typeof deps === 'function' ? deps() : deps);
   } catch (e) {
-    // Lo inesperado (un secreto que falta, la base que no responde) se dice en vez de quedar en un 500 mudo.
-    return fail(500, e instanceof Error ? e.message : String(e));
+    return fail(500, logInternal('parse-recording', e));
   }
 }
 
@@ -94,7 +94,7 @@ async function handle(req: Request, deps: EdgeDeps): Promise<Response> {
   const user = await deps.userFromToken(token);
   if (!user) return fail(401, 'El token no es válido o ya venció.');
 
-  const body = (await req.json().catch(() => null)) as { recording_id?: unknown; force?: unknown } | null;
+  const body = await readJson<{ recording_id?: unknown; force?: unknown }>(req);
   const recordingId = body?.recording_id;
   if (typeof recordingId !== 'string' || !UUID.test(recordingId)) return fail(400, 'Falta recording_id (uuid).');
 
@@ -111,7 +111,8 @@ async function handle(req: Request, deps: EdgeDeps): Promise<Response> {
   try {
     audio = await deps.download(rec.storage_path);
   } catch (e) {
-    return fail(502, `No se pudo bajar el audio: ${e instanceof Error ? e.message : String(e)}`);
+    logInternal('parse-recording, bajar el audio', e);
+    return fail(502, 'No se pudo abrir el audio. Se vuelve a intentar solo.');
   }
   if (audio.byteLength === 0) return fail(422, 'El audio está vacío.');
   if (audio.byteLength > MAX_AUDIO_BYTES) return fail(413, 'El audio pasa de 25 MB.');

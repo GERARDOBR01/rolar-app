@@ -1,0 +1,11 @@
+# Las acciones van fijas por SHA (oficina de seguridad, regla «acciones-fijas»): esto avisa cuando hay una versión nueva, con
+# un pull request que cambia el SHA. Los paquetes de npm no van aquí: los de la app los elige Expo (`npx expo install`).
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      acciones:
+        patterns: ['*']

@@ -2,6 +2,8 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self' data:; connect-src https://ckzbjztpmnjmesvkdhry.supabase.co; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Borrar tu cuenta de Rolar</title>
 <meta name="description" content="Borra tu cuenta de Rolar y todos tus datos, sin necesidad de la app.">
@@ -19,7 +21,7 @@
     <label>Correo de tu cuenta<input id="correo" type="email" autocomplete="email" required></label>
     <label>Contraseña<input id="clave" type="password" autocomplete="current-password" required></label>
     <label class="confirmar"><input id="seguro" type="checkbox" required> Entiendo que se borra todo y no se puede deshacer.</label>
-    <button id="boton" type="submit">Borrar mi cuenta</button>
+    <button id="boton" type="submit" disabled>Borrar mi cuenta</button>
     <p id="estado" role="status" aria-live="polite"></p>
   </form>
 
@@ -27,33 +29,6 @@
     <a href="mailto:palestra.dev@gmail.com">palestra.dev@gmail.com</a> desde el correo de tu cuenta y la borramos en un máximo de 30 días.</p>
   <p class="pie"><a href="./">Política de privacidad</a></p>
 </main>
-<script type="module">
-  // Entra con tu cuenta y llama a la misma función que la app (delete-account): solo puede borrar la cuenta con la que
-  // entraste. La llave de abajo es la publicable de Rolar: va dentro de cada app y no da acceso a nada que no sea tuyo.
-  import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.118.0';
-  const supabase = createClient('https://ckzbjztpmnjmesvkdhry.supabase.co', 'sb_publishable_OkfnAsAqndt0BJ28XG_QOg_0EYwRvVX', {
-    auth: { persistSession: false },
-  });
-  const form = document.getElementById('borrar');
-  const boton = document.getElementById('boton');
-  const estado = document.getElementById('estado');
-  const decir = (texto, error = false) => { estado.textContent = texto; estado.className = error ? 'error' : ''; };
-  form.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    boton.disabled = true;
-    decir('Entrando…');
-    const correo = document.getElementById('correo').value.trim();
-    const clave = document.getElementById('clave').value;
-    const { error: entrar } = await supabase.auth.signInWithPassword({ email: correo, password: clave });
-    if (entrar) { boton.disabled = false; return decir('El correo o la contraseña no coinciden.', true); }
-    decir('Borrando todo lo tuyo…');
-    const { error } = await supabase.functions.invoke('delete-account', { body: { confirm: 'borrar' } });
-    await supabase.auth.signOut().catch(() => {});
-    if (error) { boton.disabled = false; return decir('No se pudo borrar. Inténtalo otra vez en un momento.', true); }
-    form.reset();
-    form.querySelectorAll('input, button').forEach((el) => (el.disabled = true));
-    decir('Listo: tu cuenta y todos tus datos se borraron.');
-  });
-</script>
+<script src="borrar-cuenta.js" defer></script>
 </body>
 </html>

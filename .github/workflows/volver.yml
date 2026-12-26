@@ -31,8 +31,8 @@ jobs:
       A: ${{ inputs.a }}
       HACERLO: ${{ inputs.hacerlo }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
           cache: npm
@@ -42,10 +42,10 @@ jobs:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
         working-directory: apps/mobile
         run: |
-          npx -y eas-cli@28 update:list --branch production --platform android --limit 25 --json > "$RUNNER_TEMP/lista.json"
+          npx -y eas-cli@28.5.0 update:list --branch production --platform android --limit 25 --json > "$RUNNER_TEMP/lista.json"
           orden=$(node ../../tools/nube/volver.mjs "$A" < "$RUNNER_TEMP/lista.json")
           echo "\`$orden\`" >> "$GITHUB_STEP_SUMMARY"
           if [ "$HACERLO" != true ]; then echo "Haría: $orden"; exit 0; fi
           [[ "$orden" == update:roll-back* ]] && orden="$orden --channel production"
           # Sin comillas a propósito: son varias palabras, ya revisadas en volver.mjs.
-          npx -y eas-cli@28 $orden --platform android --message "Volver atrás ($A)" --non-interactive
+          npx -y eas-cli@28.5.0 $orden --platform android --message "Volver atrás ($A)" --non-interactive

@@ -2,6 +2,8 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self' data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <title>Tu cuenta de Rolar</title>
@@ -14,24 +16,6 @@
   <p id="texto">Vuelve a Rolar y entra con tu correo y tu contraseña.</p>
   <p class="pie"><a href="./">Política de privacidad</a></p>
 </main>
-<script>
-  // El enlace del correo de Supabase llega aquí con la sesión (o el error) después de «#». La sesión no se usa: se
-  // entra en la app. Se borra de la barra para que no quede en el historial.
-  const datos = new URLSearchParams(location.hash.slice(1));
-  // Si Supabase aún no permite rolar://** como vuelta, el correo de «Olvidé mi contraseña» cae aquí: se pasa a la app.
-  if (datos.get('type') === 'recovery' && !datos.get('error')) {
-    document.getElementById('titulo').textContent = 'Abre Rolar';
-    document.getElementById('texto').textContent = 'Si no se abrió sola, abre este enlace en el teléfono donde tienes Rolar.';
-    location.replace('rolar://nueva-clave' + location.hash);
-  }
-  if (location.hash) history.replaceState(null, '', location.pathname);
-  if (datos.get('error')) {
-    document.getElementById('titulo').textContent = 'El enlace ya no sirve';
-    document.getElementById('texto').textContent =
-      datos.get('error_code') === 'otp_expired'
-        ? 'Venció o ya se usó. Si ya confirmaste, entra en la app. Si no, en la app toca «Entrar» y luego «Mandar el correo otra vez».'
-        : 'En la app toca «Entrar» y luego «Mandar el correo otra vez».';
-  }
-</script>
+<script src="confirmada.js"></script>
 </body>
 </html>

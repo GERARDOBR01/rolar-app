@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { INTERNAL } from './http';
 import { handleParseRecording, MAX_AUDIO_BYTES, MAX_PARSES_PER_DAY, PARSER_VERSION, type EdgeDeps, type ParseRow } from './edge';
 
 const GOOD = { exercises: [{ exercise_id: 'bench_press', sets: [{ reps: 8, weight: 80, unit: 'kg' }] }] };
@@ -128,19 +129,19 @@ describe('handleParseRecording', () => {
     expect((await handleParseRecording(post({ recording_id: REC }), d)).status).toBe(201);
   });
 
-  it('si falla la base al guardar, responde 500 con el motivo', async () => {
+  it('si falla la base al guardar, responde 500 sin contar el motivo', async () => {
     const d = deps({ insertParse: async () => Promise.reject(new Error('la base no responde')) });
     const res = await handleParseRecording(post({ recording_id: REC }), d);
     expect(res.status).toBe(500);
-    expect(await res.json()).toEqual({ error: 'la base no responde' });
+    expect(await res.json()).toEqual({ error: INTERNAL });
   });
 
-  it('si las dependencias no se pueden armar (falta un secreto), responde 500 con el motivo', async () => {
+  it('si las dependencias no se pueden armar (falta un secreto), responde 500 sin decir cuál', async () => {
     const res = await handleParseRecording(post({ recording_id: REC }), () => {
       throw new Error('Falta el secreto CLOUDFLARE_API_TOKEN');
     });
     expect(res.status).toBe(500);
-    expect(((await res.json()) as { error: string }).error).toContain('CLOUDFLARE_API_TOKEN');
+    expect(await res.json()).toEqual({ error: INTERNAL });
   });
 
   it('responde al preflight y rechaza otros métodos', async () => {
