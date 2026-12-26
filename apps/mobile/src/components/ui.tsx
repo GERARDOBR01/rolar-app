@@ -21,7 +21,7 @@ import {
 import Animated, { ReduceMotion, useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { font, hairline, makeStyles, radius, space, SPRING, type, useTheme, type Tone } from '@/theme';
+import { cartelColors, font, hairline, makeStyles, radius, space, SPRING, type, useTheme, type Tone } from '@/theme';
 
 import { Icon, type IconName } from './Icon';
 
@@ -35,6 +35,7 @@ export function Button({
   busy,
   tone,
   icon,
+  cartel,
   style,
 }: {
   label: string;
@@ -46,19 +47,21 @@ export function Button({
   tone?: Tone;
   /** Un ícono chico después del texto. */
   icon?: IconName;
+  /** Sobre el cartel (components/Cartel.tsx): el principal en papel con la letra del color del día; los demás, en sombra. */
+  cartel?: boolean;
   style?: StyleProp<ViewStyle>;
 }) {
   const styles = useStyles();
   const { color } = useTheme();
   const primary = variant === 'primary';
-  const ink = primary ? color.accentText : variant === 'danger' ? color.danger : variant === 'ghost' ? color.accent : color.text;
+  const ink = cartel ? (primary ? (tone?.solid ?? color.accentSolid) : cartelColors.paper) : primary ? color.accentText : variant === 'danger' ? color.danger : variant === 'ghost' ? color.accent : color.text;
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityState={{ disabled: disabled || busy, busy }}
       onPress={onPress}
       disabled={disabled || busy}
-      style={({ pressed }) => [styles.button, styles[variant], primary && tone && { backgroundColor: tone.solid }, (disabled || busy) && styles.disabled, pressed && styles.pressed, style]}
+      style={({ pressed }) => [styles.button, styles[variant], primary && tone && { backgroundColor: tone.solid }, cartel && (primary ? styles.cartelPrimary : styles.cartelOther), (disabled || busy) && styles.disabled, pressed && styles.pressed, style]}
     >
       {busy ? (
         <ActivityIndicator color={ink} />
@@ -463,7 +466,9 @@ const useStyles = makeStyles(({ color, scheme }) => ({
   button: { minHeight: 52, borderRadius: radius.pill, paddingHorizontal: space.xl, paddingVertical: space.xs, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.xs + 2 },
   buttonText: { ...type.headline, flexShrink: 1, textAlign: 'center' },
   primary: { backgroundColor: color.accentSolid },
-  secondary: { backgroundColor: color.fill },
+  secondary: { backgroundColor: color.button, borderWidth: 1, borderColor: color.buttonLine },
+  cartelPrimary: { backgroundColor: cartelColors.paper },
+  cartelOther: { backgroundColor: cartelColors.pill, borderWidth: 0 },
   ghost: {},
   danger: {},
   disabled: { opacity: 0.4 },

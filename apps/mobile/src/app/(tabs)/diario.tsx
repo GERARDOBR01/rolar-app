@@ -290,7 +290,7 @@ function Session({ item, today, near, first, last }: { item: HistoryItem; today:
   );
 }
 
-/** Cómo estás: el panel de barras (components/BodyPanel.tsx), el cuerpo y lo que te ha dolido. */
+/** Cómo estás: el cuerpo, el panel de barras (components/BodyPanel.tsx) y lo que te ha dolido. */
 function Cuerpo({
   activities,
   now,
@@ -319,10 +319,10 @@ function Cuerpo({
     );
   return (
     <>
-      <BodyPanel activities={activities} now={now} today={today} pains={open} />
       <Group style={styles.block} note="Es una estimación con lo que anotas, gym y jiu jitsu. Tu cuerpo manda.">
-        <BodyMap zones={zones} />
+        <BodyMap zones={zones} width={132} />
       </Group>
+      <BodyPanel activities={activities} now={now} today={today} pains={open} />
       <Dolores activities={activities} pains={pains} today={today} onEnd={onEndPain} />
     </>
   );

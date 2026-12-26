@@ -1,15 +1,16 @@
 // La hoja: el entreno del día como una hoja de gym a la antigua. Se lee antes de salir (o en el gym, si se abre):
 // cada ejercicio con sus series, el peso y la intensidad. Sin descansos, sin marcar series, sin avisos.
 // Al terminar, «Salió como en la hoja» guarda todo como estaba (app/entreno.tsx).
-import { exerciseName, FEEL_NAME, feelOf, hintOf, progressionVerb, sheetLines, type Draft } from '@rolar/core';
+import { exerciseName, FEEL_NAME, feelOf, hintOf, progressionVerb, type Draft } from '@rolar/core';
 import { useRef, type ComponentRef } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
+import { sheetText } from '@/lib/sheet-weight';
 import { makeStyles, space, type, useTheme } from '@/theme';
 
 import { Icon } from './Icon';
 import type { Anchor } from './Menu';
-import { Button, Group, Muted } from './ui';
+import { Button, Group, Muted, useLargeText } from './ui';
 
 type Exercise = Draft['log']['exercises'][number];
 
@@ -97,12 +98,20 @@ export function SheetRow({ ex, light, note, mat, linked }: { ex: Exercise; light
   const styles = useStyles();
   const { color } = useTheme();
   const feel = feelOf(ex.sets);
+  // El peso, grande y a la derecha: es lo que se busca con la barra enfrente. Con letra grande no cabe al lado y va en su línea.
+  const large = useLargeText();
+  const { weight, lines } = sheetText(ex, light);
   return (
     <View style={styles.row}>
       <View style={styles.text}>
         <Text style={styles.name}>{exerciseName(ex.exercise_id)}</Text>
         {note ? <Text style={styles.note}>{note}</Text> : null}
-        {sheetLines(ex, light).map((line, k) => (
+        {weight && large ? (
+          <Text style={styles.weight}>
+            {weight.value} {weight.unit} {weight.label}
+          </Text>
+        ) : null}
+        {lines.map((line, k) => (
           <Text key={k} style={styles.line}>
             {line}
           </Text>
@@ -111,6 +120,15 @@ export function SheetRow({ ex, light, note, mat, linked }: { ex: Exercise; light
         {feel ? <Text style={styles.note}>Se sintió: {FEEL_NAME[feel].toLowerCase()}</Text> : null}
         {linked ? <Text style={styles.note}>En superserie con el siguiente</Text> : null}
       </View>
+      {weight && !large ? (
+        <View style={styles.load}>
+          <Text style={styles.weight}>
+            {weight.value}
+            <Text style={styles.unit}> {weight.unit}</Text>
+          </Text>
+          {weight.label ? <Text style={styles.per}>{weight.label}</Text> : null}
+        </View>
+      ) : null}
       <Icon name="more" color={color.muted} size={22} />
     </View>
   );
@@ -122,8 +140,12 @@ const useStyles = makeStyles(({ color }) => ({
   name: { ...type.headline, color: color.text },
   note: { ...type.sub, color: color.accent },
   line: { ...type.sub, color: color.muted, fontVariant: ['tabular-nums'] },
+  load: { alignItems: 'flex-end' },
+  weight: { ...type.heading, color: color.text, fontVariant: ['tabular-nums'] },
+  unit: { ...type.sub, color: color.muted },
+  per: { ...type.small, color: color.muted },
   hint: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingLeft: space.lg + 2, paddingRight: space.md, paddingBottom: space.md },
-  hintText: { ...type.sub, color: color.accent, flex: 1 },
+  hintText: { ...type.sub, color: color.muted, flex: 1 },
   hintButton: { minHeight: 44, paddingHorizontal: space.lg + 2 },
   pressed: { backgroundColor: color.fillPressed },
 }));

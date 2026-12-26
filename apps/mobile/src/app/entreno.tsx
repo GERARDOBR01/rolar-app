@@ -72,10 +72,12 @@ import { randomUUID } from 'expo-crypto';
 import * as Haptics from 'expo-haptics';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import { router, useLocalSearchParams } from 'expo-router';
+import { setStatusBarStyle } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { Cartel } from '@/components/Cartel';
 import { ExerciseActions, type ExerciseAction } from '@/components/ExerciseActions';
 import { ExercisePicker } from '@/components/ExercisePicker';
 import { FocusSet } from '@/components/FocusSet';
@@ -83,7 +85,7 @@ import type { Anchor } from '@/components/Menu';
 import { Persona } from '@/components/Persona';
 import { Sheet, SheetRow } from '@/components/Sheet';
 import { ExerciseLine, SessionFields } from '@/components/LogEditor';
-import { ask, askDelete, Button, Group, LinkRow, Muted, RoundButton, Rule, SectionTitle, useLargeText } from '@/components/ui';
+import { ask, askDelete, Button, Group, LinkRow, Muted, RoundButton, Rule, SectionTitle } from '@/components/ui';
 import { readCache } from '@/lib/cache';
 import { useDictation } from '@/lib/dictation';
 import { clearDraft, dayKey, historyKey, readDraft, saveDraft } from '@/lib/draft';
@@ -99,7 +101,7 @@ import { readPrefs, routineProfile, usePrefs } from '@/lib/prefs';
 import { useRestTimer } from '@/lib/rest-timer';
 import { useSession } from '@/lib/session';
 import { markTemplateUsed, readTemplates, useTemplates } from '@/lib/templates';
-import { makeStyles, radius, space, toneOf, type, useTheme } from '@/theme';
+import { cartelColors, makeStyles, radius, space, toneOf, type, useTheme } from '@/theme';
 
 type Picking = { kind: 'add' } | { kind: 'replace'; exercise: number } | null;
 
@@ -193,7 +195,6 @@ export default function Entreno() {
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<Params>();
   // Con letra grande, la escena se encoge para dejarle lugar al título.
-  const large = useLargeText();
   const userId = useSession().session!.user.id;
   const outbox = useOutbox();
   // Se arma una vez, al abrir. Lo de la nube viene de lo último que leyeron Hoy y Diario, con el buzón encima:
@@ -223,6 +224,13 @@ export default function Entreno() {
   const [tone0] = useState(() => nearToday(userId, outbox.entries));
   const tone = toneOf(tone0, scheme);
   const exercisePrefs = useExercisePrefs();
+  // La hoja lleva el cartel hasta arriba: ahí la hora va clara. Al salir, como siempre.
+  const onCartel = onSheet && !!draft && marksSets(draft);
+  useEffect(() => {
+    if (!onCartel) return;
+    setStatusBarStyle('light');
+    return () => setStatusBarStyle('auto');
+  }, [onCartel]);
   // En el gym la pantalla no se apaga mientras estás aquí, salvo con la hoja: ahí no hace falta mirarla.
   // Si no se puede (o se sale antes de que se active), no pasa nada.
   useEffect(() => {
@@ -475,16 +483,16 @@ export default function Entreno() {
   return (
     <View style={styles.screen}>
       {sheet ? (
-        <View style={[styles.sheetHead, { paddingTop: insets.top }]}>
-          <Persona pose={draft.focus ?? 'push'} tone={tone} width={large ? 104 : 144} style={styles.sheetPersona} />
+        <Cartel tone={tone} style={[styles.sheetHead, { paddingTop: insets.top + space.md }]}>
+          <Persona pose={draft.focus ?? 'push'} tone={tone} width={104} />
           <View style={styles.sheetTitles}>
             <Text accessibilityRole="header" maxFontSizeMultiplier={1.15} style={styles.sheetTitle}>
               {draft.focus ? title : (sessionTitle(draft.log.exercises) ?? title)}
             </Text>
-            {clockLine ? <Text style={styles.clock}>{clockLine.replace(' · ', '\n')}</Text> : null}
+            {clockLine ? <Text style={styles.sheetClock}>{clockLine}</Text> : null}
           </View>
           <RoundButton icon="down" label="Volver a Hoy" onPress={() => router.back()} style={styles.sheetClose} />
-        </View>
+        </Cartel>
       ) : !inFocus ? (
         <View style={[styles.head, { paddingTop: insets.top + space.sm }]}>
           <RoundButton icon="down" label="Volver" onPress={() => router.back()} />
@@ -692,11 +700,11 @@ export default function Entreno() {
 const useStyles = makeStyles(({ color }) => ({
   screen: { flex: 1, backgroundColor: color.grouped },
   centered: { justifyContent: 'center', alignItems: 'center', padding: space.xl },
-  sheetHead: { flexDirection: 'row', alignItems: 'flex-end', paddingHorizontal: space.lg, gap: space.xs },
-  sheetPersona: { marginLeft: -space.sm, marginBottom: 1 },
-  sheetTitles: { flex: 1, gap: 2, paddingBottom: space.lg + 4 },
-  sheetTitle: { ...type.heading, color: color.text },
-  sheetClose: { alignSelf: 'flex-start', marginTop: space.md },
+  sheetHead: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: space.lg, paddingBottom: space.lg, marginBottom: space.md, gap: space.md },
+  sheetTitles: { flex: 1, gap: 2 },
+  sheetTitle: { ...type.heading, color: cartelColors.paper },
+  sheetClock: { ...type.small, color: cartelColors.soft },
+  sheetClose: { alignSelf: 'flex-start' },
   head: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: space.lg, paddingBottom: space.sm, gap: space.sm },
   headText: { flex: 1, alignItems: 'center' },
   headTitle: { ...type.headline, color: color.text },

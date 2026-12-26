@@ -8,36 +8,39 @@ import { StyleSheet, useColorScheme, type TextStyle } from 'react-native';
 // Papel (decisión 0029): los grises de iOS, pasados a cálidos para que la app y las escenas sean del mismo material.
 const claro = {
   /** Fondo de Hoy y de lo que va a pantalla completa. */
-  bg: '#F3ECDF',
+  bg: '#F8F3EA',
   /** Fondo de las listas agrupadas (Diario, Tú, la hoja). */
-  grouped: '#EEE6D6',
+  grouped: '#F3EDE2',
   /** Bloque de una lista agrupada. */
-  cell: '#FBF7EF',
+  cell: '#FFFDF9',
   /** Bloque suelto sobre `bg`: avisos. */
-  card: '#E9E0CE',
+  card: '#FFFDF9',
   /** Relleno de botones y campos que no son el principal. */
-  fill: '#E4DAC7',
+  fill: '#EBE4D8',
   /** Lo mismo, presionado. */
-  fillPressed: '#D8CDB8',
+  fillPressed: '#DDD4C5',
+  /** Un botón que no es el principal: papel con una orilla fina, para que no parezca apagado. */
+  button: '#FFFDF9',
+  buttonLine: 'rgba(60, 45, 90, 0.16)',
   /** El segmento elegido. */
-  thumb: '#FBF7EF',
+  thumb: '#FFFDF9',
   /** La hoja que sube desde abajo. */
-  sheet: '#EEE6D6',
+  sheet: '#F3EDE2',
   /** Barras y botones que flotan. Sólido: en Android desenfocar en vivo sale caro. */
-  floating: '#FBF7EF',
+  floating: '#FFFDF9',
   floatingLine: 'rgba(60, 40, 10, 0.09)',
   /** La pestaña elegida, dentro de la barra. */
-  floatingOn: '#ECE3D2',
+  floatingOn: '#EFE8FB',
   shadow: '#2A1E10',
   /** Para lo que deja ver el fondo. */
   clear: 'transparent',
   /** Detrás de un menú o panel: oscurece lo demás sin taparlo. */
   scrim: 'rgba(30, 20, 5, 0.28)',
-  line: 'rgba(70, 55, 30, 0.18)',
+  line: 'rgba(60, 45, 90, 0.12)',
   text: '#16130E',
   muted: '#5F594F',
   // Solo para líneas y marcas, nunca para texto: no llega al contraste mínimo.
-  faint: '#BCB3A3',
+  faint: '#C6BDB0',
   /** Índigo: ligas, lo elegido y el botón principal donde no hay un día que le dé color. */
   accent: '#4A3DEB',
   accentSolid: '#4E46EA',
@@ -47,11 +50,11 @@ const claro = {
   ok: '#17682A',
   warn: '#8A4900',
   danger: '#B80012',
-  // Tu cuerpo (components/BodyMap.tsx).
-  bodyBase: '#E3DACA',
-  bodyHair: '#C6BCAA',
-  bodyMid: '#8F96FF',
-  bodyFull: '#6D2BE0',
+  // Tu cuerpo (components/BodyMap.tsx): los mismos colores que las barras (`loadColors`), morado recuperándose y rojo cargado.
+  bodyBase: '#EBE3D6',
+  bodyHair: '#CFC5B6',
+  bodyMid: '#A06BE0',
+  bodyFull: '#D3203A',
   bodyShade: 'rgba(40, 25, 0, 0.1)',
   // El mapa BJJ-gym (app/(tabs)/mapa.tsx): morado para lo de BJJ, naranja punteado para el gym que lo refuerza.
   mapMove: '#5B2BD1',
@@ -60,25 +63,28 @@ const claro = {
 export type Palette = typeof claro;
 export type Scheme = 'light' | 'dark';
 
+// La noche de las escenas (decisión 0067): tinta morada en vez del negro de iOS, y letra color papel.
 const oscuro: Palette = {
-  bg: '#000000',
-  grouped: '#000000',
-  cell: '#1C1C1E',
-  card: '#1C1C1E',
-  fill: '#26262A',
-  fillPressed: '#36363B',
-  thumb: '#636369',
-  sheet: '#121214',
-  floating: '#222226',
-  floatingLine: 'rgba(255, 255, 255, 0.13)',
-  floatingOn: '#3C3C41',
+  button: '#2F2641',
+  buttonLine: 'transparent',
+  bg: '#140F1E',
+  grouped: '#140F1E',
+  cell: '#211A2F',
+  card: '#211A2F',
+  fill: '#2F2641',
+  fillPressed: '#3C3252',
+  thumb: '#51456B',
+  sheet: '#1B1527',
+  floating: '#2A2139',
+  floatingLine: 'rgba(214, 196, 255, 0.13)',
+  floatingOn: '#41355A',
   shadow: '#000000',
   clear: 'transparent',
   scrim: 'rgba(0, 0, 0, 0.6)',
-  line: 'rgba(84, 84, 88, 0.6)',
-  text: '#FFFFFF',
-  muted: '#9C9CA3',
-  faint: '#5A5A60',
+  line: 'rgba(200, 180, 255, 0.14)',
+  text: '#F7F1E6',
+  muted: '#B0A7BE',
+  faint: '#62577A',
   accent: '#A3A6FF',
   accentSolid: '#5B50F0',
   accentText: '#FFFFFF',
@@ -86,10 +92,10 @@ const oscuro: Palette = {
   ok: '#5BD07B',
   warn: '#F0A94A',
   danger: '#FF6961',
-  bodyBase: '#48484E',
-  bodyHair: '#5C5C63',
-  bodyMid: '#8F96FF',
-  bodyFull: '#7A3BEA',
+  bodyBase: '#3B314E',
+  bodyHair: '#554968',
+  bodyMid: '#A868F0',
+  bodyFull: '#FF4D5E',
   bodyShade: 'rgba(0, 0, 0, 0.16)',
   mapMove: '#A88BFF',
 };
@@ -166,6 +172,12 @@ export function toneOf(near: number, scheme: Scheme, kind: ToneKind = 'train'): 
   return dark ? { from: mix(from, '#2A2A33', 0.45), to: mix(to, '#101016', 0.55), ...tone } : { from: mix(from, '#FFFFFF', 0.62), to: mix(to, '#FFFFFF', 0.66), ...tone };
 }
 
+/**
+ * Lo que va sobre el cartel (components/Cartel.tsx, decisión 0067): papel sobre el color del día, igual en claro y en oscuro.
+ * `pill` oscurece en vez de aclarar: así la letra se lee también en el azul (theme.test.ts).
+ */
+export const cartelColors = { paper: '#FFF8EC', soft: '#F4EFFF', pill: 'rgba(20, 10, 50, 0.24)', dot: 'rgba(255, 248, 236, 0.45)', dots: '#1A1033', dotsOpacity: 0.42 };
+
 // ── Los monitos (components/Sprite.tsx) y las escenas (components/Scene.tsx) ─────
 
 // Las letras de figures/sprites.ts (tools/monito/pixel.mjs): base, sombra y brillo de cada material; «o» es el contorno.
@@ -222,10 +234,11 @@ export const spriteShadow = { color: SPRITE_BASE.o!, opacity: 0.28 };
 export const sceneColors = { grain: '#FFFFFF', sunHalo: '#FF7A4A', paper: '#F2EADB', ink: '#16130E' };
 
 /** El tamaño del póster de Hoy según el largo del título: los cortos, enormes; los largos, que quepan sin cortarse. */
-export function posterSize(title: string): { fontSize: number; lineHeight: number } {
+export function posterSize(title: string): { fontSize: number; lineHeight: number; letterSpacing: number } {
   const n = title.length;
   const fontSize = n <= 10 ? 50 : n <= 14 ? 44 : n <= 20 ? 38 : 32;
-  return { fontSize, lineHeight: Math.round(fontSize * 1.04) };
+  // El espacio entre letras va con el tamaño: fijo, en los títulos largos se encimaban.
+  return { fontSize, lineHeight: Math.round(fontSize * 1.04), letterSpacing: Math.round(fontSize * -0.32) / 10 };
 }
 
 /** Luz y sombra de la cinta de Tú (components/BeltBand.tsx). */

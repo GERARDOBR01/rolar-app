@@ -77,13 +77,13 @@ export default function Tecnica() {
 }
 
 const useStyles = makeStyles(({ color }) => ({
-  screen: { flex: 1, backgroundColor: color.bg },
+  screen: { flex: 1, backgroundColor: color.grouped },
   content: { paddingHorizontal: space.xl, paddingTop: space.md, gap: space.md },
   missing: { padding: space.xl },
   head: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: space.sm },
   kicker: { ...type.kicker, fontSize: 11, color: color.mapMove, flexShrink: 1 },
   count: { ...type.caption, color: color.muted, flexShrink: 0 },
-  title: { ...type.poster, fontSize: 40, lineHeight: 42, color: color.text },
+  title: { ...type.poster, fontSize: 40, lineHeight: 42, letterSpacing: -1.3, color: color.text },
   steps: { backgroundColor: color.card, borderRadius: radius.lg, paddingHorizontal: space.lg },
   step: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.md },
   stepLine: { borderTopWidth: 1, borderTopColor: color.line },

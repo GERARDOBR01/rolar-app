@@ -2,7 +2,7 @@
 import { BELTS } from '@rolar/core';
 import { describe, expect, it, vi } from 'vitest';
 
-import { loadColors, palettes, spritePalette, toneOf, type Scheme } from './theme';
+import { cartelColors, loadColors, palettes, spritePalette, toneOf, type Scheme } from './theme';
 
 vi.mock('react-native', () => ({ StyleSheet: { create: (s: unknown) => s, hairlineWidth: 1 }, useColorScheme: () => 'light' }));
 
@@ -17,7 +17,7 @@ const contrast = (a: string, b: string) => {
 };
 
 const INKS = ['text', 'muted', 'accent', 'ok', 'warn', 'danger'] as const;
-const BACKS = ['bg', 'grouped', 'cell', 'card', 'fill', 'sheet', 'floating'] as const;
+const BACKS = ['bg', 'grouped', 'cell', 'card', 'fill', 'sheet', 'floating', 'button'] as const;
 
 describe.each(['light', 'dark'] as Scheme[])('contraste en %s', (scheme) => {
   const p = palettes[scheme];
@@ -38,6 +38,16 @@ describe.each(['light', 'dark'] as Scheme[])('contraste en %s', (scheme) => {
       for (const b of ['bg', 'grouped', 'cell'] as const) expect(contrast(t.text, p[b]), `${b} ${near.toFixed(1)}`).toBeGreaterThanOrEqual(4.5);
     }
   });
+});
+
+it('sobre el cartel, la letra se lee a cualquier cercanía del tapete, también en sus botones', () => {
+  const [, r, g, b, a] = /rgba\((\d+), (\d+), (\d+), ([\d.]+)\)/.exec(cartelColors.pill)!.map(Number) as [number, number, number, number, number];
+  const pill = (hex: string) => `#${[r, g, b].map((c, i) => Math.round(parseInt(hex.slice(1 + i * 2, 3 + i * 2), 16) * (1 - a) + c * a).toString(16).padStart(2, '0')).join('')}`;
+  for (let near = 0; near <= 1; near += 0.1) {
+    const { solid } = toneOf(near, 'light');
+    for (const ink of [cartelColors.paper, cartelColors.soft]) expect(contrast(ink, solid), `${ink} ${near.toFixed(1)}`).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(cartelColors.paper, pill(solid)), `botón ${near.toFixed(1)}`).toBeGreaterThanOrEqual(4.5);
+  }
 });
 
 it('cada cinta tiene los colores de su monito', () => {

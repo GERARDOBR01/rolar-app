@@ -90,10 +90,12 @@ juego de peleas de los 90 ([decisión 0029](decisions/0029-lugares-y-monitos.md)
   No intenta ser humano: cabeza, manos y pies grandes, contorno de un pixel. Deslizar en Hoy enseña el de la otra opción.
 - **Tres estilos** que eliges en Tú: **Lugares** (el de siempre), **Atardecer** (el monito en un disco con el sol impreso)
   y **Emblema** (en el disco con el color del tapete).
-- **La letra de póster.** En Hoy, lo que toca va grande, en mayúsculas y pesado, como un cartel de pelea; lo demás sigue
-  con la escala de iOS.
+- **El cartel** (`components/Cartel.tsx`, [decisión 0067](decisions/0067-el-cartel.md)). Lo principal de Hoy, el título de la hoja y el
+  cierre van en un bloque impreso con el color del tapete, su trama de puntos y la letra en papel. Uno por pantalla.
+- **La letra de póster.** En el cartel, lo que toca va grande, en mayúsculas y pesado, como un cartel de pelea; lo demás
+  sigue con la escala de iOS.
 - **El color es la cercanía al tapete** (`toneOf`). Azul lejos, índigo a uno o dos días, morado el día de jiu jitsu: en
-  el botón principal, los sellos y el título de Hoy. La segunda tinta de cada escena es del lugar y se queda en la escena.
+  el cartel, el botón principal y los sellos. La segunda tinta de cada escena es del lugar y se queda en la escena.
   Lo demás es papel, tinta y grises cálidos. La figura también lo dice: nadie depende de ver bien el color.
 - **El disco.** El disco de pesas, el botón que marca la serie, el aro del descanso, el sello del día y el ícono.
 - **Los sellos** (`components/DayStamp.tsx`). Cada día entrenado queda como un disco con su silueta, en la semana y en el mes. Hoy es un aro;
@@ -102,9 +104,11 @@ juego de peleas de los 90 ([decisión 0029](decisions/0029-lugares-y-monitos.md)
   azul a rojo, siempre con su palabra al lado y nunca con un número. Tu fuerza va en índigo: ahí lleno es bueno, y no debe
   confundirse con carga. Vive en Diario; Hoy solo tiene su renglón.
 - **Los dibujos de calentar y estirar** (`figures/moves.ts`). La figura de los sellos, articulada, con dos posturas o más.
-- **Tu cuerpo** (`components/BodyMap.tsx`). De frente y de espaldas: sin color lo fresco, claro lo que se recupera, lleno lo cargado. Las palabras van debajo.
+- **Tu cuerpo** (`components/BodyMap.tsx`). De frente y de espaldas, con los colores de las barras: sin color lo fresco, morado lo que se recupera, rojo
+  lo cargado. Las palabras van debajo.
 - **La cinta** (`components/BeltBand.tsx`). De lado a lado en Tú, y puesta en la persona de jiu jitsu.
-- **Claro y oscuro**, según el teléfono. En claro, papel; las escenas se ven igual en los dos.
+- **Claro y oscuro**, según el teléfono. En claro, papel; en oscuro, la tinta morada de las escenas, nunca negro. Las escenas y el
+  cartel se ven igual en los dos.
 - **Formas de iOS.** Título grande, listas agrupadas, cápsulas, hojas que suben, menú junto a lo que tocas y barra que flota. Lo que flota va
   sólido y con sombra: desenfocar en vivo sale caro en Android.
 - **Tipografía.** Inter, con la escala de iOS y números tabulares para que las series se alineen.

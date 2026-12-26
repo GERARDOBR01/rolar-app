@@ -68,6 +68,7 @@ import { Pressable, RefreshControl, ScrollView, Text, useWindowDimensions, View 
 import { useSafeAreaFrame, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Ahead } from '@/components/Ahead';
+import { Cartel } from '@/components/Cartel';
 import { DayStamp } from '@/components/DayStamp';
 import { Disc } from '@/components/Disc';
 import { Icon } from '@/components/Icon';
@@ -95,7 +96,7 @@ import { useSession } from '@/lib/session';
 import { useTemplates } from '@/lib/templates';
 import { describe, type Upload } from '@/lib/upload-steps';
 import { useUploads } from '@/lib/uploads';
-import { font, makeStyles, posterSize, sceneColors, space, toneOf, type, useTheme, vignetteColors, type Tone } from '@/theme';
+import { cartelColors, font, makeStyles, posterSize, radius, sceneColors, space, toneOf, type, useTheme, type Tone } from '@/theme';
 
 /** La hora de un día local como ISO, para anotar algo de ayer sin hora. */
 function atLocal(date: string, hour: number): string {
@@ -326,11 +327,12 @@ export default function Hoy() {
   const fullScene = (screen.width * SCENE_BOX.height) / SCENE_BOX.width;
   // Con una pregunta arriba, la escena le hace lugar: si no, el botón principal quedaba detrás de la barra.
   const asks = ill || unsurePain || askBjj || backSteps > 0 ? ASK_ROOM : 0;
+  // Lo que va entre la escena y el cartel; sin nada que decir, quedan pegados.
+  const hasStatus = Boolean(
+    day.offline || day.error || stuck.length || outbox.failed.length || toReview.length || uploading.length || ill || unsurePain || askBjj || backSteps > 0,
+  );
   const heroHeight = Math.round(Math.min(fullScene, Math.max(screen.height - room - (BELOW_SCENE + (asks || (reminder ? NOTE_ROOM : 0))) * fontScale, insets.top + MIN_SCENE)));
-  // Muy recortada (teléfono chico o letra grande), arriba queda solo «Hoy», con un fondo del color del lugar: la fecha caía
-  // sobre lo que hay en la pared, y el día ya se ve en la semana.
-  const tight = heroHeight < insets.top + 270;
-  // Sobre la escena, la hora y el título van del color que más se lee en ella (`dark`, medido al generarla), también en
+  // Sobre la escena, la hora va del color que más se lee en ella (`dark`, medido al generarla), también en
   // modo oscuro. Al salir, como siempre.
   const onDark = Boolean(lugares && scene?.dark);
   useFocusEffect(
@@ -340,7 +342,6 @@ export default function Hoy() {
       return () => setStatusBarStyle('auto');
     }, [lugares, onDark]),
   );
-  const sceneInk = { color: onDark ? sceneColors.paper : sceneColors.ink };
   // La técnica de BJJ de la semana, de las que tu cinta ya abre en el mapa.
   const week = techniqueOfWeek(mine.belt, today);
 
@@ -351,35 +352,25 @@ export default function Hoy() {
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={color.accent} colors={[color.accent]} progressViewOffset={insets.top} />}
       >
         {lugares ? (
-          <>
-            <SceneHero
-              scene={scene}
-              poses={heroPoses}
-              at={heroAt}
-              onAt={setPick}
-              belt={mine.belt}
-              width={screen.width}
-              height={heroHeight}
-              header={
-                <View style={[styles.head, { paddingTop: insets.top + space.lg }]}>
-                  {/* Cartel afinado: la fecha y el «Hoy» van en una franja morada, que se lee sobre cualquier escena. */}
-                  <View style={scene && styles.sceneBand}>
-                    {!tight && (
-                      <Text maxFontSizeMultiplier={1.15} style={[styles.sceneDate, scene ? styles.bandDate : sceneInk]}>
-                        {longDate(today)}
-                      </Text>
-                    )}
-                    <Text accessibilityRole="header" {...(tight && { accessibilityLabel: `${allDone ? 'Listo' : 'Hoy'}, ${longDate(today)}` })} maxFontSizeMultiplier={1} style={[styles.sceneTitle, scene ? styles.bandTitle : sceneInk]}>
-                      {allDone ? 'Listo' : 'Hoy'}
-                    </Text>
-                  </View>
+          <SceneHero
+            scene={scene}
+            poses={heroPoses}
+            at={heroAt}
+            onAt={setPick}
+            belt={mine.belt}
+            width={screen.width}
+            height={heroHeight}
+            header={
+              <View style={[styles.head, { paddingTop: insets.top + space.md }]}>
+                {/* Solo la fecha, en una etiqueta de papel: se lee sobre cualquier escena y no tapa lo que hay en la pared. */}
+                <View style={styles.chip}>
+                  <Text accessibilityRole="header" accessibilityLabel={`${allDone ? 'Listo' : 'Hoy'}, ${longDate(today)}`} maxFontSizeMultiplier={1.15} style={styles.chipText}>
+                    {capitalize(longDate(today))}
+                  </Text>
                 </View>
-              }
-            />
-            <View style={styles.head}>
-              <Week days={weekStamps(ctx?.activities ?? [], plan, today)} onPress={() => setAheadOpen(ahead.length > 0)} />
-            </View>
-          </>
+              </View>
+            }
+          />
         ) : (
           <View style={styles.head}>
             <Text style={styles.date}>{capitalize(longDate(today))}</Text>
@@ -390,75 +381,77 @@ export default function Hoy() {
           </View>
         )}
 
-        <View style={styles.status}>
-          {day.offline && <Muted>Sin conexión: ves lo último que se guardó.</Muted>}
-          {day.error && <Text style={styles.error}>{day.error}</Text>}
-          {stuck.length > 0 && <Stuck item={stuck[0]!} more={stuck.length - 1} now={now} onRetry={retry} onDiscard={discard} />}
-          {outbox.failed.length > 0 && (
-            <Card>
-              <Text style={styles.cardTitle}>No se pudo guardar algo</Text>
-              <Muted>{outbox.failed[0]!.last_error ?? 'La nube no lo aceptó.'}</Muted>
-              <View style={styles.actions}>
-                <Button label="Reintentar" onPress={() => outbox.retry(outbox.failed[0]!.id)} style={styles.small} />
-                <Button variant="secondary" label="Descartar" onPress={() => outbox.discard(outbox.failed[0]!.id)} style={styles.small} />
-              </View>
-            </Card>
-          )}
-          {toReview.length > 0 ? (
-            <Review items={toReview} alsoUploading={uploading.length > 0} />
-          ) : uploading.length > 0 ? (
-            <Card>
-              <Text style={styles.cardTitle}>{uploading[0]!.step === 'parse' ? 'Escuchando tu nota' : 'Guardando tu nota'}</Text>
-              <Muted>{uploading[0]!.last_error ? describe(uploading[0]!, now) : 'Puedes cerrar la app: el audio ya está guardado en el teléfono.'}</Muted>
-              {uploading[0]!.last_error && <Button variant="secondary" label="Reintentar ahora" onPress={retryNow} style={styles.small} />}
-            </Card>
-          ) : null}
-          {ill && (
-            <Card>
-              <Text style={styles.cardTitle}>¿Ya te sientes bien?</Text>
-              <Muted>Cuando estés bien, avísame y volvemos suave.</Muted>
-              <View style={styles.actions}>
-                <Button label="Ya estoy bien" onPress={() => setSick(false)} style={styles.small} />
-              </View>
-            </Card>
-          )}
-          {!ill && unsurePain && (
-            <Card>
-              <Text style={styles.cardTitle}>¿Te sigue doliendo {JOINT[unsurePain.joint].the}?</Text>
-              <Muted>
-                Lo anotaste el {dayMonth(unsurePain.started_on)}.
-                {unsurePain.level >= 2 ? ` Mientras no digas, la rutina sigue sin lo que ${JOINT[unsurePain.joint].it} carga.` : ''}
-              </Muted>
-              <View style={styles.actions}>
-                <Button label="Sigue" onPress={() => answerPain('same')} style={styles.small} />
-                {unsurePain.level >= 2 && <Button variant="secondary" label="Ya bajó" onPress={() => answerPain('less')} style={styles.small} />}
-                <Button variant="secondary" label="Ya no" onPress={() => answerPain('gone')} style={styles.small} />
-              </View>
-            </Card>
-          )}
-          {back && backSteps > 0 && (
-            <Card>
-              <Text style={styles.cardTitle}>Para que {JOINT[back.joint].the} vuelva bien</Text>
-              <Muted>
-                {backSteps === 1 ? 'Un ejercicio suave' : `${backSteps} ejercicios suaves`}. Una molestia leve está bien; si sube, paras.
-              </Muted>
-              <View style={styles.actions}>
-                <Button label="Ver ejercicios" onPress={() => router.push({ pathname: '/guia/[tema]', params: { tema: 'volver', zona: back.joint } })} style={styles.small} />
-                <Button variant="secondary" label="Hoy no" onPress={() => answerComeback(back.joint, today, false)} style={styles.small} />
-              </View>
-            </Card>
-          )}
-          {askBjj && (
-            <Card>
-              <Text style={styles.cardTitle}>{capitalize(askBjj.question)}</Text>
-              <Muted>{capitalize(BJJ_KIND_NAME[askBjj.kind])}. Se anota con lo típico; lo corriges en Diario.</Muted>
-              <View style={styles.actions}>
-                <Button label="Sí" tone={toneOf(1, scheme)} onPress={() => answerBjj(true)} style={styles.small} />
-                <Button variant="secondary" label="No fui" onPress={() => answerBjj(false)} style={styles.small} />
-              </View>
-            </Card>
-          )}
-        </View>
+        {hasStatus && (
+          <View style={styles.status}>
+            {day.offline && <Muted>Sin conexión: ves lo último que se guardó.</Muted>}
+            {day.error && <Text style={styles.error}>{day.error}</Text>}
+            {stuck.length > 0 && <Stuck item={stuck[0]!} more={stuck.length - 1} now={now} onRetry={retry} onDiscard={discard} />}
+            {outbox.failed.length > 0 && (
+              <Card>
+                <Text style={styles.cardTitle}>No se pudo guardar algo</Text>
+                <Muted>{outbox.failed[0]!.last_error ?? 'La nube no lo aceptó.'}</Muted>
+                <View style={styles.actions}>
+                  <Button label="Reintentar" onPress={() => outbox.retry(outbox.failed[0]!.id)} style={styles.small} />
+                  <Button variant="secondary" label="Descartar" onPress={() => outbox.discard(outbox.failed[0]!.id)} style={styles.small} />
+                </View>
+              </Card>
+            )}
+            {toReview.length > 0 ? (
+              <Review items={toReview} alsoUploading={uploading.length > 0} />
+            ) : uploading.length > 0 ? (
+              <Card>
+                <Text style={styles.cardTitle}>{uploading[0]!.step === 'parse' ? 'Escuchando tu nota' : 'Guardando tu nota'}</Text>
+                <Muted>{uploading[0]!.last_error ? describe(uploading[0]!, now) : 'Puedes cerrar la app: el audio ya está guardado en el teléfono.'}</Muted>
+                {uploading[0]!.last_error && <Button variant="secondary" label="Reintentar ahora" onPress={retryNow} style={styles.small} />}
+              </Card>
+            ) : null}
+            {ill && (
+              <Card>
+                <Text style={styles.cardTitle}>¿Ya te sientes bien?</Text>
+                <Muted>Cuando estés bien, avísame y volvemos suave.</Muted>
+                <View style={styles.actions}>
+                  <Button label="Ya estoy bien" onPress={() => setSick(false)} style={styles.small} />
+                </View>
+              </Card>
+            )}
+            {!ill && unsurePain && (
+              <Card>
+                <Text style={styles.cardTitle}>¿Te sigue doliendo {JOINT[unsurePain.joint].the}?</Text>
+                <Muted>
+                  Lo anotaste el {dayMonth(unsurePain.started_on)}.
+                  {unsurePain.level >= 2 ? ` Mientras no digas, la rutina sigue sin lo que ${JOINT[unsurePain.joint].it} carga.` : ''}
+                </Muted>
+                <View style={styles.actions}>
+                  <Button label="Sigue" onPress={() => answerPain('same')} style={styles.small} />
+                  {unsurePain.level >= 2 && <Button variant="secondary" label="Ya bajó" onPress={() => answerPain('less')} style={styles.small} />}
+                  <Button variant="secondary" label="Ya no" onPress={() => answerPain('gone')} style={styles.small} />
+                </View>
+              </Card>
+            )}
+            {back && backSteps > 0 && (
+              <Card>
+                <Text style={styles.cardTitle}>Para que {JOINT[back.joint].the} vuelva bien</Text>
+                <Muted>
+                  {backSteps === 1 ? 'Un ejercicio suave' : `${backSteps} ejercicios suaves`}. Una molestia leve está bien; si sube, paras.
+                </Muted>
+                <View style={styles.actions}>
+                  <Button label="Ver ejercicios" onPress={() => router.push({ pathname: '/guia/[tema]', params: { tema: 'volver', zona: back.joint } })} style={styles.small} />
+                  <Button variant="secondary" label="Hoy no" onPress={() => answerComeback(back.joint, today, false)} style={styles.small} />
+                </View>
+              </Card>
+            )}
+            {askBjj && (
+              <Card>
+                <Text style={styles.cardTitle}>{capitalize(askBjj.question)}</Text>
+                <Muted>{capitalize(BJJ_KIND_NAME[askBjj.kind])}. Se anota con lo típico; lo corriges en Diario.</Muted>
+                <View style={styles.actions}>
+                  <Button label="Sí" tone={toneOf(1, scheme)} onPress={() => answerBjj(true)} style={styles.small} />
+                  <Button variant="secondary" label="No fui" onPress={() => answerBjj(false)} style={styles.small} />
+                </View>
+              </Card>
+            )}
+          </View>
+        )}
 
         {draft ? (
           <InProgress draft={draft} tone={tone} hero={!lugares} />
@@ -492,6 +485,7 @@ export default function Hoy() {
             near={near}
             belt={mine.belt}
             hero={!lugares}
+            asking={asks > 0}
             notice={notice}
             // Una cosa a la vez: con una pregunta arriba, la intención espera.
             reminder={asks ? null : reminder}
@@ -510,6 +504,12 @@ export default function Hoy() {
           />
         ) : null}
 
+        {/* En los lugares, la semana va después del cartel: así queda pegado a la escena (decisión 0067). */}
+        {lugares && (
+          <View style={styles.weekBelow}>
+            <Week days={weekStamps(ctx?.activities ?? [], plan, today)} onPress={() => setAheadOpen(ahead.length > 0)} />
+          </View>
+        )}
         {!draft && (
           <View style={styles.routines}>
             <Group>
@@ -564,7 +564,7 @@ function useHero(extra = 0) {
   const { width, height } = useScreen();
   const insets = useSafeAreaInsets();
   // Lo demás de Hoy: encabezado y semana, textos, botones y barra (`extra`: lo del tapete, si sale).
-  const room = height - insets.top - insets.bottom - 512 - extra;
+  const room = height - insets.top - insets.bottom - 564 - extra;
   const tall = Math.max(190, Math.min((width * FIGURE_BOX.height) / FIGURE_BOX.width, room));
   return { page: width, tall, wide: (tall * FIGURE_BOX.width) / FIGURE_BOX.height };
 }
@@ -600,6 +600,7 @@ function Today({
   near,
   belt,
   hero,
+  asking,
   notice,
   reminder,
   ideas,
@@ -618,6 +619,8 @@ function Today({
   belt: Belt;
   /** El monito y su disco van aquí; en los lugares, la escena de arriba ya lo trae y el título va en letra de póster. */
   hero: boolean;
+  /** Hay una pregunta arriba: el disco le hace lugar. */
+  asking: boolean;
   notice: string | null;
   /** Lo de la próxima en el tapete, hoy o mañana. */
   reminder: Reminder | null;
@@ -635,7 +638,7 @@ function Today({
 }) {
   const styles = useStyles();
   const { scheme } = useTheme();
-  const size = useHero((reminder ? 52 : 0) + (bodyNote ? 52 : 0));
+  const size = useHero((reminder ? 52 : 0) + (bodyNote ? 52 : 0) + (asking ? 150 : 0));
   const pager = useRef<ComponentRef<typeof ScrollView>>(null);
   const [hurting, setHurting] = useState(false);
   const large = useLargeText();
@@ -675,9 +678,9 @@ function Today({
         </ScrollView>
       )}
 
-      <View style={[styles.side, !hero && styles.sideBelow]}>
+      <Cartel tone={tone} style={hero && styles.cartelLoose}>
         <View style={styles.labelRow}>
-          <Text style={[hero ? styles.label : styles.kicker, { color: tone.text }]}>{label}</Text>
+          <Text style={styles.kicker}>{label}</Text>
           {options.length > 1 && (
             <Pressable accessibilityRole="button" accessibilityLabel="Otra opción" hitSlop={20} onPress={() => onAt((at + 1) % options.length)} style={styles.dots}>
               {options.map((o, k) => (
@@ -689,21 +692,22 @@ function Today({
         <Text
           accessibilityRole="header"
           // Ya es enorme: con letra grande no crece más, para que el botón siga a la vista en un teléfono chico.
-          {...(hero ? {} : { maxFontSizeMultiplier: 1 })}
-          style={hero ? styles.title : [styles.poster, posterSize(title), { color: tone.text }]}
+          maxFontSizeMultiplier={1}
+          style={[styles.poster, posterSize(title)]}
         >
           {title}
         </Text>
         {option.reasons.length > 0 && <Text style={styles.reason}>{option.reasons.join(' ')}</Text>}
         {notice && <Text style={styles.notice}>{notice}</Text>}
-        {bodyNote && <MatNote label="Según Health Connect" text={bodyNote} tone={tone} />}
+        {bodyNote && <MatNote label="Según Health Connect" text={bodyNote} />}
         {reminder && (
-          <MatNote label={reminder.when === 'today' ? 'Tu intención de hoy' : 'Mañana en el tapete'} text={reminder.text} tone={tone} onPress={() => setAiming(true)} />
+          <MatNote label={reminder.when === 'today' ? 'Tu intención de hoy' : 'Mañana en el tapete'} text={reminder.text} onPress={() => setAiming(true)} />
         )}
 
         <View style={styles.todayActions}>
           {option.focus ? (
             <Button
+              cartel
               label={sheet ? 'Ver la hoja' : 'Empezar entreno'}
               tone={tone}
               onPress={() =>
@@ -717,11 +721,12 @@ function Today({
               }
             />
           ) : pose === 'bjj' ? (
-            <Button label="Anotar jiu jitsu" tone={tone} onPress={() => router.push({ pathname: '/jiu-jitsu', params: { modo: 'anotar' } })} />
+            <Button cartel label="Anotar jiu jitsu" tone={tone} onPress={() => router.push({ pathname: '/jiu-jitsu', params: { modo: 'anotar' } })} />
           ) : null}
           <View style={[styles.pills, large && styles.stack]}>
             {/* Me duele: un toque y lo que carga esa zona sale de la rutina. Lo que define a Rolar. */}
             <Button
+              cartel
               variant="secondary"
               icon="hurt"
               label={hurtLabel}
@@ -729,6 +734,7 @@ function Today({
               style={[styles.pill, large && styles.pillFull]}
             />
             <Button
+              cartel
               variant="secondary"
               icon="updown"
               label="Cambiar el día"
@@ -737,7 +743,7 @@ function Today({
             />
           </View>
         </View>
-      </View>
+      </Cartel>
 
       {reminder && <Aim visible={aiming} text={reminder.text} ideas={ideas} onChoose={onIntention} onClose={() => setAiming(false)} />}
       <BottomSheet visible={hurting} title="Qué te duele" onClose={() => setHurting(false)}>
@@ -781,8 +787,8 @@ function InProgress({ draft, tone, hero }: { draft: Draft; tone: Tone; hero: boo
           <Persona pose={draft.focus ?? 'push'} tone={tone} width={size.wide} />
         </View>
       )}
-      <View style={[styles.side, !hero && styles.sideBelow]}>
-        <Text style={[styles.label, { color: tone.text }]}>{draft.source === 'manual' ? 'Sesión escrita a mano' : 'Entreno en curso'}</Text>
+      <Cartel tone={tone} style={hero && styles.cartelLoose}>
+        <Text style={styles.kicker}>{draft.source === 'manual' ? 'Sesión escrita a mano' : 'Entreno en curso'}</Text>
         <Text accessibilityRole="header" style={styles.title}>
           {draftTitle(draft) ?? (exerciseList(draft.log.exercises.map((e) => e.exercise_id)) || 'Sin ejercicios aún')}
         </Text>
@@ -791,7 +797,7 @@ function InProgress({ draft, tone, hero }: { draft: Draft; tone: Tone; hero: boo
             {p.done} de {p.total} series.
           </Text>
         )}
-      </View>
+      </Cartel>
     </View>
   );
 }
@@ -849,22 +855,23 @@ function Finished({
           )}
         </View>
       )}
-      <View style={[styles.side, !hero && styles.sideBelow]}>
+      <Cartel tone={tone} style={hero && styles.cartelLoose}>
+        {!classLeft && <Text style={styles.kicker}>Listo</Text>}
         {gym ? <Text style={styles.closing}>{closing}</Text> : null}
         {gym && exercises ? <Text style={styles.reason}>{exercises}</Text> : null}
         {mats.map((a, k) => (
-          <Text key={k} style={gym ? [styles.label, { color: tone.text }] : styles.title}>
+          <Text key={k} style={gym ? styles.label : styles.title}>
             {activityTitle(a)}
           </Text>
         ))}
         {reminder?.when === 'tomorrow' ? (
-          <MatNote label="Mañana en el tapete" text={reminder.text} tone={tone} />
+          <MatNote label="Mañana en el tapete" text={reminder.text} />
         ) : next ? (
-          <MatNote label="Para la próxima" text={next} tone={tone} />
+          <MatNote label="Para la próxima" text={next} />
         ) : null}
         <Text style={styles.reason}>{classLeft ? 'Falta el jiu jitsu de hoy: come algo y llega fresco.' : tomorrow ? `Descansa bien. Mañana: ${tomorrow.charAt(0).toLowerCase()}${tomorrow.slice(1)}.` : 'Descansa bien.'}</Text>
-        {onGym && <Button variant="secondary" label="Entrenar gym también" onPress={onGym} style={styles.also} />}
-      </View>
+        {onGym && <Button cartel variant="secondary" label="Entrenar gym también" onPress={onGym} style={styles.also} />}
+      </Cartel>
     </View>
   );
 }
@@ -890,8 +897,8 @@ function Aim({ visible, text, ideas, onChoose, onClose }: { visible: boolean; te
   );
 }
 
-/** Una nota corta: una etiqueta con el color del día y tus palabras. Con `onPress`, se toca para cambiarla. */
-function MatNote({ label, text, tone, onPress }: { label: string; text: string; tone: Tone; onPress?: () => void }) {
+/** Una nota corta: una etiqueta y tus palabras, sobre el cartel. Con `onPress`, se toca para cambiarla. */
+function MatNote({ label, text, onPress }: { label: string; text: string; onPress?: () => void }) {
   const styles = useStyles();
   return (
     <Pressable
@@ -903,7 +910,7 @@ function MatNote({ label, text, tone, onPress }: { label: string; text: string; 
       accessibilityLabel={`${label}: ${text}`}
       {...(onPress && { accessibilityHint: 'Toca para cambiarla' })}
     >
-      <Text style={[styles.matNoteLabel, { color: tone.text }]}>
+      <Text style={styles.matNoteLabel}>
         {label.toUpperCase()}
         {onPress ? ' · CAMBIAR' : ''}
       </Text>
@@ -1005,18 +1012,15 @@ const useStyles = makeStyles(({ color }) => ({
   head: { paddingHorizontal: space.xl },
   date: { ...type.label, color: color.muted },
   large: { ...type.large, color: color.text },
-  sceneDate: { ...type.kicker, color: sceneColors.ink, opacity: 0.75 },
-  sceneTitle: { ...type.large, fontFamily: font.black, fontSize: 40, lineHeight: 46, letterSpacing: -1.5, color: sceneColors.ink },
-  sideBelow: { paddingTop: space.lg },
-  kicker: { ...type.kicker },
-  sceneBand: { alignSelf: 'flex-start', borderRadius: 14, paddingHorizontal: space.md, paddingVertical: space.sm, marginLeft: -space.md, marginTop: -space.sm, backgroundColor: vignetteColors.band },
-  bandDate: { color: vignetteColors.bandSoft, opacity: 1 },
-  bandTitle: { color: vignetteColors.bandText },
-  poster: { ...type.poster, marginTop: 2 },
+  chip: { alignSelf: 'flex-start', marginLeft: -space.xs, borderRadius: radius.pill, paddingHorizontal: space.md, paddingVertical: 6, backgroundColor: cartelColors.paper },
+  chipText: { ...type.caption, fontSize: 13, lineHeight: 17, color: sceneColors.ink },
+  kicker: { ...type.kicker, color: cartelColors.soft },
+  poster: { ...type.poster, color: cartelColors.paper, marginTop: 2 },
+  weekBelow: { paddingHorizontal: space.xl, paddingTop: space.sm },
   week: { flexDirection: 'row', justifyContent: 'space-between', marginTop: space.sm, marginHorizontal: -2 },
   weekDay: { alignItems: 'center', gap: 5 },
   letter: { ...type.caption },
-  status: { paddingHorizontal: space.lg, gap: space.md, paddingTop: space.lg },
+  status: { paddingHorizontal: space.lg, gap: space.md, paddingVertical: space.lg },
   error: { ...type.sub, color: color.danger },
   cardTitle: { ...type.headline, color: color.text },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, marginTop: space.xs },
@@ -1025,18 +1029,19 @@ const useStyles = makeStyles(({ color }) => ({
   review: { flexDirection: 'row', alignItems: 'center' },
   reviewText: { flex: 1, gap: 2 },
   page: { alignItems: 'center', justifyContent: 'flex-end' },
-  side: { paddingHorizontal: space.xl, paddingTop: space.sm },
+  // Atardecer y Emblema: el monito va en su disco, y el cartel, un poco más abajo.
+  cartelLoose: { marginTop: space.md },
   labelRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 24 },
-  label: { ...type.label },
+  label: { ...type.label, color: cartelColors.soft, marginTop: 3 },
   dots: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  dot: { width: 7, height: 7, borderRadius: 4, backgroundColor: color.faint },
-  dotOn: { width: 18, backgroundColor: color.text },
-  title: { ...type.title, color: color.text },
-  reason: { ...type.callout, color: color.muted, marginTop: 3 },
-  notice: { ...type.sub, color: color.warn, marginTop: space.sm },
+  dot: { width: 7, height: 7, borderRadius: 4, backgroundColor: cartelColors.dot },
+  dotOn: { width: 18, backgroundColor: cartelColors.paper },
+  title: { ...type.title, color: cartelColors.paper },
+  reason: { ...type.callout, color: cartelColors.soft, marginTop: 3 },
+  notice: { ...type.sub, fontFamily: font.bold, color: cartelColors.paper, marginTop: space.sm },
   matNote: { marginTop: space.md, gap: 2 },
-  matNoteLabel: { ...type.caption, letterSpacing: 1.2 },
-  matNoteText: { ...type.callout, color: color.text },
+  matNoteLabel: { ...type.caption, color: cartelColors.soft, letterSpacing: 1.2 },
+  matNoteText: { ...type.callout, color: cartelColors.paper },
   todayActions: { gap: space.sm, marginTop: space.lg },
   pills: { flexDirection: 'row', gap: space.sm },
   aimOwn: { marginTop: space.md },
@@ -1050,8 +1055,8 @@ const useStyles = makeStyles(({ color }) => ({
   pillFull: { flex: 0 },
   sealed: { alignItems: 'center', justifyContent: 'center', marginTop: space.md },
   sealedDisc: { position: 'absolute' },
-  closing: { ...type.heading, color: color.text, marginTop: space.sm },
+  closing: { ...type.heading, color: cartelColors.paper, marginTop: space.sm },
   also: { marginTop: space.lg },
-  routines: { paddingHorizontal: space.lg, paddingTop: space.xxl },
+  routines: { paddingHorizontal: space.lg, paddingTop: space.xl + space.xs },
   campLine: { paddingHorizontal: space.lg, paddingTop: space.sm },
 }));

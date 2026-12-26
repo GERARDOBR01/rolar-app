@@ -5,7 +5,7 @@ import { bodyLine, bodyParts, exerciseName, partDetail, strengthNow, strengthWor
 import { useMemo, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
-import { makeStyles, space, type } from '@/theme';
+import { makeStyles, radius, space, type } from '@/theme';
 
 import { LoadBar } from './LoadBar';
 import { Group, Muted } from './ui';
@@ -14,6 +14,9 @@ export function BodyPanel({ activities, now, today, pains }: { activities: Activ
   const styles = useStyles();
   const [open, setOpen] = useState<Part | null>(null);
   const parts = useMemo(() => bodyParts(activities, now, pains), [activities, now, pains]);
+  // Una barra solo para lo que tiene algo que decir (cargado, con dolor o tocado); lo fresco, en una fila de nombres.
+  const shown = parts.filter((p) => p.state !== 'fresh' || p.hurts || p.part === open);
+  const fresh = parts.filter((p) => !shown.includes(p));
   const strength = useMemo(() => strengthNow(activities, today), [activities, today]);
   return (
     <View style={styles.wrap}>
@@ -21,7 +24,7 @@ export function BodyPanel({ activities, now, today, pains }: { activities: Activ
         {bodyLine(parts)}
       </Text>
       <Group title="Qué tan cargado estás" note="Azul, para entrenar. Rojo, pide descanso. Toca una para ver qué la cargó.">
-        {parts.map((p) => {
+        {shown.map((p) => {
           const detail = open === p.part ? partDetail(activities, p.part, now, today) : null;
           const word = p.hurts ? `${ZONE_STATE_NAME[p.state]} · te duele` : ZONE_STATE_NAME[p.state];
           return (
@@ -46,6 +49,24 @@ export function BodyPanel({ activities, now, today, pains }: { activities: Activ
             </Pressable>
           );
         })}
+        {fresh.length > 0 && (
+          <View style={styles.row}>
+            <Text style={styles.word}>{shown.length ? 'Lo demás, para entrenar' : ZONE_STATE_NAME.fresh}</Text>
+            <View style={styles.chips}>
+              {fresh.map((p) => (
+                <Pressable
+                  key={p.part}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${p.name}, ${ZONE_STATE_NAME[p.state].toLowerCase()}`}
+                  onPress={() => setOpen(p.part)}
+                  style={({ pressed }) => [styles.chip, pressed && styles.pressed]}
+                >
+                  <Text style={styles.chipText}>{p.name}</Text>
+                </Pressable>
+              ))}
+            </View>
+          </View>
+        )}
       </Group>
       {strength.length > 0 && (
         <Group title="Tu fuerza" note="Lo mejor de tus últimas cuatro semanas contra tu mejor marca, en el básico que más haces.">
@@ -75,4 +96,7 @@ const useStyles = makeStyles(({ color }) => ({
   name: { ...type.headline, color: color.text },
   word: { ...type.sub, color: color.muted },
   detail: { gap: space.xs },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
+  chip: { minHeight: 44, justifyContent: 'center', paddingHorizontal: space.lg, borderRadius: radius.pill, backgroundColor: color.fill },
+  chipText: { ...type.sub, fontFamily: type.data.fontFamily, color: color.text },
 }));

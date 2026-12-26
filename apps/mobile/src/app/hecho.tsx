@@ -6,19 +6,21 @@ import { activityTitle, capitalize, exerciseName, localDate, momentFor, parseBjj
 import * as Haptics from 'expo-haptics';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo } from 'react';
-import { ScrollView, Text, View } from 'react-native';
+import { ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import Animated, { ReduceMotion, useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { Cartel } from '@/components/Cartel';
 import { Persona } from '@/components/Persona';
 import { Button, Group, Muted, Title } from '@/components/ui';
 import { readCache } from '@/lib/cache';
 import { dayKey, historyKey } from '@/lib/draft';
 import { activitiesOf, historyWithPending, withPending, type DayData, type HistoryData } from '@/lib/history';
+import { nearToday } from '@/lib/near';
 import { useOutbox } from '@/lib/outbox';
 import { readPrefs } from '@/lib/prefs';
 import { useSession } from '@/lib/session';
-import { makeStyles, space, SPRING, toneOf, type, useTheme } from '@/theme';
+import { cartelColors, makeStyles, posterSize, space, SPRING, toneOf, type, useTheme } from '@/theme';
 
 const kg = (n: number) => (Number.isInteger(n) ? String(n) : String(Math.round(n * 10) / 10));
 
@@ -60,7 +62,10 @@ export default function Hecho() {
   const pop = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
 
   const done = () => (router.canGoBack() ? router.back() : router.replace('/'));
-  const tone = toneOf(1, scheme);
+  // El color de siempre: el tapete en morado; el gym, según qué tan cerca está. Antes todo salía en morado.
+  const tone = toneOf(moment?.session.type === 'gym' && userId ? nearToday(userId, outbox.entries) : 1, scheme);
+  const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
 
   if (!moment) {
     return (
@@ -82,25 +87,31 @@ export default function Hecho() {
       : `${streak.weeks} semanas seguidas.`
     : `Esta semana llevas ${streak.daysThisWeek} de ${WEEK_DAYS} días para que cuente.`;
 
+  const headline = counted && number === 1 ? (mat ? 'Tu primera clase.' : 'Tu primer entreno.') : 'Hecho.';
   return (
-    <SafeAreaView style={styles.screen}>
-      <ScrollView contentContainerStyle={styles.body}>
+    <View style={styles.screen}>
+      <ScrollView contentContainerStyle={[styles.moment, { paddingTop: insets.top + space.lg, paddingBottom: insets.bottom + space.xl }]}>
         <Animated.View style={[styles.hero, pop]}>
           {session.type === 'gym' ? (
-            <Persona pose={sessionFocus(session.exercises) ?? 'push'} tone={tone} width={300} />
+            <Persona pose={sessionFocus(session.exercises) ?? 'push'} tone={tone} width={Math.min(width - space.xl * 2, 360)} />
           ) : (
-            <Persona pose="bjj" tone={tone} width={300} belt={readPrefs(userId).belt} />
+            <Persona pose="bjj" tone={tone} width={Math.min(width - space.xl * 2, 360)} belt={readPrefs(userId).belt} />
           )}
         </Animated.View>
-        {counted ? (
-          <Text style={[styles.eyebrow, { color: tone.text }]}>
-            {mat ? 'CLASE' : 'ENTRENO'} {number}
+        <Cartel tone={tone}>
+          {counted ? (
+            <Text style={styles.eyebrow}>
+              {mat ? 'Clase' : 'Entreno'} {number}
+            </Text>
+          ) : null}
+          <Text accessibilityRole="header" maxFontSizeMultiplier={1} style={[styles.poster, posterSize(headline)]}>
+            {headline}
           </Text>
-        ) : null}
-        <Title style={styles.center}>{counted && number === 1 ? (mat ? 'Tu primera clase.' : 'Tu primer entreno.') : 'Hecho.'}</Title>
-        <Muted style={styles.center}>{activityTitle(session)}</Muted>
-        {intent?.worked && <Muted style={styles.center}>Trabajaste tu intención: {intent.text}.</Muted>}
+          <Text style={styles.what}>{activityTitle(session)}</Text>
+          {intent?.worked && <Text style={styles.what}>Trabajaste tu intención: {intent.text}.</Text>}
+        </Cartel>
 
+        <View style={styles.rest}>
         {next ? (
           <Group title="Para la próxima">
             <View style={styles.row}>
@@ -141,16 +152,21 @@ export default function Hecho() {
           label="Estirar un rato"
           onPress={() => router.replace({ pathname: '/guia/[tema]', params: { tema: 'estirar', dia: session.type === 'bjj' ? 'bjj' : (sessionFocus(session.exercises) ?? 'push') } })}
         />
+        </View>
       </ScrollView>
-    </SafeAreaView>
+    </View>
   );
 }
 
 const useStyles = makeStyles(({ color }) => ({
   screen: { flex: 1, backgroundColor: color.bg },
   body: { flexGrow: 1, paddingHorizontal: space.xl, paddingTop: space.xxl, paddingBottom: space.xl, gap: space.lg, justifyContent: 'center' },
+  moment: { flexGrow: 1, gap: space.lg },
+  rest: { paddingHorizontal: space.xl, gap: space.lg },
   hero: { alignSelf: 'center', alignItems: 'center', justifyContent: 'center' },
-  eyebrow: { ...type.caption, letterSpacing: 1.6, textAlign: 'center', marginBottom: -space.sm },
+  eyebrow: { ...type.kicker, color: cartelColors.soft },
+  poster: { ...type.poster, color: cartelColors.paper, marginTop: 2 },
+  what: { ...type.callout, color: cartelColors.soft, marginTop: 3 },
   center: { textAlign: 'center' },
   row: { paddingVertical: space.md, paddingHorizontal: space.lg, gap: 2 },
   rowTitle: { ...type.body, color: color.text },

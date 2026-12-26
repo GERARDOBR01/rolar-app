@@ -11,8 +11,8 @@ Antes de tocar una pantalla o un texto de la app, lee [`docs/ESENCIA.md`](docs/E
 
 - **Colores, fuentes y espacios solo salen de `apps/mobile/src/theme.ts`.** Nada de colores sueltos en las pantallas.
 - Los estilos se arman con `makeStyles`. Hay claro y oscuro, según el teléfono, con las formas de iOS (decisión 0015).
-- El color es la cercanía al tapete (`toneOf` en `theme.ts`, `near` de `packages/core/src/mat.ts`): va en el disco, su botón, los sellos y el
-  título de Hoy. La segunda tinta de cada lugar vive solo en su escena (decisión 0029).
+- El color es la cercanía al tapete (`toneOf` en `theme.ts`, `near` de `packages/core/src/mat.ts`): va en el cartel, el disco, su botón y los
+  sellos (decisión 0067). La segunda tinta de cada lugar vive solo en su escena (decisión 0029).
 - Los monitos y los lugares son datos generados: `tools/monito/sprites.mjs` y `tools/escenas/build.mjs`. No se editan a mano.
 - Textos de tú, cortos, sin signos de admiración ni emojis.
 

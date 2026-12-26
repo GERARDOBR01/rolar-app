@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
 import { readCache, writeCache } from '@/lib/cache';
-import { makeStyles, radius, space, type } from '@/theme';
+import { makeStyles, radius, space, toneOf, type, useTheme } from '@/theme';
 
 import { Button, Muted } from './ui';
 
@@ -43,8 +43,8 @@ export function WeekPlan({
             <Text maxFontSizeMultiplier={1.15} style={styles.name} accessible={false}>
               {capitalize(dayName(d)).slice(0, 3)}
             </Text>
-            <Mark label="Gym" day={d} on={gym} onPress={() => onChange(toggle(gymDays, d), bjjDays)} />
-            <Mark label="Jiu jitsu" day={d} on={bjj} onPress={() => onChange(gymDays, toggle(bjjDays, d))} />
+            <Mark label="Gym" day={d} on={gym} near={0} onPress={() => onChange(toggle(gymDays, d), bjjDays)} />
+            <Mark label="Jiu jitsu" day={d} on={bjj} near={1} onPress={() => onChange(gymDays, toggle(bjjDays, d))} />
           </View>
         );
       })}
@@ -71,15 +71,17 @@ export function WeekPlan({
   );
 }
 
-function Mark({ label, day, on, onPress }: { label: string; day: number; on: boolean; onPress: () => void }) {
+/** `near` da el color: el jiu jitsu en morado y el gym lejos, en azul, como en los sellos. */
+function Mark({ label, day, on, near, onPress }: { label: string; day: number; on: boolean; near: number; onPress: () => void }) {
   const styles = useStyles();
+  const { scheme } = useTheme();
   return (
     <Pressable
       accessibilityRole="checkbox"
       accessibilityState={{ checked: on }}
       accessibilityLabel={`${label}, ${dayName(day)}`}
       onPress={onPress}
-      style={({ pressed }) => [styles.mark, on && styles.markOn, pressed && styles.pressed]}
+      style={({ pressed }) => [styles.mark, on && { backgroundColor: toneOf(near, scheme).solid }, pressed && styles.pressed]}
     >
       <Text maxFontSizeMultiplier={1.15} numberOfLines={1} style={[styles.markText, on && styles.markTextOn]}>
         {label}
@@ -93,7 +95,6 @@ const useStyles = makeStyles(({ color }) => ({
   day: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   name: { ...type.label, color: color.text, width: 40 },
   mark: { flex: 1, minHeight: 44, borderRadius: radius.pill, backgroundColor: color.fill, alignItems: 'center', justifyContent: 'center' },
-  markOn: { backgroundColor: color.accentSolid },
   markText: { ...type.label, color: color.muted },
   markTextOn: { color: color.accentText },
   pressed: { opacity: 0.65 },
