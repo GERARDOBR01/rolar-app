@@ -43,6 +43,35 @@ export function repRange(reps: number): [number, number] {
   return [12, 15];
 }
 
+/** Pasado esto entre una vez y otra, el rango se vuelve a leer de lo último que hiciste. */
+const RANGE_GAP_DAYS = 28;
+
+/**
+ * El rango que vienes siguiendo en un ejercicio (decisión 0077), de lo más nuevo a lo más viejo. Al subir el peso se vuelve a lo
+ * bajo del rango; si solo se leyera la última vez, 8 reps después de 12 parecerían un rango de 6 a 8, y volverías a subir enseguida,
+ * cada vez con menos reps. Se conserva el de antes mientras el cambio de peso sea de los que propone Rolar: uno o dos saltos después
+ * de llegar a lo alto (o de que se te hizo fácil), o bajar un poco por estancado. Si cambiaste a propósito (de 12 con 60 a 5 con 80), manda lo nuevo.
+ */
+export function rangeOf(sessions: { date: string; sets: GymSet[] }[], exerciseId: string): [number, number] | null {
+  const loads = sessions.map((s) => ({ ...s, load: steadyLoad(s.sets) }));
+  const now = loads[0]?.load;
+  if (!now) return null;
+  let range = repRange(now.work[0]!.reps!);
+  for (let k = 1; k < loads.length; k++) {
+    const [cur, prev] = [loads[k - 1]!, loads[k]!];
+    if (!cur.load || !prev.load || cur.load.unit !== prev.load.unit || !!cur.load.work[0]!.per_side !== !!prev.load.work[0]!.per_side) break;
+    if (daysBetween(prev.date, cur.date) > RANGE_GAP_DAYS) break;
+    const [reps, before] = [cur.load.work[0]!.reps!, prev.load.work[0]!.reps!];
+    const jump = (cur.load.weight - prev.load.weight) / weightStep(exerciseId, cur.load.unit);
+    const was = repRange(before);
+    const up = jump > 0 && jump <= EASY_STEPS && (prev.load.work.every((s) => s.reps! >= was[1]) || feelOf(prev.sets) === 'easy');
+    const reset = jump < 0 && cur.load.weight >= prev.load.weight * 0.85;
+    if (!(jump === 0 || ((up || reset) && reps < before))) break;
+    if (was[1] > range[1]) range = was;
+  }
+  return range;
+}
+
 export interface Progression {
   /** «Llegaste a 12 en todas: sube a 32.5 kg y vuelve a 8.» */
   text: string;
@@ -158,9 +187,9 @@ const oneRep = (weight: number, reps: number) => weight * (1 + reps / 30);
  * Si toca subir el peso, a partir de las series de la última vez. Null si no: falta llegar a lo alto del rango en
  * todas, las series no tienen el mismo peso, o no llevan peso.
  * Cómo se sintió lo afina (decisión 0036): fácil sube antes, o dos saltos; al límite espera una vez más con el mismo peso
- * (`before`, las series de la vez anterior, dice si ya esperó). Una serie planeada al fallo no espera: ahí es lo normal.
+ * (`before`, las series de la vez anterior, dice si ya esperó). `range` es el rango que vienes siguiendo (`rangeOf`). Una serie planeada al fallo no espera: ahí es lo normal.
  */
-export function progressionFor(last: GymSet[], exerciseId?: string, before?: GymSet[]): Progression | null {
+export function progressionFor(last: GymSet[], exerciseId?: string, before?: GymSet[], range?: [number, number] | null): Progression | null {
   const work = last.filter((s) => s.set_type !== 'warmup');
   if (!work.length) return null;
   const first = work[0]!;
@@ -168,7 +197,7 @@ export function progressionFor(last: GymSet[], exerciseId?: string, before?: Gym
   if (first.reps === undefined || first.weight === undefined || !first.unit || first.weight === 0) return null;
   const sameLoad = (x: GymSet) => x.weight === first.weight && x.unit === first.unit && !!x.per_side === !!first.per_side;
   if (!work.every(sameLoad)) return null;
-  const [low, high] = repRange(first.reps);
+  const [low, high] = range ?? repRange(first.reps);
   const full = (x: GymSet[]) => x.length > 0 && x.every((s) => (s.reps ?? 0) >= high);
   const top = full(work);
   const feel = feelOf(last);
@@ -255,7 +284,7 @@ export function isPlateau(sessions: { date: string; sets: GymSet[] }[], exercise
  * Si te estancaste: las últimas tres veces (lo más nuevo primero) con el mismo peso y sin una rep más que la primera de
  * ellas. Propone bajar un 10% (redondeado al disco) con lo bajo del rango, para volver a subir desde ahí. Null si no.
  */
-export function stallFor(recent: GymSet[][], exerciseId: string): Progression | null {
+export function stallFor(recent: GymSet[][], exerciseId: string, range?: [number, number] | null): Progression | null {
   if (recent.length < 3) return null;
   const loads = recent.slice(0, 3).map(steadyLoad);
   if (loads.some((l) => l === null)) return null;
@@ -265,7 +294,7 @@ export function stallFor(recent: GymSet[][], exerciseId: string): Progression | 
   const step = weightStep(exerciseId, newest!.unit);
   const weight = Math.min(newest!.weight - step, Math.round((newest!.weight * 0.9) / step) * step);
   if (weight <= 0) return null;
-  const [low] = repRange(newest!.work[0]!.reps!);
+  const [low] = range ?? repRange(newest!.work[0]!.reps!);
   const sets = newest!.work.map((s): GymSet => ({ reps: low, weight, unit: newest!.unit, ...(s.per_side ? { per_side: true } : {}) }));
   return {
     text: `Tres veces igual con ${num(newest!.weight)} ${newest!.unit}: baja a ${num(weight)} ${newest!.unit} y vuelve a subir desde ahí.`,

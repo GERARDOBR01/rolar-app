@@ -44,10 +44,22 @@ describe(`${SEMANAS.length} semanas distintas de gym y tapete, ${N} semanas cada
     expect(mal(({ dias }) => [['chest'], ['back'], ['quads'], ['hamstrings'], ['shoulders']].some((m) => series(dias, m) > 25) && 'demasiadas series')).toEqual([]);
   });
 
-  it('el peso avanza: sube algo casi cada semana, también para quien rueda diario', () => {
+  // Antes contaba subidas de peso, y las que pedían cada vez menos reps contaban como avance (decisión 0077).
+  it('se avanza: casi cada semana hay una marca nueva, con más peso o más reps, también para quien rueda diario', () => {
     expect(mal(({ dias }) => {
-      const subidas = dias.flatMap((d) => d.rutina?.exercises ?? []).filter((e) => e.progression?.kind === 'up').length;
-      return subidas < N && `${subidas} subidas`;
+      const mejor = new Map<string, number>();
+      const [entrenadas, conMarca] = [new Set<number>(), new Set<number>()];
+      for (const d of dias) for (const e of d.rutina?.exercises ?? []) {
+        entrenadas.add(d.semana);
+        const s = e.progression?.to ? undefined : (e.progression?.sets[0] ?? { ...e.sets[0]!, reps: (e.sets[0]!.reps ?? 0) + 1 });
+        if (!s?.weight) continue;
+        const marca = s.weight * (1 + s.reps! / 30);
+        const antes = mejor.get(e.exercise_id);
+        if (antes !== undefined && marca > antes + 1e-9) conMarca.add(d.semana);
+        mejor.set(e.exercise_id, Math.max(marca, antes ?? 0));
+      }
+      // La primera semana escoges pesos; la otra es margen para la ligera.
+      return conMarca.size < entrenadas.size - 2 && `${conMarca.size} de ${entrenadas.size} semanas`;
     })).toEqual([]);
   });
 

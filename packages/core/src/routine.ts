@@ -8,7 +8,7 @@ import { summarizeSets } from './confirm';
 import { daysBetween, localDate, relativeDay } from './dates';
 import { avoidedJoints, type Pain } from './health';
 import { GOAL_REPS, type Fit, type TrainingGoal, type TrainingStyle } from './profile';
-import { HARDER, isPlateau, feelOf, gainedOn, progressionFor, stallFor, weightStep, type Progression } from './training';
+import { rangeOf, repRange, HARDER, isPlateau, feelOf, gainedOn, progressionFor, stallFor, weightStep, type Progression } from './training';
 
 export interface PlannedExercise {
   exercise_id: string;
@@ -273,11 +273,14 @@ function planExercise(id: string, { newest, intensity, grow, trim, pains, today,
   const sets = prescribe(intensity === 'light' ? lighter(ready, trim) : ready, intensity, item, trim ? 'athlete' : style).map(({ to_failure, ...s }): GymSet => (to_failure && session ? { ...s, to_failure } : s));
   const last = session ? `${summarizeSets(setsIn(session), id)}, ${relativeDay(localDate(new Date(session.at)), today)}` : null;
   const sore = (item?.joints ?? []).some((j) => pains.some((p) => p.joint === j));
+  // El rango: el de tu rutina si lo escribiste; si no, el que vienes siguiendo, también en tus días suaves (llevan las mismas reps).
+  const written = given?.find((s) => s.set_type !== 'warmup')?.reps;
+  const range = written !== undefined ? repRange(written) : rangeOf(sessions.map((x) => ({ date: localDate(new Date(x.at)), sets: setsIn(x) })), id);
   // Si toca subir; si no, si llevas tres veces igual (tus últimos tres días fuertes: uno suave trae menos reps a propósito).
   const recent = strong.slice(0, 3).map(setsIn);
-  const up = !sore && gap < STALE_DAYS && lastSets.length && (intensity === 'train' || grow) ? progressionFor(lastSets, id, before && setsIn(before)) : null;
+  const up = !sore && gap < STALE_DAYS && lastSets.length && (intensity === 'train' || grow) ? progressionFor(lastSets, id, before && setsIn(before), range) : null;
   // Bajar por estancado, solo en un día fuerte, si no ganaste nada desde entonces y no se te hizo fácil.
-  const stall = !sore && gap < STALE_DAYS && !up && !gained && intensity === 'train' && feelOf(lastSets) !== 'easy' ? stallFor(recent, id) : null;
+  const stall = !sore && gap < STALE_DAYS && !up && !gained && intensity === 'train' && feelOf(lastSets) !== 'easy' ? stallFor(recent, id, range) : null;
   // Si ya topaste ahí por semanas, bajar otra vez da lo mismo: se cambia por uno parecido un tiempo (decisión 0066).
   const other = stall && swap && isPlateau(strong.map((s) => ({ date: localDate(new Date(s.at)), sets: setsIn(s) })), id) ? alternative(id, pains, exclude, fit, taken) : null;
   if (other) {
