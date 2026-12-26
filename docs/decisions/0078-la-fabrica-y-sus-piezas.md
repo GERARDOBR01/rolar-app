@@ -1,0 +1,15 @@
+# 0078. La fábrica y sus piezas
+
+26 de diciembre de 2026. Idea del dueño: juntar las oficinas con el ajedrez que empezó con los peones, para que haya puestos con distinto poder.
+
+**Cada puesto es una pieza, con un poder y un límite**: rey, dama, torre, alfil, caballo y peón. La tabla está en [`proceso.md`](../oficinas/proceso.md).
+Lo importante no es el nombre, es quién detiene a quién: el alfil puede vetar y la torre cerrar, aunque la dama ya haya terminado. El mismo día que se
+escribió, el alfil vetó código de la dama porque una prueba había quedado vacía, y tenía razón.
+
+**Los límites se cumplen con herramientas, no con palabras.** El peón no tiene con qué escribir ni correr comandos, y el alfil no tiene editor. La regla
+`piezas` falla si alguien les da más. El alfil sí tiene terminal, porque necesita correr pruebas: que no escriba con ella es la única parte que depende de
+su instrucción.
+
+**El código también se audita**, no solo la idea: la línea pasa de siete estaciones a ocho.
+
+**Una rama es una orden abierta.** Había 31 y 26 ya estaban en main: parecían trabajo pendiente y no lo eran. La regla `ramas` avisa los lunes.

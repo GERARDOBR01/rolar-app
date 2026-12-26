@@ -5,16 +5,18 @@ description: La línea de trabajo de Rolar, con oficinas, auditoría y guardián
 
 # Modo industria
 
-Lee [`docs/oficinas/proceso.md`](../../../docs/oficinas/proceso.md): son siete estaciones y ninguna se salta.
+Lee [`docs/oficinas/proceso.md`](../../../docs/oficinas/proceso.md): la plantilla (qué puede y qué no cada pieza), las ocho estaciones, que no se
+saltan, y las ramas. Quien usa esta skill es la **dama**.
 
-1. **Recaudar.** Si se piden ideas y el dueño pidió agentes, manda un **peón** por tema, de solo lectura y sin datos personales en las búsquedas. Si
-   no, investiga tú. Antes, revisa `docs/oficinas/ideas.md` y `docs/decisions/`: lo ya descartado no se propone otra vez sin algo nuevo.
-   Los peones van con el modelo económico (`model: sonnet`); el auditor y el jefe, con el más capaz (`model: opus`).
-2. **Auditar.** Otro agente (o una revisión aparte) mira cada idea como la oficina de seguridad: datos de salud, RLS, permisos, qué
-   sale del teléfono, costo y abuso. Contesta pasa, pasa con condiciones o no pasa.
-3. **Elegir y anotar** en `docs/oficinas/ideas.md`, también lo que no.
-4. **Hacer** con su prueba. Lógica en `packages/core`; pantallas según `docs/ESENCIA.md`.
-5. **Filtrar** con la skill `verificar`.
-6. **Mergear** solo si `npm run guardian` contesta «mergea» sobre el commit exacto y el dueño ya autorizó mergear. Con «dudoso» se le
-   avisa y se espera. Con «no» se arregla.
-7. **Reportar** con la nota argumentada: qué se probó, qué no y qué falta que haga una persona.
+1. **Recaudar.** Antes, revisa `docs/oficinas/ideas.md` y `docs/decisions/`: lo descartado no se propone otra vez sin algo nuevo. Si el dueño pidió
+   agentes, un `peon` por tema; si no, investiga tú.
+2. **Auditar la idea** con un `alfil` (o una revisión aparte): datos de salud, RLS, permisos, qué sale del teléfono, costo y abuso.
+3. **Elegir y anotar** en `docs/oficinas/ideas.md`, también lo que no. Lo que dijo un peón se comprueba corriendo el código.
+4. **Hacer** con su prueba, tú o un `caballo`. Lógica en `packages/core`; pantallas según `docs/ESENCIA.md`.
+5. **Auditar el código** con el `alfil`. Su veto se levanta arreglando.
+6. **Filtrar** con la skill `verificar`.
+7. **Mergear** solo si `npm run guardian` contesta «mergea» sobre el commit exacto y el dueño ya autorizó mergear. Con «dudoso» se le avisa y se
+   espera. Con «no» se arregla. Después, la rama se borra.
+8. **Reportar** con la nota argumentada: qué se probó, qué no y qué falta que haga una persona.
+
+Si una pieza no existe como tipo de agente en la sesión, usa uno general con el texto y el modelo de su archivo en `.claude/agents/`.

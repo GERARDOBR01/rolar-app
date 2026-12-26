@@ -16,7 +16,7 @@ por bueno de palabra: o lo comprueba una prueba, o queda escrito como lo que fal
 - **Cada lunes** (Oficinas): también los **avisos** salen en rojo. Un aviso es algo que hoy no falla y va a fallar.
 - **A mano:** `npm run oficina -- seguridad` (o `tecnica`, `diseno`).
 
-**La línea completa**, de la idea a los teléfonos: [modo industria](proceso.md).
+**La línea completa**, de la idea a los teléfonos, y qué puede cada pieza (rey, dama, torre, alfil, caballo y peón): [modo industria](proceso.md).
 
 **El guardián**
 

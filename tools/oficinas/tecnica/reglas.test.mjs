@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { contexto } from '../oficina.mjs';
-import { ATLETAS, evaluarFlujo, reglas, ROBOT } from './reglas.mjs';
+import { ATLETAS, evaluarFlujo, evaluarRamas, reglas, ROBOT } from './reglas.mjs';
 
 const HOY = new Date('2026-12-26T12:00:00Z');
 const mirar = async (id, cambios = {}, hoy = HOY) => reglas.find((r) => r.id === id).revisar(contexto({ cambios, hoy }));
@@ -55,5 +55,19 @@ test('un flujo rojo en main es una falla, y uno cancelado no cuenta', () => {
   assert.deepEqual(evaluarFlujo('x', [{ status: 'in_progress' }, r('cancelled'), r('success')], HOY), []);
   assert.equal(evaluarFlujo('x', [r('success', '2026-10-01T00:00:00Z')], HOY, 30)[0].nivel, 'aviso');
   assert.equal(evaluarFlujo('x', [], HOY)[0].nivel, 'aviso');
+});
+test('ramas: avisa de lo mergeado y de lo que lleva semanas quieto, no de lo de ahora', () => {
+  const r = (nombre, enMain, fecha = '2026-12-25T00:00:00Z') => ({ nombre, enMain, fecha });
+  assert.deepEqual(evaluarRamas([r('main', true), r('nueva', false), r('dependabot/x', false, '2026-01-01T00:00:00Z')], HOY), []);
+  const h = evaluarRamas([r('lista', true, ''), r('olvidada', false, '2026-12-01T00:00:00Z')], HOY);
+  assert.equal(h.length, 2);
+  assert.match(JSON.stringify(h[0]), /lista/);
+  assert.match(JSON.stringify(h[1]), /olvidada/);
+});
+test('piezas: a un peón o a un alfil no se le dan más poderes', async () => {
+  assert.deepEqual(await mirar('piezas'), []);
+  assert.equal((await mirar('piezas', cambiar('.claude/agents/peon.md', 'tools: Read', 'tools: Bash, Read'))).length, 1);
+  assert.equal((await mirar('piezas', cambiar('.claude/agents/alfil.md', 'tools: Read', 'tools: Edit, Read'))).length, 1);
+  assert.equal((await mirar('piezas', cambiar('.claude/agents/peon.md', 'tools:', 'otra:'))).length, 1);
 });
 test('las listas no están vacías', () => assert.ok(ATLETAS.length >= 6 && ROBOT.length >= 8));

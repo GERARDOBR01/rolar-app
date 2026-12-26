@@ -29,16 +29,41 @@ export function evaluarFlujo(nombre, corridas, hoy, diasMax = null) {
   return diasMax && dias > diasMax ? [aviso(`${nombre}: la última es de hace ${dias} días`)] : [];
 }
 
-async function corridasDe(flujo) {
+async function pedir(ruta) {
   const token = process.env.GITHUB_TOKEN;
   let r;
   try {
-    r = await fetch(`https://api.github.com/repos/${REPO}/actions/workflows/${flujo}/runs?branch=main&per_page=10`, { headers: { 'user-agent': 'oficina', ...(token ? { authorization: `Bearer ${token}` } : {}) }, signal: AbortSignal.timeout(15_000) });
+    r = await fetch(`https://api.github.com/repos/${REPO}/${ruta}`, { headers: { 'user-agent': 'oficina', ...(token ? { authorization: `Bearer ${token}` } : {}) }, signal: AbortSignal.timeout(15_000) });
   } catch (e) {
     throw sinRevisar(`GitHub no contestó: ${e.message}`);
   }
   if (!r.ok) throw sinRevisar(`GitHub contestó ${r.status}`);
-  return (await r.json()).workflow_runs;
+  return r.json();
+}
+const corridasDe = async (flujo) => (await pedir(`actions/workflows/${flujo}/runs?branch=main&per_page=10`)).workflow_runs;
+
+/** Una rama es una orden abierta (docs/oficinas/proceso.md). `ramas`: { nombre, enMain: ya está todo en main, fecha: su último cambio }. */
+export function evaluarRamas(ramas, hoy) {
+  const suyas = ramas.filter((r) => r.nombre !== 'main' && !r.nombre.startsWith('dependabot/'));
+  const sobran = suyas.filter((r) => r.enMain).map((r) => r.nombre);
+  const viejas = suyas.filter((r) => !r.enMain && diasPara(r.fecha.slice(0, 10), hoy) < -14).map((r) => r.nombre);
+  return [
+    ...(sobran.length ? [aviso(`${sobran.length} ramas ya están en main y se pueden borrar: ${sobran.join(', ')}`)] : []),
+    ...(viejas.length ? [aviso(`${viejas.length} ramas llevan más de dos semanas quietas; termínalas o anota la idea y bórralas: ${viejas.join(', ')}`)] : []),
+  ];
+}
+
+async function ramasDe() {
+  const [ramas, cerrados] = await Promise.all([pedir('branches?per_page=100'), pedir('pulls?state=closed&per_page=100')]);
+  // Un pull request aplastado deja otros commits en main: se reconoce porque la punta de la rama es la que se mergeó.
+  const mergeadas = new Set(cerrados.filter((p) => p.merged_at && p.base.ref === 'main').map((p) => `${p.head.ref} ${p.head.sha}`));
+  return Promise.all(ramas.filter((r) => r.name !== 'main').map(async (r) => {
+    if (mergeadas.has(`${r.name} ${r.commit.sha}`)) return { nombre: r.name, enMain: true, fecha: '' };
+    const d = await pedir(`compare/main...${encodeURIComponent(r.name)}?per_page=1`);
+    // Recién creada, igual que main: todavía no es de nadie.
+    if (d.status === 'identical') return { nombre: r.name, enMain: false, fecha: new Date().toISOString() };
+    return { nombre: r.name, enMain: d.ahead_by === 0, fecha: d.ahead_by ? (await pedir(`commits/${r.commit.sha}`)).commit.committer.date : '' };
+  }));
 }
 
 /** Las filas de docs/oficinas/ideas.md: idea, auditoría, estado, prueba y desde cuándo. */
@@ -155,6 +180,21 @@ export const reglas = [
     },
   },
   {
+    id: 'piezas',
+    que: 'cada pieza de la fábrica tiene solo sus poderes: el peón lee, el alfil no edita',
+    donde: 'repo',
+    revisar(c) {
+      const puede = (pieza) => (c.existe(`.claude/agents/${pieza}.md`) ? (c.leer(`.claude/agents/${pieza}.md`).match(/^tools:\s*(.+)$/m)?.[1] ?? 'todas').split(/,\s*/) : null);
+      const revisa = (pieza, permitidas) => {
+        const t = puede(pieza);
+        if (!t) return [falla(`.claude/agents/${pieza}.md: no existe`)];
+        const de_mas = t.filter((x) => !permitidas.includes(x));
+        return de_mas.length ? [falla(`.claude/agents/${pieza}.md: tiene de más ${de_mas.join(', ')}`)] : [];
+      };
+      return [...revisa('peon', ['Read', 'Grep', 'Glob', 'WebSearch', 'WebFetch']), ...revisa('alfil', ['Read', 'Grep', 'Glob', 'Bash']), ...(puede('caballo') ? [] : [falla('.claude/agents/caballo.md: no existe')])];
+    },
+  },
+  {
     id: 'publicar',
     que: 'la app no sale antes que su base, y se publica el mismo paquete que se revisó',
     donde: 'repo',
@@ -211,5 +251,11 @@ export const reglas = [
     que: 'las pruebas pasan en main',
     donde: 'internet',
     revisar: async (c) => evaluarFlujo('CI', await corridasDe('ci.yml'), c.hoy),
+  },
+  {
+    id: 'ramas',
+    que: 'una rama es una orden abierta: lo que ya está en main o lleva semanas quieto no se acumula',
+    donde: 'internet',
+    revisar: async (c) => evaluarRamas(await ramasDe(), c.hoy),
   },
 ];

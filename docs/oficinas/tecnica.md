@@ -27,6 +27,7 @@ El flujo «Robot» corre en cada cambio de la app, antes de mandar una actualiza
 | `publicar` · `ideas` | La app no sale antes que su base y se publica lo que se revisó; ninguna idea se da por hecha sin auditoría ni prueba |
 | `ventana` · `pruebas` | Los atletas ven lo mismo que la app, y nadie apaga una prueba |
 | `guiones` · `peso` · `fechas` | Lo que corre en GitHub se puede correr, la app no engorda y nada vence sin aviso |
+| `piezas` · `ramas` | Cada pieza de la [fábrica](proceso.md) tiene solo sus poderes; una rama terminada no se queda |
 | `actualizaciones` · `principal` | Lo que se arregla sí llega a los teléfonos, y main está en verde |
 
 ## Correrlo a mano
