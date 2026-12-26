@@ -110,7 +110,7 @@ export function live(p: Person, days: number): Day[] {
     // Lo que la app tiene en el teléfono: lo último de cada tipo.
     const history = acts.filter((a): a is GymActivity => a.type === 'gym').slice(-WINDOW.gym);
     const known = [...history, ...acts.filter((a) => a.type === 'bjj').slice(-WINDOW.bjj)];
-    const options = recommend({ now: Date.parse(at(date, 17)), today: date, activities: known, nextBjj, energy, pains, gymDays: p.gymDays, tournamentOn: p.tournamentOn });
+    const options = recommend({ now: Date.parse(at(date, 17)), today: date, activities: known, nextBjj, energy, pains, gymDays: p.gymDays, matDays: p.bjjDays, tournamentOn: p.tournamentOn });
     const option = options[0]!;
     const last = history.at(-1);
     let routine: Routine | null = null;

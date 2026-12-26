@@ -84,7 +84,9 @@ describe('la bienvenida: lo que contestas cambia algo', () => {
     const plan = planSummary({ goal: 'mat', gymDays: [5, 1, 3], bjjDays: [2, 4], experience: 'new', place: 'gym', minutes: 45, pains: ['knee'] });
     expect(plan.title).toBe('Tres días de gym y dos de jiu jitsu');
     expect(plan.lines[0]).toBe('Gym el lunes, miércoles y viernes. Jiu jitsu el martes y jueves. Descansas el sábado y domingo.');
-    expect(plan.lines[1]).toContain('El día antes de rolar, nada pesado de pierna ni de agarre.');
+    // Tres de gym y dos de tapete: cuerpo completo (decisión 0071). Con cuatro de gym, partido.
+    expect(plan.lines[1]).toBe('Cada día de gym lleva de todo: empuje, espalda y pierna. El día antes de rolar, más suave.');
+    expect(planSummary({ goal: 'mat', gymDays: [5, 1, 3, 6], bjjDays: [2, 4], experience: 'new', place: 'gym', minutes: 45, pains: [] }).lines[1]).toContain('El día antes de rolar, nada pesado de pierna ni de agarre.');
     expect(plan.lines).toContain('Básicos pesados, de 5 a 8 repeticiones y sin llegar al fallo.');
     expect(plan.lines).toContain('Cuatro ejercicios por sesión, para 45 minutos; solo ejercicios fáciles de aprender.');
     expect(plan.lines).toContain('Nada que cargue la rodilla, hasta que lo quites.');

@@ -13,7 +13,6 @@ import {
   kgIn,
   latestMeasures,
   LIMITS,
-  localDate,
   MEASURE_NAME,
   MEASURES,
   navyBodyFat,
@@ -44,6 +43,7 @@ import { NumberSheet, type NumberAsk } from '@/components/NumberSheet';
 import { Button, Choice, Group, GroupBox, LinkRow, Muted, SelectRow } from '@/components/ui';
 import { WeightChart } from '@/components/WeightChart';
 import { useAthleteDays } from '@/lib/athlete';
+import { useToday } from '@/lib/awake';
 import { useCached } from '@/lib/cache';
 import { dayKey } from '@/lib/draft';
 import { fetchDay, withPending } from '@/lib/history';
@@ -78,7 +78,7 @@ export default function Atleta() {
   const a = prefs.athlete;
   const unit = prefs.unit;
   const athlete = useAthleteDays();
-  const today = localDate(new Date());
+  const today = useToday();
   const [span, setSpan] = useState(30);
   const [asking, setAsking] = useState<NumberAsk | null>(null);
   // La categoría elegida en «Reglas» antes de elegir la categoría: así la lista ya es la de esas reglas.

@@ -41,9 +41,13 @@ jobs:
     if: needs.probado.outputs.ok != 'true'
     uses: ./.github/workflows/recorrido.yml
 
+  # Y sin que el robot la haya usado sin señal, con años de datos y de un día para otro (decisión 0071).
+  robot:
+    uses: ./.github/workflows/robot.yml
+
   ota:
-    needs: [probado, recorrer]
-    if: ${{ !cancelled() && needs.probado.result == 'success' && (needs.probado.outputs.ok == 'true' || needs.recorrer.result == 'success') }}
+    needs: [probado, recorrer, robot]
+    if: ${{ !cancelled() && needs.probado.result == 'success' && needs.robot.result == 'success' && (needs.probado.outputs.ok == 'true' || needs.recorrer.result == 'success') }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:

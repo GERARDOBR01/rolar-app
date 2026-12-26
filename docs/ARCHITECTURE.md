@@ -123,6 +123,7 @@ La app sale con la voz en beta ([decisión 0008](decisions/0008-beta-con-mejora-
 
 ## Reglas que no se rompen
 
-La [oficina de seguridad](oficinas/seguridad.md) las revisa sola (`npm run oficina -- seguridad`).
+La [oficina de seguridad](oficinas/seguridad.md) las revisa sola (`npm run oficina -- seguridad`), y la
+[oficina técnica](oficinas/tecnica.md), que lo que propone tenga sentido y que la app responda.
 
 Las reglas están en `CLAUDE.md`. Las decisiones y sus razones, en [`docs/decisions/`](decisions/).

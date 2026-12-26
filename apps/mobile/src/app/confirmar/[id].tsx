@@ -35,7 +35,7 @@ import { ExerciseLine, SessionFields } from '@/components/LogEditor';
 import { ask, askDelete, Button, Muted, Rule, SectionTitle } from '@/components/ui';
 import { sessionMeta } from '@/lib/history';
 import { useOutbox } from '@/lib/outbox';
-import { errorMessage, supabase } from '@/lib/supabase';
+import { errorMessage, supabase, timeoutSignal } from '@/lib/supabase';
 import { makeStyles, radius, space, type, useTheme } from '@/theme';
 
 interface ParseRow {
@@ -77,6 +77,7 @@ export default function Revisar() {
         'id, status, created_at, transcript, log_json, confirmed_json, ground_notes, errors, fallback_reason, stt_fallback_reason, recording:recordings(recorded_at, storage_path)',
       )
       .eq('id', id)
+      .abortSignal(timeoutSignal())
       .single()
       .then(async ({ data, error }) => {
         if (error) return setLoadError(await errorMessage(error));

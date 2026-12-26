@@ -5,6 +5,7 @@ import type { GymLog, GymSet } from '@rolar/catalog';
 
 import type { Intensity } from './activity';
 import { FOCUS, WHOLE_TITLE, type Focus } from './body';
+import { localDate } from './dates';
 import {
   addExercise,
   addSet,
@@ -280,11 +281,20 @@ export function draftToLog(d: Draft, now: number): Prepared {
   // Menos de 10 minutos entre abrir y guardar no es un entreno: es anotarlo después («Salió como en la hoja» al
   // llegar a casa). Entonces la duración queda sin decir, en vez de «1 minuto».
   if (log.duration_min === undefined && !d.editing) {
-    const minutes = elapsedMinutes(d.started_at, now);
-    if (minutes >= MIN_TIMED_MINUTES) log.duration_min = minutes;
+    const minutes = (now - Date.parse(d.started_at)) / 60_000;
+    // Más de cuatro horas es que se quedó abierto y se guarda después: antes quedaba como un entreno de 240 minutos.
+    if (minutes >= MIN_TIMED_MINUTES && minutes <= 240) log.duration_min = elapsedMinutes(d.started_at, now);
   }
   return prepareConfirmation(log);
 }
+
+/**
+ * Un entreno que se quedó abierto de otro día: abriste la hoja y no fuiste, o fuiste y no lo dijiste. Hoy lo pregunta en vez
+ * de enseñarlo como «en curso» y tapar lo que toca (decisión 0071). Con menos de seis horas sigue: hay quien entrena a
+ * medianoche.
+ */
+export const isLeftOpen = (d: Pick<Draft, 'started_at' | 'editing'>, now: number): boolean =>
+  !d.editing && now - Date.parse(d.started_at) > 6 * 3_600_000 && localDate(new Date(d.started_at)) !== localDate(new Date(now));
 
 /** El nombre del día de un entreno en curso, o null si es una sesión a mano o una rutina tuya. */
 export const draftTitle = (d: Pick<Draft, 'focus' | 'whole'>): string | null => (d.whole ? WHOLE_TITLE : d.focus ? FOCUS[d.focus].title : null);

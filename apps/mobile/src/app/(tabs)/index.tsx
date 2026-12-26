@@ -22,6 +22,7 @@ import {
   exerciseList,
   foodPlan,
   healthNotice,
+  isLeftOpen,
   isMatDay,
   dayMonth,
   JOINT,
@@ -37,6 +38,7 @@ import {
   painToRecheck,
   progressOf,
   recommend,
+  relativeDay,
   sickPhase,
   sceneKind,
   rulesetOf,
@@ -81,15 +83,17 @@ import { SCENE_BOX } from '@/figures/scenes';
 import { scheduleGymReminders } from '@/lib/notify';
 import { endDay, putPain, withCheck } from '@/lib/pains';
 import { useAthleteDays } from '@/lib/athlete';
+import { useOnAwake } from '@/lib/awake';
 import { useCached } from '@/lib/cache';
 import { useComebacks } from '@/lib/comebacks';
-import { dayKey, readDraft } from '@/lib/draft';
+import { clearDraft, dayKey, readDraft } from '@/lib/draft';
 import { dayContext, fetchDay, toLogged, withPending, type PainRow, type PendingParse } from '@/lib/history';
 import { useIntention } from '@/lib/intention';
 import { readBody } from '@/lib/health';
 import { useMisses } from '@/lib/misses';
 import { useTimeToday } from '@/lib/time-today';
 import { useOutbox } from '@/lib/outbox';
+import { OUTBOX_NAME, type OutboxKind } from '@/lib/outbox-steps';
 import { readPrefs, useLook, usePrefs, WELCOME_VERSION } from '@/lib/prefs';
 import { sceneFor } from '@/lib/scenes';
 import { useSession } from '@/lib/session';
@@ -132,8 +136,8 @@ export default function Hoy() {
   const uploading = queue.filter((u) => u.failed_at === null);
   const stuck = queue.filter((u) => u.failed_at !== null);
 
-  // Al volver a esta pantalla, cuando un audio termina de procesarse o cuando algo del buzón llega a la nube.
-  useFocusEffect(
+  // Al volver a esta pantalla o a la app, cuando un audio termina de procesarse o cuando algo del buzón llega a la nube.
+  useOnAwake(
     useCallback(() => {
       setNow(Date.now());
       if (userId) setDraft(readDraft(userId));
@@ -159,6 +163,10 @@ export default function Hoy() {
     retryNow();
     await load();
     setRefreshing(false);
+  }
+
+  function discardFailed(item: { id: string; kind: OutboxKind }) {
+    ask('¿Descartarlo?', `Se borra de este teléfono ${OUTBOX_NAME[item.kind]}. No se puede deshacer.`, 'Descartar', () => outbox.discard(item.id));
   }
 
   const today = localDate(new Date(now));
@@ -329,7 +337,7 @@ export default function Hoy() {
   const asks = ill || unsurePain || askBjj || backSteps > 0 ? ASK_ROOM : 0;
   // Lo que va entre la escena y el cartel; sin nada que decir, quedan pegados.
   const hasStatus = Boolean(
-    day.offline || day.error || stuck.length || outbox.failed.length || toReview.length || uploading.length || ill || unsurePain || askBjj || backSteps > 0,
+    !day.data || day.offline || day.error || stuck.length || outbox.failed.length || toReview.length || uploading.length || ill || unsurePain || askBjj || backSteps > 0,
   );
   const heroHeight = Math.round(Math.min(fullScene, Math.max(screen.height - room - (BELOW_SCENE + (asks || (reminder ? NOTE_ROOM : 0))) * fontScale, insets.top + MIN_SCENE)));
   // Sobre la escena, la hora va del color que más se lee en ella (`dark`, medido al generarla), también en
@@ -385,15 +393,23 @@ export default function Hoy() {
         {hasStatus && (
           <View style={styles.status}>
             {day.offline && <Muted>Sin conexión: ves lo último que se guardó.</Muted>}
-            {day.error && <Text style={styles.error}>{day.error}</Text>}
+            {day.error && (
+              <Card>
+                <Text style={styles.cardTitle}>No pude traer tu día</Text>
+                <Muted>{day.error}</Muted>
+                <Button variant="secondary" label="Reintentar" onPress={refresh} style={styles.small} />
+              </Card>
+            )}
+            {/* La primera vez en este teléfono, con poca señal: antes la pantalla salía vacía. */}
+            {!day.data && !day.error && <Muted>Preparando tu día.</Muted>}
             {stuck.length > 0 && <Stuck item={stuck[0]!} more={stuck.length - 1} now={now} onRetry={retry} onDiscard={discard} />}
             {outbox.failed.length > 0 && (
               <Card>
                 <Text style={styles.cardTitle}>No se pudo guardar algo</Text>
-                <Muted>{outbox.failed[0]!.last_error ?? 'La nube no lo aceptó.'}</Muted>
+                <Muted>{capitalize(OUTBOX_NAME[outbox.failed[0]!.kind])} sigue en este teléfono, pero la nube no lo aceptó.</Muted>
                 <View style={styles.actions}>
                   <Button label="Reintentar" onPress={() => outbox.retry(outbox.failed[0]!.id)} style={styles.small} />
-                  <Button variant="secondary" label="Descartar" onPress={() => outbox.discard(outbox.failed[0]!.id)} style={styles.small} />
+                  <Button variant="secondary" label="Descartar" onPress={() => discardFailed(outbox.failed[0]!)} style={styles.small} />
                 </View>
               </Card>
             )}
@@ -455,7 +471,16 @@ export default function Hoy() {
         )}
 
         {draft ? (
-          <InProgress draft={draft} tone={tone} hero={!lugares} />
+          <InProgress
+            draft={draft}
+            tone={tone}
+            hero={!lugares}
+            left={isLeftOpen(draft, now) ? relativeDay(localDate(new Date(draft.started_at)), today) : null}
+            onDrop={() => {
+              if (userId) clearDraft(userId);
+              setDraft(null);
+            }}
+          />
         ) : finishedToday ? (
           <Finished
             done={doneToday}
@@ -777,7 +802,7 @@ function Today({
 }
 
 /** Un entreno empezado y sin guardar. «Seguir» va en la barra (components/TabBar.tsx), en cualquier pestaña. */
-function InProgress({ draft, tone, hero }: { draft: Draft; tone: Tone; hero: boolean }) {
+function InProgress({ draft, tone, hero, left, onDrop }: { draft: Draft; tone: Tone; hero: boolean; /** «ayer», si se quedó abierto de otro día. */ left: string | null; onDrop: () => void }) {
   const styles = useStyles();
   const size = useHero();
   const p = progressOf(draft);
@@ -789,15 +814,23 @@ function InProgress({ draft, tone, hero }: { draft: Draft; tone: Tone; hero: boo
         </View>
       )}
       <Cartel tone={tone} style={hero && styles.cartelLoose}>
-        <Text style={styles.kicker}>{draft.source === 'manual' ? 'Sesión escrita a mano' : 'Entreno en curso'}</Text>
+        <Text style={styles.kicker}>{left ? 'Se quedó sin guardar' : draft.source === 'manual' ? 'Sesión escrita a mano' : 'Entreno en curso'}</Text>
         <Text accessibilityRole="header" style={styles.title}>
           {draftTitle(draft) ?? (exerciseList(draft.log.exercises.map((e) => e.exercise_id)) || 'Sin ejercicios aún')}
         </Text>
-        {draft.source === 'guided' && (
+        {left ? (
+          <>
+            <Text style={styles.reason}>¿Lo hiciste {left}? Si sí, revísalo y guárdalo: queda en ese día.</Text>
+            <View style={styles.todayActions}>
+              <Button cartel label="Sí, revisarlo" tone={tone} onPress={() => router.push('/entreno')} />
+              <Button cartel variant="secondary" label={p.done > 0 || draft.source === 'manual' ? 'Descartarlo' : 'No lo hice'} onPress={p.done > 0 || draft.source === 'manual' ? () => ask('¿Descartar este entreno?', 'Se borra lo que marcaste.', 'Descartar', onDrop) : onDrop} />
+            </View>
+          </>
+        ) : draft.source === 'guided' ? (
           <Text style={styles.reason}>
             {p.done} de {p.total} series.
           </Text>
-        )}
+        ) : null}
       </Cartel>
     </View>
   );
@@ -1034,7 +1067,8 @@ const useStyles = makeStyles(({ color }) => ({
   cartelLoose: { marginTop: space.md },
   labelRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 24 },
   label: { ...type.label, color: cartelColors.soft, marginTop: 3 },
-  dots: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  // El dedo necesita alto: el margen negativo lo da sin mover el renglón.
+  dots: { paddingVertical: space.lg, marginVertical: -space.lg, flexDirection: 'row', alignItems: 'center', gap: 6 },
   dot: { width: 7, height: 7, borderRadius: 4, backgroundColor: cartelColors.dot },
   dotOn: { width: 18, backgroundColor: cartelColors.paper },
   title: { ...type.title, color: cartelColors.paper },

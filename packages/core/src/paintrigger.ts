@@ -53,6 +53,7 @@ function starts(spans: PainSpan[]): string[] {
 
 /** Lo que se repite antes de cada dolor, a lo más uno por zona. Vacío si no hay nada claro. */
 export function painTriggers(spans: PainSpan[], activities: Activity[], today: string): PainTrigger[] {
+  if (!spans.length) return [];
   // Gym y jiu jitsu cuentan cada uno desde lo más viejo que se tiene: el teléfono trae hasta 250 y 200 sesiones, y contar como
   // días sin clase los que ya no caben haría ver raro lo de siempre.
   const since = (type: Activity['type']) => {
@@ -80,9 +81,10 @@ export function painTriggers(spans: PainSpan[], activities: Activity[], today: s
   const usual = new Map(
     [...days].map(([key, set]) => {
       const total = Math.max(1, daysBetween(fromOf(key), today) + 1);
-      let n = 0;
-      for (let k = 0; k < total; k++) if (after(set, addDays(fromOf(key), k))) n++;
-      return [key, n / total] as const;
+      const end = addDays(fromOf(key), total - 1);
+      // Solo los días de eso y el siguiente: recorrer el año entero por cada ejercicio trababa «Tu cuerpo».
+      const near = new Set([...set].flatMap((d) => [d, addDays(d, 1)]).filter((d) => d >= fromOf(key) && d <= end));
+      return [key, near.size / total] as const;
     }),
   );
   // De lo más amplio a lo más fino: si empatan, se dice «pierna» y no un ejercicio que siempre va en pierna.

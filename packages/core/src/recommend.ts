@@ -36,6 +36,8 @@ export interface DayContext {
    * descanso, y si ya hiciste los de la semana, también. Sin ellos, cada día se decide solo por cómo vienes.
    */
   gymDays?: number[] | null;
+  /** Tus días fijos de jiu jitsu (0 = domingo). Deciden si el gym va de cuerpo completo. */
+  matDays?: number[] | null;
   /** Tu próximo torneo (YYYY-MM-DD), de Tú > Tu plan: campamento, puesta a punto y recuperación (camp.ts). */
   tournamentOn?: string | null;
   /** Si te enfermaste (sick.ts): mientras dure, nada más descanso; al volver, suave. */
@@ -53,6 +55,12 @@ export function gymWeek(activities: Activity[], today: string, gymDays: number[]
   const due = gymDays.filter((d) => mondayIndex(d) < todayIndex).length;
   return { done, planned: gymDays.length, due, isGymDay: gymDays.includes(weekday(today)) };
 }
+
+/**
+ * Si cada día de gym lleva todo el cuerpo: `gym` días fijos de gym (0 es que no marcaste) y `mat` de jiu jitsu por semana
+ * (decisiones 0063 y 0071).
+ */
+export const goesWhole = (gym: number, mat: number): boolean => gym === 1 || gym === 2 || (gym === 3 && mat >= 2) || (gym === 0 && mat >= 3);
 
 export type OptionKind = 'train' | 'light' | 'rest';
 
@@ -81,6 +89,8 @@ export interface DayOption {
 const HARD_BJJ: BjjKind[] = ['sparring', 'competition'];
 /** Si lo que duele deja menos de esta parte de un día, ese día va al final. */
 const MOSTLY_GONE = 0.5;
+/** Y si deja menos de esta, ni aunque lleve semanas: con el hombro mal salía un «Pecho, hombro y tríceps» de dos ejercicios de tríceps. */
+const GONE = 0.25;
 /** Con cuántos días sin gym se vuelve con un día suave: el cuerpo pierde la costumbre antes que la fuerza (decisión 0037). */
 export const COMEBACK_DAYS = 14;
 /**
@@ -159,7 +169,7 @@ export function recommend(ctx: DayContext): DayOption[] {
   // va al final, aunque toque. Es lo que esperas al decir «me duele la rodilla».
   const painPenalty = (f: Focus) => {
     const share = remainingShare(f, avoid);
-    return (1 - share) * 8 + (share < MOSTLY_GONE ? 20 : 0);
+    return (1 - share) * 8 + (share < GONE ? 200 : share < MOSTLY_GONE ? 20 : 0);
   };
   // Repartir la semana (decisión 0056): repetir el último día o cargar uno más de la cuenta en tus últimas seis sesiones resta.
   // Sin esto, con el tapete tres veces por semana más de la mitad de los días de gym eran de empuje.
@@ -183,12 +193,19 @@ export function recommend(ctx: DayContext): DayOption[] {
   // uno, y si no pudieran subir no avanzarían nunca. Que puedes lo dicen tus reps: solo toca si las
   // completaste todas. No si esa zona todavía se recupera de su día de gym.
   const gymFatigue = fatigueAt(newest.filter((a) => a.type === 'gym'), now);
-  // Un tercio menos solo si el campamento es la única razón; cansado o antes de rolar, la mitad.
+  // Un tercio menos si la única razón es el campamento o el tapete (canGrow): quien rueda tres veces tiene casi todos sus días
+  // junto a una clase, y a la mitad el femoral se quedaba en una serie y media por semana. Cansado, la mitad.
   const onlyCamp = (f: Focus) =>
     camp?.phase === 'camp' && energy !== 'low' && !tough && !taper && !comeback && !ill && focusFatigue(fatigue, f) < RECOVERING && !bjjBefore(f);
   const canGrow = (f: Focus) => !wholeBody && focusFatigue(gymFatigue, f) < RECOVERING;
 
   const planned = new Set(ctx.gymDays ?? []).size;
+  // Partir en empuje, espalda y pierna con uno o dos días de gym deja a cada grupo dos o tres semanas sin nada (decisión 0063).
+  // Lo mismo con tres si además ruedas dos o más, o si no marcaste días y ruedas tres: pierna caía cada doce días y casi sin
+  // series, porque siempre le tocaba junto al tapete (decisión 0071). Cuentan tus días fijos o, si no, las últimas tres semanas.
+  const rolled = new Set(newest.filter((a) => a.type === 'bjj' && daysBetween(dateOf(a), today) <= 21).map(dateOf)).size / 3;
+  const mat = Math.max(new Set(ctx.matDays ?? []).size, rolled);
+  const wholeWeek = goesWhole(planned, mat);
 
   // Las frases que pueden explicar una opción de gym, en orden de importancia.
   function gymReasons(f: Focus, kind: OptionKind, whole = false): string[] {
@@ -218,7 +235,7 @@ export function recommend(ctx: DayContext): DayOption[] {
     else if (camp && campLight) out.unshift(campLine(camp));
     else if (camp?.phase === 'build') out.push(campLine(camp));
     if (!activities.length) out.push('Para empezar. Rolar aprende de lo que anotes.');
-    if (whole) out.push(`Vas al gym ${planned === 1 ? 'un día' : 'dos días'} por semana: cada vez, todo el cuerpo.`);
+    if (whole) out.push(planned === 1 || planned === 2 ? `Vas al gym ${planned === 1 ? 'un día' : 'dos días'} por semana: cada vez, todo el cuerpo.` : 'Ruedas seguido: cada día de gym, un poco de todo.');
     // Nunca sin decir por qué.
     if (!out.length) out.push(since === null ? `Todavía no entrenas ${FOCUS[f].short}.` : since <= 1 ? `${capitalize(FOCUS[f].short)}, si quieres repetir.` : 'Es lo que sigue en tu semana.');
     return out.slice(0, 2);
@@ -228,24 +245,28 @@ export function recommend(ctx: DayContext): DayOption[] {
     .sort((a, b) => score(b) - score(a))
     .map((f): DayOption => {
       const kind = intensity(f);
-      return { kind, focus: f, title: FOCUS[f].title, reasons: gymReasons(f, kind), ...(kind === 'light' && canGrow(f) ? { grow: true as const } : {}), ...(onlyCamp(f) ? { trim: 'third' as const } : {}) };
+      return { kind, focus: f, title: FOCUS[f].title, reasons: gymReasons(f, kind), ...(kind === 'light' && canGrow(f) ? { grow: true as const } : {}), ...(onlyCamp(f) || (kind === 'light' && canGrow(f)) ? { trim: 'third' as const } : {}) };
     });
 
-  // Con uno o dos días de gym, partir en empuje, espalda y pierna deja a cada grupo dos o tres semanas sin nada: va todo el
-  // cuerpo, y los días sueltos quedan como otra opción (decisión 0063).
-  if (planned === 1 || planned === 2) {
+  // Va todo el cuerpo, y los días sueltos quedan como otra opción.
+  if (wholeWeek) {
     const lead = gym[0]!.focus!;
     // Ninguna parte lleva mucho, así que cansa menos que un día entero de pierna: va suave si una viene cargada de verdad o si
     // mañana hay rolas, y entonces se quita un tercio, no la mitad.
     const loaded = FOCI.some((f) => focusFatigue(fatigue, f) >= LOADED);
-    const kind: OptionKind = wholeBody || loaded || (until === 1 && bjjKind !== 'technique') ? 'light' : 'train';
+    // Tu día fuerte de la semana: sin rolas mañana ni pasado y sin uno en los últimos seis días, lo que quedó de la clase de
+    // ayer no lo hace suave. Quien rueda dos o tres veces no tenía ninguno en meses (decisión 0071).
+    const strongDay =
+      !wholeBody && loaded && (until === null || until >= 2) && FOCI.every((f) => focusFatigue(gymFatigue, f) < LOADED) &&
+      !newest.some((a) => a.type === 'gym' && a.intensity !== 'light' && daysBetween(dateOf(a), today) < 6);
+    const kind: OptionKind = wholeBody || (loaded && !strongDay) || (until === 1 && bjjKind !== 'technique') ? 'light' : 'train';
     const onlyMat = kind === 'light' && !wholeBody && FOCI.every(canGrow);
     gym.unshift({
       kind,
       focus: lead,
       whole: true,
       title: WHOLE_TITLE,
-      reasons: gymReasons(lead, kind, true),
+      reasons: strongDay ? [...gymReasons(lead, kind, true).filter((r) => r.startsWith('Sin ejercicios que carguen')), 'Mañana no ruedas: hoy es tu día fuerte de la semana.', ...(last ? [lastActivityLine(last, today)] : [])].slice(0, 2) : gymReasons(lead, kind, true),
       ...(onlyMat ? { grow: true as const } : {}),
       ...(onlyMat || FOCI.every(onlyCamp) ? { trim: 'third' as const } : {}),
     });

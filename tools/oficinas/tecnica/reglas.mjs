@@ -1,0 +1,160 @@
+// Las reglas de la oficina Técnica: que Rolar funcione, sea rápida, no pierda nada y no estrese. docs/oficinas/tecnica.md las
+// explica y reglas.test.mjs rompe cada una para ver que se da cuenta. Cada una viene de una falla que sí pasó.
+// Lo que se decide entrenando está en packages/core/src/atletas.test.ts; lo que se toca, en robot.mjs. «pruebas» los cuida.
+import { aviso, diasPara, falla, git, sinRevisar } from '../oficina.mjs';
+
+const APP = /^apps\/mobile\/src\/.*\.tsx?$/;
+const PANTALLA = /^apps\/mobile\/src\/(app|components)\/.*\.tsx$/;
+const FLUJOS = /^\.github\/workflows\/.*\.ya?ml$/;
+const esPrueba = (f) => /\.test\.\w+$/.test(f);
+const linea = (s, i) => s.slice(0, i).split('\n').length;
+const REPO = 'GERARDOBR01/rolar-app';
+
+/** Las pruebas de las que vive esta oficina: si alguien quita una, se sabe. */
+export const ATLETAS = ['ninguna parte del cuerpo se queda olvidada', 'el peso avanza', 'nunca más de seis días seguidos', 'la sesión cabe en el tiempo que dijiste', 'con un dolor largo', 'se recuerda como tal'];
+export const ROBOT = ['cada pantalla abre', 'en la mañana es otro día', 'la red muy lenta', 'sin señal la primera vez', 'no se pierde', 'no tapa el día siguiente', 'sigue siendo rápida', 'toques al azar'];
+
+export const FECHAS = [
+  { que: 'revisar si Expo ya va dos versiones adelante: subir de una en una es barato, de cuatro no', fecha: '2027-04-26', antes: 0 },
+  { que: 'Google Play pide apuntar cada año al Android más nuevo (agosto): revisar targetSdk', fecha: '2027-08-01', antes: 60 },
+  { que: 'toca otra revisión a mano de la oficina (docs/oficinas/tecnica.md)', fecha: '2027-03-26', antes: 0 },
+];
+
+/** Lo último de un flujo en main. `corridas`: de la más nueva a la más vieja. */
+export function evaluarFlujo(nombre, corridas, hoy, diasMax = null) {
+  const c = corridas.find((r) => r.status === 'completed' && !['cancelled', 'skipped'].includes(r.conclusion));
+  if (!c) return [aviso(`${nombre}: nunca ha terminado en main`)];
+  if (c.conclusion !== 'success') return [falla(`${nombre}: la última en main falló (${c.html_url})`)];
+  const dias = Math.floor((hoy.getTime() - Date.parse(c.created_at)) / 86_400_000);
+  return diasMax && dias > diasMax ? [aviso(`${nombre}: la última es de hace ${dias} días`)] : [];
+}
+
+async function corridasDe(flujo) {
+  const token = process.env.GITHUB_TOKEN;
+  let r;
+  try {
+    r = await fetch(`https://api.github.com/repos/${REPO}/actions/workflows/${flujo}/runs?branch=main&per_page=10`, { headers: { 'user-agent': 'oficina', ...(token ? { authorization: `Bearer ${token}` } : {}) }, signal: AbortSignal.timeout(15_000) });
+  } catch (e) {
+    throw sinRevisar(`GitHub no contestó: ${e.message}`);
+  }
+  if (!r.ok) throw sinRevisar(`GitHub contestó ${r.status}`);
+  return (await r.json()).workflow_runs;
+}
+
+export const reglas = [
+  {
+    id: 'dia-vivo',
+    que: 'las pestañas saben que cambió el día aunque la app se quede abierta',
+    donde: 'repo',
+    revisar: (c) =>
+      c.archivos(/^apps\/mobile\/src\/app\/(\(tabs\)\/.*|comida|atleta)\.tsx$/).flatMap((f) => {
+        const s = c.leer(f);
+        const fija = /const today = localDate\(new Date\(\)\)/.test(s);
+        const usa = /\btoday\b|setNow\(/.test(s) && /localDate|useToday/.test(s);
+        return fija || (usa && !/useToday\(|useOnAwake\(/.test(s)) ? [falla(`${f}: toma la fecha una vez; usa useToday o useOnAwake (lib/awake.ts)`)] : [];
+      }),
+  },
+  {
+    id: 'errores-claros',
+    que: 'ninguna pantalla enseña el error crudo de la red o de la base',
+    donde: 'repo',
+    revisar: (c) =>
+      c.archivos(PANTALLA).filter((f) => !f.endsWith('ErrorScreen.tsx')).flatMap((f) => {
+        const s = c.leer(f);
+        return [...s.matchAll(/>\s*\{[^{}]*(?:\berror\.message|\be\.message|\.last_error\s*(?:\?\?|\}))/g), ...s.matchAll(/set(?:Message|Problem|Problems|Error|LoadError)\([^)]*\b(?:e|error)\.message/g)].map((m) => falla(`${f}:${linea(s, m.index)}: usa errorMessage(), que lo dice en español`));
+      }),
+  },
+  {
+    id: 'nada-se-borra-solo',
+    que: 'nada de lo que anotaste se borra con un solo toque',
+    donde: 'repo',
+    revisar: (c) =>
+      c.archivos(PANTALLA).flatMap((f) => {
+        const s = c.leer(f);
+        return [...s.matchAll(/label="(?:Descartar|Borrar)[^"]*"\s+onPress=\{\(\) => (?!ask|discardFailed|confirm|setA)[^}]*(?:discard|remove|delete|clear)\w*\(/gi)].map((m) => falla(`${f}:${linea(s, m.index)}: pregunta antes con ask()`));
+      }),
+  },
+  {
+    id: 'lecturas',
+    que: 'cada lectura de la nube tiene un límite de tiempo: la app nunca se queda esperando',
+    donde: 'repo',
+    revisar: (c) =>
+      c.archivos(APP).filter((f) => !esPrueba(f)).flatMap((f) => {
+        const s = c.leer(f);
+        return [...s.matchAll(/\.from\('(\w+)'\)\s*\.select\(/g)].flatMap((m) => (/abortSignal\(/.test(s.slice(m.index, m.index + 700).split(/;\n|,\n\s*supabase/)[0]) ? [] : [falla(`${f}:${linea(s, m.index)}: ${m[1]} sin abortSignal(timeoutSignal())`)]));
+      }),
+  },
+  {
+    id: 'memoria',
+    que: 'lo guardado se lee y se borra por un solo lado: nada queda en memoria después de borrarlo',
+    donde: 'repo',
+    revisar: (c) =>
+      c.archivos(APP).filter((f) => !esPrueba(f) && !/lib\/(cache|db)\.ts$/.test(f)).flatMap((f) => {
+        const s = c.leer(f);
+        return [...s.matchAll(/\b(?:from|into|update) cache\b/g)].map((m) => falla(`${f}:${linea(s, m.index)}: usa readCache, writeCache o forgetCache (lib/cache.ts)`));
+      }),
+  },
+  {
+    id: 'ventana',
+    que: 'los atletas inventados ven el mismo historial que la app',
+    donde: 'repo',
+    revisar(c) {
+      const [, gym, bjj] = /WINDOW = \{ gym: (\d+), bjj: (\d+) \}/.exec(c.leer('packages/core/src/people.ts')) ?? [];
+      const h = c.leer('apps/mobile/src/lib/history.ts');
+      return h.includes(`fetchSessions(${gym})`) && h.includes(`fetchBjj(${bjj})`) ? [] : [falla('people.ts y fetchDay ya no leen lo mismo: las simulaciones probarían otra app')];
+    },
+  },
+  {
+    id: 'pruebas',
+    que: 'nadie quitó ni apagó las pruebas de los atletas, del robot ni las demás',
+    donde: 'repo',
+    revisar(c) {
+      const falta = (f, lista) => lista.filter((t) => !c.existe(f) || !c.leer(f).includes(t)).map((t) => falla(`${f}: falta «${t}»`));
+      const apagadas = c.archivos(/\.test\.(ts|tsx|mjs)$/).filter((f) => !f.startsWith('tools/oficinas/')).flatMap((f) => [...c.leer(f).matchAll(/\b(?:it|test|describe)\.(only|skip|todo)\b/g)].map((m) => falla(`${f}: hay un .${m[1]}`)));
+      return [...falta('packages/core/src/atletas.test.ts', ATLETAS), ...falta('tools/oficinas/tecnica/robot.mjs', ROBOT), ...apagadas];
+    },
+  },
+  {
+    id: 'guiones',
+    que: 'lo que corren los flujos se puede correr',
+    donde: 'repo',
+    revisar(c) {
+      const modo = new Map(git('ls-files', '-s', 'tools').split('\n').filter(Boolean).map((l) => [l.split('\t')[1], l.slice(0, 6)]));
+      const usados = new Set(c.archivos(FLUJOS).flatMap((f) => [...c.leer(f).matchAll(/(bash |sh |node )?(tools\/[\w/-]+\.(?:sh|mjs))/g)].map((m) => `${m[1] ?? ''}|${m[2]}`)));
+      return [...usados].flatMap((u) => {
+        const [con, f] = u.split('|');
+        if (!c.existe(f)) return [falla(`${f}: un flujo lo llama y no existe`)];
+        return !con && f.endsWith('.sh') && modo.get(f) !== '100755' ? [falla(`${f}: sin permiso para correr (git update-index --chmod=+x)`)] : [];
+      });
+    },
+  },
+  {
+    id: 'peso',
+    que: 'la app no engorda: imágenes y pantallas de un tamaño que se puede bajar y mantener',
+    donde: 'repo',
+    revisar(c) {
+      const kb = (re) => Math.round(git('ls-tree', '-rl', 'HEAD', 'apps/mobile').split('\n').filter((l) => re.test(l.split('\t')[1] ?? '')).reduce((n, l) => n + (Number(l.split(/\s+/)[3]) || 0), 0) / 1024);
+      const imagenes = kb(/^apps\/mobile\/assets\//);
+      const largas = c.archivos(PANTALLA).map((f) => [f, c.leer(f).split('\n').length]).filter(([, n]) => n > 1200);
+      return [...(imagenes > 4096 ? [falla(`las imágenes pesan ${imagenes} KB (tope 4096)`)] : imagenes > 3072 ? [aviso(`las imágenes van en ${imagenes} de 4096 KB`)] : []), ...largas.map(([f, n]) => aviso(`${f}: ${n} líneas; pártela antes de que nadie se atreva a tocarla`))];
+    },
+  },
+  {
+    id: 'fechas',
+    que: 'nada de lo que vence se acerca sin que se sepa',
+    donde: 'repo',
+    revisar: (c) => FECHAS.filter((f) => diasPara(f.fecha, c.hoy) <= f.antes).map((f) => aviso(`${f.que} (${f.fecha})`)),
+  },
+  {
+    id: 'actualizaciones',
+    que: 'lo que se arregla sí llega a los teléfonos',
+    donde: 'internet',
+    revisar: async (c) => evaluarFlujo('Actualización sin APK', await corridasDe('ota.yml'), c.hoy),
+  },
+  {
+    id: 'principal',
+    que: 'las pruebas pasan en main',
+    donde: 'internet',
+    revisar: async (c) => evaluarFlujo('CI', await corridasDe('ci.yml'), c.hoy),
+  },
+];

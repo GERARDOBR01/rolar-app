@@ -14,6 +14,8 @@ on:
 
 permissions:
   contents: read
+  # La oficina técnica lee cómo acabaron los flujos de main.
+  actions: read
 
 concurrency:
   group: vigilancia
@@ -41,6 +43,11 @@ jobs:
           node tools/oficinas/revisar.mjs seguridad --nube
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          GITHUB_TOKEN: ${{ github.token }}
+      - name: La oficina técnica
+        if: always()
+        run: node tools/oficinas/revisar.mjs tecnica
+        env:
           GITHUB_TOKEN: ${{ github.token }}
       # Una vez al día basta: un error nuevo ya manda su correo.
       - name: Errores nuevos en los teléfonos

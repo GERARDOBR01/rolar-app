@@ -88,11 +88,12 @@ describe('lo que viene', () => {
 
   // Con el tapete tres veces por semana, pecho llegó a ser más de la mitad del gym y se repetía dos veces seguidas.
   it('reparte el gym aunque ruedes seguido', () => {
-    const p = { ...person(7, 90), gymDays: [1, 3, 5], bjjDays: [2, 4, 6], kind: 'sparring' as const, skips: 0, away: [], pains: [], tournamentOn: null };
+    const p = { ...person(7, 90), gymDays: [0, 1, 3, 5], bjjDays: [2, 4, 6], kind: 'sparring' as const, skips: 0, away: [], pains: [], tournamentOn: null };
     const foci = live(p, 90).flatMap((d) => (d.n >= 14 && d.option.focus ? [d.option.focus] : []));
     const share = (f: string) => foci.filter((x) => x === f).length / foci.length;
     expect(share('push')).toBeLessThan(0.55);
     expect(Math.min(share('pull'), share('legs'))).toBeGreaterThan(0.18);
     expect(foci.filter((f, k) => k > 0 && foci[k - 1] === f).length / foci.length).toBeLessThan(0.12);
   });
+  // Lo que cuida «todo el cuerpo» con tres días de gym lo mide atletas.test.ts, en series y no en por dónde empieza.
 });

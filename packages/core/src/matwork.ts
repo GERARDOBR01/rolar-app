@@ -34,6 +34,8 @@ const NECK_DUE = 7;
 const NECK_NEAR = 'neck_isometric';
 
 export interface MatWorkContext {
+  /** Cuántos ejercicios caben en el tiempo que dijiste (`sizeForMinutes`). */
+  size?: number;
   /** El día va suave solo por el jiu jitsu de ayer o el que viene (DayOption.grow): entra uno. */
   mild?: boolean;
   activities: Activity[];
@@ -81,6 +83,8 @@ export function matWork(routine: Routine, ctx: MatWorkContext, count: number): {
 /** La rutina con su fuerza para el tapete al final: uno si es corta (hasta 4 ejercicios), dos si no. */
 export function withMatWork(routine: Routine, ctx: MatWorkContext): Routine {
   if (!routine.exercises.length) return routine;
+  // Con media hora y un día fuerte ya no cabe: salían sesiones de cuarenta minutos (decisión 0071). En uno suave, sí.
+  if (ctx.size && ctx.size <= 3 && routine.intensity !== 'light') return routine;
   const work = matWork(routine, ctx, routine.exercises.length > 4 && routine.intensity !== 'light' ? 2 : 1);
   if (!work.length) return routine;
   const plan = planWith({ history: ctx.activities.filter((a): a is GymActivity => a.type === 'gym'), intensity: routine.intensity, pains: ctx.pains, today: ctx.today, style: 'athlete' });

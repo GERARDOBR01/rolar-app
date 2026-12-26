@@ -3,6 +3,7 @@
 // preferencias) y se cierra la sesión. Sin señal no se puede: la nube tiene que confirmarlo.
 import { File } from 'expo-file-system';
 
+import { forgetCache } from './cache';
 import { db } from './db';
 import { errorMessage, supabase, timeoutSignal } from './supabase';
 
@@ -30,5 +31,5 @@ export function forgetLocal(userId: string) {
   }
   db.runSync('delete from uploads where user_id = ?', [userId]);
   db.runSync('delete from outbox where user_id = ?', [userId]);
-  db.runSync('delete from cache where key like ?', [`%:${userId}`]);
+  forgetCache(userId);
 }

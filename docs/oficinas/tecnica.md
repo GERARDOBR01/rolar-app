@@ -1,0 +1,52 @@
+# Oficina técnica
+
+Cuida que Rolar haga bien su trabajo: ser el preparador de quien no tiene uno. Eso son tres cosas: que **lo que propone tenga
+sentido semana tras semana**, que **la app responda** en un teléfono modesto y con mala señal, y que **no pierda nada ni estrese**.
+
+## Cómo revisa
+
+| Quién | Qué hace | Dónde |
+|---|---|---|
+| **Los atletas** | 91 semanas distintas de gym y tapete obedecen a Rolar doce semanas. Se busca lo que un preparador no firmaría: una parte olvidada, pocas o demasiadas series, un peso que no avanza, días de más, sesiones que no caben en tu tiempo, un dolor, una enfermedad, un torneo | `packages/core/src/atletas.test.ts` |
+| **El robot** | Usa la app como alguien con prisa: sin señal, con la red lenta, de un día para otro, con tres años de datos y un procesador seis veces más lento, y a toques al azar | `tools/oficinas/tecnica/robot.mjs`, flujo «Robot» |
+| **Las reglas** | Que lo ya arreglado no regrese y que lo que viene se sepa antes | `tools/oficinas/tecnica/reglas.mjs` |
+| **El recorrido** | La app compilada, en un Android | `tools/prueba/recorrido.sh` |
+
+El flujo «Robot» corre en cada cambio de la app, antes de mandar una actualización a los teléfonos y cada lunes.
+
+## Las reglas
+
+| Regla | Qué revisa |
+|---|---|
+| `dia-vivo` | Las pestañas saben que cambió el día aunque la app se quede abierta |
+| `errores-claros` · `nada-se-borra-solo` | Nada en inglés ni crudo; nada tuyo se borra sin preguntar |
+| `lecturas` · `memoria` | Cada lectura tiene límite de tiempo; lo guardado entra y sale por un solo lado |
+| `ventana` · `pruebas` | Los atletas ven lo mismo que la app, y nadie apaga una prueba |
+| `guiones` · `peso` · `fechas` | Lo que corre en GitHub se puede correr, la app no engorda y nada vence sin aviso |
+| `actualizaciones` · `principal` | Lo que se arregla sí llega a los teléfonos, y main está en verde |
+
+## Correrlo a mano
+
+```bash
+npm run oficina -- tecnica
+npx vitest run packages/core/src/atletas.test.ts
+cd apps/mobile && ROLAR_DOBLES=1 EXPO_PUBLIC_SUPABASE_URL=https://prueba.supabase.co EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_prueba npx expo export --platform web --output-dir /tmp/rolar-web && cd ../..
+node tools/oficinas/tecnica/robot.mjs --app=/tmp/rolar-web --fotos=/tmp/fotos
+```
+
+Un límite que no se cumple se arregla en la app. Subirlo es una decisión, y va escrita.
+
+## Lo que queda fuera, y por qué
+
+- **Un atleta inventado no se cansa ni se aburre.** Las reglas salen del libro y del criterio; falta uso real y que las lean un
+  entrenador y un fisioterapeuta.
+- **Con cuatro o más días de gym y cinco de rolas fuertes**, una parte puede esperar hasta 14 días: casi siempre viene cargada, y
+  empujarla sería peor.
+- **Principiante sin equipo:** en cuerpo completo no hay femoral, porque el catálogo no tiene uno a su nivel.
+- **El navegador no es un teléfono.** El robot mide con el procesador frenado; el gesto, el teclado y la batería los ve el recorrido en
+  Android y una persona. En iPhone no se ha probado.
+- **La voz** se mide aparte (`evals/`): `gym-5` espera su medición antes de salir.
+
+## Revisión a mano
+
+Cada tres meses (la regla «fechas» avisa): una semana de uso propio anotando cada vez que Hoy se equivocó o hizo esperar.

@@ -171,7 +171,9 @@ export function isWhole(exercises: Logged[]): boolean {
     const f = focusOfMuscle(m);
     if (f) by.set(f, (by.get(f) ?? 0) + n);
   }
-  return total > 0 && FOCI.every((f) => (by.get(f) ?? 0) >= total / 5);
+  // Una octava parte y dos series: con lo del tapete al final (cuello, puente de glúteo) la espalda baja de un quinto, y la
+  // sesión contaba solo como pierna.
+  return total > 0 && FOCI.every((f) => (by.get(f) ?? 0) >= Math.max(2, total / 8));
 }
 
 /**

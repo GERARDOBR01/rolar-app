@@ -6,15 +6,15 @@ por bueno de palabra: o lo comprueba una prueba, o queda escrito como lo que fal
 | Oficina | De qué responde | Estado |
 |---|---|---|
 | [Seguridad](seguridad.md) | Que nadie vea, cambie o borre lo ajeno, y que una sola cuenta no tumbe lo de todos | Abierta |
-| Técnico | Que funcione, sea rápida y no se pierda nada | Sigue |
-| Diseño | Que se vea y hable como Rolar | Después |
+| [Técnica](tecnica.md) | Que lo que propone tenga sentido, que responda y que no pierda nada | Abierta |
+| Diseño | Que se vea y hable como Rolar | Sigue |
 
 **Cómo trabajan**
 
 - **En cada cambio** (CI): las reglas que dependen del código. Si una falla, no pasa.
 - **Dos veces al día** (Vigilancia): además, la nube de verdad. Si algo falla, sale en rojo y GitHub manda un correo.
 - **Cada lunes** (Oficinas): también los **avisos** salen en rojo. Un aviso es algo que hoy no falla y va a fallar.
-- **A mano:** `npm run oficina -- seguridad`.
+- **A mano:** `npm run oficina -- seguridad` (o `tecnica`).
 
 **Las reglas de las reglas**
 

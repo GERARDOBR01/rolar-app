@@ -6,6 +6,20 @@ import { backoffMs, isTime, MAX_ATTEMPTS } from './upload-steps';
 
 export type OutboxKind = 'gym_session' | 'bjj_session' | 'checkin' | 'pain' | 'next_bjj' | 'delete' | 'user_exercise' | 'routines' | 'tournament' | 'athlete_day';
 
+/** Cómo se llama cada cosa al hablarte de ella. */
+export const OUTBOX_NAME: Record<OutboxKind, string> = {
+  gym_session: 'tu sesión de gym',
+  bjj_session: 'tu clase de jiu jitsu',
+  checkin: 'cómo llegaste ese día',
+  pain: 'lo que te duele',
+  next_bjj: 'tu próximo jiu jitsu',
+  delete: 'la sesión que borraste',
+  user_exercise: 'tu ejercicio',
+  routines: 'tus rutinas',
+  tournament: 'tu torneo',
+  athlete_day: 'tu peso y tu comida de ese día',
+};
+
 export interface OutboxItem {
   /**
    * También es la llave para no duplicar: guardar otra vez con la misma llave reemplaza lo pendiente

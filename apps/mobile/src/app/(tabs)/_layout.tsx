@@ -1,11 +1,11 @@
 // Cuatro pestañas: Hoy, Mapa, Diario y Tú (decisión 0015; el mapa BJJ-gym se sumó después). La barra flota (components/TabBar.tsx) y lleva «+» para anotar.
 import type { Draft } from '@rolar/core';
-import { useFocusEffect } from 'expo-router';
 import { Tabs } from 'expo-router/js-tabs';
 import { useCallback, useEffect, useState } from 'react';
 
 import { LiveContext, TabBar } from '@/components/TabBar';
-import { readDraft } from '@/lib/draft';
+import { useOnAwake } from '@/lib/awake';
+import { liveDraft } from '@/lib/draft';
 import { nearToday } from '@/lib/near';
 import { useOutbox } from '@/lib/outbox';
 import { ensureOwn, syncOwn } from '@/lib/own-exercises';
@@ -24,9 +24,9 @@ export default function TabsLayout() {
 
   // Al volver de un entreno (o de donde sea) se ve si quedó uno empezado y de qué color va el día.
   const [live, setLive] = useState<{ draft: Draft | null; near: number }>({ draft: null, near: 0.5 });
-  useFocusEffect(
+  useOnAwake(
     useCallback(() => {
-      if (userId) setLive({ draft: readDraft(userId), near: nearToday(userId, entries) });
+      if (userId) setLive({ draft: liveDraft(userId), near: nearToday(userId, entries) });
     }, [userId, entries]),
   );
 

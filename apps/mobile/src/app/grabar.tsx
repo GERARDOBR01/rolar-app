@@ -1,5 +1,6 @@
 // Grabar: tocar y hablar. Al terminar, el audio va a la cola del teléfono y se sube solo, aunque no haya señal.
 // Si casi no se oyó nada, se avisa antes de gastar cuota. Salir a media grabación pregunta: nunca se pierde sin querer.
+import { reportError } from '@/lib/errors';
 import {
   RecordingPresets,
   requestRecordingPermissionsAsync,
@@ -92,7 +93,8 @@ export default function Grabar() {
       recorder.record();
       setPhase({ kind: 'recording' });
     } catch (e) {
-      setError(`No se pudo empezar a grabar: ${e instanceof Error ? e.message : String(e)}`);
+      reportError(e);
+      setError('No se pudo empezar a grabar. Si otra app usa el micrófono, ciérrala e intenta otra vez.');
     }
   }
 
@@ -105,7 +107,8 @@ export default function Grabar() {
         await recorder.stop();
       } catch (e) {
         // Aunque falle al detener, el archivo puede haber quedado: se busca abajo.
-        setError(`Al detener: ${e instanceof Error ? e.message : String(e)}`);
+        reportError(e);
+        setError('La grabación se cortó antes de tiempo. Revisa que haya quedado lo que dijiste.');
       }
       const uri = recorder.uri;
       if (!uri) {
@@ -142,7 +145,8 @@ export default function Grabar() {
       setPhase({ kind: 'sent' });
     } catch (e) {
       setPhase({ kind: 'idle' });
-      setError(`No se pudo guardar el audio en el teléfono: ${e instanceof Error ? e.message : String(e)}`);
+      reportError(e);
+      setError('No se pudo guardar el audio en el teléfono. Revisa que tengas espacio e intenta otra vez.');
     }
   }
 

@@ -1,0 +1,258 @@
+// El robot de la oficina Técnica: abre la app en el navegador con la Supabase de mentira y la usa como alguien con prisa.
+//   node tools/oficinas/tecnica/robot.mjs [url] [--app=carpeta] [--solo=nombre] [--menos=nombre] [--fotos=carpeta]
+// Con --app abre la app exportada (`expo export --platform web`, con ROLAR_DOBLES=1); sin eso, el servidor web de esa url.
+// Cada prueba abre su propia app, limpia. Sale con error si alguna no pasa.
+import fs from 'node:fs';
+import http from 'node:http';
+import { createRequire } from 'node:module';
+import path from 'node:path';
+
+const { chromium, devices } = createRequire(import.meta.url)('playwright');
+const op = (n) => process.argv.find((a) => a.startsWith(`--${n}=`))?.split('=')[1];
+const url = op('app') ? await servir(path.resolve(op('app'))) : (process.argv.slice(2).find((a) => a.startsWith('http')) ?? 'http://localhost:8081');
+
+/** La app exportada, en un puerto libre. Con estos encabezados el navegador deja usar la base local (expo-sqlite). */
+function servir(raiz) {
+  const TIPO = { '.html': 'text/html', '.js': 'text/javascript', '.wasm': 'application/wasm', '.css': 'text/css', '.png': 'image/png', '.ttf': 'font/ttf', '.json': 'application/json' };
+  const s = http.createServer((req, res) => {
+    const pedido = path.join(raiz, decodeURIComponent(new URL(req.url, 'http://x').pathname));
+    const existe = pedido.startsWith(raiz) && fs.existsSync(pedido) && fs.statSync(pedido).isFile();
+    if (!existe && path.extname(pedido)) return res.writeHead(404).end();
+    const f = existe ? pedido : path.join(raiz, 'index.html');
+    res.writeHead(200, { 'content-type': TIPO[path.extname(f)] ?? 'application/octet-stream', 'cross-origin-opener-policy': 'same-origin', 'cross-origin-embedder-policy': 'credentialless' });
+    fs.createReadStream(f).pipe(res);
+  });
+  s.unref();
+  return new Promise((r) => s.listen(0, '127.0.0.1', () => r(`http://localhost:${s.address().port}`)));
+}
+const fotos = op('fotos');
+if (fotos) fs.mkdirSync(fotos, { recursive: true });
+
+/** Lo más que puede tardar algo en un teléfono modesto (el procesador, seis veces más lento). Pasado esto se siente pesado. */
+const LIMITE = { pantalla: 1200 };
+const LUNES = '2026-12-14T10:00:00';
+
+const PANTALLAS = [
+  '/', '/diario', '/mapa', '/tu', '/atleta', '/comida', '/jiu-jitsu', '/rolas', '/entrenador', '/dolores', '/guia', '/guia/calentar', '/no-me-tocaba', '/rutinas', '/rutinas/libro',
+  '/rutinas/pegar', '/tu-ano', '/ejercicio/bench_press', '/entreno?focus=push&suave=0', '/bienvenida', '/grabar',
+];
+
+async function abrir(browser, { hora = LUNES, mundo = {}, ruta = '/', reloj = false, cpu = 1, pantalla = {} } = {}) {
+  const context = await browser.newContext({ ...devices['Pixel 7'], deviceScaleFactor: 1, ...pantalla });
+  if (reloj) await context.clock.install({ time: new Date(hora) });
+  else await context.clock.setSystemTime(new Date(hora));
+  await context.addInitScript((m) => Object.assign(globalThis, m), mundo);
+  const page = await context.newPage();
+  const errores = [];
+  page.on('pageerror', (e) => errores.push(e.message));
+  page.on('console', (m) => m.type() === 'error' && !/favicon|404|net::ERR/.test(m.text()) && errores.push(m.text().slice(0, 200)));
+  if (cpu > 1) await (await context.newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: cpu });
+  await page.goto(url + ruta, { waitUntil: 'load', timeout: 240_000 });
+  return { context, page, errores, foto: (n) => fotos && page.screenshot({ path: `${fotos}/${n}.png` }) };
+}
+
+const texto = (page) => page.evaluate(() => document.body.innerText);
+const espera = (page, que, ms = 15_000) => page.getByText(que).filter({ visible: true }).first().waitFor({ timeout: ms });
+const toca = (page, que) => page.getByText(que, { exact: true }).or(page.getByLabel(que, { exact: true })).filter({ visible: true }).last().click({ timeout: 15_000 });
+
+/** Botones sin nombre (para quien usa el lector de pantalla), y botones más chicos que un dedo. */
+const revisarBotones = () => {
+  const out = [];
+  for (const el of document.querySelectorAll('[role=button], button, a, [role=switch], [role=tab], [role=checkbox], [role=radio]')) {
+    const r = el.getBoundingClientRect();
+    if (!r.width || !el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
+    const nombre = (el.getAttribute('aria-label') || el.innerText || '').trim();
+    if (!nombre) out.push(`sin nombre: ${el.outerHTML.slice(0, 120)}`);
+    if (r.width < 24 || r.height < 24) out.push(`chico (${Math.round(r.width)}x${Math.round(r.height)}): ${nombre.slice(0, 40)}`);
+  }
+  return [...new Set(out)];
+};
+
+const pruebas = {
+  async 'cada pantalla abre, sin errores y con nombre en cada botón'(b) {
+    const mal = [];
+    const lote = async (rutas) => {
+      for (const ruta of rutas) {
+        const { context, page, errores, foto } = await abrir(b, { ruta });
+        await page.waitForTimeout(3500);
+        await foto(ruta.replace(/\W+/g, '-'));
+        const t = await texto(page);
+        if (t.trim().length < 20) mal.push(`${ruta}: vacía`);
+        if (/undefined|NaN|\[object|null\b/.test(t)) mal.push(`${ruta}: texto roto (${t.match(/.{0,30}(undefined|NaN|\[object|null\b).{0,20}/)[0]})`);
+        for (const e of errores) mal.push(`${ruta}: ${e}`);
+        for (const x of await page.evaluate(revisarBotones)) mal.push(`${ruta}: ${x}`);
+        await context.close();
+      }
+    };
+    await Promise.all([0, 1, 2].map((k) => lote(PANTALLAS.filter((_, i) => i % 3 === k))));
+    return mal;
+  },
+  async 'si la app se queda abierta en la noche, en la mañana es otro día'(b) {
+    const { context, page } = await abrir(b, { hora: '2026-12-14T22:00:00', reloj: true });
+    await context.clock.runFor(8000);
+    await espera(page, 'Lunes 14 de diciembre');
+    const ver = (v) => page.evaluate((x) => { Object.defineProperty(document, 'visibilityState', { value: x, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); }, v);
+    await ver('hidden');
+    await context.clock.setSystemTime(new Date('2026-12-15T08:00:00'));
+    await ver('visible');
+    await context.clock.runFor(4000);
+    await page.waitForTimeout(800);
+    const t = await texto(page);
+    await context.close();
+    return [!t.includes('Martes 15') && 'Hoy sigue en ayer', !t.toUpperCase().includes('JIU JITSU') && 'no propone la clase del martes'].filter(Boolean);
+  },
+  async 'con la red muy lenta, dice que está preparando el día'(b) {
+    const { context, page, foto } = await abrir(b, { mundo: { __RED: 9000 } });
+    await page.waitForTimeout(5000);
+    const t = await texto(page);
+    await foto('lenta');
+    await context.close();
+    return t.includes('Preparando tu día') ? [] : [`no dice nada: «${t.slice(0, 80)}»`];
+  },
+  async 'sin señal la primera vez, lo dice en español y deja reintentar'(b) {
+    const { context, page, foto } = await abrir(b, { mundo: { __SIN_RED: true } });
+    await page.waitForTimeout(4500);
+    const t = await texto(page);
+    await foto('sin-red');
+    await page.evaluate(() => { globalThis.__SIN_RED = false; });
+    const mal = [];
+    if (!/Sin conexión/.test(t)) mal.push(`no lo dice: «${t.slice(0, 80)}»`);
+    if (/failed|error|network/i.test(t)) mal.push('sale el error en inglés');
+    await toca(page, 'Reintentar').catch(() => mal.push('no hay «Reintentar»'));
+    await espera(page, 'Ver la hoja').catch(() => mal.push('al volver la señal no sale el día'));
+    await context.close();
+    return mal;
+  },
+  async 'un entreno sin señal no se pierde: se cierra la app y sigue ahí'(b) {
+    const { context, page, foto } = await abrir(b);
+    await espera(page, 'Ver la hoja');
+    await page.evaluate(() => { globalThis.__SIN_RED = true; });
+    await toca(page, 'Ver la hoja');
+    await toca(page, 'Salió como en la hoja');
+    await page.waitForTimeout(2500);
+    await foto('hecho-sin-red');
+    const antes = await texto(page);
+    // Se cierra y se abre de nuevo, todavía sin señal: lo de la nube ya no está, solo lo que guardó el teléfono.
+    await context.addInitScript(() => { globalThis.__SIN_RED = true; });
+    await page.goto(url, { waitUntil: 'load' });
+    await page.waitForTimeout(4500);
+    await foto('reabierta-sin-red');
+    const t = await texto(page);
+    await context.close();
+    return [/No se pudo|error/i.test(antes) && 'asusta con un error', /Ver la hoja/.test(t) && 'al abrirla otra vez, no sabe que ya entrenaste', !/Sin conexión/.test(t) && 'no dice que está sin conexión'].filter(Boolean);
+  },
+  async 'una hoja que abriste y no hiciste no tapa el día siguiente'(b) {
+    const { context, page, foto } = await abrir(b, { reloj: true });
+    await context.clock.runFor(8000);
+    await toca(page, 'Ver la hoja');
+    await context.clock.runFor(3000);
+    await page.goBack();
+    await context.clock.setSystemTime(new Date('2026-12-15T09:00:00'));
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    await context.clock.runFor(4000);
+    const mal = [];
+    await espera(page, /¿Lo hiciste ayer\?/).catch(() => mal.push('no pregunta por la de ayer'));
+    await foto('se-quedo-abierta');
+    if (/Seguir/.test(await texto(page))) mal.push('la barra sigue diciendo «Seguir»');
+    await toca(page, 'No lo hice').catch(() => mal.push('no deja decir que no'));
+    await context.clock.runFor(2000);
+    await espera(page, 'Anotar jiu jitsu').catch(() => mal.push('después de contestar no sale el día de hoy'));
+    await context.close();
+    return mal;
+  },
+  // Tres veces, y cuenta la de en medio: una sola toma sube y baja al doble con lo que haga la computadora en ese momento.
+  async 'con tres años de historia, sigue siendo rápida en un teléfono modesto'(b) {
+    const tomas = {};
+    const apunta = (que, ms) => (tomas[que] ??= []).push(ms);
+    for (let i = 0; i < 3; i++) {
+      const { context, page } = await abrir(b, { mundo: { __DIAS: 1100 }, cpu: 6 });
+      const medir = async (que, toque, llega) => {
+        const t0 = Date.now();
+        await toca(page, toque);
+        await espera(page, llega, 20_000);
+        apunta(que, Date.now() - t0);
+        return t0;
+      };
+      await espera(page, 'Ver la hoja', 60_000);
+      await page.waitForTimeout(2500);
+      await medir('abrir la hoja', 'Ver la hoja', 'Salió como en la hoja');
+      await page.goBack();
+      await page.waitForTimeout(1500);
+      await medir('Diario', 'Diario', 'Tu cuerpo');
+      await page.waitForTimeout(2500);
+      await medir('Tu cuerpo', 'Tu cuerpo', /Cómo estás|Pierna/);
+      await medir('Ejercicios', 'Ejercicios', /marcas|Press banca/);
+      // Tú pinta primero lo que cabe en la pantalla y luego lo de abajo: se mide lo que ve quien la abre, y que lo demás no tarde.
+      const t0 = await medir('Tú', 'Tú', 'Tu cinta');
+      await espera(page, /Cómo entrenas/, 20_000);
+      apunta('Tú, completa', Date.now() - t0);
+      await context.close();
+    }
+    const mal = [];
+    for (const [que, ms] of Object.entries(tomas)) {
+      const medio = [...ms].sort((x, y) => x - y)[1];
+      const limite = que === 'Tú, completa' ? 2 * LIMITE.pantalla : LIMITE.pantalla;
+      console.log(`    ${que}: ${medio} ms (${ms.join(', ')})`);
+      if (medio > limite) mal.push(`${que}: ${medio} ms (límite ${limite})`);
+    }
+    return mal;
+  },
+  async 'tres minutos de toques al azar no la tumban'(b) {
+    const mal = [];
+    await Promise.all([1, 2, 3].map(async (semilla) => {
+      const { context, page, errores, foto } = await abrir(b);
+      page.on('dialog', (d) => d.accept().catch(() => {}));
+      await page.waitForTimeout(4000);
+      let a = semilla * 7919;
+      const r = () => ((a = (a * 48271) % 2147483647) / 2147483647);
+      const fin = Date.now() + 60_000;
+      let n = 0;
+      const pasos = [];
+      while (Date.now() < fin && n < 600) {
+        n++;
+        const toco = await page.evaluate((x) => {
+          const v = [...document.querySelectorAll('[role=button], button, a, [role=switch], [role=tab], [role=radio], [role=checkbox]')].filter((e) => {
+            const q = e.getBoundingClientRect();
+            return q.width && q.bottom > 0 && q.top < innerHeight && e.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && !/Borrar (mi|tu) cuenta|Cerrar sesión|Salir de|Descargar|Compartir/i.test(e.innerText + (e.ariaLabel ?? ''));
+          });
+          const e = v[Math.floor(x * v.length)];
+          if (!e) return null;
+          e.click();
+          return (e.ariaLabel || e.innerText || '').slice(0, 30);
+        }, r());
+        pasos.push(toco);
+        await page.waitForTimeout(90);
+        if (r() < 0.06 || toco === null) await page.goBack({ timeout: 3000 }).catch(() => {});
+        const t = await texto(page).catch(() => 'x'.repeat(30));
+        if (errores.length || /Algo falló|undefined|NaN/.test(t)) {
+          await foto(`azar-${semilla}`);
+          mal.push(`semilla ${semilla}, toque ${n}: ${errores[0] ?? t.match(/.{0,40}(Algo falló|undefined|NaN).{0,40}/)?.[0]} | últimos: ${pasos.slice(-6).join(' › ')}`);
+          break;
+        }
+        if (page.url() === 'about:blank') await page.goto(url);
+      }
+      console.log(`    semilla ${semilla}: ${n} toques`);
+      await context.close();
+    }));
+    return mal;
+  },
+};
+
+const browser = await chromium.launch({ args: ['--enable-features=SharedArrayBuffer'] });
+let mal = 0;
+// Lo que mide tiempos va solo, para que las demás no le quiten procesador.
+const lista = Object.entries(pruebas).filter(([n]) => !op('solo') || n.includes(op('solo')))
+  .filter(([n]) => !op('menos') || !n.includes(op('menos')));
+if (!lista.length) throw new Error('ninguna prueba se llama así');
+const correr = async ([nombre, f]) => {
+  let r;
+  try { r = await f(browser); } catch (e) { r = [e.message.split('\n')[0]]; }
+  console.log(`${r.length ? '✗' : '✓'} ${nombre}`);
+  for (const x of r) console.log(`    ${x}`);
+  if (r.length) { mal++; if (process.env.GITHUB_ACTIONS) console.log(`::error::${nombre}`); }
+};
+const mide = ([n]) => /rápida/.test(n);
+await Promise.all(lista.filter((x) => !mide(x)).map(correr));
+for (const x of lista.filter(mide)) await correr(x);
+await browser.close();
+process.exit(mal ? 1 : 0);

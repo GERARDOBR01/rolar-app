@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 
 import { db } from './db';
+import { Memo } from './memo';
 import { ReadOrder } from './read-order';
 import { errorMessage } from './supabase';
 
@@ -21,19 +22,38 @@ export function subscribe(key: string, f: () => void): () => void {
   };
 }
 
+const memo = new Memo();
+
+/** Lo guardado. No lo modifiques: es el mismo objeto para todos. */
 export function readCache<T>(key: string): { value: T; savedAt: number } | null {
   try {
-    const row = db.getFirstSync<{ json: string; saved_at: number }>('select json, saved_at from cache where key = ?', [key]);
-    return row ? { value: JSON.parse(row.json) as T, savedAt: row.saved_at } : null;
+    let k = memo.get(key);
+    if (!k) {
+      const row = db.getFirstSync<{ json: string; saved_at: number }>('select json, saved_at from cache where key = ?', [key]);
+      if (!row) return null;
+      k = memo.opened(key, row.json, row.saved_at);
+    }
+    return { value: k.value as T, savedAt: k.savedAt };
   } catch {
     return null;
   }
 }
 
-export function writeCache(key: string, value: unknown) {
+/** Guarda y devuelve lo que quedó: si es igual a lo que había, el mismo objeto de antes, y nadie vuelve a pintar. */
+export function writeCache<T>(key: string, value: T): T {
   order.changed(key);
-  db.runSync('insert or replace into cache (key, json, saved_at) values (?, ?, ?)', [key, JSON.stringify(value), Date.now()]);
-  for (const f of listeners.get(key) ?? []) f();
+  const now = Date.now();
+  const kept = memo.put(key, value, now);
+  try {
+    if (kept.changed) db.runSync('insert or replace into cache (key, json, saved_at) values (?, ?, ?)', [key, kept.json, now]);
+    else db.runSync('update cache set saved_at = ? where key = ?', [now, key]);
+  } catch (e) {
+    // Sin espacio en el teléfono: que la memoria no diga que se guardó algo que no quedó.
+    memo.forget(key);
+    throw e;
+  }
+  if (kept.changed) for (const f of listeners.get(key) ?? []) f();
+  return kept.value as T;
 }
 
 export interface Cached<T> {
@@ -45,6 +65,8 @@ export interface Cached<T> {
   error: string | null;
   reload(): Promise<void>;
 }
+
+const RETRY_MS = 15_000;
 
 /**
  * Lee de la nube con memoria: primero lo guardado, luego lo nuevo. Si la red falla y hay algo guardado, no es un error.
@@ -75,8 +97,8 @@ export function useCached<T>(key: string | null, fetcher: () => Promise<T>): Cac
       const value = await fetcher();
       // Si algo más nuevo ya se guardó, esta lectura no lo pisa.
       if (order.accept(key, read)) {
-        writeCache(key, value);
-        setState({ key, data: value });
+        const kept = writeCache(key, value);
+        setState((s) => (s.key === key && s.data === kept ? s : { key, data: kept }));
       }
       setFailure(null);
     } catch (e) {
@@ -84,10 +106,25 @@ export function useCached<T>(key: string | null, fetcher: () => Promise<T>): Cac
     }
   }, [key, fetcher]);
 
+  // Si falló, se intenta sola mientras la pantalla siga abierta: es lo que dice el texto de «Sin conexión».
+  const [tries, setTries] = useState(0);
+  useEffect(() => {
+    if (!failure) return;
+    const t = setTimeout(() => void reload().then(() => setTries((n) => n + 1)), RETRY_MS);
+    return () => clearTimeout(t);
+  }, [failure, tries, reload]);
+
   const data = state.data;
   return { data, offline: failure !== null && data !== null, error: data === null ? failure : null, reload };
 }
 
 export function clearCache(key: string) {
+  memo.forget(key);
   db.runSync('delete from cache where key = ?', [key]);
+}
+
+/** Todo lo de una cuenta (`…:<id>`), del disco y de la memoria abierta: al borrarla no debe quedar nada que enseñar. */
+export function forgetCache(userId: string) {
+  memo.forget();
+  db.runSync('delete from cache where key like ?', [`%:${userId}`]);
 }

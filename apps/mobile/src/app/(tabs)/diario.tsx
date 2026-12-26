@@ -43,7 +43,7 @@ import {
   type GymActivity,
   type WeekStreak,
 } from '@rolar/core';
-import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -57,6 +57,7 @@ import { BadgeGrid, StreakCard } from '@/components/Rewards';
 import { Icon } from '@/components/Icon';
 import { useTabRoom } from '@/components/TabBar';
 import { ask, Choice, Group, GroupBox, LinkRow, Muted, StatusBand, Title } from '@/components/ui';
+import { useOnAwake } from '@/lib/awake';
 import { readCache, useCached } from '@/lib/cache';
 import { dayKey, historyKey } from '@/lib/draft';
 import {
@@ -123,7 +124,7 @@ export default function Diario() {
   const today = localDate(new Date(now));
   const [month, setMonth] = useState(today.slice(0, 7));
 
-  useFocusEffect(
+  useOnAwake(
     useCallback(() => {
       setNow(Date.now());
       if (outbox.delivered >= 0) load();

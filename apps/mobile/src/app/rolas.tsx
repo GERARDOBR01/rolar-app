@@ -6,11 +6,7 @@ import { useMemo, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 
 import { Button, Choice, Group, GroupBox, Muted } from '@/components/ui';
-import { readCache } from '@/lib/cache';
-import { historyKey } from '@/lib/draft';
-import { activitiesOf, historyWithPending, type HistoryData } from '@/lib/history';
-import { useOutbox } from '@/lib/outbox';
-import { useSession } from '@/lib/session';
+import { useYear } from '@/lib/year';
 import { makeStyles, space, toneOf, type, useTheme } from '@/theme';
 
 const PERIODS = [
@@ -24,18 +20,23 @@ const classes = (n: number) => `${n} ${n === 1 ? 'clase' : 'clases'}`;
 export default function Rolas() {
   const styles = useStyles();
   const { scheme } = useTheme();
-  const userId = useSession().session?.user.id;
-  const outbox = useOutbox();
   const today = localDate(new Date());
   const [days, setDays] = useState(56);
-  const activities = useMemo(() => {
-    const hist = userId ? readCache<HistoryData>(historyKey(userId))?.value : null;
-    return hist ? activitiesOf(historyWithPending(hist, outbox.entries)) : [];
-  }, [userId, outbox.entries]);
+  const { activities: read, error } = useYear();
+  const activities = useMemo(() => read ?? [], [read]);
   const s = useMemo(() => rollStats(activities, today, days), [activities, today, days]);
   const insight = rollInsight(s);
   const left = INSIGHT_CLASSES - s.logged;
   const kimono = [s.gi && `${s.gi} con kimono`, s.noGi && `${s.noGi} sin kimono`].filter(Boolean).join(' y ');
+
+  if (!read) {
+    return (
+      <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
+        <Stack.Screen options={{ title: 'Tus rolas' }} />
+        <Muted style={styles.empty}>{error ?? 'Juntando tus clases.'}</Muted>
+      </ScrollView>
+    );
+  }
 
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>

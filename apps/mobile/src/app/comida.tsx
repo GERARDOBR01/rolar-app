@@ -32,6 +32,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FoodSearch } from '@/components/FoodSearch';
 import { BottomSheet, Button, Group, GroupBox, Muted, RoundButton, useLargeText } from '@/components/ui';
 import { useAthleteDays } from '@/lib/athlete';
+import { useToday } from '@/lib/awake';
 import { useCached } from '@/lib/cache';
 import { dayKey } from '@/lib/draft';
 import { activitiesOf, dayContext, fetchDay, withPending } from '@/lib/history';
@@ -53,8 +54,14 @@ export default function Comida() {
   const [prefs] = usePrefs();
   const a = prefs.athlete;
   const athlete = useAthleteDays();
-  const today = localDate(new Date());
+  const today = useToday();
   const [day, setDay] = useState(today);
+  // Se quedó abierta de ayer: lo que comas ahora es de hoy.
+  const [opened, setOpened] = useState(today);
+  if (opened !== today) {
+    setOpened(today);
+    setDay(today);
+  }
   const [about, setAbout] = useState<GroupInfo | null>(null);
   const [searching, setSearching] = useState(false);
 

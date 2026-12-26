@@ -8,6 +8,8 @@ import { authErrorText } from '@rolar/core';
 import { createClient, isAuthError } from '@supabase/supabase-js';
 import { AppState } from 'react-native';
 
+import { CLOUD_TEXT, plainError } from './plain-error';
+
 import { cleanKey, cleanUrl } from './env';
 
 // Se limpian: una variable mal pegada (con saltos de línea, o la llave en el lugar de la URL) hacía que
@@ -48,9 +50,7 @@ export async function errorMessage(e: unknown): Promise<string> {
   if (ctx instanceof Response) {
     const body = (await ctx.json().catch(() => null)) as { error?: string } | null;
     if (body?.error) return body.error;
-    return `La función respondió ${ctx.status}.`;
+    return CLOUD_TEXT;
   }
-  if (e instanceof Error) return e.message;
-  if (e && typeof e === 'object' && 'message' in e) return String((e as { message: unknown }).message);
-  return String(e);
+  return plainError(e);
 }

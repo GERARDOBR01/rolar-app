@@ -30,8 +30,9 @@ jobs:
       - run: node --test tools/respaldo/*.test.mjs tools/nube/*.test.mjs
       # La oficina de seguridad (docs/oficinas): sus reglas contra este código, y que cada regla sí se dé cuenta.
       - run: git fetch --depth=1 origin +main:refs/remotes/origin/main
-      - run: node --test tools/oficinas/seguridad/*.test.mjs
+      - run: node --test tools/oficinas/seguridad/*.test.mjs tools/oficinas/tecnica/*.test.mjs
       - run: node tools/oficinas/revisar.mjs seguridad --codigo
+      - run: node tools/oficinas/revisar.mjs tecnica --codigo
       # Edge Functions: el bundle del parser se arma y Deno revisa los tipos, como al desplegar.
       - run: npm run fn:build
       - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2

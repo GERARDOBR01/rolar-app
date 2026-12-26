@@ -7,8 +7,20 @@
 // Responde lo que la app usa: auth, consultas con filtros simples, upsert/insert/update/delete, rpc, storage y funciones.
 import { addDays, localDate } from '@rolar/core';
 
+import { plainError } from '../src/lib/plain-error';
+
+/**
+ * Otros mundos, para el robot de la oficina Técnica (tools/oficinas/tecnica/robot.mjs), que los pone antes de abrir la app:
+ * cuánto tarda la red (ms), si no hay señal, y cuántos días de historia trae la cuenta (0: recién creada).
+ */
+const mundo = globalThis as unknown as { __RED?: number; __SIN_RED?: boolean; __DIAS?: number };
+const red = () => mundo.__RED ?? 60;
+
 type Row = Record<string, unknown>;
 type Result = { data: unknown; error: { message: string; code?: string } | null; count?: number | null };
+
+/** Lo que contesta supabase-js cuando la llamada no salió del teléfono. */
+const SIN_RED: Result = { data: null, error: { message: 'TypeError: Network request failed' } };
 
 export const supabaseConfigured = true;
 
@@ -54,7 +66,7 @@ function seed(): Record<string, Row[]> {
   const bjj: Row[] = [];
   const focus = ['push', 'pull', 'legs'] as const;
   let k = 0;
-  for (let back = 21; back >= 1; back--) {
+  for (let back = mundo.__DIAS ?? 21; back >= 1; back--) {
     const date = addDays(today, -back);
     const day = weekday(date);
     if (day === 1 || day === 3 || day === 5) gym.push(gymSession(date, focus[k++ % 3]!));
@@ -226,7 +238,7 @@ class Query implements PromiseLike<Result> {
 
   then<A = Result, B = never>(ok?: ((v: Result) => A | PromiseLike<A>) | null, fail?: ((e: unknown) => B | PromiseLike<B>) | null): PromiseLike<A | B> {
     // Un respiro, como la red: así se ven los estados de carga y el orden de las cosas es el de verdad.
-    return new Promise<Result>((resolve) => setTimeout(() => resolve(this.run()), 60)).then(ok, fail);
+    return new Promise<Result>((resolve) => setTimeout(() => resolve(mundo.__SIN_RED ? SIN_RED : this.run()), red())).then(ok, fail);
   }
 }
 
@@ -256,6 +268,8 @@ let signedIn = true;
 const ok = <T,>(data: T) => Promise.resolve({ data, error: null });
 
 async function runRpc(name: string, args: Row): Promise<Result> {
+  await new Promise((r) => setTimeout(r, red()));
+  if (mundo.__SIN_RED) return SIN_RED;
   if (name === 'save_gym_session') {
     const row = savedSession(args as Parameters<typeof savedSession>[0]);
     const rows = (tables.gym_sessions ??= []);
@@ -325,7 +339,5 @@ export function timeoutSignal(ms = 12_000): AbortSignal {
 }
 
 export async function errorMessage(e: unknown): Promise<string> {
-  if (e instanceof Error) return e.message;
-  if (e && typeof e === 'object' && 'message' in e) return String((e as { message: unknown }).message);
-  return String(e);
+  return plainError(e);
 }

@@ -15,6 +15,8 @@ import {
   draftToLog,
   markAllDone,
   elapsedMinutes,
+  isLeftOpen,
+  draftUpdateSet,
   emptyDraft,
   feelAt,
   intensityOf,
@@ -128,6 +130,19 @@ describe('± y unidades', () => {
   it('cambiar la unidad toca solo las series con peso', () => {
     const log: GymLog = { exercises: [{ exercise_id: 'dips', sets: [{ reps: 10 }, { reps: 8, weight: 10, unit: 'kg' }] }], unknown: [] };
     expect(setUnit(log, 0, 'lb').exercises[0]!.sets).toEqual([{ reps: 10 }, { reps: 8, weight: 10, unit: 'lb' }]);
+  });
+
+  it('una hoja que se quedó abierta de otro día se pregunta, y no se guarda como cuatro horas de entreno', () => {
+    const hora = (d: number, h: number) => new Date(2026, 11, d, h).getTime();
+    const d = { started_at: new Date(hora(14, 10)).toISOString() };
+    expect(isLeftOpen({ ...d, editing: false }, hora(14, 23))).toBe(false);
+    expect(isLeftOpen({ ...d, editing: false }, hora(15, 8))).toBe(true);
+    expect(isLeftOpen({ ...d, editing: true }, hora(15, 8))).toBe(false);
+    // Empezó a las once de la noche: a la una sigue entrenando.
+    expect(isLeftOpen({ started_at: new Date(hora(14, 23)).toISOString(), editing: false }, hora(15, 1))).toBe(false);
+    const borrador = draftAddExercise(emptyDraft('x', d.started_at), 'bench_press');
+    const r = draftToLog(draftUpdateSet(borrador, 0, 0, { reps: 8 }), hora(15, 8));
+    expect(r.ok && r.log.duration_min).toBeUndefined();
   });
 
   it('elapsedMinutes queda entre 1 y 240', () => {

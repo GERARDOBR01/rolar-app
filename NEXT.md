@@ -9,7 +9,7 @@ cuidarse y cómo le ayuda al tapete. Se afina lo que ya hay antes de sumar panta
 
 | Pilar | Lo que falta |
 |---|---|
-| Rutinas y decisiones | Hoy enseña los próximos días y reparte mejor el gym si ruedas seguido (decisión 0056); los pesos faltan de verse con uso real. Con uno o dos días de gym va cuerpo completo (0063), sin peso también se progresa (0064), sugiere qué días ir (0060) y entiende gym y clase el mismo día (0059). Revisa tu plan y arma lo que le falta (0065), y cambia un ejercicio cuando ya no da más (0066). Con poco tiempo, tu rutina ya va en corto (decisión 0049). Falta usarla en el gym y ver si el cálculo de tiempo atina |
+| Rutinas y decisiones | Hoy enseña los próximos días y reparte mejor el gym si ruedas seguido (decisión 0056); los pesos faltan de verse con uso real. Con uno o dos días de gym, o tres si ruedas dos o más, va cuerpo completo (0063, 0071), sin peso también se progresa (0064), sugiere qué días ir (0060) y entiende gym y clase el mismo día (0059). Revisa tu plan y arma lo que le falta (0065), y cambia un ejercicio cuando ya no da más (0066). Con poco tiempo, tu rutina ya va en corto (decisión 0049). Falta usarla en el gym y ver si el cálculo de tiempo atina |
 | Entenderte | Tus rutinas viejas ya se pueden pegar desde Notion o una tabla (decisión 0053). El dueño no tiene historial que importar. El Diario dice qué tan parejo vas (0057) y qué hubo antes de un dolor (0062) |
 | Cuidarte | Hoy ya ofrece los ejercicios para volver de un dolor (decisión 0048) y afloja cuando te enfermas (0061). Falta que los revise un fisioterapeuta |
 | Calentar y estirar | Ya respetan lo que duele (0047) y parten de lo que traes cargado (0052). Falta que lo revise un fisioterapeuta |
@@ -19,7 +19,7 @@ cuidarse y cómo le ayuda al tapete. Se afina lo que ya hay antes de sumar panta
 
 1. **La nube, viva.** El proyecto gratis de Supabase se pausó en diciembre por falta de uso. El flujo «Vigilancia» la revisa
    dos veces al día. Antes de abrirla a más gente, decidir si se paga el plan que no se pausa.
-2. **El motor.** Lo de la auditoría del 23 de diciembre ya está en main. Falta verlo con uso real.
+2. **El motor.** Lo de la auditoría del 23 de diciembre ya está en main; lo de la oficina técnica (decisión 0071), en su rama. Falta verlo con uso real.
 3. **Lo que falta para publicar** (abajo, «Tu parte»). Los textos y la ficha de Google Play están en [`lanzamiento.md`](docs/lanzamiento.md).
 4. **Dos semanas de uso propio**, anotando en qué se equivocó Hoy. Luego, 3 a 5 compañeros del tapete.
 5. **Prueba cerrada en Google Play** (12 personas durante 14 días, si la cuenta es personal y nueva).

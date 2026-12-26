@@ -7,11 +7,7 @@ import { ScrollView, Text, View } from 'react-native';
 
 import { Bars } from '@/components/Bars';
 import { Choice, Group, GroupBox, Muted } from '@/components/ui';
-import { readCache } from '@/lib/cache';
-import { dayKey, historyKey } from '@/lib/draft';
-import { activitiesOf, historyWithPending, type DayData, type HistoryData } from '@/lib/history';
-import { useOutbox } from '@/lib/outbox';
-import { useSession } from '@/lib/session';
+import { useYear } from '@/lib/year';
 import { makeStyles, space, type } from '@/theme';
 
 const MONTH_LETTER = ['E', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D'];
@@ -20,18 +16,10 @@ const hours = (minutes: number) => (minutes >= 60 ? `${Math.round(minutes / 60)}
 
 export default function TuAno() {
   const styles = useStyles();
-  const userId = useSession().session?.user.id;
-  const outbox = useOutbox();
   const thisYear = Number(localDate(new Date()).slice(0, 4));
 
-  // Lo que ya está en el teléfono: el historial de Diario (un año) o lo de Hoy. Tú lo pide al abrirse.
-  const activities = useMemo(() => {
-    if (!userId) return [];
-    const hist = readCache<HistoryData>(historyKey(userId))?.value;
-    const day = readCache<DayData>(dayKey(userId))?.value;
-    const base = hist ?? (day ? { gym: day.gym, bjj: day.bjj, pains: day.pains } : null);
-    return base ? activitiesOf(historyWithPending(base, outbox.entries)) : [];
-  }, [userId, outbox.entries]);
+  const { activities: read, error } = useYear();
+  const activities = useMemo(() => read ?? [], [read]);
 
   const years = useMemo(() => {
     const ys = new Set(activities.map((a) => Number(a.at.slice(0, 4))));
@@ -55,7 +43,9 @@ export default function TuAno() {
       {years.length > 1 && (
         <Choice label="Año" options={years.map((v) => ({ value: v, label: String(v) }))} value={year} onChange={setYear} />
       )}
-      {empty ? (
+      {!read ? (
+        <Muted style={styles.empty}>{error ?? 'Juntando tu año.'}</Muted>
+      ) : empty ? (
         <Muted style={styles.empty}>Todavía no hay nada anotado en {year}. Tu año se arma solo con lo que entrenes.</Muted>
       ) : (
         <>

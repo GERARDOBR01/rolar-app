@@ -1,10 +1,10 @@
 // Tú: tu cinta, tu contexto (qué te duele, tu jiu jitsu), cómo prefieres entrenar y tu cuenta. Como los Ajustes del
 // teléfono: cada cosa es una fila con cómo está, y al tocarla se cambia. Lo de entrenar se guarda en el teléfono
 // (lib/prefs.ts); los dolores y el próximo jiu jitsu van por el buzón, como siempre.
-import { BAR, BELT_NAME, BELTS, BJJ_KIND_NAME, capitalize, exerciseName, futureDay, JOINT, localDate, PAIN_LEVEL_NAME, PLATES, profileStats, tournamentChoices } from '@rolar/core';
+import { BAR, BELT_NAME, BELTS, BJJ_KIND_NAME, capitalize, exerciseName, futureDay, JOINT, PAIN_LEVEL_NAME, PLATES, profileStats, tournamentChoices } from '@rolar/core';
 import Constants from 'expo-constants';
 import { router } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { startTransition, useEffect, useMemo, useState } from 'react';
 import { Alert, Linking, Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -16,6 +16,7 @@ import { WeekPlan } from '@/components/WeekPlan';
 import { deleteAccount } from '@/lib/account';
 import { pickAvatar, removeAvatar } from '@/lib/avatar';
 import { connectHealth, forgetBody, healthState } from '@/lib/health';
+import { useToday } from '@/lib/awake';
 import { useCached } from '@/lib/cache';
 import { dayKey, historyKey } from '@/lib/draft';
 import { useExercisePrefs } from '@/lib/exercise-prefs';
@@ -65,7 +66,7 @@ export default function Tu() {
   const exercisePrefs = useExercisePrefs();
   // Lo mismo que lee Hoy (la misma memoria), con el buzón encima: funciona sin señal.
   const day = useCached(userId ? dayKey(userId) : null, fetchDay);
-  const today = localDate(new Date());
+  const today = useToday();
   const context = useMemo(() => {
     if (!day.data) return null;
     const data = withPending(day.data, outbox.entries);
@@ -148,6 +149,10 @@ export default function Tu() {
     );
   }
 
+  // Son muchas filas y casi todas quedan abajo: primero lo que se ve, y lo demás enseguida, sin trabar el toque.
+  const [rest, setRest] = useState(false);
+  useEffect(() => startTransition(() => setRest(true)), []);
+
   const guided = prefs.mode === 'guided';
   const gear = prefs.gear[prefs.unit];
 
@@ -200,6 +205,8 @@ export default function Tu() {
             <LinkRow label="Comida de hoy" value="" onPress={() => router.push('/comida')} />
           </Group>
 
+          {rest && (
+            <>
           {/* Arriba, junto a tu cinta: es lo que más se ve de la app (decisión 0023). */}
           <Group title="Cómo se ve" note={LOOK_HELP[prefs.look]}>
             <SelectRow label="Estilo" options={LOOK_OPTIONS} value={prefs.look} onChange={(look) => change({ look })} />
@@ -328,6 +335,8 @@ export default function Tu() {
           <Muted style={styles.foot}>
             Rolar {Constants.expoConfig?.version ?? ''}. No diagnostica: si algo duele fuerte o dura más de una semana, que lo vea un profesional.
           </Muted>
+            </>
+          )}
         </View>
       </ScrollView>
       <StatusBand color={color.grouped} />

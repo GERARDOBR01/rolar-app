@@ -1,0 +1,48 @@
+// node --test tools/oficinas
+// Cada regla, rota a propósito: tiene que darse cuenta.
+import assert from 'node:assert/strict';
+import test from 'node:test';
+
+import { contexto } from '../oficina.mjs';
+import { ATLETAS, evaluarFlujo, reglas, ROBOT } from './reglas.mjs';
+
+const HOY = new Date('2026-12-26T12:00:00Z');
+const mirar = async (id, cambios = {}, hoy = HOY) => reglas.find((r) => r.id === id).revisar(contexto({ cambios, hoy }));
+const real = contexto({ hoy: HOY });
+const cambiar = (f, de, a) => {
+  assert.ok(real.leer(f).includes(de), `${f} ya no tiene ${de}: esta prueba no rompe nada`);
+  return { [f]: real.leer(f).replace(de, a) };
+};
+const X = 'apps/mobile/src/app/x.tsx';
+const HOYT = 'apps/mobile/src/app/(tabs)/index.tsx';
+
+const ROTOS = [
+  ['dia-vivo', 'Hoy sin volver a mirar la hora', cambiar(HOYT, 'useOnAwake(', 'useFocusEffect(')],
+  ['dia-vivo', 'una fecha fija', cambiar('apps/mobile/src/app/comida.tsx', 'const today = useToday()', 'const today = localDate(new Date())')],
+  ['errores-claros', 'el mensaje de la base', { [X]: '<Muted>{error.message}</Muted>' }],
+  ['errores-claros', 'lo que guardó la cola', { [X]: "<Muted>{item.last_error ?? 'x'}</Muted>" }],
+  ['errores-claros', 'por un estado', { [X]: 'setMessage(e.message)' }],
+  ['nada-se-borra-solo', 'descartar sin preguntar', { [X]: '<Button label="Descartar" onPress={() => outbox.discard(id)} />' }],
+  ['lecturas', 'sin límite de tiempo', { [X]: "await supabase.from('pains').select('id');\n" }],
+  ['memoria', 'borrar solo del disco', { [X]: "db.runSync('delete from cache where key = ?')" }],
+  ['ventana', 'la app lee más', cambiar('apps/mobile/src/lib/history.ts', 'fetchSessions(40)', 'fetchSessions(60)')],
+  ['pruebas', 'sin atletas', { 'packages/core/src/atletas.test.ts': null }],
+  ['pruebas', 'una del robot menos', cambiar('tools/oficinas/tecnica/robot.mjs', 'no se pierde', 'x')],
+  ['pruebas', 'una apagada', { 'packages/core/src/x.test.ts': "it.skip('x')" }],
+  ['guiones', 'uno que no existe', { '.github/workflows/x.yml': 'run: tools/no/existe.sh' }],
+  ['peso', 'una pantalla enorme', { [X]: 'x\n'.repeat(1300) }],
+];
+for (const [id, que, cambios] of ROTOS) test(`${id} se da cuenta: ${que}`, async () => assert.ok((await mirar(id, cambios)).length > 0));
+
+for (const r of reglas.filter((x) => x.donde === 'repo')) test(`${r.id}: hoy está bien`, async () => assert.deepEqual(await mirar(r.id), []));
+
+test('fechas avisa cuando se acercan', async () => assert.ok((await mirar('fechas', {}, new Date('2027-07-01'))).length));
+
+test('un flujo rojo en main es una falla, y uno cancelado no cuenta', () => {
+  const r = (conclusion, created_at = '2026-12-25T00:00:00Z') => ({ status: 'completed', conclusion, created_at, html_url: 'u' });
+  assert.equal(evaluarFlujo('x', [r('failure'), r('success')], HOY)[0].nivel, 'falla');
+  assert.deepEqual(evaluarFlujo('x', [{ status: 'in_progress' }, r('cancelled'), r('success')], HOY), []);
+  assert.equal(evaluarFlujo('x', [r('success', '2026-10-01T00:00:00Z')], HOY, 30)[0].nivel, 'aviso');
+  assert.equal(evaluarFlujo('x', [], HOY)[0].nivel, 'aviso');
+});
+test('las listas no están vacías', () => assert.ok(ATLETAS.length >= 6 && ROBOT.length >= 8));

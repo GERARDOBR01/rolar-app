@@ -1,12 +1,17 @@
 // El entreno en curso, guardado en el teléfono con cada cambio: si la app se cierra en el gym, no se pierde nada.
 // Uno a la vez por cuenta. Se borra al guardarlo (pasa al buzón de salida) o al descartarlo.
-import type { Draft } from '@rolar/core';
+import { isLeftOpen, type Draft } from '@rolar/core';
 
 import { clearCache, readCache, writeCache } from './cache';
 
 const key = (userId: string) => `entreno:${userId}`;
 
 export const readDraft = (userId: string): Draft | null => readCache<Draft>(key(userId))?.value ?? null;
+/** El que va en la barra («Seguir»): uno que se quedó abierto de otro día no, ese lo pregunta Hoy. */
+export const liveDraft = (userId: string): Draft | null => {
+  const d = readDraft(userId);
+  return d && isLeftOpen(d, Date.now()) ? null : d;
+};
 export const saveDraft = (userId: string, d: Draft) => writeCache(key(userId), d);
 export const clearDraft = (userId: string) => clearCache(key(userId));
 

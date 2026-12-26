@@ -319,5 +319,6 @@ export function dayContext(
     energy: d.energy[today] ?? null,
     pains: painsOf(d, painChecks),
     tournamentOn: d.tournamentOn ?? null,
+    matDays: bjj?.schedule?.days ?? null,
   };
 }

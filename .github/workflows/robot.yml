@@ -1,0 +1,52 @@
+# El robot de la oficina Técnica (tools/oficinas/tecnica/robot.mjs): la app de verdad en un navegador, con la Supabase de
+# mentira. Sin señal, con la red lenta, de un día para otro, con tres años de datos y a toques al azar. Unos cuatro minutos.
+name: Robot
+
+on:
+  # Lo llaman ota.yml antes de publicar y oficinas.yml cada lunes.
+  workflow_call:
+  workflow_dispatch:
+  pull_request:
+    paths: ['apps/mobile/**', 'packages/**', 'tools/oficinas/tecnica/**', '.github/workflows/robot.yml']
+  push:
+    branches: ['claude/**']
+    paths: ['apps/mobile/**', 'packages/**', 'tools/oficinas/tecnica/**', '.github/workflows/robot.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  robot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        # Lo que mide tiempos va en su propia máquina.
+        parte: ['--menos=rápida', '--solo=rápida']
+    env:
+      ROLAR_DOBLES: '1'
+      EXPO_PUBLIC_SUPABASE_URL: https://prueba.supabase.co
+      EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_prueba
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm install --no-save --no-package-lock --ignore-scripts playwright@1.63.0
+      - run: npx playwright install --with-deps chromium
+      - run: npx expo export --platform web --output-dir "$RUNNER_TEMP/web"
+        working-directory: apps/mobile
+      - run: node tools/oficinas/tecnica/robot.mjs --app="$RUNNER_TEMP/web" "$PARTE" --fotos=fotos-robot
+        env:
+          PARTE: ${{ matrix.parte }}
+      # Solo si algo salió mal: la app con datos inventados, para ver qué pasó.
+      - if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: robot-${{ strategy.job-index }}
+          path: fotos-robot
+          retention-days: 7
+          if-no-files-found: ignore

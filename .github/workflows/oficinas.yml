@@ -10,6 +10,8 @@ on:
 
 permissions:
   contents: read
+  # La oficina técnica lee cómo acabaron los flujos de main.
+  actions: read
 
 concurrency:
   group: oficinas
@@ -31,3 +33,17 @@ jobs:
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           GITHUB_TOKEN: ${{ github.token }}
+  tecnica:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+      - run: node tools/oficinas/revisar.mjs tecnica --estricto
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+  # La app de main, usada tres veces por el robot: también lo que se rompe sin que nadie cambie nada (un navegador, una fecha).
+  robot:
+    uses: ./.github/workflows/robot.yml

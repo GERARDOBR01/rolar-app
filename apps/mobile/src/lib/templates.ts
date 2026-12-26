@@ -7,7 +7,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { readCache, subscribe, writeCache } from './cache';
 import { useOutbox } from './outbox';
 import { useSession } from './session';
-import { supabase } from './supabase';
+import { supabase, timeoutSignal } from './supabase';
 
 const key = (userId: string) => `templates:${userId}`;
 /** Cuándo cambiaron aquí por última vez (ISO 8601). No existe en las rutinas de antes de la nube. */
@@ -55,7 +55,7 @@ export function useRoutinesSync() {
     };
     let cancelled = false;
     (async () => {
-      const { data, error } = await supabase.from('user_routines').select('templates, updated_at').maybeSingle();
+      const { data, error } = await supabase.from('user_routines').select('templates, updated_at').abortSignal(timeoutSignal()).maybeSingle();
       if (cancelled || error) return;
       const waiting = outboxRef.current.entries.some((e) => e.kind === 'routines');
       const phone = { templates: readTemplates(userId), updated_at: readStamp(userId) };
