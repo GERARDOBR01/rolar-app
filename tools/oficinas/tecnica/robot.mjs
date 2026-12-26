@@ -335,6 +335,11 @@ const pruebas = {
     await parecido.click();
     await espera(page, /^Cambiaste /).catch(() => mal.push('cambiar un ejercicio no ofrece deshacer'));
     if ((await total()) !== antes) mal.push(`cambiar por ${otro} dejó ${await total()} y eran ${antes}`);
+    // «No me gusta» a medio ejercicio: la serie que ya hiciste se queda y se guarda.
+    await toca(page, 'Me duele o no me gusta');
+    await toca(page, 'No me gusta');
+    await page.waitForTimeout(900);
+    if (!(await total())?.startsWith('1 ')) mal.push(`«No me gusta» borró la serie hecha: ${await total()}`);
     await foto('cambiado');
     if (mal.length) await foto('serie-por-serie');
     await context.close();

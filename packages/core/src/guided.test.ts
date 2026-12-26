@@ -14,6 +14,7 @@ import {
   draftReplaceExercise,
   draftSetFeel,
   draftSwap,
+  draftSwapOut,
   draftToLog,
   markAllDone,
   elapsedMinutes,
@@ -287,5 +288,32 @@ describe('cambiar un ejercicio de tu rutina', () => {
     expect(d.done).toEqual([done]);
     const log = draftToLog(d, Date.parse(START) + 3_600_000);
     expect(log.ok && log.log.exercises.map((e) => [e.exercise_id, e.sets.length, e.sets[0]!.weight])).toEqual([['lat_pulldown', sets, 80]]);
+  });
+});
+
+describe('«Me duele» a medio ejercicio', () => {
+  const START = '2026-12-26T10:00:00Z';
+  const con = (exercise_id: string, n: number) => ({ exercise_id, sets: Array.from({ length: n }, () => ({ reps: 8, weight: 60, unit: 'kg' as const })), last: null, progression: null });
+  const start = draftAddPlanned(draftAddPlanned({ ...emptyDraft('x', START), source: 'guided' }, con('bench_press', 3)), con('squat', 2));
+  const ids = (d: Draft) => d.log.exercises.map((e) => [e.exercise_id, e.sets.length]);
+
+  it('lo hecho se queda, lo que faltaba se va y el otro entra después, sin marcar', () => {
+    const d = draftSwapOut(toggleDone(start, 0, 0), 0, con('lat_pulldown', 3));
+    expect(ids(d)).toEqual([['bench_press', 1], ['lat_pulldown', 3], ['squat', 2]]);
+    expect(d.done).toEqual([[true], [false, false, false], [false, false]]);
+    expect(d.last).toHaveLength(3);
+    const log = draftToLog(d, Date.parse(START) + 3_600_000);
+    expect(log.ok && log.log.exercises.map((e) => e.exercise_id)).toEqual(['bench_press']);
+  });
+
+  it('sin parecido, lo hecho también se queda', () => {
+    const d = draftSwapOut(toggleDone(start, 0, 1), 0, null);
+    expect(ids(d)).toEqual([['bench_press', 1], ['squat', 2]]);
+    expect(d.done).toEqual([[true], [false, false]]);
+  });
+
+  it('sin nada hecho, se cambia o se quita entero', () => {
+    expect(ids(draftSwapOut(start, 0, con('lat_pulldown', 3)))).toEqual([['lat_pulldown', 3], ['squat', 2]]);
+    expect(ids(draftSwapOut(start, 0, null))).toEqual([['squat', 2]]);
   });
 });

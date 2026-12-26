@@ -133,11 +133,13 @@ export function forgetNotifications(): void {
  * Al entrar a tu cuenta, tu aviso vuelve como lo dejaste: al salir se quitó, y en Tú seguía encendido. Sin pedir permiso: si ya no lo
  * tiene, se pide cuando lo cambies en Tú.
  */
-export async function restoreGymReminders(due: { days: number[]; hour: number } | null): Promise<void> {
+export function restoreGymReminders(due: { days: number[]; hour: number } | null): void {
   if (Platform.OS === 'web' || !due) return;
-  await working;
-  const { granted } = await Notifications.getPermissionsAsync().catch(() => ({ granted: false }));
-  if (granted) await scheduleGymReminders(due.days, due.hour);
+  // En la misma fila que el borrado: si entras y sales de golpe, gana lo último.
+  working = working.then(async () => {
+    const { granted } = await Notifications.getPermissionsAsync().catch(() => ({ granted: false }));
+    if (granted) await scheduleGymReminders(due.days, due.hour);
+  });
 }
 
 /** El id del aviso de cada día de la semana (0 = domingo): así se reemplazan en vez de apilarse. */

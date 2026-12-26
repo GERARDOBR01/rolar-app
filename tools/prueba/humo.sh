@@ -40,5 +40,5 @@ hay "El correo o la contraseña no coinciden."
 foto respuesta-de-la-nube
 
 adb logcat -d > "$OUT/logcat.txt"
-if grep -E "FATAL EXCEPTION" "$OUT/logcat.txt" | head -5; then echo "::error::La app tronó (logcat.txt)."; exit 1; fi
+node "$(dirname "$0")/logcat.mjs" "$OUT/logcat.txt"
 echo "Humo: la app abre, pide entrar y la nube de verdad contesta."

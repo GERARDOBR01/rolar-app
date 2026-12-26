@@ -34,8 +34,11 @@ La fila de cada serie se reparte según el ancho: en 360 puntos la ✕ se salía
 un ejercicio con series marcadas las borraba (la falla era nueva, de esta ronda); ahora se quedan y se puede deshacer. También salieron de ahí la
 categoría que el menor sí da, el aviso que no volvía y el dolor fuerte el día del torneo.
 
-**Queda pendiente.** «Me duele» a medio ejercicio cambia el ejercicio y borra las series que ya habías hecho de él. Es de antes y así estaba escrito a
-propósito, pero lo hecho no debería perderse: está en `ideas.md`.
+**«Me duele» a medio ejercicio.** Borraba las series que ya habías hecho. Ahora se quedan y se guardan, lo que faltaba se va y el otro ejercicio
+entra después.
+
+**Una caída que no era nuestra.** Un recorrido salió en rojo porque se cayó la herramienta de Android que lee la pantalla, no Rolar. Ahora
+`logcat.mjs` mira de quién fue: si no se sabe, cuenta como nuestra. Y ve lo que antes se le escapaba, los cierres nativos.
 
 **Cómo se cuida.** `parecidos.test.ts` compara 765 días contra uno parecido (historial en desorden, ocho semanas después, menos energía, un dolor,
 haber rolado ayer). El robot usa el guiado serie por serie y ahora ve lo que se asoma de su tarjeta, no solo lo que se sale de la pantalla.

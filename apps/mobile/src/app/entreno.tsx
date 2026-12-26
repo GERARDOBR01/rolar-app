@@ -21,8 +21,8 @@ import {
   draftRemoveExercise,
   draftRemoveSet,
   draftReplaceExercise,
-  draftReplaceWithPlan,
   draftSwap,
+  draftSwapOut,
   draftSetFeel,
   draftToggleSuperset,
   draftToLog,
@@ -422,7 +422,7 @@ export default function Entreno() {
     }
     const next = swapOne(draft, i, avoid, exclude);
     edit(next);
-    if (!next.log.exercises[i] || next.log.exercises[i]?.exercise_id !== id) setOpen(null);
+    setOpen(null);
     // Lo demás de hoy que carga esa zona y aún no empiezas: se ofrece cambiarlo de una vez.
     if (action === 'hurt' && joint) {
       const others = notStartedLoading(next, joint);
@@ -440,13 +440,12 @@ export default function Entreno() {
     }
   }
 
-  /** Cambia un ejercicio por un parecido que no cargue lo que se evita (con sus series de hoy), o lo quita si no hay. */
+  /** Cambia un ejercicio por un parecido que no cargue lo que se evita (con sus series de hoy), o lo quita si no hay. Lo que ya hiciste se queda. */
   function swapOne(d: Draft, k: number, avoid: Set<Joint>, exclude: Set<string>): Draft {
     const id = d.log.exercises[k]?.exercise_id;
     if (!id) return d;
     const other = replacementFor(id, { avoid, exclude, inRoutine: d.log.exercises.map((e) => e.exercise_id), fit: routineProfile(prefs).fit });
-    if (!other) return draftRemoveExercise(d, k);
-    return draftReplaceWithPlan(d, k, planFor(d)(other));
+    return draftSwapOut(d, k, other ? planFor(d)(other) : null);
   }
 
   /** Planea un ejercicio que entra a la rutina: lo de su última vez o unas series de partida, con la intensidad de hoy. */

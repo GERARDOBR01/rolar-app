@@ -26,7 +26,8 @@ Tres investigadores (atleta, pruebas, experiencia) y un auditor de seguridad. La
 | Preguntar la edad al crear la cuenta | Seguridad | pasa con condiciones | en espera | Decide el dueño: edad mínima y permiso de un tutor | 2026-12-26 |
 | Una pregunta opcional de esfuerzo al terminar el gym | Atleta | pasa con condiciones | en espera | Ya se puede poner en la lista; ver con uso real si hace falta | 2026-12-26 |
 | Migraciones en un Postgres de verdad dentro de CI | Pruebas | pasa con condiciones | en espera | Ya se prueban desde cero en PGlite; falta lo propio de Supabase | 2026-12-26 |
-| «Me duele» a medio ejercicio conserva las series que ya hiciste | Seguridad | pendiente | en espera | Hay que decidir cómo se ven los dos ejercicios en la lista | 2026-12-26 |
+| «Me duele» a medio ejercicio conserva las series que ya hiciste | Seguridad | pasa | hecha | `packages/core/src/guided.test.ts` | 2026-12-26 |
+| El recorrido dice de quién fue cada caída y ve los cierres nativos | Técnica | pasa | hecha | `tools/prueba/logcat.test.mjs` | 2026-12-26 |
 | Publicar primero a un porcentaje de teléfonos | Pruebas | pendiente | descartada | Con tan poca gente un 10 % no enseña nada; volver a verla con más de 100 personas | 2026-12-26 |
 | Regresar solo de versión si suben los errores | Pruebas | pendiente | descartada | Con pocos datos se equivocaría; el flujo «Volver atrás» lo decide una persona | 2026-12-26 |
 | Puntaje de riesgo de lesión o de recuperación | Atleta | pendiente | descartada | Sin respaldo suficiente, y agrega estrés | 2026-12-26 |

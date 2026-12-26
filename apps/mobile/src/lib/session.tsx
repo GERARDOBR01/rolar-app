@@ -28,15 +28,21 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       }
       setState({ session, loading: false });
     };
+    let restored: string | undefined;
     supabase.auth.getSession().then(({ data }) => set(data.session));
     const { data } = supabase.auth.onAuthStateChange((event, session) => {
       // Al salir, al vencer la sesión o al borrar la cuenta: sus avisos se van con ella.
       if (event === 'SIGNED_OUT') {
+        restored = undefined;
         stopAlarm();
         forgetNotifications();
       }
       set(session);
-      if (event === 'SIGNED_IN') restoreGymReminders(reminderOf(readPrefs(session?.user.id)));
+      // Una vez por cuenta, entres como entres (con tu contraseña, con Google o por «Olvidé mi contraseña»).
+      if (session && session.user.id !== restored) {
+        restored = session.user.id;
+        restoreGymReminders(reminderOf(readPrefs(restored)));
+      }
     });
     return () => data.subscription.unsubscribe();
   }, []);

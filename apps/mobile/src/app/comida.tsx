@@ -92,7 +92,7 @@ export default function Comida() {
 
   // La meta del día (la misma cuenta que en Hoy): con torneo y categoría manda el plan del pesaje; si no, tu meta.
   const food = useMemo(() => foodPlan({ profile: a, trend, today, training, tournamentOn: data?.tournamentOn ?? null }), [a, trend, today, training, data?.tournamentOn]);
-  const targets = food ? { ...food.targets, camp: !!food.camp } : null;
+  const targets = food ? { ...food.targets, camp: !!food.camp && !['minor', 'age'].includes(food.camp.status) } : null;
   const portions = targets ? portionsFor(targets) : null;
   const eaten = macrosOf(entry.portions);
   const water = kg === null ? null : waterGlasses(kg, training);
@@ -141,7 +141,7 @@ export default function Comida() {
           </View>
         </View>
 
-        {a.weight_goal === 'lose' && !targets.camp && mayLose(a.born_year, today) !== 'yes' && <Muted>{WEIGHT_GOAL_HELP[mayLose(a.born_year, today)]}</Muted>}
+        {(a.weight_goal === 'lose' || food?.camp) && !targets.camp && mayLose(a.born_year, today) !== 'yes' && <Muted>{WEIGHT_GOAL_HELP[mayLose(a.born_year, today)]}</Muted>}
 
         <Button label="Buscar alimento" variant="secondary" onPress={() => setSearching(true)} />
 

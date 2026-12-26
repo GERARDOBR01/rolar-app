@@ -158,6 +158,22 @@ export function draftReplaceWithPlan(d: Draft, i: number, planned: PlannedExerci
 export const draftSwap = (d: Draft, i: number, planned: PlannedExercise): Draft =>
   d.done[i]?.some(Boolean) ? draftReplaceExercise(d, i, planned.exercise_id) : draftReplaceWithPlan(d, i, planned);
 
+/**
+ * «Me duele» o «No me gusta» a medio ejercicio: lo que ya hiciste se queda y se guarda, lo que faltaba se va, y el otro entra después
+ * (o ninguno, si no hay parecido). Sin nada hecho, se cambia o se quita entero.
+ */
+export function draftSwapOut(d: Draft, i: number, planned: PlannedExercise | null): Draft {
+  const old = d.log.exercises[i];
+  const done = d.done[i];
+  if (!old || !done?.some(Boolean)) return planned ? draftReplaceWithPlan(d, i, planned) : draftRemoveExercise(d, i);
+  const exercises = d.log.exercises.map((e, k) => (k === i ? { ...e, sets: e.sets.filter((_, j) => done[j]) } : e));
+  const kept: Draft = { ...d, log: { ...d.log, exercises }, done: d.done.map((row, k) => (k === i ? row.filter(Boolean) : row)) };
+  if (!planned) return kept;
+  const entra = { ...old, exercise_id: planned.exercise_id, sets: [] };
+  const room = perExercise(kept, { ...kept.log, exercises: [...exercises.slice(0, i + 1), entra, ...exercises.slice(i + 1)] }, (row, blank) => [...row.slice(0, i + 1), blank, ...row.slice(i + 1)]);
+  return draftReplaceWithPlan(room, i + 1, planned);
+}
+
 export function draftRemoveExercise(d: Draft, i: number): Draft {
   const log = removeExercise(d.log, i);
   return perExercise(d, { ...log, exercises: normalizeSupersets(log.exercises) }, (row) => row.filter((_, k) => k !== i));

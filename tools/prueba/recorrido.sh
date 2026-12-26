@@ -249,8 +249,6 @@ DESDE=1450; TAPA=1560; adb shell wm size 1080x1920; adb shell wm density 480; ad
 adb shell wm size reset; adb shell wm density reset; adb shell settings put system font_scale 1.0
 
 adb logcat -d > "$OUT/logcat.txt"
-if grep -E "FATAL EXCEPTION|ReactNativeJS.*(Error|TypeError)" "$OUT/logcat.txt" | grep -v "Warning" | head -20; then
-  echo "::error::Hubo errores de la app en el registro (logcat.txt)."; exit 1
-fi
+node "$(dirname "$0")/logcat.mjs" "$OUT/logcat.txt"
 [ $mal = 0 ] || { echo "::error::Algo no salió con letra grande: ver arriba y las fotos «falta»."; exit 1; }
 echo "Recorrido completo: $(ls "$OUT"/*.png | wc -l) fotos."
