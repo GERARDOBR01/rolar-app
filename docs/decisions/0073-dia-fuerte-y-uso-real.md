@@ -34,3 +34,9 @@ la pierna agotada sí baja la fuerza del golpe ([boxeadores](https://pubmed.ncbi
 
 **Lo que se descartó.** Contar desde la nube qué tan bien le atina a todos. La política de privacidad dice que los entrenos son solo para
 que la app te funcione, y son datos de salud. Cambiarla es decisión del dueño, y con mandarlo basta por ahora.
+
+## Lo que salió al revisar
+
+**«¿Salir sin guardar?» tumbaba la app.** Al tocar «Salir», la rutina repetía la salida con el bloqueo todavía puesto, se bloqueaba
+otra vez y seguía sin fin. Estaba también en main. Lo encontraron los toques al azar en GitHub; ahora hay una prueba del robot que sale
+por los dos caminos y la regla `salir-sin-ciclo`. Descartar una grabación usaba lo mismo y también se cambió.

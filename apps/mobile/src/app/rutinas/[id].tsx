@@ -17,8 +17,8 @@ import {
   type Template,
 } from '@rolar/core';
 import { randomUUID } from 'expo-crypto';
-import { router, Stack, useLocalSearchParams, useNavigation, usePreventRemove } from 'expo-router';
-import { useRef, useState } from 'react';
+import { router, Stack, useLocalSearchParams, usePreventRemove } from 'expo-router';
+import { useState } from 'react';
 import { Alert, Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -41,7 +41,6 @@ type Picking = { kind: 'add' } | { kind: 'replace'; i: number } | null;
 export default function Rutina() {
   const styles = useStyles();
   const insets = useSafeAreaInsets();
-  const navigation = useNavigation();
   const { id } = useLocalSearchParams<{ id: string }>();
   const userId = useSession().session!.user.id;
   const routines = useTemplates();
@@ -62,14 +61,12 @@ export default function Rutina() {
   const [problem, setProblem] = useState<string | null>(null);
   const [dirty, setDirty] = useState(false);
   // Al salir con cambios sin guardar, se pregunta. Guardar o borrar sale sin preguntar.
-  const leaving = useRef(false);
-
-  usePreventRemove(dirty, ({ data }) => {
-    // Guardar o borrar ya decidió: se sale sin preguntar (el estado aún no se entera).
-    if (leaving.current) return navigation.dispatch(data.action);
+  // `repeat` y `leave` quitan el bloqueo antes de salir: repetir la salida a mano, con el bloqueo puesto, se volvía a bloquear
+  // sin fin y tumbaba la app.
+  const leave = usePreventRemove(dirty, ({ repeat }) => {
     ask('¿Salir sin guardar?', 'Los cambios a esta rutina se pierden.', 'Salir', () => {
-      leaving.current = true;
-      navigation.dispatch(data.action);
+      setDirty(false);
+      repeat();
     });
   });
 
@@ -140,8 +137,8 @@ export default function Rutina() {
       in_plan: inPlan,
     };
     routines.put(t);
-    leaving.current = true;
     setDirty(false);
+    leave();
     return t;
   }
 
@@ -149,7 +146,8 @@ export default function Rutina() {
     if (!original) return;
     ask('¿Borrar esta rutina?', original.name, 'Borrar', () => {
       routines.remove(original.id);
-      leaving.current = true;
+      setDirty(false);
+      leave();
       router.back();
     });
   }
@@ -266,7 +264,6 @@ export default function Rutina() {
               onPress={() => {
                 const t = dirty ? save() : original;
                 if (t) {
-                  leaving.current = true;
                   startRoutine(userId, t.id, 'replace');
                 }
               }}

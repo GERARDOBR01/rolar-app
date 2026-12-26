@@ -74,7 +74,9 @@ const pruebas = {
     const lote = async (rutas) => {
       for (const ruta of rutas) {
         const { context, page, errores, foto } = await abrir(b, { ruta });
-        await page.waitForTimeout(3500);
+        // Que abra (en una máquina ocupada tarda más) y luego un momento para que truene lo que vaya a tronar.
+        await page.waitForFunction(() => document.body.innerText.trim().length >= 20, null, { timeout: 15_000 }).catch(() => {});
+        await page.waitForTimeout(3000);
         await foto(ruta.replace(/\W+/g, '-'));
         const t = await texto(page);
         if (t.trim().length < 20) mal.push(`${ruta}: vacía`);
@@ -102,8 +104,9 @@ const pruebas = {
     return [!t.includes('Martes 15') && 'Hoy sigue en ayer', !t.toUpperCase().includes('JIU JITSU') && 'no propone la clase del martes'].filter(Boolean);
   },
   async 'con la red muy lenta, dice que está preparando el día'(b) {
-    const { context, page, foto } = await abrir(b, { mundo: { __RED: 9000 } });
-    await page.waitForTimeout(5000);
+    const { context, page, foto } = await abrir(b, { mundo: { __RED: 30_000 } });
+    // Tiene que salir antes de que llegue nada. Sin segundo fijo: en GitHub la app tarda más en abrir.
+    await espera(page, /Preparando tu día/).catch(() => {});
     const t = await texto(page);
     await foto('lenta');
     await context.close();
@@ -111,7 +114,7 @@ const pruebas = {
   },
   async 'sin señal la primera vez, lo dice en español y deja reintentar'(b) {
     const { context, page, foto } = await abrir(b, { mundo: { __SIN_RED: true } });
-    await page.waitForTimeout(4500);
+    await espera(page, /Sin conexión/).catch(() => {});
     const t = await texto(page);
     await foto('sin-red');
     await page.evaluate(() => { globalThis.__SIN_RED = false; });
@@ -195,6 +198,26 @@ const pruebas = {
       console.log(`    ${que}: ${medio} ms (${ms.join(', ')})`);
       if (medio > limite) mal.push(`${que}: ${medio} ms (límite ${limite})`);
     }
+    return mal;
+  },
+  async 'salir sin guardar una rutina sale, y no la tumba'(b) {
+    const mal = [];
+    const { context, page, errores, foto } = await abrir(b, { ruta: '/tu' });
+    page.on('dialog', (d) => d.accept().catch(() => {}));
+    await page.getByText('Tus rutinas', { exact: true }).filter({ visible: true }).last().click({ timeout: 15_000 });
+    // Por el botón de la app y por el «atrás» del teléfono.
+    for (const como of ['botón', 'atrás']) {
+      await page.getByText('Desde cero').filter({ visible: true }).last().click({ timeout: 15_000 });
+      await page.getByLabel('Nombre de la rutina').last().fill('Prueba');
+      await page.waitForTimeout(400);
+      if (como === 'botón') await page.getByLabel(/back$/).filter({ visible: true }).last().click();
+      else await page.goBack({ timeout: 3000 }).catch(() => {});
+      await page.waitForTimeout(1200);
+      if (errores.length) mal.push(`${como}: ${errores[0].slice(0, 120)}`);
+      if (/rutinas\/nueva/.test(page.url())) mal.push(`${como}: se quedó en la rutina`);
+      if (mal.length) { await foto('salir'); break; }
+    }
+    await context.close();
     return mal;
   },
   async 'tres minutos de toques al azar no la tumban'(b) {

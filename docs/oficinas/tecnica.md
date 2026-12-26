@@ -20,6 +20,7 @@ El flujo «Robot» corre en cada cambio de la app, antes de mandar una actualiza
 |---|---|
 | `dia-vivo` | Las pestañas saben que cambió el día aunque la app se quede abierta |
 | `errores-claros` · `nada-se-borra-solo` | Nada en inglés ni crudo; nada tuyo se borra sin preguntar |
+| `salir-sin-ciclo` | «¿Salir sin guardar?» deja salir: antes tumbaba la app, y lo encontraron los toques al azar |
 | `lecturas` · `memoria` | Cada lectura tiene límite de tiempo; lo guardado entra y sale por un solo lado |
 | `ventana` · `pruebas` | Los atletas ven lo mismo que la app, y nadie apaga una prueba |
 | `guiones` · `peso` · `fechas` | Lo que corre en GitHub se puede correr, la app no engorda y nada vence sin aviso |

@@ -12,7 +12,7 @@ const REPO = 'GERARDOBR01/rolar-app';
 
 /** Las pruebas de las que vive esta oficina: si alguien quita una, se sabe. */
 export const ATLETAS = ['ninguna parte del cuerpo se queda olvidada', 'el peso avanza', 'nunca más de seis días seguidos', 'la sesión cabe en el tiempo que dijiste', 'con un dolor largo', 'se recuerda como tal', 'también tiene su día fuerte'];
-export const ROBOT = ['cada pantalla abre', 'en la mañana es otro día', 'la red muy lenta', 'sin señal la primera vez', 'no se pierde', 'no tapa el día siguiente', 'sigue siendo rápida', 'toques al azar'];
+export const ROBOT = ['cada pantalla abre', 'en la mañana es otro día', 'la red muy lenta', 'sin señal la primera vez', 'no se pierde', 'no tapa el día siguiente', 'sigue siendo rápida', 'toques al azar', 'salir sin guardar'];
 
 export const FECHAS = [
   { que: 'revisar si Expo ya va dos versiones adelante: subir de una en una es barato, de cuatro no', fecha: '2027-04-26', antes: 0 },
@@ -73,6 +73,12 @@ export const reglas = [
         const s = c.leer(f);
         return [...s.matchAll(/label="(?:Descartar|Borrar)[^"]*"\s+onPress=\{\(\) => (?!ask|discardFailed|confirm|setA)[^}]*(?:discard|remove|delete|clear)\w*\(/gi)].map((m) => falla(`${f}:${linea(s, m.index)}: pregunta antes con ask()`));
       }),
+  },
+  {
+    id: 'salir-sin-ciclo',
+    que: 'preguntar antes de salir no deja a la app atorada en un ciclo',
+    donde: 'repo',
+    revisar: (c) => c.archivos(APP).filter((f) => !esPrueba(f) && /usePreventRemove\(/.test(c.leer(f)) && /\.dispatch\(/.test(c.leer(f))).map((f) => falla(`${f}: repite la salida con el bloqueo puesto; usa \`repeat\` de usePreventRemove`)),
   },
   {
     id: 'lecturas',

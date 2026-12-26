@@ -23,6 +23,7 @@ const ROTOS = [
   ['errores-claros', 'lo que guardó la cola', { [X]: "<Muted>{item.last_error ?? 'x'}</Muted>" }],
   ['errores-claros', 'por un estado', { [X]: 'setMessage(e.message)' }],
   ['nada-se-borra-solo', 'descartar sin preguntar', { [X]: '<Button label="Descartar" onPress={() => outbox.discard(id)} />' }],
+  ['salir-sin-ciclo', 'repetir la salida a mano', { [X]: 'usePreventRemove(dirty, ({ data }) => navigation.dispatch(data.action));' }],
   ['lecturas', 'sin límite de tiempo', { [X]: "await supabase.from('pains').select('id');\n" }],
   ['memoria', 'borrar solo del disco', { [X]: "db.runSync('delete from cache where key = ?')" }],
   ['ventana', 'la app lee más', cambiar('apps/mobile/src/lib/history.ts', 'fetchSessions(40)', 'fetchSessions(60)')],

@@ -8,7 +8,7 @@ import {
   useAudioRecorder,
   useAudioRecorderState,
 } from 'expo-audio';
-import { router, useNavigation, usePreventRemove } from 'expo-router';
+import { router, usePreventRemove } from 'expo-router';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { Alert, Pressable, Text, View } from 'react-native';
 
@@ -44,13 +44,12 @@ export default function Grabar() {
   const peak = useRef(-160);
   /** Mientras termina o cancela: un segundo toque no hace nada. */
   const stopping = useRef(false);
-  const navigation = useNavigation();
 
   // Salir a media grabación (atrás, gesto) pregunta qué hacer con lo grabado.
-  usePreventRemove(phase.kind === 'recording', ({ data }) => {
+  usePreventRemove(phase.kind === 'recording', ({ repeat }) => {
     Alert.alert('Estás grabando', '¿Qué hago con lo que llevas?', [
       { text: 'Seguir grabando', style: 'cancel' },
-      { text: 'Descartar', style: 'destructive', onPress: () => cancel().then(() => navigation.dispatch(data.action)) },
+      { text: 'Descartar', style: 'destructive', onPress: () => cancel().then(repeat) },
       { text: 'Guardar', onPress: finish },
     ]);
   });
