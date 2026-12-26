@@ -43,18 +43,20 @@ export default function MapaScreen() {
   const { width: screen } = useWindowDimensions();
   const w = Math.min(screen - space.lg * 2, 480);
   const s = w / MAP_BOX.width;
+  // En un teléfono angosto cada nombre ocupa media caja: con el ancho completo, los de la misma fila se encimaban.
+  const label = Math.min(LABEL, (w - space.sm) / 2);
   // Con pocas posiciones abiertas, lo de arriba está vacío: el mapa empieza en lo más alto que se ve.
   const top = Math.max(0, Math.min(...view.positions.map((p) => p.y)) - LABEL_H / 2 / s - 2);
   const h = (MAP_BOX.height - top) * s;
   // Con una sola columna (cinta blanca), va al centro. El nombre no se sale de la orilla, y su línea llega a donde quedó.
   const xs = view.positions.map((p) => p.x);
   const shift = MAP_BOX.width / 2 - (Math.min(...xs) + Math.max(...xs)) / 2;
-  const at = (x: number, y: number) => ({ x: Math.max(LABEL / 2, Math.min(w - LABEL / 2, (x + shift) * s)), y: (y - top) * s });
+  const at = (x: number, y: number) => ({ x: Math.max(label / 2, Math.min(w - label / 2, (x + shift) * s)), y: (y - top) * s });
   const where = (id: string) => {
     const p = view.positions.find((q) => q.id === id);
     return p ? at(p.x, p.y) : { x: 0, y: 0 };
   };
-  const place = (x: number, y: number) => ({ left: x - LABEL / 2, top: y - LABEL_H / 2 });
+  const place = (x: number, y: number) => ({ width: label, left: x - label / 2, top: y - LABEL_H / 2 });
 
   const position = view.positions.find((p) => p.id === selected);
   const techniques = techniquesFrom(view, selected);
@@ -147,7 +149,7 @@ const useStyles = makeStyles((t) => ({
   kicker: { ...type.kicker, color: t.color.muted },
   title: { ...type.poster, fontSize: 36, lineHeight: 39, letterSpacing: -1.2, color: t.color.text, marginTop: space.xs },
   lines: { position: 'absolute', left: 0, top: 0 },
-  spot: { position: 'absolute', width: LABEL, height: LABEL_H, alignItems: 'center', justifyContent: 'center' },
+  spot: { position: 'absolute', height: LABEL_H, alignItems: 'center', justifyContent: 'center' },
   // Fondo liso bajo el nombre: al atenuarlo, las líneas no se ven a través de las letras.
   solid: { borderRadius: radius.pill, backgroundColor: t.color.bg },
   node: { paddingHorizontal: space.md, height: LABEL_H, borderRadius: radius.pill, justifyContent: 'center', backgroundColor: t.color.card, borderWidth: 2, borderColor: t.color.mapMove },

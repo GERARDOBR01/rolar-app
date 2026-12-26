@@ -1,6 +1,6 @@
 // Lo último que se leyó de la nube, guardado en el teléfono: Hoy y Diario lo pintan al instante y sin señal,
 // y refrescan por detrás. Las llaves llevan el id del usuario, así otra cuenta nunca ve lo de otra.
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 
 import { db } from './db';
 import { Memo } from './memo';
@@ -29,8 +29,12 @@ export function readCache<T>(key: string): { value: T; savedAt: number } | null 
   try {
     let k = memo.get(key);
     if (!k) {
+      if (memo.absent(key)) return null;
       const row = db.getFirstSync<{ json: string; saved_at: number }>('select json, saved_at from cache where key = ?', [key]);
-      if (!row) return null;
+      if (!row) {
+        memo.notFound(key);
+        return null;
+      }
       k = memo.opened(key, row.json, row.saved_at);
     }
     return { value: k.value as T, savedAt: k.savedAt };
@@ -56,6 +60,15 @@ export function writeCache<T>(key: string, value: T): T {
   return kept.value as T;
 }
 
+/**
+ * Lo guardado en una llave, siempre al día: la única forma de leerlo en una pantalla. Antes cada una lo leía al pintarse y
+ * se suscribía después; lo que llegaba de la nube justo en medio se perdía, y Atleta se quedaba sin tu peso (decisión 0074).
+ */
+export function useSaved<T>(key: string | null): T | null {
+  const listen = useCallback((notify: () => void) => (key ? subscribe(key, notify) : () => {}), [key]);
+  return useSyncExternalStore(listen, () => (key ? (readCache<T>(key)?.value ?? null) : null));
+}
+
 export interface Cached<T> {
   /** Lo de la nube, o lo último guardado mientras llega. Null si nunca se ha leído. */
   data: T | null;
@@ -73,22 +86,10 @@ const RETRY_MS = 15_000;
  * `fetcher` debe ser estable (useCallback); `key` null mientras no hay usuario.
  */
 export function useCached<T>(key: string | null, fetcher: () => Promise<T>): Cached<T> {
-  const saved = (k: string | null): T | null => (k ? (readCache<T>(k)?.value ?? null) : null);
-  const [state, setState] = useState<{ key: string | null; data: T | null }>(() => ({ key, data: saved(key) }));
-  /** Por qué falló la última lectura; null si salió bien. */
-  const [failure, setFailure] = useState<string | null>(null);
-
-  // Otra llave (otra cuenta): se empieza de lo guardado para ella.
-  if (state.key !== key) {
-    setState({ key, data: saved(key) });
-    setFailure(null);
-  }
-
-  // Si otra pantalla o el buzón escriben esta llave, se pinta lo nuevo.
-  useEffect(() => {
-    if (!key) return;
-    return subscribe(key, () => setState({ key, data: readCache<T>(key)?.value ?? null }));
-  }, [key]);
+  const data = useSaved<T>(key);
+  /** Por qué falló la última lectura, y de qué llave: con otra cuenta se empieza de cero. */
+  const [failed, setFailed] = useState<{ key: string; why: string } | null>(null);
+  const failure = failed && failed.key === key ? failed.why : null;
 
   const reload = useCallback(async () => {
     if (!key) return;
@@ -96,13 +97,10 @@ export function useCached<T>(key: string | null, fetcher: () => Promise<T>): Cac
     try {
       const value = await fetcher();
       // Si algo más nuevo ya se guardó, esta lectura no lo pisa.
-      if (order.accept(key, read)) {
-        const kept = writeCache(key, value);
-        setState((s) => (s.key === key && s.data === kept ? s : { key, data: kept }));
-      }
-      setFailure(null);
+      if (order.accept(key, read)) writeCache(key, value);
+      setFailed(null);
     } catch (e) {
-      setFailure(await errorMessage(e));
+      setFailed({ key, why: await errorMessage(e) });
     }
   }, [key, fetcher]);
 
@@ -114,7 +112,6 @@ export function useCached<T>(key: string | null, fetcher: () => Promise<T>): Cac
     return () => clearTimeout(t);
   }, [failure, tries, reload]);
 
-  const data = state.data;
   return { data, offline: failure !== null && data !== null, error: data === null ? failure : null, reload };
 }
 

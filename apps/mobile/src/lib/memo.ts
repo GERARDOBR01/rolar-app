@@ -8,9 +8,19 @@ interface Kept {
 
 export class Memo {
   private kept = new Map<string, Kept>();
+  /** Lo que ya se buscó en el disco y no está: no se vuelve a buscar en cada pintada. */
+  private missing = new Set<string>();
 
   get(key: string): Kept | undefined {
     return this.kept.get(key);
+  }
+
+  absent(key: string): boolean {
+    return this.missing.has(key);
+  }
+
+  notFound(key: string) {
+    this.missing.add(key);
   }
 
   /** Lo que salió del disco. */
@@ -26,6 +36,7 @@ export class Memo {
    */
   put(key: string, value: unknown, savedAt: number): { json: string; value: unknown; changed: boolean } {
     const json = JSON.stringify(value);
+    this.missing.delete(key);
     const before = this.kept.get(key);
     if (before && before.json === json) {
       before.savedAt = savedAt;
@@ -36,7 +47,12 @@ export class Memo {
   }
 
   forget(key?: string) {
-    if (key === undefined) this.kept.clear();
-    else this.kept.delete(key);
+    if (key === undefined) {
+      this.kept.clear();
+      this.missing.clear();
+    } else {
+      this.kept.delete(key);
+      this.missing.delete(key);
+    }
   }
 }

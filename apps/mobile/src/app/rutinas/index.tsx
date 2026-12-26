@@ -1,8 +1,7 @@
 // Tus rutinas (decisión 0018): las de tu plan en su orden, las que solo guardaste, y cómo agregar: desde cero, pegando la
 // de tu entrenador o desde el libro. Tocar una la abre para editarla; subir y bajar cambian el orden de tu plan.
 import { exerciseList, nextInPlan, type Template } from '@rolar/core';
-import { router, useFocusEffect } from 'expo-router';
-import { useCallback } from 'react';
+import { router } from 'expo-router';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -20,9 +19,6 @@ export default function Rutinas() {
   const insets = useSafeAreaInsets();
   const routines = useTemplates();
   const userId = useSession().session!.user.id;
-  const { reload } = routines;
-  // Al volver del editor, lo que se guardó ahí.
-  useFocusEffect(useCallback(() => reload(), [reload]));
 
   const plan = routines.templates.filter((t) => t.in_plan);
   const saved = routines.templates.filter((t) => !t.in_plan);

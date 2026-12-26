@@ -2,9 +2,9 @@
 // manda: cada cambio se guarda aquí al momento y el buzón sube la lista entera. Al abrir la app se lee la de la nube
 // y gana la más reciente (syncRoutines en core): así un teléfono nuevo o reinstalado recupera tus rutinas.
 import { addTemplates, adoptProgram, moveTemplate, putTemplate, removeTemplate, saveTemplate, syncRoutines, type Template } from '@rolar/core';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 
-import { readCache, subscribe, writeCache } from './cache';
+import { readCache, useSaved, writeCache } from './cache';
 import { useOutbox } from './outbox';
 import { useSession } from './session';
 import { supabase, timeoutSignal } from './supabase';
@@ -15,6 +15,7 @@ const stampKey = (userId: string) => `templates-at:${userId}`;
 /** La llave del buzón: una sola, así solo sube la última lista. */
 const OUTBOX_KEY = 'rutinas';
 
+const NONE: Template[] = [];
 export const readTemplates = (userId: string | undefined): Template[] => (userId ? (readCache<Template[]>(key(userId))?.value ?? []) : []);
 const readStamp = (userId: string): string | null => readCache<string>(stampKey(userId))?.value ?? null;
 
@@ -91,23 +92,16 @@ export interface TemplatesState {
   adopt: (ts: Template[]) => void;
   remove: (id: string) => void;
   move: (id: string, dir: -1 | 1) => void;
-  /** Para leer lo que se guardó en otra pantalla. */
-  reload: () => void;
 }
 
 /** Tus rutinas y cómo cambiarlas. Cada cambio se escribe sobre lo guardado, no sobre lo que leyó esta pantalla. */
 export function useTemplates(): TemplatesState {
   const userId = useSession().session?.user.id;
-  const [templates, setTemplates] = useState(() => readTemplates(userId));
-  // Si llegan de la nube (o las cambia otra pantalla), se pinta lo nuevo.
-  useEffect(() => {
-    if (!userId) return;
-    return subscribe(key(userId), () => setTemplates(readTemplates(userId)));
-  }, [userId]);
+  const templates = useSaved<Template[]>(userId ? key(userId) : null) ?? NONE;
   const change = useCallback(
     (f: (list: Template[]) => Template[]) => {
       if (!userId) return;
-      setTemplates(update(userId, f));
+      update(userId, f);
     },
     [userId],
   );
@@ -119,6 +113,5 @@ export function useTemplates(): TemplatesState {
     adopt: useCallback((ts: Template[]) => change((list) => adoptProgram(list, ts)), [change]),
     remove: useCallback((id: string) => change((list) => removeTemplate(list, id)), [change]),
     move: useCallback((id: string, dir: -1 | 1) => change((list) => moveTemplate(list, id, dir)), [change]),
-    reload: useCallback(() => setTemplates(readTemplates(userId)), [userId]),
   };
 }

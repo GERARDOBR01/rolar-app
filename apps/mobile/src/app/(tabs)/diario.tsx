@@ -45,7 +45,7 @@ import {
 } from '@rolar/core';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, FlatList, Pressable, RefreshControl, Text, View } from 'react-native';
+import { ActivityIndicator, FlatList, Pressable, RefreshControl, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Balance } from '@/components/Balance';
@@ -232,6 +232,9 @@ function Month({ days, title, week, onPrev, onNext }: { days: (Day | null)[]; ti
   const styles = useStyles();
   const { color } = useTheme();
   const done = days.filter((d) => d?.done).length;
+  // En un teléfono angosto el sello se encoge: a 40 se encimaba con el del día siguiente.
+  const { width } = useWindowDimensions();
+  const stamp = Math.min(40, Math.floor((width - 2 * (space.lg + space.md)) / 7) - 2);
   return (
     <View style={styles.month}>
       <View style={styles.monthHead}>
@@ -251,7 +254,7 @@ function Month({ days, title, week, onPrev, onNext }: { days: (Day | null)[]; ti
       <View style={styles.grid} accessible accessibilityLabel={`${title}: ${times(done, 'día entrenado', 'días entrenados')}`}>
         {days.map((d, k) => (
           <View key={d?.date ?? `hueco-${k}`} style={styles.cell}>
-            {d && <DayStamp day={d} size={40} number />}
+            {d && <DayStamp day={d} size={stamp} number />}
           </View>
         ))}
       </View>

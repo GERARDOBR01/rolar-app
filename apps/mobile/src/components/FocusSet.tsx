@@ -177,9 +177,9 @@ export function FocusSet({
           {rest.running ? (
             <>
               <View style={styles.row}>
-                <Button variant="secondary" label="−15" onPress={() => rest.add(-15)} style={styles.third} />
+                <Button variant="secondary" repeat label="−15" onPress={() => rest.add(-15)} style={styles.third} />
                 <Button variant="secondary" label="Saltar" onPress={rest.skip} style={styles.third} />
-                <Button variant="secondary" label="+15" onPress={() => rest.add(15)} style={styles.third} />
+                <Button variant="secondary" repeat label="+15" onPress={() => rest.add(15)} style={styles.third} />
               </View>
               {!roomy && <Text style={styles.line}>{next}</Text>}
             </>

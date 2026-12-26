@@ -68,6 +68,36 @@ const revisarBotones = () => {
   return [...new Set(out)];
 };
 
+/** Lo que se sale de la pantalla, lo que se corta con puntos y lo que se encima con el de al lado. */
+const revisarCabe = () => {
+  const out = [];
+  const ve = (e) => e.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && e.getBoundingClientRect().width > 0;
+  const desliza = (e) => {
+    for (let a = e.parentElement; a; a = a.parentElement) if (/auto|scroll/.test(getComputedStyle(a).overflowX) && a.scrollWidth > a.clientWidth + 2) return true;
+    return false;
+  };
+  const nombre = (e) => (e.ariaLabel || e.innerText || '').trim().replace(/\s+/g, ' ').slice(0, 40);
+  const letras = [...document.querySelectorAll('div, span')].filter((e) => [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim()) && ve(e));
+  const botones = [...document.querySelectorAll('[role=button], button, a, [role=tab], [role=radio]')].filter(ve);
+  for (const e of [...letras, ...botones]) {
+    const q = e.getBoundingClientRect();
+    if ((q.right > innerWidth + 1 || q.left < -1) && !desliza(e)) out.push(`se sale: ${nombre(e)}`);
+  }
+  for (const e of letras) {
+    const st = getComputedStyle(e);
+    if (st.overflowX !== 'visible' && (e.scrollWidth > e.clientWidth + 2 || (st.webkitLineClamp !== 'none' && e.scrollHeight > e.clientHeight + 4))) out.push(`se corta: ${nombre(e)}`);
+  }
+  // Dos botones que comparten el lugar, sin que uno viva dentro del otro. Lo de hasta abajo no cuenta: la barra flota encima.
+  const libres = botones.filter((e) => e.getBoundingClientRect().bottom < innerHeight - 90);
+  for (let i = 0; i < libres.length; i++) for (let j = i + 1; j < libres.length; j++) {
+    const [a, b] = [libres[i], libres[j]];
+    if (a.contains(b) || b.contains(a)) continue;
+    const [p, q] = [a.getBoundingClientRect(), b.getBoundingClientRect()];
+    if (Math.min(p.right, q.right) - Math.max(p.left, q.left) > 2 && Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top) > 2) out.push(`se enciman: ${nombre(a)} y ${nombre(b)}`);
+  }
+  return [...new Set(out)];
+};
+
 const pruebas = {
   async 'cada pantalla abre, sin errores y con nombre en cada botón'(b) {
     const mal = [];
@@ -87,6 +117,25 @@ const pruebas = {
       }
     };
     await Promise.all([0, 1, 2].map((k) => lote(PANTALLAS.filter((_, i) => i % 3 === k))));
+    return mal;
+  },
+  async 'en un teléfono chico nada se sale, se corta ni se encima'(b) {
+    const mal = [];
+    // La cinta negra tiene el mapa completo; la azul, dos columnas.
+    const casos = [...PANTALLAS.filter((r) => r !== '/grabar').map((ruta) => [ruta, 'blue']), ['/mapa', 'white'], ['/mapa', 'purple'], ['/mapa', 'black']];
+    const lote = async (l) => {
+      for (const [ruta, cinta] of l) {
+        const { context, page, foto } = await abrir(b, { ruta, mundo: { __CINTA: cinta }, pantalla: { viewport: { width: 320, height: 640 } } });
+        await page.waitForFunction(() => document.body.innerText.trim().length >= 20, null, { timeout: 15_000 }).catch(() => {});
+        await page.waitForTimeout(1500);
+        // En el Diario, el resumen de cada sesión son dos renglones a propósito: al tocarlo se abre completa.
+        const x = (await page.evaluate(revisarCabe)).filter((q) => !(ruta === '/diario' && q.startsWith('se corta')));
+        if (x.length) await foto(`chico${ruta.replace(/\W+/g, '-')}-${cinta}`);
+        for (const que of x) mal.push(`${ruta} (${cinta}): ${que}`);
+        await context.close();
+      }
+    };
+    await Promise.all([0, 1, 2].map((k) => lote(casos.filter((_, i) => i % 3 === k))));
     return mal;
   },
   async 'si la app se queda abierta en la noche, en la mañana es otro día'(b) {
@@ -143,6 +192,73 @@ const pruebas = {
     const t = await texto(page);
     await context.close();
     return [/No se pudo|error/i.test(antes) && 'asusta con un error', /Ver la hoja/.test(t) && 'al abrirla otra vez, no sabe que ya entrenaste', !/Sin conexión/.test(t) && 'no dice que está sin conexión'].filter(Boolean);
+  },
+  async 'con prisa y sin señal, cada cosa sube una sola vez'(b) {
+    const mal = [];
+    const { context, page, errores, foto } = await abrir(b);
+    const cuantos = (t) => page.evaluate((x) => globalThis.__TABLAS[x].filter((r) => String(r.performed_at).startsWith('2026-12-14')).length, t);
+    // Tres toques en el mismo instante, como quien no ve que ya respondió.
+    const prisa = (que) => page.evaluate((x) => {
+      const e = [...document.querySelectorAll('[role=button], button')].filter((k) => k.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && (k.innerText.trim() === x || k.ariaLabel === x)).at(-1);
+      if (!e) return false;
+      e.click(); e.click(); e.click();
+      return true;
+    }, que);
+    await espera(page, 'Ver la hoja');
+    await toca(page, 'Ver la hoja');
+    await espera(page, 'Salió como en la hoja');
+    await page.evaluate(() => { globalThis.__SIN_RED = true; });
+    if (!(await prisa('Salió como en la hoja'))) mal.push('no encontró el botón de la hoja');
+    await page.waitForTimeout(1500);
+    if (await cuantos('gym_sessions')) mal.push('subió sin señal');
+    await page.evaluate(() => { globalThis.__SIN_RED = false; });
+    // Vuelve la señal y la persona regresa a la app.
+    for (let i = 0; i < 40 && !(await cuantos('gym_sessions')); i++) {
+      await page.evaluate(() => { for (const v of ['hidden', 'visible']) { Object.defineProperty(document, 'visibilityState', { value: v, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); } window.dispatchEvent(new Event('online')); });
+      await page.waitForTimeout(1000);
+    }
+    await page.waitForTimeout(2500);
+    const n = await cuantos('gym_sessions');
+    if (n !== 1) mal.push(`el entreno llegó ${n} veces`);
+    // Lo mismo al guardar el jiu jitsu y una rutina.
+    await page.goto(`${url}/jiu-jitsu`);
+    await espera(page, 'Guardar');
+    if (!(await prisa('Guardar'))) mal.push('no encontró «Guardar» en jiu jitsu');
+    await page.waitForTimeout(2500);
+    const j = await cuantos('bjj_sessions');
+    if (j !== 1) mal.push(`el jiu jitsu llegó ${j} veces`);
+    await page.goto(`${url}/rutinas/nueva`);
+    await page.getByLabel('Nombre de la rutina').last().fill('Con prisa');
+    await toca(page, '+ Agregar ejercicio');
+    await page.getByRole('button', { name: /^Sentadilla/ }).first().click();
+    await page.waitForTimeout(600);
+    if (!(await prisa('Guardar'))) mal.push('no encontró «Guardar» en la rutina');
+    await page.waitForTimeout(2500);
+    const rutinas = await page.evaluate(() => globalThis.__TABLAS.user_routines.flatMap((r) => r.templates).filter((t) => t?.name === 'Con prisa').length);
+    if (rutinas !== 1) mal.push(`la rutina se guardó ${rutinas} veces`);
+    // Lo que sí se toca seguido a propósito cuenta todos los toques: tres vasos son tres.
+    await page.goto(`${url}/comida`);
+    await page.getByLabel('Sumar un vaso').waitFor({ timeout: 15_000 });
+    const vasos = () => texto(page).then((t) => Number(t.match(/Vasos\s*(\d+)/)?.[1] ?? NaN));
+    const antes = await vasos();
+    for (let i = 0; i < 3; i++) { await page.getByLabel('Sumar un vaso').click(); }
+    await page.waitForTimeout(300);
+    const van = (await vasos()) - antes;
+    if (van !== 3) mal.push(`tres vasos contaron ${van}`);
+    if (mal.length || errores.length) await foto('prisa');
+    await context.close();
+    return [...mal, ...errores];
+  },
+  async 'lo que llega de la nube a medio pintar no se pierde'(b) {
+    // Atleta abierta de golpe (un aviso, un enlace) con la nube contestando antes, durante y después de que se pinta.
+    const mal = await Promise.all([0, 40, 60, 90, 200, 900].map(async (ms) => {
+      const { context, page, foto } = await abrir(b, { ruta: '/atleta', mundo: { __RED: ms } });
+      const llego = await espera(page, /79\.1/, 12_000).then(() => true, () => false);
+      if (!llego) await foto(`peso-${ms}`);
+      await context.close();
+      return llego ? null : `con la nube a ${ms} ms, tu peso no aparece`;
+    }));
+    return mal.filter(Boolean);
   },
   async 'una hoja que abriste y no hiciste no tapa el día siguiente'(b) {
     const { context, page, foto } = await abrir(b, { reloj: true });
@@ -224,10 +340,11 @@ const pruebas = {
     const mal = [];
     await Promise.all([1, 2, 3].map(async (semilla) => {
       const { context, page, errores, foto } = await abrir(b);
-      page.on('dialog', (d) => d.accept().catch(() => {}));
-      await page.waitForTimeout(4000);
       let a = semilla * 7919;
       const r = () => ((a = (a * 48271) % 2147483647) / 2147483647);
+      // Unas veces dice que sí a lo que se le pregunta y otras que no.
+      page.on('dialog', (d) => (r() < 0.6 ? d.accept() : d.dismiss()).catch(() => {}));
+      await page.waitForTimeout(4000);
       const fin = Date.now() + 60_000;
       let n = 0;
       const pasos = [];
@@ -241,7 +358,17 @@ const pruebas = {
           if (n - atras > 5) errores.push('la app se recargó sola');
           return page.waitForLoadState('load').then(() => '(cambio de página)');
         };
-        const toco = await page.evaluate((x) => {
+        const toco = await page.evaluate(([x, y]) => {
+          // De vez en cuando escribe lo que nadie espera en un campo.
+          const campos = [...document.querySelectorAll('input, textarea')].filter((e) => { const q = e.getBoundingClientRect(); return q.width && q.bottom > 0 && q.top < innerHeight && e.checkVisibility({ opacityProperty: true, visibilityProperty: true }); });
+          if (campos.length && y < 0.15) {
+            const e = campos[Math.floor(x * campos.length)];
+            const raro = ['', '0', '-5', '999999', '22,5', 'abc', 'press banca 3x8 60', '1e9', ' ', '12.345.6'];
+            const v = raro[Math.floor(x * 997) % raro.length];
+            Object.getOwnPropertyDescriptor(e.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype, 'value').set.call(e, v);
+            e.dispatchEvent(new Event('input', { bubbles: true }));
+            return `escribe «${v}» en ${e.ariaLabel || e.placeholder}`;
+          }
           const v = [...document.querySelectorAll('[role=button], button, a, [role=switch], [role=tab], [role=radio], [role=checkbox]')].filter((e) => {
             const q = e.getBoundingClientRect();
             return q.width && q.bottom > 0 && q.top < innerHeight && e.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && !/Borrar (mi|tu) cuenta|Cerrar sesión|Salir de|Descargar|Compartir/i.test(e.innerText + (e.ariaLabel ?? ''));
@@ -250,14 +377,24 @@ const pruebas = {
           if (!e) return null;
           e.click();
           return (e.ariaLabel || e.innerText || '').slice(0, 30);
-        }, r()).catch(enCambio);
+        }, [r(), r()]).catch(enCambio);
         pasos.push(toco);
         await page.waitForTimeout(90);
         if (r() < 0.06 || toco === null) { atras = n; await page.goBack({ timeout: 3000 }).catch(() => {}); }
+        // Se va y vuelve la señal, o se entra directo a otra pantalla (un aviso, un enlace).
+        const azar = r();
+        if (azar < 0.03) await page.evaluate((v) => { globalThis.__SIN_RED = v; }, r() < 0.5).catch(() => {});
+        else if (azar < 0.06) {
+          const ruta = PANTALLAS[Math.floor(r() * PANTALLAS.length)];
+          pasos.push(`entra a ${ruta}`);
+          atras = n;
+          await page.goto(url + ruta).catch(() => {});
+          await page.waitForTimeout(1200);
+        }
         const t = await texto(page).catch(() => 'x'.repeat(30));
-        if (errores.length || /Algo falló|undefined|NaN/.test(t)) {
+        if (errores.length || /Algo falló|undefined|NaN|\[object|Infinity/.test(t)) {
           await foto(`azar-${semilla}`);
-          mal.push(`semilla ${semilla}, toque ${n}: ${errores[0] ?? t.match(/.{0,40}(Algo falló|undefined|NaN).{0,40}/)?.[0]} | últimos: ${pasos.slice(-6).join(' › ')}`);
+          mal.push(`semilla ${semilla}, toque ${n}: ${errores[0] ?? t.match(/.{0,40}(Algo falló|undefined|NaN|\[object|Infinity).{0,40}/)?.[0]} | últimos: ${pasos.slice(-6).join(' › ')}`);
           break;
         }
         if (page.url() === 'about:blank') await page.goto(url);

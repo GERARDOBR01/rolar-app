@@ -2,10 +2,9 @@
 // para que al reinstalar o cambiar de teléfono no tengas que contestar la bienvenida otra vez.
 import { type Sick, EMPTY_ATHLETE, fitFor, styleFor, type AthleteProfile, type Belt, type BjjSchedule, type Experience, type Fit, type Gear, type Place, type TechLevels, type TrainingGoal, type TrainingStyle } from '@rolar/core';
 import type { User } from '@supabase/supabase-js';
-import { useFocusEffect } from 'expo-router';
-import { useCallback, useState, useSyncExternalStore } from 'react';
+import { useCallback, useMemo } from 'react';
 
-import { readCache, subscribe, writeCache } from './cache';
+import { readCache, useSaved, writeCache } from './cache';
 import { cloudPart, readCloudCopy, sameCloudPrefs, syncAction, withCloud } from './prefs-cloud';
 import { useSession } from './session';
 import { supabase } from './supabase';
@@ -154,12 +153,11 @@ export function syncPrefs(user: User | null | undefined) {
 export const readPrefs = (userId: string | undefined): Prefs =>
   userId ? { ...DEFAULT_PREFS, ...(readCache<Partial<Prefs>>(key(userId))?.value ?? {}) } : DEFAULT_PREFS;
 
-/** Las preferencias y cómo cambiarlas. Cada pantalla las lee al abrirse y al volver a ella. */
+/** Las preferencias, siempre al día, y cómo cambiarlas. */
 export function usePrefs(): [Prefs, (patch: Partial<Prefs>) => void] {
   const userId = useSession().session?.user.id;
-  const [prefs, setPrefs] = useState(() => readPrefs(userId));
-  // Al volver a una pantalla (las pestañas no se cierran), lo que cambió otra.
-  useFocusEffect(useCallback(() => setPrefs(readPrefs(userId)), [userId]));
+  const saved = useSaved<Partial<Prefs>>(userId ? key(userId) : null);
+  const prefs = useMemo(() => ({ ...DEFAULT_PREFS, ...saved }), [saved]);
   const change = useCallback(
     (patch: Partial<Prefs>) => {
       if (!userId) return;
@@ -168,7 +166,6 @@ export function usePrefs(): [Prefs, (patch: Partial<Prefs>) => void] {
       const before = readPrefs(userId);
       const next = { ...before, ...patch };
       writeCache(key(userId), next);
-      setPrefs(next);
       // La foto, el nombre y los avisos se quedan en el teléfono: solo sube si cambió algo de cómo entrenas.
       if (!sameCloudPrefs(cloudPart(before), cloudPart(next))) pushPrefs(next, Date.now());
     },
@@ -183,7 +180,5 @@ export function usePrefs(): [Prefs, (patch: Partial<Prefs>) => void] {
  */
 export function useLook(): Look {
   const userId = useSession().session?.user.id;
-  // useSyncExternalStore: React lee el valor de afuera (la memoria del teléfono) y se vuelve a pintar cuando avisa.
-  const listen = useCallback((notify: () => void) => (userId ? subscribe(key(userId), notify) : () => {}), [userId]);
-  return useSyncExternalStore(listen, () => readPrefs(userId).look);
+  return useSaved<Partial<Prefs>>(userId ? key(userId) : null)?.look ?? DEFAULT_PREFS.look;
 }

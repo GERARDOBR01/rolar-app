@@ -21,6 +21,7 @@ import {
 import Animated, { ReduceMotion, useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { useOnce } from '@/lib/once';
 import { cartelColors, font, hairline, makeStyles, radius, space, SPRING, type, useTheme, type Tone } from '@/theme';
 
 import { Icon, type IconName } from './Icon';
@@ -36,6 +37,7 @@ export function Button({
   tone,
   icon,
   cartel,
+  repeat,
   style,
 }: {
   label: string;
@@ -49,17 +51,20 @@ export function Button({
   icon?: IconName;
   /** Sobre el cartel (components/Cartel.tsx): el principal en papel con la letra del color del día; los demás, en sombra. */
   cartel?: boolean;
+  /** Se toca varias veces seguidas a propósito («+15», «+ Serie»). Los demás ignoran el segundo toque pegado al primero. */
+  repeat?: boolean;
   style?: StyleProp<ViewStyle>;
 }) {
   const styles = useStyles();
   const { color } = useTheme();
+  const once = useOnce(onPress);
   const primary = variant === 'primary';
   const ink = cartel ? (primary ? (tone?.solid ?? color.accentSolid) : cartelColors.paper) : primary ? color.accentText : variant === 'danger' ? color.danger : variant === 'ghost' ? color.accent : color.text;
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityState={{ disabled: disabled || busy, busy }}
-      onPress={onPress}
+      onPress={repeat ? onPress : once}
       disabled={disabled || busy}
       style={({ pressed }) => [styles.button, styles[variant], primary && tone && { backgroundColor: tone.solid }, cartel && (primary ? styles.cartelPrimary : styles.cartelOther), (disabled || busy) && styles.disabled, pressed && styles.pressed, style]}
     >
@@ -84,14 +89,15 @@ export function StatusBand({ color }: { color: string }) {
 }
 
 /** Un botón redondo que flota: cerrar, más, anotar. */
-export function RoundButton({ icon, label, onPress, size = 44, style }: { icon: IconName; label: string; onPress: () => void; size?: number; style?: StyleProp<ViewStyle> }) {
+export function RoundButton({ icon, label, onPress, size = 44, repeat, style }: { icon: IconName; label: string; onPress: () => void; size?: number; repeat?: boolean; style?: StyleProp<ViewStyle> }) {
   const styles = useStyles();
   const { color } = useTheme();
+  const once = useOnce(onPress);
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
-      onPress={onPress}
+      onPress={repeat ? onPress : once}
       style={({ pressed }) => [styles.round, { width: size, height: size, borderRadius: size / 2 }, pressed && styles.pressed, style]}
     >
       <Icon name={icon} color={color.text} size={size >= 52 ? 24 : 21} />
@@ -297,7 +303,7 @@ export function LinkRow({ label, value, onPress, onLongPress, danger }: { label:
       ) : (
         <>
           <Text style={[styles.linkLabel, danger && { color: color.danger }]}>{label}</Text>
-          <Text style={styles.linkValue} numberOfLines={2}>
+          <Text style={styles.linkValue} numberOfLines={3}>
             {value}
           </Text>
         </>

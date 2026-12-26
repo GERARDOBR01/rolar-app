@@ -31,3 +31,17 @@ describe('la memoria abierta', () => {
     expect(m.get('dia:luis')).toBeUndefined();
   });
 });
+
+describe('lo que no está', () => {
+  it('no se vuelve a buscar en el disco hasta que se guarde o se olvide', () => {
+    const m = new Memo();
+    expect(m.absent('x')).toBe(false);
+    m.notFound('x');
+    expect(m.absent('x')).toBe(true);
+    m.put('x', 1, 1);
+    expect(m.absent('x')).toBe(false);
+    m.notFound('y');
+    m.forget();
+    expect(m.absent('y')).toBe(false);
+  });
+});

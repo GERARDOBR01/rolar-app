@@ -125,7 +125,6 @@ export default function Hoy() {
   const [draft, setDraft] = useState<Draft | null>(null);
   const [pick, setPick] = useState(0);
   const routines = useTemplates();
-  const reloadRoutines = routines.reload;
   // Tus preferencias se leen al volver: la bienvenida o Tú las pudieron cambiar.
   const [prefs, change] = usePrefs();
   const [mine, setMine] = useState(prefs);
@@ -147,9 +146,8 @@ export default function Hoy() {
         // La primera vez, o si la bienvenida cambió desde la que viste: para saber cómo entrenas.
         if (!p.onboarded || p.welcome < WELCOME_VERSION) router.push('/bienvenida');
       }
-      reloadRoutines();
       if (finished >= 0 && outbox.delivered >= 0) load();
-    }, [load, finished, outbox.delivered, userId, reloadRoutines]),
+    }, [load, finished, outbox.delivered, userId]),
   );
   // Para que «reintento en 30 s» avance solo.
   useEffect(() => {

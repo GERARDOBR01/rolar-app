@@ -256,7 +256,7 @@ export function ExerciseLine({
             </View>
           ))}
           <View style={styles.row}>
-            <Button variant="ghost" label="+ Serie" onPress={onAddSet} style={styles.small} />
+            <Button variant="ghost" repeat label="+ Serie" onPress={onAddSet} style={styles.small} />
             {ex.sets.length > 0 && !planning && (
               <Button variant="ghost" label={effort ? 'Ocultar esfuerzo' : 'Esfuerzo'} onPress={() => setEffort((e) => !e)} style={styles.small} />
             )}

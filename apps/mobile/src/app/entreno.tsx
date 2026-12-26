@@ -634,8 +634,8 @@ export default function Entreno() {
                   {clock(rest.left)}
                 </Text>
               </View>
-              <Button variant="ghost" label="−15" onPress={() => rest.add(-15)} style={styles.restButton} />
-              <Button variant="ghost" label="+15" onPress={() => rest.add(15)} style={styles.restButton} />
+              <Button variant="ghost" repeat label="−15" onPress={() => rest.add(-15)} style={styles.restButton} />
+              <Button variant="ghost" repeat label="+15" onPress={() => rest.add(15)} style={styles.restButton} />
               <Button variant="secondary" label="Saltar" onPress={rest.skip} style={styles.restButton} />
             </View>
           </View>

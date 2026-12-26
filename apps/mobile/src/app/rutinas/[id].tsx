@@ -25,6 +25,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ExercisePicker } from '@/components/ExercisePicker';
 import { ExerciseLine } from '@/components/LogEditor';
 import { ask, Button, Choice, Field, Group, GroupBox, Muted } from '@/components/ui';
+import { useOnce } from '@/lib/once';
 import { readPrefs } from '@/lib/prefs';
 import { useSession } from '@/lib/session';
 import { startRoutine } from '@/lib/start';
@@ -45,6 +46,8 @@ export default function Rutina() {
   const userId = useSession().session!.user.id;
   const routines = useTemplates();
   const isNew = id === 'nueva';
+  // El id se decide al abrir: guardar otra vez es la misma rutina, no una copia.
+  const [ownId] = useState(() => randomUUID());
   const [original] = useState<Template | null>(() => (isNew ? null : (readTemplates(userId).find((t) => t.id === id) ?? null)));
   const [name, setName] = useState(original?.name ?? '');
   const [inPlan, setInPlan] = useState(original ? !!original.in_plan : true);
@@ -128,7 +131,7 @@ export default function Rutina() {
     if (empty) return fail(`${exerciseName(empty.exercise_id)} no tiene series: agrégale una o quítalo.`);
     const t: Template = {
       ...(original ?? { source: 'mine' as const, used_at: null }),
-      id: original?.id ?? randomUUID(),
+      id: original?.id ?? ownId,
       name: name.trim() || templateName(exercises),
       // Su día (empuje, jalón o pierna) se queda; solo si le cambiaste los ejercicios sale de lo que trae ahora.
       focus: original && sameRoutine([original], { exercises }) ? original.focus : (sessionFocus(exercises) ?? original?.focus ?? null),
@@ -141,6 +144,10 @@ export default function Rutina() {
     leave();
     return t;
   }
+
+  const saveFromHeader = useOnce(() => {
+    if (save(true)) router.back();
+  });
 
   function remove() {
     if (!original) return;
@@ -171,9 +178,7 @@ export default function Rutina() {
             <Pressable
               accessibilityRole="button"
               hitSlop={12}
-              onPress={() => {
-                if (save(true)) router.back();
-              }}
+              onPress={saveFromHeader}
             >
               <Text style={styles.headerSave}>Guardar</Text>
             </Pressable>

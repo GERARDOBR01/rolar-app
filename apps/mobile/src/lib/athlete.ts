@@ -2,9 +2,9 @@
 // cambio se guarda aquí al momento y el buzón sube ese día. Al abrir la app se leen los de la nube y se juntan día por
 // día (mergeAthleteDays en core): gana lo más nuevo, salvo lo que aún espera en el buzón.
 import { addDays, localDate, mergeAthleteDays, type AthleteDay, type BodyEntry, type FoodEntry } from '@rolar/core';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 
-import { readCache, subscribe, writeCache } from './cache';
+import { readCache, useSaved, writeCache } from './cache';
 import { useOutbox } from './outbox';
 import { useSession } from './session';
 import { supabase, timeoutSignal } from './supabase';
@@ -12,6 +12,7 @@ import { supabase, timeoutSignal } from './supabase';
 const key = (userId: string) => `athlete-days:${userId}`;
 /** Cuántos días se traen de la nube: un año y algo, lo que enseñan las gráficas. */
 const CLOUD_DAYS = 400;
+const NONE: AthleteDay[] = [];
 const outboxKey = (day: string) => `atleta:${day}`;
 
 export const readAthleteDays = (userId: string | undefined): AthleteDay[] => (userId ? (readCache<AthleteDay[]>(key(userId))?.value ?? []) : []);
@@ -77,14 +78,7 @@ export interface AthleteDaysState {
 
 export function useAthleteDays(): AthleteDaysState {
   const userId = useSession().session?.user.id;
-  const [read, setRead] = useState(() => ({ userId, days: readAthleteDays(userId) }));
-  // Otra cuenta: se lee al pintar (no en un efecto, para no pintar dos veces).
-  if (read.userId !== userId) setRead({ userId, days: readAthleteDays(userId) });
-  const days = read.days;
-  useEffect(() => {
-    if (!userId) return;
-    return subscribe(key(userId), () => setRead({ userId, days: readAthleteDays(userId) }));
-  }, [userId]);
+  const days = useSaved<AthleteDay[]>(userId ? key(userId) : null) ?? NONE;
   const putBody = useCallback(
     (day: string, patch: Partial<Record<keyof BodyEntry, number | undefined>>) => {
       if (!userId) return;

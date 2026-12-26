@@ -8,7 +8,7 @@ sentido semana tras semana**, que **la app responda** en un teléfono modesto y 
 | Quién | Qué hace | Dónde |
 |---|---|---|
 | **Los atletas** | 91 semanas distintas de gym y tapete obedecen a Rolar doce semanas. Se busca lo que un preparador no firmaría: una parte olvidada, pocas o demasiadas series, un peso que no avanza, días de más, sesiones que no caben en tu tiempo, un dolor, una enfermedad, un torneo | `packages/core/src/atletas.test.ts` |
-| **El robot** | Usa la app como alguien con prisa: sin señal, con la red lenta, de un día para otro, con tres años de datos y un procesador seis veces más lento, y a toques al azar | `tools/oficinas/tecnica/robot.mjs`, flujo «Robot» |
+| **El robot** | Usa la app como alguien con prisa: sin señal, con la red lenta, de un día para otro, con tres años de datos y un procesador seis veces más lento, a toques al azar, con prisa (tres toques a la vez) y en un teléfono de 320 puntos | `tools/oficinas/tecnica/robot.mjs`, flujo «Robot» |
 | **Las reglas** | Que lo ya arreglado no regrese y que lo que viene se sepa antes | `tools/oficinas/tecnica/reglas.mjs` |
 | **El recorrido** | La app compilada, en un Android | `tools/prueba/recorrido.sh` |
 
@@ -20,6 +20,7 @@ El flujo «Robot» corre en cada cambio de la app, antes de mandar una actualiza
 |---|---|
 | `dia-vivo` | Las pestañas saben que cambió el día aunque la app se quede abierta |
 | `errores-claros` · `nada-se-borra-solo` | Nada en inglés ni crudo; nada tuyo se borra sin preguntar |
+| `lo-guardado-al-dia` | Lo que llega de la nube mientras la pantalla se pinta no se pierde ([decisión 0074](../decisions/0074-un-toque-y-lo-guardado.md)) |
 | `salir-sin-ciclo` | «¿Salir sin guardar?» deja salir: antes tumbaba la app, y lo encontraron los toques al azar |
 | `lecturas` · `memoria` | Cada lectura tiene límite de tiempo; lo guardado entra y sale por un solo lado |
 | `ventana` · `pruebas` | Los atletas ven lo mismo que la app, y nadie apaga una prueba |

@@ -13,7 +13,7 @@ import { plainError } from '../src/lib/plain-error';
  * Otros mundos, para el robot de la oficina Técnica (tools/oficinas/tecnica/robot.mjs), que los pone antes de abrir la app:
  * cuánto tarda la red (ms), si no hay señal, y cuántos días de historia trae la cuenta (0: recién creada).
  */
-const mundo = globalThis as unknown as { __RED?: number; __SIN_RED?: boolean; __DIAS?: number };
+const mundo = globalThis as unknown as { __RED?: number; __SIN_RED?: boolean; __DIAS?: number; __CINTA?: string; __TABLAS?: unknown };
 const red = () => mundo.__RED ?? 60;
 
 type Row = Record<string, unknown>;
@@ -102,6 +102,8 @@ const USER_ID = '00000000-0000-4000-8000-000000000001';
 /** El día en que el recorrido revisa los fallos del 5 de diciembre (un martes, día de jiu jitsu). */
 const ESCENA_FALLOS = '2026-12-15';
 const tables = seed();
+// Para que el robot cuente qué llegó a la nube.
+mundo.__TABLAS = tables;
 
 let user = {
   id: USER_ID,
@@ -115,7 +117,7 @@ let user = {
     health_consent_version: 2,
     prefs: {
       at: Date.now(),
-      prefs: { onboarded: true, welcome: 2, belt: 'blue', mode: 'sheet', gymDays: [1, 3, 5], bjj: { days: [2, 4], kind: 'mixed' } },
+      prefs: { onboarded: true, welcome: 2, belt: mundo.__CINTA ?? 'blue', mode: 'sheet', gymDays: [1, 3, 5], bjj: { days: [2, 4], kind: 'mixed' } },
     },
   } as Row,
 };

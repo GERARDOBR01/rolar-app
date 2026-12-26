@@ -30,7 +30,7 @@ import { Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { FoodSearch } from '@/components/FoodSearch';
-import { BottomSheet, Button, Group, GroupBox, Muted, RoundButton, useLargeText } from '@/components/ui';
+import { BottomSheet, Button, Group, GroupBox, Muted, RoundButton } from '@/components/ui';
 import { useAthleteDays } from '@/lib/athlete';
 import { useToday } from '@/lib/awake';
 import { useCached } from '@/lib/cache';
@@ -46,7 +46,6 @@ const BACK = 6;
 
 export default function Comida() {
   const styles = useStyles();
-  const large = useLargeText();
   const { color } = useTheme();
   const insets = useSafeAreaInsets();
   const userId = useSession().session?.user.id;
@@ -123,9 +122,9 @@ export default function Comida() {
     <>
       <ScrollView style={styles.screen} contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + space.xxl }]}>
         <View style={styles.days}>
-          <RoundButton icon="left" label="Día anterior" size={36} onPress={() => setDay(addDays(day, -1))} style={day <= addDays(today, -BACK) ? styles.hidden : undefined} />
+          <RoundButton repeat icon="left" label="Día anterior" size={36} onPress={() => setDay(addDays(day, -1))} style={day <= addDays(today, -BACK) ? styles.hidden : undefined} />
           <Text style={styles.dayName}>{capitalize(relativeDay(day, today))}</Text>
-          <RoundButton icon="right" label="Día siguiente" size={36} onPress={() => setDay(addDays(day, 1))} style={day >= today ? styles.hidden : undefined} />
+          <RoundButton repeat icon="right" label="Día siguiente" size={36} onPress={() => setDay(addDays(day, 1))} style={day >= today ? styles.hidden : undefined} />
         </View>
 
         <View style={styles.head}>
@@ -152,7 +151,7 @@ export default function Comida() {
               <View key={g.id} style={styles.row}>
                 <Pressable accessibilityRole="button" accessibilityHint="Qué es una porción" onPress={() => setAbout(g)} style={styles.grow}>
                   <Text maxFontSizeMultiplier={1.3} style={styles.name}>{g.name}</Text>
-                  <Text style={styles.example} numberOfLines={large ? 3 : 1}>
+                  <Text style={styles.example} numberOfLines={3}>
                     {g.examples[0]}
                   </Text>
                 </Pressable>
@@ -160,8 +159,8 @@ export default function Comida() {
                   {n}
                   <Text style={styles.goal}>/{goal}</Text>
                 </Text>
-                <RoundButton icon="minus" label={`Quitar una porción de ${g.name}`} size={36} onPress={() => bump(g.id, -1)} />
-                <RoundButton icon="plus" label={`Sumar una porción de ${g.name}`} size={36} onPress={() => bump(g.id, 1)} />
+                <RoundButton repeat icon="minus" label={`Quitar una porción de ${g.name}`} size={36} onPress={() => bump(g.id, -1)} />
+                <RoundButton repeat icon="plus" label={`Sumar una porción de ${g.name}`} size={36} onPress={() => bump(g.id, 1)} />
               </View>
             );
           })}
@@ -176,8 +175,8 @@ export default function Comida() {
               {entry.water_glasses ?? 0}
               <Text style={styles.goal}>/{water}</Text>
             </Text>
-            <RoundButton icon="minus" label="Quitar un vaso" size={36} onPress={() => drink(-1)} />
-            <RoundButton icon="plus" label="Sumar un vaso" size={36} onPress={() => drink(1)} />
+            <RoundButton repeat icon="minus" label="Quitar un vaso" size={36} onPress={() => drink(-1)} />
+            <RoundButton repeat icon="plus" label="Sumar un vaso" size={36} onPress={() => drink(1)} />
           </View>
         </Group>
 
