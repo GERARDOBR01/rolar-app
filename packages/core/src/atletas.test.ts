@@ -67,8 +67,10 @@ describe(`${SEMANAS.length} semanas distintas de gym y tapete, ${N} semanas cada
     }
   });
 
-  it('quien entrena seguido tiene una semana ligera cada dos meses, a lo más, y ninguna pegada a otra', () => {
+  // Medio año de cada uno. En cuatro partes: junto, en la máquina de GitHub pasaba del tiempo de una prueba.
+  it.each([0, 1, 2, 3])('quien entrena seguido tiene una semana ligera cada dos meses, a lo más, y ninguna pegada a otra (parte %i de 0 a 3)', (parte) => {
     expect(mal(({ a }) => {
+      if (SEMANAS.indexOf(a) % 4 !== parte) return false;
       if ((a.gym?.length ?? 0) < 3 || a.tapete.length + a.gym!.length < 6) return false;
       const largo = entrenar(a, 24);
       const ligeras = [...new Set(largo.filter((d) => /de descarga|esta, ligera|Semana ligera/.test(d.opciones.flatMap((o) => o.reasons).join(' '))).map((d) => d.semana))];
