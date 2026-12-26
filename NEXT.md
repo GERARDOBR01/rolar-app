@@ -9,9 +9,9 @@ cuidarse y cómo le ayuda al tapete. Se afina lo que ya hay antes de sumar panta
 
 | Pilar | Lo que falta |
 |---|---|
-| Rutinas y decisiones | Hoy enseña los próximos días y reparte mejor el gym si ruedas seguido (decisión 0056); los pesos faltan de verse con uso real. Con poco tiempo, tu rutina ya va en corto (decisión 0049). Falta usarla en el gym y ver si el cálculo de tiempo atina |
-| Entenderte | Tus rutinas viejas ya se pueden pegar desde Notion o una tabla (decisión 0053). El dueño no tiene historial que importar |
-| Cuidarte | Hoy ya ofrece los ejercicios para volver de un dolor (decisión 0048). Falta que los revise un fisioterapeuta |
+| Rutinas y decisiones | Hoy enseña los próximos días y reparte mejor el gym si ruedas seguido (decisión 0056); los pesos faltan de verse con uso real. Con uno o dos días de gym va cuerpo completo (0063), sin peso también se progresa (0064), sugiere qué días ir (0060) y entiende gym y clase el mismo día (0059). Con poco tiempo, tu rutina ya va en corto (decisión 0049). Falta usarla en el gym y ver si el cálculo de tiempo atina |
+| Entenderte | Tus rutinas viejas ya se pueden pegar desde Notion o una tabla (decisión 0053). El dueño no tiene historial que importar. El Diario dice qué tan parejo vas (0057) y qué hubo antes de un dolor (0062) |
+| Cuidarte | Hoy ya ofrece los ejercicios para volver de un dolor (decisión 0048) y afloja cuando te enfermas (0061). Falta que los revise un fisioterapeuta |
 | Calentar y estirar | Ya respetan lo que duele (0047) y parten de lo que traes cargado (0052). Falta que lo revise un fisioterapeuta |
 | Jiu jitsu | El mapa trae 6 técnicas, con su nivel, y nada de defensa. Hay un borrador para que lo revise un profe: [`defensa-borrador.md`](docs/research/defensa-borrador.md) |
 
@@ -40,6 +40,7 @@ cuidarse y cómo le ayuda al tapete. Se afina lo que ya hay antes de sumar panta
   `web/legal`; al mergear hay que copiarla a `GERARDOBR01/rolar`. Falta decidir si se vuelve a pedir el permiso (`CONSENT_VERSION`).
 - **Qué sigue:** el rediseño, que lo lleva el dueño ([`que-sigue.md`](docs/research/que-sigue.md)).
 - **La voz:** el parser `gym-5` está sin medir en el Lab. No se despliega `parse-recording` sin medirlo.
+- Que un entrenador revise las variantes y los números de progresar sin peso (decisión 0064).
 - Que un fisioterapeuta lea «Volver de un dolor» y las articulaciones de los ejercicios nuevos (decisión 0041).
 
 ## Después de que la usen

@@ -3,6 +3,7 @@
 // esfuerzo, por lado, cambiar) vive en «más». Es otra vista del mismo borrador que la lista: aquí no se guarda nada.
 import type { GymSet } from '@rolar/catalog';
 import {
+  hintOf,
   canSplitLoad,
   catalogItem,
   clock,
@@ -127,7 +128,7 @@ export function FocusSet({
   const unit = set.unit ?? 'kg';
   const timed = set.duration_s != null && set.reps == null;
   const last = draft.last[i];
-  const hint = draft.hints?.[i];
+  const hint = hintOf(draft, i);
   const kind = setKind(set);
   const partners = partnersOf(draft.log.exercises, i).map((k) => exerciseName(draft.log.exercises[k]!.exercise_id));
   // Con lo de un lado, el total; si no, los discos, solo para lo que va en barra.

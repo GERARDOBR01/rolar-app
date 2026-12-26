@@ -1,5 +1,6 @@
 // Personas inventadas para probar las reglas (people.test.ts): horarios, metas, equipo, dolores, torneos, semanas perdidas
 // y días malos. Con semilla: la misma persona sale igual siempre, y un fallo se puede repetir. Solo lo usan las pruebas.
+import { catalogItem } from './body';
 import type { GymSet, Joint } from '@rolar/catalog';
 
 import type { Activity, BjjKind, GymActivity } from './activity';
@@ -130,7 +131,11 @@ export function live(p: Person, days: number): Day[] {
         rpe: bad ? 9 : 6 + Math.floor(r() * 3),
         minutes: p.minutes ?? 60,
         intensity: routine.intensity,
-        exercises: routine.exercises.map((e) => ({ exercise_id: e.exercise_id, sets: lift(e.progression && r() < 0.8 ? e.progression.sets : e.sets, r, bad, p.answers) })),
+        exercises: routine.exercises.map((e) => {
+          const take = e.progression && r() < 0.8 ? e.progression : null;
+          const id = take?.to ?? e.exercise_id;
+          return { exercise_id: id, sets: lift(take?.sets ?? e.sets, r, bad, p.answers, loaded(id, p.place)) };
+        }),
       });
     }
     if (p.bjjDays.includes(weekday(date)) && r() >= p.skips) acts.push({ type: 'bjj', at: at(date, 20), kind: p.kind, minutes: 90 });
@@ -138,11 +143,15 @@ export function live(p: Person, days: number): Day[] {
   return out;
 }
 
+/** Si ese ejercicio se hace con peso: lo del puro cuerpo y la liga no, y sin equipo, nada. */
+const loaded = (id: string, place: Person['place']) => place !== 'bodyweight' && !['bodyweight', 'band'].includes(catalogItem(id)?.equipment ?? '');
+
 /** Lo que de verdad levantó: el primer peso lo pone la persona; luego una rep más, igual o, en un día malo, menos. */
-function lift(planned: GymSet[], r: () => number, bad: boolean, answers: number): GymSet[] {
+function lift(planned: GymSet[], r: () => number, bad: boolean, answers: number, withLoad: boolean): GymSet[] {
+  // Sin peso nadie mejora sin fin: su techo son 25.
   const more = bad ? -2 : r() < 0.6 ? 1 : 0;
   const start = 10 + 2.5 * Math.floor(r() * 20);
-  const sets = planned.map((s) => (s.reps === undefined ? s : { ...s, reps: Math.max(1, s.reps + more), weight: s.weight ?? start, unit: s.unit ?? ('kg' as const) }));
+  const sets = planned.map((s) => (s.reps === undefined ? s : { ...s, reps: Math.max(1, withLoad ? s.reps + more : Math.min(25, s.reps + more)), ...(withLoad ? { weight: s.weight ?? start, unit: s.unit ?? ('kg' as const) } : {}) }));
   if (r() >= answers) return sets;
   const feel: Feel = bad ? 'limit' : (Object.keys(FEEL_RIR) as Feel[])[Math.floor(r() * 3)]!;
   return withFeel(sets, feel);

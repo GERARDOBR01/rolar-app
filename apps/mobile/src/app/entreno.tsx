@@ -6,6 +6,7 @@
 //   /entreno?sesion=<id>          corregir una ya guardada
 //   /entreno                      seguir la que está en curso
 import {
+  hintOf,
   draftTitle,
   applySpoken,
   avoidedJoints,
@@ -566,7 +567,7 @@ export default function Entreno() {
                     : {})}
                   {...(marks ? { done: draft.done[i] ?? [], onToggleDone: (j: number) => toggle(i, j) } : {})}
                   last={draft.last[i] ?? null}
-                  {...(marks && draft.hints?.[i] ? { hint: draft.hints[i]!.text, hintLabel: progressionVerb(draft.hints[i]), onApplyHint: () => edit(draftApplyHint(draft, i)) } : {})}
+                  {...(marks && hintOf(draft, i) ? { hint: hintOf(draft, i)!.text, hintLabel: progressionVerb(hintOf(draft, i)), onApplyHint: () => edit(draftApplyHint(draft, i)) } : {})}
                 />
               </View>
             ))}
@@ -679,7 +680,7 @@ export default function Entreno() {
       <ExerciseActions
         exerciseId={touched?.exercise_id ?? null}
         anchor={acting?.anchor ?? null}
-        preview={touched ? <SheetRow ex={touched} note={notes[touched.exercise_id]} /> : null}
+        preview={touched ? <SheetRow ex={touched} light={!!draft.light} note={notes[touched.exercise_id]} /> : null}
         {...(touched && marks && canFeel(touched) ? { feel: feelOf(touched.sets), onFeel: (feel) => edit(draftSetFeel(draft, acting!.i, feel)) } : {})}
         onAction={onExerciseAction}
         onClose={() => setActing(null)}

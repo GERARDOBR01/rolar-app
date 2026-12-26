@@ -220,7 +220,8 @@ const sameSet = (a: GymSet, b: GymSet) =>
 function oneSet(s: GymSet, exerciseId?: string): string {
   const what = s.duration_s !== undefined ? `${s.duration_s} s` : s.reps !== undefined ? `${s.reps}` : s.to_failure ? 'al fallo' : '?';
   const label = loadLabel(s, exerciseId);
-  const load = s.weight !== undefined ? ` con ${s.weight} ${s.unit ?? ''}`.trimEnd() + (label ? ` ${label}` : '') : '';
+  // «8 con 0 kg» es 8 sin peso.
+  const load = s.weight ? ` con ${s.weight} ${s.unit ?? ''}`.trimEnd() + (label ? ` ${label}` : '') : '';
   return what + load;
 }
 
@@ -237,7 +238,7 @@ export function summarizeSets(sets: GymSet[], exerciseId?: string): string {
     else groups.push({ set: s, n: 1 });
   }
   // Una serie suelta de solo reps («10») no se entiende sola: lleva «reps». En grupo («3 de 10») ya se entiende.
-  const alone = (s: GymSet) => oneSet(s, exerciseId) + (s.reps !== undefined && s.weight === undefined && s.duration_s === undefined ? ' reps' : '');
+  const alone = (s: GymSet) => oneSet(s, exerciseId) + (s.reps !== undefined && !s.weight && s.duration_s === undefined ? ' reps' : '');
   // «3 al fallo», no «3 de al fallo».
   const many = (g: { set: GymSet; n: number }) => {
     const one = oneSet(g.set, exerciseId);

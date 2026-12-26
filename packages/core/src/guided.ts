@@ -190,16 +190,23 @@ export function feelAt(d: Draft): number | null {
   return round.find((i) => feelOf(d.log.exercises[i]!.sets) === null) ?? at;
 }
 
+/** La sugerencia de un ejercicio, o null. Cambiar a otra variante solo se ofrece antes de empezarlo y si no está ya en la hoja. */
+export function hintOf(d: Draft, i: number): Progression | null {
+  const hint = d.hints?.[i] ?? null;
+  if (hint?.to && (d.done[i]?.some(Boolean) || d.log.exercises.some((e) => e.exercise_id === hint.to))) return null;
+  return hint;
+}
+
 /** Acepta la sugerencia de subir: cambia las series que faltan por hacer, las hechas se quedan como fueron. */
 export function draftApplyHint(d: Draft, i: number): Draft {
-  const hint = d.hints?.[i];
+  const hint = hintOf(d, i);
   if (!hint) return d;
   const exercises = d.log.exercises.map((ex, k) =>
     k !== i
       ? ex
-      : { ...ex, sets: ex.sets.map((s, j) => (d.done[i]?.[j] ? s : withSetKind({ ...(hint.sets[j] ?? hint.sets[hint.sets.length - 1]!) }, setKind(s)))) },
+      : { ...ex, ...(hint.to ? { exercise_id: hint.to } : {}), sets: ex.sets.map((s, j) => (d.done[i]?.[j] ? s : withSetKind({ ...(hint.sets[j] ?? hint.sets[hint.sets.length - 1]!) }, setKind(s)))) },
   );
-  return { ...d, log: { ...d.log, exercises }, hints: d.hints!.map((h, k) => (k === i ? null : h)) };
+  return { ...d, log: { ...d.log, exercises }, ...(hint.to ? { last: d.last.map((l, k) => (k === i ? null : l)) } : {}), hints: d.hints!.map((h, k) => (k === i ? null : h)) };
 }
 
 export function draftUpdateSet(d: Draft, i: number, j: number, patch: Partial<GymSet>): Draft {

@@ -46,6 +46,8 @@ export interface Progression {
   text: string;
   /** Subir el peso, o bajarlo un poco porque te estancaste. Sin esto, subir. */
   kind?: 'up' | 'reset';
+  /** Sin peso, al llegar a lo alto: la variante más difícil que sigue (decisión 0064). */
+  to?: string;
   /** Las series que se proponen, una por cada serie de la última vez. */
   sets: GymSet[];
 }
@@ -97,6 +99,54 @@ export function withFeel(sets: GymSet[], feel: Feel | null): GymSet[] {
 const EASY_STEPS = 2;
 const EASY_SHARE = 0.1;
 
+/** Sin peso no hay disco que sumar: la variante que sigue y con cuántas reps se empieza (decisión 0064). */
+export const HARDER: Record<string, readonly [id: string, reps: number]> = {
+  incline_push_up: ['push_up', 8],
+  push_up: ['decline_push_up', 8],
+  bodyweight_squat: ['lunge', 8],
+  lunge: ['bulgarian_split_squat', 8],
+  glute_bridge: ['single_leg_hip_thrust', 8],
+  inverted_row: ['chin_up', 5],
+  bench_dips: ['dips', 5],
+  reverse_crunch: ['lying_leg_raise', 8],
+  hanging_knee_raise: ['hanging_leg_raise', 8],
+};
+const BARE = new Set(Object.values(HARDER).map(([id]) => id));
+/** Hasta dónde se suma sin peso: con 15 ya toca una variante; si no hay, hasta 20. Aguantando, hasta un minuto. */
+const HARDER_AT = 15;
+const MAX_REPS = 20;
+const MAX_HOLD = 60;
+const HOLD_STEP = 5;
+
+const noLoad = (x: GymSet) => !x.weight;
+
+/** Lo mismo que `progressionFor`, para lo que se hace con el puro cuerpo o con liga: una rep más, cinco segundos más, o la variante que sigue. */
+function bareProgression(work: GymSet[], feel: Feel | null, id: string, before: GymSet[]): Progression | null {
+  const item = catalogItem(id);
+  // El cuello no se aprieta solo. Y una mancuerna sin peso anotado es un dato que falta, no un ejercicio sin peso.
+  if (!item || item.muscle === 'neck' || !(item.equipment === 'bodyweight' || item.equipment === 'band' || BARE.has(id))) return null;
+  const amount = (s: GymSet) => s.reps ?? s.duration_s ?? 0;
+  const first = work[0]!;
+  const did = amount(first);
+  const timed = first.reps === undefined;
+  const reached = (x: GymSet[]) => x.length > 0 && x.every((s) => noLoad(s) && (s.reps === undefined) === timed && amount(s) >= did);
+  if (!did || !reached(work)) return null;
+  if (feel === 'limit' && !work.at(-1)!.to_failure && !reached(before.filter((s) => s.set_type !== 'warmup'))) return null;
+  if (timed) {
+    if (did >= MAX_HOLD) return null;
+    const next = Math.min(MAX_HOLD, did + HOLD_STEP);
+    return { text: `Aguantaste ${did} s en todas: busca ${next}.`, kind: 'up', sets: work.map(() => ({ duration_s: next })) };
+  }
+  const harder = HARDER[id];
+  if (harder && did >= HARDER_AT) {
+    const [to, reps] = harder;
+    return { text: `Ya haces ${did} en todas: prueba ${catalogItem(to)!.names.es.toLowerCase()}.`, kind: 'up', to, sets: work.map(() => ({ reps })) };
+  }
+  if (item.equipment === 'band' && did >= MAX_REPS) return { text: `Ya haces ${did} en todas: usa una liga más dura y vuelve a 12.`, kind: 'up', sets: work.map(() => ({ reps: 12 })) };
+  const next = Math.min(MAX_REPS, did + (feel === 'easy' ? 2 : 1));
+  return next > did ? { text: `Hiciste ${did} en todas: busca ${next}.`, kind: 'up', sets: work.map(() => ({ reps: next })) } : null;
+}
+
 /** Lo que podrías una sola vez (Epley), contando las que te sobraban. Solo para comparar pesos: nunca se enseña. */
 const oneRep = (weight: number, reps: number) => weight * (1 + reps / 30);
 
@@ -110,6 +160,7 @@ export function progressionFor(last: GymSet[], exerciseId?: string, before?: Gym
   const work = last.filter((s) => s.set_type !== 'warmup');
   if (!work.length) return null;
   const first = work[0]!;
+  if (exerciseId && noLoad(first)) return bareProgression(work, feelOf(last), exerciseId, before ?? []);
   if (first.reps === undefined || first.weight === undefined || !first.unit || first.weight === 0) return null;
   const sameLoad = (x: GymSet) => x.weight === first.weight && x.unit === first.unit && !!x.per_side === !!first.per_side;
   if (!work.every(sameLoad)) return null;
@@ -139,8 +190,8 @@ export function progressionFor(last: GymSet[], exerciseId?: string, before?: Gym
   return { text: `${why}: sube a ${num(weight)} ${first.unit} y ${feel === 'easy' ? 'busca' : 'vuelve a'} ${low}.`, kind: 'up', sets };
 }
 
-/** Lo que dice el botón de la sugerencia: subir el peso, o bajarlo para salir del estancamiento. */
-export const progressionVerb = (p: Pick<Progression, 'kind'> | null | undefined): string => (p?.kind === 'reset' ? 'Bajar' : 'Subir');
+/** Lo que dice el botón de la sugerencia: subir, cambiar a la variante que sigue, o bajar para salir del estancamiento. */
+export const progressionVerb = (p: Pick<Progression, 'kind' | 'to'> | null | undefined): string => (p?.to ? 'Cambiar' : p?.kind === 'reset' ? 'Bajar' : 'Subir');
 
 /**
  * Lo que ganaste en un día suave sobre tu último día fuerte: más peso, o el mismo con más reps en todas. Devuelve tus
@@ -148,6 +199,17 @@ export const progressionVerb = (p: Pick<Progression, 'kind'> | null | undefined)
  * Menos peso o menos reps no cuentan: en un día suave no se mide lo que puedes.
  */
 export function gainedOn(strong: GymSet[], light: GymSet[]): GymSet[] | null {
+  const bare = (x: GymSet[]) => {
+    const work = x.filter((s) => s.set_type !== 'warmup');
+    return work.length && work.every(noLoad) ? work : null;
+  };
+  const [a, b] = [bare(strong), bare(light)];
+  if (a && b) {
+    const key = a[0]!.reps !== undefined ? 'reps' : 'duration_s';
+    const least = Math.min(...b.map((s) => s[key] ?? 0));
+    if (least <= Math.max(...a.map((s) => s[key] ?? 0))) return null;
+    return withFeel(strong.map((s) => (s.set_type === 'warmup' ? s : { ...s, [key]: least })), feelOf(light));
+  }
   const was = steadyLoad(strong);
   const now = steadyLoad(light);
   if (!was || !now || was.unit !== now.unit || !!was.work[0]!.per_side !== !!now.work[0]!.per_side) return null;

@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 import { catalogItem } from './body';
 import { avoidedJoints } from './health';
+import { HARDER } from './training';
 import { live, person, type Day } from './people';
 import { fitFor } from './profile';
 import { COMEBACK_DAYS } from './recommend';
@@ -31,7 +32,9 @@ describe('con cuarenta y ocho personas distintas, nunca', () => {
   it('sale un ejercicio que no se puede hacer donde entrenas', () => {
     const can = (d: Day, id: string) => {
       const { equipment } = fitFor(d.person.experience, d.person.place);
-      return !equipment || equipment.includes(catalogItem(id)!.equipment!);
+      // La variante que sigue sin peso (0064): desplantes y búlgara con el puro cuerpo.
+      const bare = Object.values(HARDER).some(([to]) => to === id) && d.routine!.exercises.find((e) => e.exercise_id === id)!.sets.every((s) => s.weight === undefined);
+      return bare || !equipment || equipment.includes(catalogItem(id)!.equipment!);
     };
     expect(broken(trained, (d) => d.routine!.exercises.every((e) => can(d, e.exercise_id)))).toEqual([]);
   });
@@ -42,6 +45,8 @@ describe('con cuarenta y ocho personas distintas, nunca', () => {
         return new Set(ids).size === ids.length && routine!.exercises.every((e) => e.sets.length > 0 && e.sets.every((s) => (s.reps ?? 1) >= 1 && (s.reps ?? 1) <= 30 && (s.weight ?? 1) > 0));
       }),
     ).toEqual([]);
+    // Ni un mismo ejercicio con el doble de series por ofrecer dos veces lo mismo.
+    expect(broken(trained, (d) => d.routine!.exercises.every((e) => e.sets.length <= 6))).toEqual([]);
   });
   it('se va al fallo en un día suave, con la espalda baja o sin buscar músculo', () => {
     const ok = (d: Day) => d.routine!.exercises.every((e) => !e.sets.some((s) => s.to_failure) || (d.routine!.intensity === 'train' && d.person.goal === 'muscle' && !catalogItem(e.exercise_id)!.joints.includes('lower_back')));
