@@ -67,6 +67,33 @@ export function deloadDue(activities: Activity[], today: string): number | null 
   return n === DELOAD_AFTER ? n : null;
 }
 
+/** Cada cuántas semanas toca aflojar a quien lleva las anteriores entrenando seguido sin días fuertes de gym. */
+const EASY_EVERY = 6;
+const BUSY_WEEKS = 4;
+/** Una semana cargada: dos días de gym o más, y cinco sesiones contando el tapete. */
+const BUSY = { gym: 2, all: 5 };
+const A_MONDAY = '2024-01-01';
+
+/**
+ * Si esta semana va ligera para quien rueda mucho (decisión 0072). `deloadDue` cuenta semanas con un día fuerte de gym, y quien
+ * va junto al tapete casi no los tiene: nunca le tocaba descansar, y es quien más carga. La semana sale del calendario, una de
+ * cada seis: con lo que trae el teléfono (30 clases) no se podría contar desde la última.
+ */
+export function easyWeekDue(activities: Activity[], today: string): boolean {
+  const current = weekStart(today);
+  if ((daysBetween(A_MONDAY, current) / 7) % EASY_EVERY !== 0) return false;
+  // La descarga de siempre manda: si ya hubo una hace poco, o la próxima semana toca, esta no.
+  if (hardWeeksInARow(activities, today) >= DELOAD_AFTER - 1) return false;
+  for (let k = 1; k <= BUSY_WEEKS; k++) {
+    const inWeek = activities.filter((a) => weekStart(dateOf(a)) === addDays(current, -7 * k));
+    const gym = inWeek.filter((a): a is GymActivity => a.type === 'gym');
+    if (gym.length < BUSY.gym || inWeek.length < BUSY.all) return false;
+    const then = addDays(current, -7 * k);
+    if (deloadDue(activities.filter((a) => dateOf(a) < then), then) !== null) return false;
+  }
+  return true;
+}
+
 const COUNT = ['cero', 'una', 'dos', 'tres', 'cuatro', 'cinco', 'seis', 'siete', 'ocho', 'nueve', 'diez'];
 const count = (n: number) => COUNT[n] ?? String(n);
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -146,6 +173,7 @@ export function weekLetter(activities: Activity[], today: string, nextBjj: NextB
   // Una competencia cerca manda sobre la descarga: la puesta a punto ya baja el volumen.
   if (compete) lines.push(compete);
   else if (hard !== null) lines.push(`Llevas ${count(hard)} semanas fuertes seguidas: la que viene, de descarga.`);
+  else if (easyWeekDue(activities, addDays(week, 7))) lines.push('Llevas semanas seguidas de gym y tapete: la que viene, más ligera.');
 
   return { week, title, lines };
 }

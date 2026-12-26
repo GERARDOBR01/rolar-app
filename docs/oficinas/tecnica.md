@@ -40,8 +40,10 @@ Un límite que no se cumple se arregla en la app. Subirlo es una decisión, y va
 
 - **Un atleta inventado no se cansa ni se aburre.** Las reglas salen del libro y del criterio; falta uso real y que las lean un
   entrenador y un fisioterapeuta.
-- **Con cuatro o más días de gym y cinco de rolas fuertes**, una parte puede esperar hasta 14 días: casi siempre viene cargada, y
-  empujarla sería peor.
+- **Con cinco clases de rolas fuertes** salen unas tres sesiones de gym por semana aunque marques cuatro o más: casi siempre vienes
+  cargado, y empujar sería peor.
+- **Quien rueda lunes, miércoles y viernes o diario casi no tiene días fuertes de gym**, aunque el peso sí sube. Muchos preparadores
+  ponen lo pesado el mismo día de las rolas; aquí ese día va suave (decisión 0059) hasta que lo revise un entrenador.
 - **Principiante sin equipo:** en cuerpo completo no hay femoral, porque el catálogo no tiene uno a su nivel.
 - **El navegador no es un teléfono.** El robot mide con el procesador frenado; el gesto, el teclado y la batería los ve el recorrido en
   Android y una persona. En iPhone no se ha probado.

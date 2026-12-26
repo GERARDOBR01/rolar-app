@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { Activity } from './activity';
 import { recommend } from './recommend';
 import { bjj, gym, NOW, sets, TODAY } from './test-helpers';
-import { deloadDue, hardWeeksInARow, weekLetter, weeklyLoads } from './week';
+import { deloadDue, easyWeekDue, hardWeeksInARow, weekLetter, weeklyLoads } from './week';
 
 // TODAY es jueves 12 de noviembre de 2026; su semana empieza el lunes 9 (hace 3 días).
 const push = (ago: number, w = 80) => gym(ago, [['bench_press', sets(4, 8, w)], ['overhead_press', sets(3, 10, 40)]], 8);
@@ -18,6 +18,31 @@ describe('weeklyLoads', () => {
     expect(w.map((x) => x.sessions)).toEqual([0, 0, 4]);
     expect(w.at(-1)!.week).toBe('2026-11-02');
     expect(w.at(-1)!.load).toBeGreaterThan(20);
+  });
+});
+
+describe('la semana ligera de quien rueda mucho (decisión 0072)', () => {
+  // El lunes 16 de noviembre de 2026 toca, por calendario; el de antes y el de después, no.
+  const LUNES = '2026-11-16';
+  const semana = (k: number, intensity: 'light' | 'train', clases = 3): Activity[] => {
+    const lunes = Date.parse(`${LUNES}T12:00:00Z`) - 7 * k * 86_400_000;
+    const at = (d: number) => new Date(lunes + d * 86_400_000).toISOString();
+    return [...[0, 2, 4].map((d) => ({ type: 'gym', at: at(d), intensity, exercises: [{ exercise_id: 'bench_press', sets: sets(2, 8, 60) }] })), ...[1, 3, 5].slice(0, clases).map((d) => ({ type: 'bjj', at: at(d), kind: 'mixed' }))] as Activity[];
+  };
+  const cuatro = (i: 'light' | 'train', clases = 3) => [1, 2, 3, 4].flatMap((k) => semana(k, i, clases));
+  it('toca tras cuatro semanas cargadas sin días fuertes, y toda esa semana', () => {
+    expect(easyWeekDue(cuatro('light'), LUNES)).toBe(true);
+    expect(easyWeekDue(cuatro('light'), '2026-11-22')).toBe(true);
+    expect(easyWeekDue([...cuatro('light'), ...semana(0, 'light')], '2026-11-23')).toBe(false);
+  });
+  it('la carta del domingo lo avisa antes', () => {
+    expect(weekLetter(cuatro('light'), '2026-11-15')?.lines.join(' ')).toContain('la que viene, más ligera');
+  });
+  it('no si ya descansaste una, si entrenas poco o si la descarga de siempre ya te cuenta', () => {
+    expect(easyWeekDue([1, 3, 4].flatMap((k) => semana(k, 'light')), LUNES)).toBe(false);
+    expect(easyWeekDue(cuatro('light', 1), LUNES)).toBe(false);
+    expect(easyWeekDue(cuatro('train'), LUNES)).toBe(false);
+    expect(easyWeekDue([], LUNES)).toBe(false);
   });
 });
 

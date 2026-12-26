@@ -340,12 +340,22 @@ const PAIR: Record<Focus, readonly [string, string]> = { push: ['chest', 'should
 /**
  * Los ejercicios de un día de cuerpo completo (decisión 0063): uno de cada parte, empezando por `lead`, y otra vuelta si
  * caben más. En empuje y pierna va primero el grupo que llevas más tiempo sin trabajar, así dos sesiones seguidas se
- * completan solas (pecho y femoral, luego hombro y cuádriceps); la espalda va siempre.
+ * completan solas (pecho y femoral, luego hombro y cuádriceps); la espalda va siempre, una vez jalando y otra remando
+ * (decisión 0072): antes eran dominadas todos los días.
  */
 function wholeBody(lead: Focus, poolOf: (f: Focus) => CatalogItem[], newest: GymActivity[], size: number): CatalogItem[] {
   const lastOf = (m: string) => {
     const s = newest.findIndex((a) => a.exercises.some((e) => catalogItem(e.exercise_id)?.muscle === m));
     return s === -1 ? Infinity : s;
+  };
+  const isBack = (id: string) => catalogItem(id)?.muscle === 'back';
+  const lastBack = newest.flatMap((a) => a.exercises.filter((e) => isBack(e.exercise_id)))[0];
+  const turn = lastBack && catalogItem(lastBack.exercise_id)?.pattern === 'pull_vertical' ? 'pull_horizontal' : 'pull_vertical';
+  const done = new Set(newest.flatMap((a) => a.exercises.map((e) => e.exercise_id)));
+  /** El de espalda que toca: el tuyo de ese lado o, si no tienes, uno que no cargue la espalda baja, que ya trabaja en el tapete. */
+  const backOf = (left: CatalogItem[]) => {
+    const side = left.filter((e) => e.muscle === 'back' && e.pattern === turn);
+    return side.find((e) => done.has(e.id)) ?? side.find((e) => !(e.joints ?? []).includes('lower_back')) ?? side[0];
   };
   const parts = [lead, ...FOCI.filter((f) => f !== lead)].map((f) => {
     const [a, b] = PAIR[f];
@@ -357,7 +367,7 @@ function wholeBody(lead: Focus, poolOf: (f: Focus) => CatalogItem[], newest: Gym
     for (const { pool, muscles } of parts) {
       if (out.length >= size) break;
       const left = pool.filter((e) => !out.includes(e));
-      const next = left.find((e) => e.muscle === muscles[round % 2]) ?? left.find((e) => muscles.includes(e.muscle!)) ?? (round < 2 ? undefined : left[0]);
+      const next = (round === 0 && muscles[0] === 'back' ? backOf(left) : undefined) ?? left.find((e) => e.muscle === muscles[round % 2]) ?? left.find((e) => muscles.includes(e.muscle!)) ?? (round < 2 ? undefined : left[0]);
       if (next) out.push(next);
     }
   }

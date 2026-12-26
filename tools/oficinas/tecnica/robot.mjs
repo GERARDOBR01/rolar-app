@@ -208,8 +208,16 @@ const pruebas = {
       const fin = Date.now() + 60_000;
       let n = 0;
       const pasos = [];
+      let atras = -99;
       while (Date.now() < fin && n < 600) {
         n++;
+        // «Atrás» desde la primera pantalla saca al navegador de la app, y un toque puede caer a medio cambio: se espera y se sigue.
+        // Si se recarga sin haber vuelto atrás, es de la app y cuenta como falla.
+        const enCambio = (e) => {
+          if (!/context was destroyed|navigation/i.test(e.message)) throw e;
+          if (n - atras > 5) errores.push('la app se recargó sola');
+          return page.waitForLoadState('load').then(() => '(cambio de página)');
+        };
         const toco = await page.evaluate((x) => {
           const v = [...document.querySelectorAll('[role=button], button, a, [role=switch], [role=tab], [role=radio], [role=checkbox]')].filter((e) => {
             const q = e.getBoundingClientRect();
@@ -219,10 +227,10 @@ const pruebas = {
           if (!e) return null;
           e.click();
           return (e.ariaLabel || e.innerText || '').slice(0, 30);
-        }, r());
+        }, r()).catch(enCambio);
         pasos.push(toco);
         await page.waitForTimeout(90);
-        if (r() < 0.06 || toco === null) await page.goBack({ timeout: 3000 }).catch(() => {});
+        if (r() < 0.06 || toco === null) { atras = n; await page.goBack({ timeout: 3000 }).catch(() => {}); }
         const t = await texto(page).catch(() => 'x'.repeat(30));
         if (errores.length || /Algo falló|undefined|NaN/.test(t)) {
           await foto(`azar-${semilla}`);

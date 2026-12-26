@@ -9,7 +9,7 @@ import { fatigueAt, LOADED, RECOVERING, type ZoneLoad } from './fatigue';
 import { avoidedJoints, hardInARow, loadSpike, type Pain } from './health';
 import { remainingShare } from './routine';
 import { sickLines, sickPhase, type Sick } from './sick';
-import { deloadDue } from './week';
+import { deloadDue, easyWeekDue } from './week';
 
 export type Energy = 'low' | 'normal' | 'high';
 
@@ -58,9 +58,9 @@ export function gymWeek(activities: Activity[], today: string, gymDays: number[]
 
 /**
  * Si cada día de gym lleva todo el cuerpo: `gym` días fijos de gym (0 es que no marcaste) y `mat` de jiu jitsu por semana
- * (decisiones 0063 y 0071).
+ * (decisiones 0063, 0071 y 0072).
  */
-export const goesWhole = (gym: number, mat: number): boolean => gym === 1 || gym === 2 || (gym === 3 && mat >= 2) || (gym === 0 && mat >= 3);
+export const goesWhole = (gym: number, mat: number): boolean => mat >= 2 || gym === 1 || gym === 2;
 
 export type OptionKind = 'train' | 'light' | 'rest';
 
@@ -142,7 +142,9 @@ export function recommend(ctx: DayContext): DayOption[] {
   const bjjKind = nextBjj?.kind ?? null;
   const streak = streakDays(newest, today);
   const deload = deloadDue(newest, today);
-  const tough = hardInARow(newest, today) || loadSpike(newest, today) || deload !== null;
+  // Quien rueda mucho casi no tiene días fuertes de gym y nunca le tocaba aflojar (decisión 0072). Cerca de un torneo ya se baja.
+  const easyWeek = deload === null && !ctx.tournamentOn && easyWeekDue(newest, today);
+  const tough = hardInARow(newest, today) || loadSpike(newest, today) || deload !== null || easyWeek;
   // Puesta a punto: de 3 a 14 días antes de competir se baja el volumen. Los dos últimos días ya los cuidan las reglas de abajo.
   // Vale con tu próximo jiu jitsu marcado como competencia o con tu torneo de Tú > Tu plan.
   const camp = campFor(today, ctx.tournamentOn);
@@ -201,8 +203,8 @@ export function recommend(ctx: DayContext): DayOption[] {
 
   const planned = new Set(ctx.gymDays ?? []).size;
   // Partir en empuje, espalda y pierna con uno o dos días de gym deja a cada grupo dos o tres semanas sin nada (decisión 0063).
-  // Lo mismo con tres si además ruedas dos o más, o si no marcaste días y ruedas tres: pierna caía cada doce días y casi sin
-  // series, porque siempre le tocaba junto al tapete (decisión 0071). Cuentan tus días fijos o, si no, las últimas tres semanas.
+  // Lo mismo si ruedas dos veces o más: la víspera de rolar solo cabía empuje, y pierna y espalda esperaban hasta dos semanas
+  // (decisiones 0071 y 0072). Cuentan tus días fijos o, si no, las últimas tres semanas.
   const rolled = new Set(newest.filter((a) => a.type === 'bjj' && daysBetween(dateOf(a), today) <= 21).map(dateOf)).size / 3;
   const mat = Math.max(new Set(ctx.matDays ?? []).size, rolled);
   const wholeWeek = goesWhole(planned, mat);
@@ -228,6 +230,7 @@ export function recommend(ctx: DayContext): DayOption[] {
     const since = daysSince(f);
     if (!whole && since !== null && since >= 4) out.push(`Hace ${since} días que no entrenas ${FOCUS[f].short}.`);
     if (kind === 'light' && deload !== null) out.unshift(`Llevas ${deload} semanas fuertes seguidas: esta, de descarga.`);
+    else if (kind === 'light' && easyWeek) out.unshift('Llevas semanas seguidas de gym y tapete: esta, ligera. En clase, más técnica.');
     else if (kind === 'light' && tough) out.push('Vienes de días duros: hoy, suave.');
     if (comeback) out.unshift(`${off} días sin gym: hoy vuelves con menos series. La próxima, normal.`);
     else if (ill) out.unshift('Vienes de enfermarte: hoy, menos series y sin forzar.');
@@ -261,6 +264,8 @@ export function recommend(ctx: DayContext): DayOption[] {
       !newest.some((a) => a.type === 'gym' && a.intensity !== 'light' && daysBetween(dateOf(a), today) < 6);
     const kind: OptionKind = wholeBody || (loaded && !strongDay) || (until === 1 && bjjKind !== 'technique') ? 'light' : 'train';
     const onlyMat = kind === 'light' && !wholeBody && FOCI.every(canGrow);
+    // La parte por la que ya empieza va al final: con el mismo monito, «Otra opción» parecía no hacer nada.
+    gym.sort((a, b) => Number(a.focus === lead) - Number(b.focus === lead));
     gym.unshift({
       kind,
       focus: lead,
@@ -289,7 +294,9 @@ export function recommend(ctx: DayContext): DayOption[] {
 
   // Tu semana: si ya hiciste tus días de gym, descanso; si hoy no es de gym, también, salvo que te haya quedado uno pendiente.
   const week = ctx.gymDays?.length && !doneToday ? gymWeek(newest, today, ctx.gymDays) : null;
-  if (week && week.done >= week.planned) restWhy.push(`Ya hiciste tus ${week.planned} de gym de la semana.`);
+  // En la semana ligera sobra un día de gym: sus sesiones ya son cortas, y quitarles más series no descansaría a nadie.
+  const enough = week && easyWeek && week.planned >= 3 ? week.planned - 1 : week?.planned;
+  if (week && week.done >= enough!) restWhy.push(enough! < week.planned ? `Semana ligera: con ${enough} de gym basta.` : `Ya hiciste tus ${week.planned} de gym de la semana.`);
 
   // Tu día de gym también es de jiu jitsu (decisión 0059): escogiste los dos, así que va el gym, suave y antes de la clase.
   // Solo si la clase es la única razón para descansar; en competencia, no.

@@ -21,14 +21,13 @@ const series = (dias: Jornada[], musculos: string[]) =>
   dias.flatMap((d) => d.rutina?.exercises ?? []).filter((e) => musculos.includes(catalogItem(e.exercise_id)!.muscle!)).reduce((n, e) => n + e.sets.filter((s) => s.set_type !== 'warmup').length, 0) / N;
 const PIERNA = ['quads', 'hamstrings', 'glutes'];
 const mal = (f: (c: (typeof corridas)[number]) => string | false) => corridas.flatMap((c) => { const m = f(c); return m ? [`${c.a.nombre}: ${m}`] : []; });
-/** Cinco días de rolas duras y cuatro o más de gym: la mitad de los días todo viene cargado y toca descansar. */
-const alTope = (a: Atleta) => a.tapete.length === 5 && a.clase === 'sparring' && (a.gym?.length ?? 0) >= 4;
 
 describe(`${SEMANAS.length} semanas distintas de gym y tapete, ${N} semanas cada una`, () => {
   it('ninguna parte del cuerpo se queda olvidada', () => {
     expect(mal(({ a, dias }) => {
       const peor = Math.max(...(['push', 'pull', 'legs'] as const).map((f) => hueco(dias, f)));
-      return peor > (alTope(a) ? 14 : 11) && `${peor} días sin una parte`;
+      // Quien rueda seguido es quien más lo resentía: hasta 14 días (decisión 0072).
+      return peor > (a.gym && a.gym.length >= 3 && a.tapete.length >= 2 ? 7 : 11) && `${peor} días sin una parte`;
     })).toEqual([]);
   });
 
@@ -36,7 +35,7 @@ describe(`${SEMANAS.length} semanas distintas de gym y tapete, ${N} semanas cada
     expect(mal(({ a, dias }) => {
       if ((a.gym?.length ?? 0) < 3) return false;
       const s = { pecho: series(dias, ['chest', 'shoulders']), espalda: series(dias, ['back']), pierna: series(dias, PIERNA) };
-      const poco = Object.entries(s).find(([, n]) => n < (alTope(a) ? 3 : 4));
+      const poco = Object.entries(s).find(([, n]) => n < 4);
       return poco ? `${poco[0]} ${poco[1].toFixed(1)}` : false;
     })).toEqual([]);
   });
@@ -66,6 +65,32 @@ describe(`${SEMANAS.length} semanas distintas de gym y tapete, ${N} semanas cada
       const dias = entrenar({ nombre: '', gym: gym && [...gym], tapete: [...tapete], clase: 'mixed' }, N);
       expect(dias.filter((d) => d.rutina && d.opcion.kind === 'train').length, `${gym} y ${tapete}`).toBeGreaterThanOrEqual(N - 3);
     }
+  });
+
+  it('quien entrena seguido tiene una semana ligera cada dos meses, a lo más, y ninguna pegada a otra', () => {
+    expect(mal(({ a }) => {
+      if ((a.gym?.length ?? 0) < 3 || a.tapete.length + a.gym!.length < 6) return false;
+      const largo = entrenar(a, 24);
+      const ligeras = [...new Set(largo.filter((d) => /de descarga|esta, ligera|Semana ligera/.test(d.opciones.flatMap((o) => o.reasons).join(' '))).map((d) => d.semana))];
+      const saltos = ligeras.map((s, i) => s - (ligeras[i - 1] ?? 0));
+      if (ligeras.length < 2) return `${ligeras.length} en 24 semanas`;
+      return (Math.max(...saltos, 24 - ligeras.at(-1)!) > 12 || Math.min(...saltos.slice(1)) < 3) && `en las semanas ${ligeras}`;
+    })).toEqual([]);
+  }, 30_000);
+
+  it('«Otra opción» siempre enseña otra cosa: nunca dos seguidas con el mismo monito', () => {
+    expect(mal(({ dias }) => {
+      const d = dias.find((x) => x.opciones.some((o, i) => i > 0 && o.focus === x.opciones[i - 1]!.focus));
+      return !!d && `día ${d.i}: ${d.opciones.map((o) => o.title)}`;
+    })).toEqual([]);
+  });
+
+  it('en cuerpo completo alterna jalar y remar', () => {
+    expect(mal(({ dias }) => {
+      const lados = dias.filter((d) => d.opcion.whole && d.rutina).map((d) => d.rutina!.exercises.map((e) => catalogItem(e.exercise_id)!).find((e) => e.muscle === 'back')?.pattern);
+      const iguales = lados.filter((l, i) => i && l === lados[i - 1]).length;
+      return lados.length > 5 && iguales / lados.length > 0.1 && `${iguales} de ${lados.length} seguidas`;
+    })).toEqual([]);
   });
 
   it('un día de cuerpo completo se recuerda como tal, también con lo del tapete al final', () => {
