@@ -24,7 +24,24 @@ parte de la app. En [`ideas.md`](ideas.md) eso es «hecha».
 **Quién manda sobre quién.** Un veto del alfil o un «no» de la torre detienen a la dama. Solo el rey decide sobre un «dudoso». Un «no» se
 arregla; si el rey quiere otra cosa, lo dice y queda escrito. Los peones y los caballos se mandan cuando el rey pide trabajar con agentes.
 
-**Con qué modelo.** Los peones, el económico; el alfil, los caballos y la dama, el más capaz. Así alcanza para más rondas.
+### Con qué piensa cada pieza
+
+El modelo es qué tan capaz es quien trabaja; el esfuerzo, cuánto lo piensa. Se paga por los dos, así que cada pieza lleva lo que su error cuesta.
+
+| Pieza | Modelo | Esfuerzo | Sube a alto cuando | Por qué |
+|---|---|---|---|---|
+| ♔ Rey | Una persona | | | |
+| ♕ Dama | Opus | Medio | Decide entre caminos, arregla lo que vetó el alfil o mergea | Lleva el hilo completo y reparte |
+| ♖ Torre | Ninguno | | | Son pruebas: contestan igual todas las veces, y no cuestan modelo |
+| ♗ Alfil | Opus | **Alto, siempre** | | Si se le pasa algo, llega a la gente. Es donde menos conviene ahorrar |
+| ♘ Caballo | Opus | Medio | Toca datos de la gente, permisos, migraciones o el motor | Lo que construye lo revisan otros dos |
+| ♙ Peón | Sonnet | Medio | Nunca: si la pregunta es difícil, se parte en dos | Son varios a la vez, y lo que traen se comprueba |
+
+- **Siempre el más reciente de su familia.** Los archivos dicen `sonnet` u `opus`, sin número de versión, y así se actualizan solos.
+- **Quien audita nunca es menos capaz que quien construyó.** Un alfil económico daría por bueno lo que no entendió.
+- **La dama es la sesión con la que hablas:** su modelo y su esfuerzo se escogen en la app, no en un archivo. Los demás están en
+  `.claude/agents/`, y la regla `piezas` falla si cambian sin que se cambie aquí.
+- **Subir el esfuerzo es para una tarea,** y la dama lo dice al mandarla. Lo que quedó corto dos veces cambia la tabla.
 
 ## La línea
 

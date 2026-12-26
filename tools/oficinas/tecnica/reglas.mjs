@@ -181,10 +181,11 @@ export const reglas = [
   },
   {
     id: 'piezas',
-    que: 'cada pieza de la fábrica tiene solo sus poderes: el peón lee, el alfil no edita',
+    que: 'cada pieza de la fábrica tiene solo sus poderes, y el modelo y el esfuerzo que le tocan',
     donde: 'repo',
     revisar(c) {
       const PODERES = { peon: ['Read', 'Grep', 'Glob', 'WebSearch', 'WebFetch'], alfil: ['Read', 'Grep', 'Glob', 'Bash'], caballo: ['Read', 'Grep', 'Glob', 'Edit', 'Write', 'Bash'] };
+      const MENTE = { peon: 'sonnet medium', alfil: 'opus high', caballo: 'opus medium' };
       const archivos = c.archivos(/^\.claude\/agents\//);
       const faltan = Object.keys(PODERES).filter((p) => !archivos.includes(`.claude/agents/${p}.md`)).map((p) => falla(`.claude/agents/${p}.md: no existe`));
       return [...faltan, ...archivos.flatMap((f) => {
@@ -192,10 +193,13 @@ export const reglas = [
         if (!permitidas) return [falla(`${f}: pieza nueva sin poderes escritos en esta regla`)];
         // Solo estas líneas, una vez cada una: otra (permissionMode, mcpServers) también da poderes.
         const lineas = (c.leer(f).match(/^---\n([\s\S]*?)\n---\n/)?.[1] ?? '').split('\n');
-        const llaves = lineas.map((l) => l.match(/^(name|description|tools|model): \S/)?.[1] ?? l);
-        if (llaves.join() !== 'name,description,tools,model') return [falla(`${f}: arriba solo van name, description, tools y model, en ese orden`)];
+        const llaves = lineas.map((l) => l.match(/^(name|description|tools|model|effort): \S/)?.[1] ?? l);
+        if (llaves.join() !== 'name,description,tools,model,effort') return [falla(`${f}: arriba solo van name, description, tools, model y effort, en ese orden`)];
+        const pieza = f.match(/([a-z]+)\.md$/)[1];
+        const mente = `${lineas[3].slice(7)} ${lineas[4].slice(8)}`;
+        const otra = mente === MENTE[pieza] ? [] : [falla(`${f}: piensa con «${mente}» y le toca «${MENTE[pieza]}» (docs/oficinas/proceso.md)`)];
         const de_mas = lineas[2].slice(7).split(/,\s*/).filter((x) => !permitidas.includes(x));
-        return de_mas.length ? [falla(`${f}: tiene de más ${de_mas.join(', ')}`)] : [];
+        return de_mas.length ? [...otra, falla(`${f}: tiene de más ${de_mas.join(', ')}`)] : otra;
       })];
     },
   },

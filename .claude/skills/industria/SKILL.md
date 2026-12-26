@@ -19,4 +19,5 @@ saltan, y las ramas. Quien usa esta skill es la **dama**.
    espera. Con «no» se arregla. Después, la rama se borra.
 8. **Reportar** con la nota argumentada: qué se probó, qué no y qué falta que haga una persona.
 
-Si una pieza no existe como tipo de agente en la sesión, usa uno general con el texto y el modelo de su archivo en `.claude/agents/`.
+El modelo y el esfuerzo de cada pieza están en su archivo. Manda al caballo con esfuerzo alto si toca datos de la gente, permisos, migraciones o el motor.
+Si una pieza no existe como tipo de agente en la sesión, usa uno general con el texto, el modelo y el esfuerzo de su archivo en `.claude/agents/`.
