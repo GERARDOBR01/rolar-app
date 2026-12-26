@@ -13,7 +13,7 @@ import { plainError } from '../src/lib/plain-error';
  * Otros mundos, para el robot de la oficina Técnica (tools/oficinas/tecnica/robot.mjs), que los pone antes de abrir la app:
  * cuánto tarda la red (ms), si no hay señal, y cuántos días de historia trae la cuenta (0: recién creada).
  */
-const mundo = globalThis as unknown as { __RED?: number; __SIN_RED?: boolean; __DIAS?: number; __CINTA?: string; __TABLAS?: unknown };
+const mundo = globalThis as unknown as { __RED?: number; __SIN_RED?: boolean; __DIAS?: number; __CINTA?: string; __NACIO?: number | null; __TABLAS?: unknown };
 const red = () => mundo.__RED ?? 60;
 
 type Row = Record<string, unknown>;
@@ -118,7 +118,7 @@ let user = {
     prefs: {
       // De antes: con la hora de ahora, al recargar la «nube» siempre era más nueva y borraba lo que acababas de elegir.
       at: Date.parse(at(addDays(today, -60), 12)),
-      prefs: { onboarded: true, welcome: 2, belt: mundo.__CINTA ?? 'blue', mode: 'sheet', gymDays: [1, 3, 5], bjj: { days: [2, 4], kind: 'mixed' } },
+      prefs: { onboarded: true, welcome: 2, belt: mundo.__CINTA ?? 'blue', policy: 2, athlete: { height_cm: null, born_year: mundo.__NACIO === undefined ? 1995 : mundo.__NACIO, sex: null, division: null, custom_limit_kg: null, custom_ruleset: null, weight_goal: 'keep' }, mode: 'sheet', gymDays: [1, 3, 5], bjj: { days: [2, 4], kind: 'mixed' } },
     },
   } as Row,
 };
@@ -132,6 +132,7 @@ class Query implements PromiseLike<Result> {
   private filters: Filter[] = [];
   private sort: { column: string; ascending: boolean } | null = null;
   private max: number | null = null;
+  private first = 0;
   private one: 'single' | 'maybe' | null = null;
   private action: { kind: 'select' } | { kind: 'insert' | 'upsert'; rows: Row[]; onConflict?: string; ignore?: boolean } | { kind: 'update'; patch: Row } | { kind: 'delete' } = { kind: 'select' };
 
@@ -188,6 +189,11 @@ class Query implements PromiseLike<Result> {
     this.sort = { column, ascending: opts?.ascending ?? true };
     return this;
   }
+  range(from: number, to: number) {
+    this.first = from;
+    this.max = to - from + 1;
+    return this;
+  }
   limit(n: number) {
     this.max = n;
     return this;
@@ -232,7 +238,7 @@ class Query implements PromiseLike<Result> {
       const { column, ascending } = this.sort;
       out = [...out].sort((x, y) => (String(x[column]) < String(y[column]) ? -1 : String(x[column]) > String(y[column]) ? 1 : 0) * (ascending ? 1 : -1));
     }
-    if (this.max !== null) out = out.slice(0, this.max);
+    if (this.max !== null) out = out.slice(this.first, this.first + this.max);
     // Una copia: la app no debe poder cambiar lo guardado sin pasar por aquí.
     const copy = JSON.parse(JSON.stringify(out)) as Row[];
     if (this.one) return copy.length || this.one === 'maybe' ? { data: copy[0] ?? null, error: null } : { data: null, error: { message: 'Sin filas', code: 'PGRST116' } };

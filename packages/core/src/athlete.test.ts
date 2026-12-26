@@ -20,8 +20,7 @@ import {
   weeklyRate,
   weighInsOf,
   weightTrend,
-  type WeighIn,
-} from './athlete';
+  type WeighIn, readBornYear } from './athlete';
 
 /** Pesajes diarios desde `start`, con `kg(i)`. */
 const daily = (start: string, n: number, kg: (i: number) => number): WeighIn[] => Array.from({ length: n }, (_, i) => ({ day: addDays(start, i), kg: kg(i) }));
@@ -168,4 +167,10 @@ describe('juntar días: lo viejo no se vuelve a subir', () => {
     const { push } = mergeAthleteDays([old, fresh], [], new Set(), '2025-11-01');
     expect(push.map((d) => d.day)).toEqual(['2026-12-01']);
   });
+});
+
+describe('en qué año naciste', () => {
+  const read = (x: string | number | null) => readBornYear(x, '2026-12-26');
+  it.each([['2007', 'adult'], ['2008', 'minor'], ['2012', 'minor'], ['2013', 'young'], ['2026', 'young'], ['1950', 'adult'], [1998, 'adult'], [' 1998 ', 'adult']] as const)('%s: %s', (x, what) => expect(read(x)).toBe(what));
+  it.each(['', null, '98', '19988', '2027', '1900', 'mil', '19.8'])('%s no es un año', (x) => expect(read(x)).toBe('empty'));
 });

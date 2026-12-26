@@ -77,6 +77,10 @@ export interface Prefs {
   techLevels: TechLevels;
   /** Tus datos de atleta (Tú > Atleta, decisión 0030): altura, edad, categoría y qué quieres con tu peso. */
   athlete: AthleteProfile;
+  /** Si eres menor de edad: cuándo dijiste que tu mamá, tu papá o tu tutor lo sabe y lo acepta (decisión 0076). */
+  guardianAt: string | null;
+  /** La versión de la política de privacidad que ya te avisamos (lib/consent.ts). */
+  policy: number;
   /** Si avisa cuando algo falla, sin datos tuyos (lib/errors.ts). Solo en este teléfono. */
   errorReports: boolean;
 }
@@ -110,6 +114,8 @@ export const DEFAULT_PREFS: Prefs = {
   sick: null,
   techLevels: {},
   athlete: EMPTY_ATHLETE,
+  guardianAt: null,
+  policy: 0,
   errorReports: true,
 };
 

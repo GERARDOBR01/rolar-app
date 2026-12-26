@@ -272,6 +272,19 @@ export const mayLose = (bornYear: number | null, today: string): 'yes' | 'minor'
   return age === null ? 'unknown' : age <= ADULT_AGE ? 'minor' : 'yes';
 };
 
+/**
+ * Lo que contestaste a «¿En qué año naciste?» (decisión 0076): `young` aún no puede usar Rolar, `minor` necesita el permiso de su mamá,
+ * papá o tutor, y `empty` no es un año.
+ */
+export function readBornYear(answer: string | number | null, today: string): 'empty' | 'young' | 'minor' | 'adult' {
+  const text = String(answer ?? '').trim();
+  const year = Number(text);
+  const now = Number(today.slice(0, 4));
+  if (!/^\d{4}$/.test(text) || year > now || year < now - 100) return 'empty';
+  if (year > lastBornYear(today)) return 'young';
+  return mayLose(year, today) === 'yes' ? 'adult' : 'minor';
+}
+
 export const ageOf = (bornYear: number | null, today: string): number | null => (bornYear ? Number(today.slice(0, 4)) - bornYear : null);
 
 /**

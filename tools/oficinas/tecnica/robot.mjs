@@ -356,6 +356,48 @@ const pruebas = {
     }));
     return mal.filter(Boolean);
   },
+  async 'tu año se pide una vez, y con menos de 13 no se entra'(b) {
+    const mal = [];
+    const { context, page, errores } = await abrir(b, { mundo: { __NACIO: null } });
+    const seguir = page.getByRole('button', { name: 'Seguir', exact: true });
+    const cerrado = () => seguir.evaluate((x) => x.getAttribute('aria-disabled') === 'true' || x.disabled);
+    await espera(page, 'Antes de seguir');
+    if (!(await cerrado())) mal.push('deja seguir sin decir el año');
+    const año = page.getByLabel('Año en que naciste');
+    await año.fill('2015');
+    await espera(page, 'Por tu año, todavía no puedes usar Rolar.');
+    if (!(await cerrado())) mal.push('deja seguir con 11 años');
+    await año.fill('2010');
+    if (!(await cerrado())) mal.push('deja seguir con 16 años sin permiso de nadie');
+    await page.getByRole('checkbox').click();
+    if (await cerrado()) mal.push('con permiso no deja seguir');
+    await seguir.click();
+    await espera(page, 'Ver la hoja');
+    await page.waitForTimeout(500);
+    await page.reload();
+    if (!(await espera(page, 'Ver la hoja').then(() => true, () => false))) mal.push('lo vuelve a pedir');
+    mal.push(...errores);
+    await context.close();
+    return mal;
+  },
+  async 'te llevas tus datos en un archivo que trae lo que anotaste'(b) {
+    const mal = [];
+    const { context, page, errores, foto } = await abrir(b, { ruta: '/tu' });
+    await toca(page, 'Llevarte tus datos');
+    await espera(page, 'Armar archivo');
+    await page.waitForTimeout(500);
+    await foto('llevarte-tus-datos');
+    const [baja] = await Promise.all([page.waitForEvent('download', { timeout: 15_000 }), toca(page, 'Armar archivo')]);
+    const csv = fs.readFileSync(await baja.path(), 'utf8');
+    const series = await page.evaluate(() => globalThis.__TABLAS.gym_sessions.flatMap((g) => g.gym_exercises).flatMap((e) => e.gym_sets).length);
+    const enArchivo = csv.split('\r\n').filter((l) => /^[\d-]+,[\d:]+,Gym,/.test(l)).length;
+    if (!series || enArchivo !== series) mal.push(`hay ${series} series y el archivo trae ${enArchivo}`);
+    if (!/Jiu jitsu/.test(csv)) mal.push('no trae el jiu jitsu');
+    if (/[0-9a-f]{8}-[0-9a-f]{4}-|undefined|\[object|prueba@/.test(csv)) mal.push('trae ids, tu correo o texto roto');
+    mal.push(...errores);
+    await context.close();
+    return mal;
+  },
   async 'actualizar la app, o volver a la de antes, no pierde nada'(b) {
     if (!op('antes')) return ['falta --antes: la app de la versión que está en los teléfonos'];
     const [vieja, nueva] = [path.resolve(op('antes')), path.resolve(op('app'))];
@@ -389,6 +431,13 @@ const pruebas = {
 
       carpeta = a;
       await page.goto(`${sitio}/rutinas`);
+      // Quien viene de una versión que no preguntaba el año lo contesta una vez, aunque no tenga señal.
+      if (await page.getByText('Antes de seguir').first().waitFor({ timeout: 4000 }).then(() => true, () => false)) {
+        await page.getByLabel('Año en que naciste').fill('1995');
+        await boton('Seguir');
+        await page.waitForTimeout(1500);
+        await page.goto(`${sitio}/rutinas`);
+      }
       if (!(await espera(page, 'Rutina de antes').then(() => true, () => false))) mal.push(`${que}, la rutina no está`);
       await page.goto(sitio);
       if (!(await page.getByText('Seguir', { exact: true }).or(page.getByLabel(/^Seguir/)).filter({ visible: true }).first().waitFor({ timeout: 15_000 }).then(() => true, () => false))) mal.push(`${que}, el entreno a medias no está`);

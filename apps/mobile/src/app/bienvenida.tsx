@@ -57,7 +57,6 @@ export default function Bienvenida() {
   // Tu cuerpo: se escribe aquí y se guarda al seguir (lo que no sea un número razonable se ignora).
   const [weight, setWeight] = useState('');
   const [height, setHeight] = useState(() => (prefs.athlete.height_cm ? String(prefs.athlete.height_cm) : ''));
-  const [born, setBorn] = useState(() => (prefs.athlete.born_year ? String(prefs.athlete.born_year) : ''));
   const gymDays = prefs.gymDays ?? DEFAULT_GYM;
 
   // Lo que ya duele (si vienes de otra versión), y lo que marques aquí.
@@ -192,8 +191,6 @@ export default function Bienvenida() {
           <Field value={weight} onChangeText={setWeight} keyboardType="decimal-pad" placeholder={prefs.unit === 'kg' ? '75' : '165'} accessibilityLabel={`Tu peso en ${prefs.unit}`} />
           <Text style={styles.ask}>Tu altura (cm)</Text>
           <Field value={height} onChangeText={setHeight} keyboardType="number-pad" placeholder="175" accessibilityLabel="Tu altura en centímetros" />
-          <Text style={styles.ask}>Año en que naciste</Text>
-          <Field value={born} onChangeText={setBorn} keyboardType="number-pad" placeholder="1998" accessibilityLabel="Año en que naciste" />
           <Text style={styles.ask}>Sexo</Text>
           <Choice label="Sexo" fill options={SEXES} value={prefs.athlete.sex} onChange={(sex) => change({ athlete: { ...prefs.athlete, sex } })} />
           <Muted>Se queda en tu cuenta y no se comparte. Lo cambias en Tú &gt; Atleta.</Muted>
@@ -232,15 +229,12 @@ export default function Bienvenida() {
 
   /** Guarda lo que escribiste en «Tu cuerpo»: solo lo que sea un número razonable. */
   function saveBody() {
-    const year = Number(today.slice(0, 4));
     const h = parseNum(height, { int: true });
-    const b = parseNum(born, { int: true });
     const w = parseNum(weight);
     change({
       athlete: {
         ...prefs.athlete,
         height_cm: h !== undefined && h >= LIMITS.height_cm[0] && h <= LIMITS.height_cm[1] ? h : prefs.athlete.height_cm,
-        born_year: b !== undefined && b >= year - 90 && b <= year - 12 ? b : prefs.athlete.born_year,
       },
     });
     const kg = w === undefined ? null : Math.round(toKg(w, prefs.unit) * 100) / 100;

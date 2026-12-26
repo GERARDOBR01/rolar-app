@@ -15,6 +15,7 @@ import { ask, BottomSheet, Button, Field, Group, GroupBox, LinkRow, Muted, Selec
 import { WeekPlan } from '@/components/WeekPlan';
 import { deleteAccount } from '@/lib/account';
 import { pickAvatar, removeAvatar } from '@/lib/avatar';
+import { shareMine } from '@/lib/export';
 import { connectHealth, forgetBody, healthState } from '@/lib/health';
 import { useToday } from '@/lib/awake';
 import { useCached } from '@/lib/cache';
@@ -148,6 +149,16 @@ export default function Tu() {
       },
     );
   }
+
+  // Llevarte tus datos (decisión 0076): un archivo con todo, por el menú de compartir del teléfono.
+  const [exporting, setExporting] = useState<'no' | 'ask' | 'busy'>('no');
+  async function takeData() {
+    setExporting('busy');
+    const why = await shareMine(prefs);
+    setExporting('no');
+    if (why) Alert.alert('No se pudo armar el archivo', why);
+  }
+  const waiting = outbox.entries.length;
 
   // Son muchas filas y casi todas quedan abajo: primero lo que se ve, y lo demás enseguida, sin trabar el toque.
   const [rest, setRest] = useState(false);
@@ -329,6 +340,7 @@ export default function Tu() {
               help="Manda qué falló, en qué pantalla y en qué versión. Nada de lo que anotas, ni quién eres."
             />
             <LinkRow label="Privacidad" value="Qué se guarda" onPress={() => Linking.openURL(PRIVACY_URL)} />
+            <LinkRow label="Llevarte tus datos" value={exporting === 'busy' ? 'Armando…' : 'Un archivo'} {...(exporting === 'busy' ? {} : { onPress: () => setExporting('ask') })} />
             <LinkRow label="Borrar tu cuenta" value={deleting ? 'Borrando…' : ''} danger {...(deleting ? {} : { onPress: removeAccount })} />
           </Group>
 
@@ -346,6 +358,15 @@ export default function Tu() {
           <Button label="Cambiar foto" onPress={choosePhoto} />
           <Button variant="secondary" label="Quitar foto" onPress={dropPhoto} />
           <Muted>Tu foto se queda en este teléfono: no sube a la nube.</Muted>
+        </View>
+      </BottomSheet>
+
+      <BottomSheet visible={exporting === 'ask'} title="Llevarte tus datos" onClose={() => setExporting('no')}>
+        <View style={styles.sheet}>
+          <Muted>Un archivo con todo lo que has anotado. Abre en Excel o en Hojas de cálculo de Google.</Muted>
+          <Muted>Trae datos de salud: compártelo solo con quien confíes.</Muted>
+          {waiting > 0 && <Muted>{waiting === 1 ? 'Una cosa aún no sube y no va en el archivo.' : `${waiting} cosas aún no suben y no van en el archivo.`}</Muted>}
+          <Button label="Armar archivo" onPress={takeData} />
         </View>
       </BottomSheet>
 

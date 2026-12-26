@@ -2,15 +2,16 @@
 // Con la confirmación de correo de Supabase activa, crear la cuenta manda un enlace: al abrirlo la cuenta queda
 // confirmada (la página dice «Tu cuenta quedó confirmada») y ya se puede entrar aquí. Si no llegó, se manda otra vez.
 // Para que el correo llegue a cualquiera hace falta un SMTP propio en Supabase (decisión 0019).
-import { MIN_PASSWORD, needsConfirmation, OLD_MIN_PASSWORD } from '@rolar/core';
+import { localDate, MIN_PASSWORD, needsConfirmation, OLD_MIN_PASSWORD, readBornYear } from '@rolar/core';
 import * as Linking from 'expo-linking';
 import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { AgeFields } from '@/components/Age';
 import { Persona } from '@/components/Persona';
 import { Body, Button, Check, Field, Muted, RoundButton, Title } from '@/components/ui';
-import { CONSENT_TEXT, consentData } from '@/lib/consent';
+import { ageData, CONSENT_TEXT, consentData } from '@/lib/consent';
 import { CONFIRMED_URL, PRIVACY_URL } from '@/lib/links';
 import { errorMessage, supabase, supabaseConfigured } from '@/lib/supabase';
 import { makeStyles, space, toneOf, type, useTheme } from '@/theme';
@@ -32,9 +33,14 @@ export default function Entrar() {
   const [unconfirmed, setUnconfirmed] = useState(false);
   // Crear cuenta pide aceptar que se guarden datos de salud (lib/consent.ts).
   const [consent, setConsent] = useState(false);
+  // Y el año en que naciste: con menos de 13 no se crea; de 13 a 17, con permiso (components/Age.tsx).
+  const [born, setBorn] = useState('');
+  const [guardian, setGuardian] = useState(false);
+  const age = readBornYear(born, localDate(new Date()));
+  const ageOk = age === 'adult' || (age === 'minor' && guardian);
 
   const minimum = mode === 'crear' ? MIN_PASSWORD : OLD_MIN_PASSWORD;
-  const canSend = email.includes('@') && password.length >= minimum && supabaseConfigured && (mode !== 'crear' || consent);
+  const canSend = email.includes('@') && password.length >= minimum && supabaseConfigured && (mode !== 'crear' || (consent && ageOk));
 
   async function send() {
     setBusy(true);
@@ -48,7 +54,7 @@ export default function Entrar() {
         const { data, error } = await supabase.auth.signUp({
           email: email.trim(),
           password,
-          options: { emailRedirectTo: CONFIRMED_URL, data: consentData() },
+          options: { emailRedirectTo: CONFIRMED_URL, data: { ...consentData(), prefs: { prefs: ageData(Number(born), age === 'minor'), at: Date.now() } } },
         });
         if (error) throw error;
         if (!data.session) {
@@ -135,6 +141,7 @@ export default function Entrar() {
             onChangeText={setPassword}
             onSubmitEditing={() => canSend && send()}
           />
+          {mode === 'crear' && <AgeFields born={born} onBorn={setBorn} guardian={guardian} onGuardian={setGuardian} />}
           {mode === 'crear' && (
             <Check checked={consent} onChange={setConsent}>
               <Text style={styles.consent}>

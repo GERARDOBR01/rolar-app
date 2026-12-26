@@ -6,12 +6,16 @@ import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import * as SystemUI from 'expo-system-ui';
 import { useEffect } from 'react';
-import { Platform } from 'react-native';
+import { Alert, Linking, Platform } from 'react-native';
 
 import { ErrorScreen } from '@/components/ErrorScreen';
-import { hasConsent } from '@/lib/consent';
+import { useToday } from '@/lib/awake';
+import { hasAge, hasConsent, POLICY_NEWS, POLICY_VERSION } from '@/lib/consent';
 import { useErrorReports } from '@/lib/errors';
+import { clearExports } from '@/lib/export';
+import { PRIVACY_URL } from '@/lib/links';
 import { OutboxProvider } from '@/lib/outbox';
+import { usePrefs } from '@/lib/prefs';
 import { useRoutinesSync } from '@/lib/templates';
 import { useAthleteSync } from '@/lib/athlete';
 import { UploadsProvider } from '@/lib/uploads';
@@ -42,7 +46,7 @@ export default function RootLayout() {
 }
 
 // Sin sesión solo existe «entrar»; con sesión, el resto. Las colas (audios y buzón) solo corren con sesión.
-// Con sesión pero sin el permiso de datos de salud (lib/consent.ts), primero «permiso».
+// Con sesión pero sin el permiso de datos de salud o sin tu año (lib/consent.ts), primero «permiso».
 function Gate() {
   const { session, loading } = useSession();
   useErrorReports();
@@ -60,8 +64,19 @@ function Gate() {
     });
     return () => sub.remove();
   }, [session]);
+  const [prefs, change] = usePrefs();
+  const today = useToday();
+  const consented = hasConsent(session?.user) && hasAge(prefs, today);
+  // El archivo de tus datos no se queda en el teléfono de una vez a otra.
+  useEffect(clearExports, []);
+  // La política cambió desde la última vez: se dice una vez, y qué cambió.
+  const news = !!session && consented && prefs.onboarded && prefs.policy < POLICY_VERSION;
+  useEffect(() => {
+    if (!news) return;
+    change({ policy: POLICY_VERSION });
+    Alert.alert('Cambió la política de privacidad', POLICY_NEWS, [{ text: 'Leerla', onPress: () => Linking.openURL(PRIVACY_URL) }, { text: 'Entendido' }]);
+  }, [news, change]);
   if (loading) return null;
-  const consented = hasConsent(session?.user);
   // Las pantallas que no son lista van sobre el fondo, con su encabezado del mismo color.
   const white = { headerStyle: { backgroundColor: color.bg }, contentStyle: { backgroundColor: color.bg } };
   return (

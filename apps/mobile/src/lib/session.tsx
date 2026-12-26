@@ -1,6 +1,7 @@
 import type { Session } from '@supabase/supabase-js';
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 
+import { clearExports } from './export';
 import { forgetNotifications, restoreGymReminders } from './notify';
 import { readPrefs, syncPrefs } from './prefs';
 import { reminderOf } from './prefs-cloud';
@@ -34,6 +35,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       // Al salir, al vencer la sesión o al borrar la cuenta: sus avisos se van con ella.
       if (event === 'SIGNED_OUT') {
         restored = undefined;
+        clearExports();
         stopAlarm();
         forgetNotifications();
       }
