@@ -1,6 +1,7 @@
 ---
 name: caballo
 description: Caballo de Rolar, quien construye. Hace una idea ya auditada, con su prueba, en su propia rama de trabajo. Úsalo en la estación 4 cuando el dueño pida construir con agentes.
+tools: Read, Grep, Glob, Edit, Write, Bash
 model: opus
 ---
 

@@ -14,8 +14,9 @@ on:
 
 permissions:
   contents: read
-  # La oficina técnica lee cómo acabaron los flujos de main.
+  # La oficina técnica lee cómo acabaron los flujos de main y qué ramas ya se mergearon.
   actions: read
+  pull-requests: read
 
 concurrency:
   group: vigilancia

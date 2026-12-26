@@ -5,8 +5,9 @@ y cada una deja algo escrito o una prueba que corre sola.
 
 ## La plantilla: cada quien es una pieza
 
-Como en una fábrica, cada puesto tiene un poder y un límite. Como en el ajedrez, cada pieza se mueve de una sola forma. Los límites de
-los agentes no son una promesa: sus herramientas están en [`.claude/agents/`](../../.claude/agents/) y la regla `piezas` los revisa.
+Como en una fábrica, cada puesto tiene un poder y un límite. Como en el ajedrez, cada pieza se mueve de una sola forma. Las
+herramientas de cada agente están en [`.claude/agents/`](../../.claude/agents/) y la regla `piezas` las revisa. Lo que ninguna herramienta
+impide: el alfil y el caballo tienen terminal para correr pruebas, y que no suban nada con ella es una instrucción.
 
 | Pieza | Puesto | Puede | No puede |
 |---|---|---|---|

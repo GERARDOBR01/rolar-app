@@ -1,7 +1,7 @@
 // Llevarte tus datos (Tú > Cuenta, decisión 0076): baja todo lo tuyo de la nube, arma el archivo (core/export.ts) y abre el menú de
 // compartir. Son datos de salud: el archivo vive en la memoria de paso del teléfono y se borra pasada una hora, al volver a la app;
 // y enseguida, al pedir otro, al salir y al borrar la cuenta (`clearExports`).
-import { BELT_NAME, divisionById, exerciseName, EXPERIENCE_NAME, exportCsv, GOAL_NAME, levelInfo, localDate, PLACE_NAME, RULESET_NAME, WEIGHT_GOAL_NAME, type ExportData } from '@rolar/core';
+import { BELT_NAME, divisionById, EXPERIENCE_NAME, exportCsv, GOAL_NAME, levelInfo, localDate, PLACE_NAME, RULESET_NAME, techniqueById, WEIGHT_GOAL_NAME, type ExportData } from '@rolar/core';
 import * as Crypto from 'expo-crypto';
 import { Directory, File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
@@ -46,7 +46,7 @@ export function profileRows(p: Prefs, tournamentOn: string | null = null): [stri
     ['Tu próximo torneo', tournamentOn],
     ['Enfermo', p.sick && `Desde el ${p.sick.since}${p.sick.until ? ` hasta el ${p.sick.until}` : ''}`],
     ['Permiso de tu mamá, papá o tutor', p.guardianAt && localDate(new Date(p.guardianAt))],
-    ...Object.entries(p.techLevels).map(([id, level]): [string, string | undefined] => [`Técnica: ${exerciseName(id)}`, levelInfo(level)?.label]),
+    ...Object.entries(p.techLevels).map(([id, level]): [string, string | undefined] => [`Técnica: ${techniqueById(id)?.name ?? id}`, levelInfo(level)?.label]),
   ];
   return rows.filter((r): r is [string, string] => !!r[1]);
 }

@@ -7,8 +7,8 @@ Lo importante no es el nombre, es quién detiene a quién: el alfil puede vetar 
 escribió, el alfil vetó código de la dama porque una prueba había quedado vacía, y tenía razón.
 
 **Los límites se cumplen con herramientas, no con palabras.** El peón no tiene con qué escribir ni correr comandos, y el alfil no tiene editor. La regla
-`piezas` falla si alguien les da más. El alfil sí tiene terminal, porque necesita correr pruebas: que no escriba con ella es la única parte que depende de
-su instrucción.
+`piezas` falla si alguien les da más. El alfil y el caballo sí tienen terminal, porque corren pruebas: que no suban nada con
+ella depende de su instrucción. Ninguno hereda los conectores de la sesión, como el correo.
 
 **El código también se audita**, no solo la idea: la línea pasa de siete estaciones a ocho.
 
