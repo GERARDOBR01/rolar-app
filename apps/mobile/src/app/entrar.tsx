@@ -96,7 +96,7 @@ export default function Entrar() {
     return (
       <SafeAreaView style={styles.screen}>
         <View style={styles.hero}>
-          <Persona pose="bjj" tone={tone} width={wide} />
+          <Persona pose="bjj" tone={tone} moving width={wide} />
         </View>
         <View style={styles.intro}>
           <Title style={styles.slogan}>Tu gym, acomodado a tu tapete.</Title>

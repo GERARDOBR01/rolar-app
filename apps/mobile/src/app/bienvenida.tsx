@@ -260,7 +260,7 @@ export default function Bienvenida() {
   return (
     <View style={[styles.screen, { paddingTop: insets.top }]}>
       <ScrollView ref={scroll} contentContainerStyle={styles.content}>
-        {now.hero ? <Persona pose={pose} tone={toneOf(near, scheme)} width={wide} belt={prefs.belt} style={styles.hero} /> : null}
+        {now.hero ? <Persona moving pose={pose} tone={toneOf(near, scheme)} width={wide} belt={prefs.belt} style={styles.hero} /> : null}
         {step > 0 && !last ? (
           <Text style={[styles.count, { color: toneOf(near, scheme).text }]}>
             {step} de {QUESTIONS}

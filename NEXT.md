@@ -38,7 +38,7 @@ cuidarse y cómo le ayuda al tapete. Se afina lo que ya hay antes de sumar panta
 
 - **El respaldo semanal** guarda, cifrados, datos de todas las cuentas en GitHub (decisión 0045). La política ya lo dice en
   `web/legal`; al mergear hay que copiarla a `GERARDOBR01/rolar`. Falta decidir si se vuelve a pedir el permiso (`CONSENT_VERSION`).
-- **El diseño:** el cartel y los colores nuevos ([decisión 0067](docs/decisions/0067-el-cartel.md)). Falta verlo en el teléfono.
+- **El diseño:** el cartel y los colores nuevos ([decisión 0067](docs/decisions/0067-el-cartel.md)), y los monitos y lugares con volumen ([0068](docs/decisions/0068-monitos-y-lugares-con-volumen.md)). Falta verlo en el teléfono.
 - **La voz:** el parser `gym-5` está sin medir en el Lab. No se despliega `parse-recording` sin medirlo.
 - Que un entrenador revise las variantes y los números de progresar sin peso (0064) y los límites con que se revisa tu plan (0065) y las seis semanas de la 0066.
 - Que un fisioterapeuta lea «Volver de un dolor» y las articulaciones de los ejercicios nuevos (decisión 0041).

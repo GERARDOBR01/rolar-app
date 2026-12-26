@@ -1,5 +1,5 @@
-// Generado por tools/escenas/build.mjs: no se edita a mano (decisión 0029).
-// Los lugares de Hoy: escenas impresas en papel, sin personaje. El monito va encima, parado en `ground` y centrado en
+// Generado por tools/escenas/build.mjs: no se edita a mano (decisiones 0029 y 0068).
+// Los lugares de Hoy: escenas con luz y profundidad, sin personaje. El monito va encima, parado en `ground` y centrado en
 // `x`, medidos en la caja de la escena (SCENE_BOX). Cuál sale hoy lo decide lib/scenes.ts (nextScene, en packages/core).
 import type { SceneKind } from '@rolar/core';
 
@@ -20,12 +20,12 @@ export interface Scene {
 export const SCENE_BOX = { width: 390, height: 400 };
 
 export const SCENES: readonly Scene[] = [
-  { id: 'academia', kind: 'bjj', name: 'Academia', ground: 368, x: 196, top: '#E9E0D1', dark: false, image: require('../../assets/escenas/academia.webp') },
-  { id: 'tatami', kind: 'bjj', name: 'Tatami', ground: 368, x: 196, top: '#413560', dark: true, image: require('../../assets/escenas/tatami.webp') },
-  { id: 'hierro', kind: 'gym', name: 'Hierro', ground: 370, x: 196, top: '#382C61', dark: true, image: require('../../assets/escenas/hierro.webp') },
-  { id: 'sotano', kind: 'gym', name: 'Sótano', ground: 370, x: 196, top: '#281F48', dark: true, image: require('../../assets/escenas/sotano.webp') },
-  { id: 'lago', kind: 'rest', name: 'Lago', ground: 370, x: 160, top: '#E9E0D1', dark: false, image: require('../../assets/escenas/lago.webp') },
-  { id: 'hamaca', kind: 'rest', name: 'Hamaca', ground: 372, x: 210, top: '#E9E0D1', dark: false, image: require('../../assets/escenas/hamaca.webp') },
+  { id: 'academia', kind: 'bjj', name: 'Academia', ground: 370, x: 196, top: '#422D71', dark: false, image: require('../../assets/escenas/academia.webp') },
+  { id: 'tatami', kind: 'bjj', name: 'Tatami', ground: 370, x: 196, top: '#4F3160', dark: true, image: require('../../assets/escenas/tatami.webp') },
+  { id: 'hierro', kind: 'gym', name: 'Hierro', ground: 370, x: 196, top: '#241753', dark: true, image: require('../../assets/escenas/hierro.webp') },
+  { id: 'sotano', kind: 'gym', name: 'Sótano', ground: 370, x: 196, top: '#2D1B67', dark: true, image: require('../../assets/escenas/sotano.webp') },
+  { id: 'lago', kind: 'rest', name: 'Lago', ground: 370, x: 196, top: '#BF9AC9', dark: false, image: require('../../assets/escenas/lago.webp') },
+  { id: 'hamaca', kind: 'rest', name: 'Hamaca', ground: 370, x: 196, top: '#CB8EBD', dark: false, image: require('../../assets/escenas/hamaca.webp') },
 ];
 
 /** El atardecer en un disco, para el estilo «Atardecer»: cuadrado de `size`. */

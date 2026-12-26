@@ -96,10 +96,10 @@ La app sale con la voz en beta ([decisión 0008](decisions/0008-beta-con-mejora-
 | APK sin PC | `.github/workflows/apk.yml` → release `apk` ([decisión 0011](decisions/0011-apk-y-uso-diario.md)) | ✅ |
 | Tema: papel en claro, oscuro según el teléfono, escala de iOS, letra de póster, color por cercanía al tapete | `apps/mobile/src/theme.ts` (ver [`ESENCIA.md`](ESENCIA.md) y las decisiones [0015](decisions/0015-personas-y-cercania.md) y [0029](decisions/0029-lugares-y-monitos.md)) | ✅ |
 | Cercanía al tapete, la semana y el mes en sellos | `packages/core/src/mat.ts` | ✅ Con tests |
-| Los lugares (escenas impresas) y la escena de cada día | `apps/mobile/assets/escenas/`, `figures/scenes.ts`, `components/Scene.tsx`; la regla: `packages/core/src/scene.ts`; cómo se hacen: `tools/escenas/` | ✅ Con tests ([decisión 0029](decisions/0029-lugares-y-monitos.md)) |
+| Los lugares (escenas con luz y profundidad) y la escena de cada día | `apps/mobile/assets/escenas/`, `figures/scenes.ts`, `components/Scene.tsx`; la regla: `packages/core/src/scene.ts`; cómo se hacen: `tools/escenas/` | ✅ Con tests (decisiones [0029](decisions/0029-lugares-y-monitos.md) y [0068](decisions/0068-monitos-y-lugares-con-volumen.md)) |
 | El cartel: el bloque impreso de Hoy, la hoja y el cierre | `components/Cartel.tsx`, `cartelColors` en `theme.ts` ([decisión 0067](decisions/0067-el-cartel.md)) | ✅ |
-| Los monitos en pixel art (con tu cinta) y sus tres estilos | `figures/sprites.ts`, `components/{Sprite,Persona}.tsx`; cómo se hacen: `tools/monito/` | ✅ Con tests |
-| Los sellos (pictogramas) y el cuerpo por zonas (vectores) | `figures/{pictos.ts,body.json}`, `components/{Picto,DayStamp,BodyMap}.tsx`; el cuerpo: `tools/personas/` | ✅ |
+| Los monitos en pixel art (con tu cinta) y sus tres estilos | `figures/sprites.ts`, `lib/sprite-grid.ts`, `components/{Sprite,Persona}.tsx`; cómo se hacen: `tools/monito/` | ✅ Con tests |
+| Los sellos (el busto del monito), los pictogramas de calentar y el cuerpo por zonas (vectores) | `figures/{pictos.ts,body.json}`, `components/{Picto,DayStamp,BodyMap}.tsx`; el cuerpo: `tools/personas/` | ✅ |
 | Supabase de mentira (pruebas y vista web) | `apps/mobile/dobles/`, `apps/mobile/metro.config.js` (solo con `ROLAR_DOBLES=1`) | ✅ |
 | Recorrido en el emulador de Android | `tools/prueba/recorrido.sh`, `.github/workflows/recorrido.yml` (en cada PR de la app) | ✅ |
 | La versión de verdad: contrato con la nube, humo y candado del APK | `tools/prueba/{nube.mjs,humo.sh,apk-real.sh}`, workflows «Humo» y «APK» | ✅ |

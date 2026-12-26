@@ -1,6 +1,6 @@
-// Los pictogramas de los sellos de la semana y del mes (decisión 0023): la figura en claro sobre el disco del color de
-// la cercanía. En 40 puntos se leen mejor que un monito de pixeles; pasan a pixel art en otra actualización.
-// Las poses son datos (figures/pictos.ts).
+// Los pictogramas (decisión 0023): la figura en claro. Los sellos ya llevan el busto del monito (decisión 0068); de aquí
+// salen los trazos de las figuras de calentar y estirar (MoveFigure). Las poses son datos (figures/pictos.ts), que también
+// usa el ícono de la app (tools/marca).
 import type { Belt } from '@rolar/core';
 import type { ReactNode } from 'react';
 import { Circle, G, Line, Rect } from 'react-native-svg';

@@ -18,19 +18,20 @@ import { sceneFor } from '@/lib/scenes';
 import { radius, sceneColors, type Tone } from '@/theme';
 
 import { kindOfPose, SceneView } from './Scene';
-import { pixelSize, Sprite } from './Sprite';
+import { MovingSprite, pixelSize, Sprite } from './Sprite';
 
 /** El disco ocupa casi todo lo alto de la caja; el monito, la mitad del disco. */
 const DISC = 0.94;
-const FIGURE = 0.5;
+const FIGURE = 0.54;
 
 /** El disco de un estilo, con el monito parado en su piso. */
-function DiscFigure({ pose, belt, tone, size, sunset }: { pose: Pose; belt: Belt; tone: Tone; size: number; sunset: boolean }) {
+function DiscFigure({ pose, belt, tone, size, sunset, moving }: { pose: Pose; belt: Belt; tone: Tone; size: number; sunset: boolean; moving?: boolean }) {
   const id = useId().replace(/[^a-zA-Z0-9]/g, '');
   const sprite = SPRITES[pose];
-  const px = pixelSize(sprite, size * FIGURE);
+  const Figure = moving ? MovingSprite : Sprite;
   // El piso: en el atardecer, el de la imagen; en el emblema, una línea a la misma altura.
   const ground = sunset ? (SUNSET.ground / SUNSET.size) * size : size * 0.79;
+  const px = pixelSize(sprite, size * FIGURE, ground - size * 0.06);
   return (
     <View style={[styles.disc, { width: size, height: size, borderRadius: size / 2 }]}>
       {sunset ? (
@@ -52,10 +53,10 @@ function DiscFigure({ pose, belt, tone, size, sunset }: { pose: Pose; belt: Belt
           <Circle cx={100} cy={260} r={102} fill={sceneColors.grain} fillOpacity={0.16} />
         </Svg>
       )}
-      <Sprite
+      <Figure
         pose={pose}
         belt={belt}
-        height={size * FIGURE}
+        px={px}
         style={{ position: 'absolute', left: (size - sprite.w * px) / 2, top: ground - sprite.ground * px }}
       />
     </View>
@@ -68,6 +69,7 @@ export const Persona = memo(function Persona({
   width,
   belt = 'white',
   ghost,
+  moving,
   style,
 }: {
   pose: Pose;
@@ -77,6 +79,8 @@ export const Persona = memo(function Persona({
   belt?: Belt;
   /** Sobre un disco grande que ya está pintado: solo el monito. */
   ghost?: boolean;
+  /** El monito hace su movimiento: en las pantallas donde es lo principal. */
+  moving?: boolean;
   style?: StyleProp<ViewStyle>;
 }) {
   const look = useLook();
@@ -85,12 +89,12 @@ export const Persona = memo(function Persona({
   if (ghost) {
     return (
       <View style={[styles.box, { width, height }, style]}>
-        <Sprite pose={pose} belt={belt} height={height * 0.62} />
+        <Sprite pose={pose} belt={belt} px={pixelSize(SPRITES[pose], height * 0.62, height)} />
       </View>
     );
   }
   if (look === 'lugares') {
-    return <SceneView scene={sceneFor(kindOfPose(pose))} pose={pose} belt={belt} width={width} height={height} style={[styles.card, style]} />;
+    return <SceneView scene={sceneFor(kindOfPose(pose))} pose={pose} belt={belt} width={width} height={height} moving={moving} style={[styles.card, style]} />;
   }
   const size = height * DISC;
   const halo = look === 'atardecer' ? sceneColors.sunHalo : tone.to;
@@ -106,7 +110,7 @@ export const Persona = memo(function Persona({
         </Defs>
         <Circle cx={width / 2} cy={height / 2} r={height / 2} fill={`url(#${id}h)`} />
       </Svg>
-      <DiscFigure pose={pose} belt={belt} tone={tone} size={size} sunset={look === 'atardecer'} />
+      <DiscFigure pose={pose} belt={belt} tone={tone} size={size} sunset={look === 'atardecer'} moving={moving} />
     </View>
   );
 });

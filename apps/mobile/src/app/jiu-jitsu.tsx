@@ -268,7 +268,7 @@ function Hero() {
   const styles = useStyles();
   const { scheme } = useTheme();
   const userId = useSession().session?.user.id;
-  return <Persona pose="bjj" tone={toneOf(1, scheme)} width={220} belt={readPrefs(userId).belt} style={styles.hero} />;
+  return <Persona moving pose="bjj" tone={toneOf(1, scheme)} width={220} belt={readPrefs(userId).belt} style={styles.hero} />;
 }
 
 function Next() {

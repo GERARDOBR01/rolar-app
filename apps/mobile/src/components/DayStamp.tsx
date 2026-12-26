@@ -2,37 +2,40 @@
 // viene de jiu jitsu, un aro suave. Un sello no se gana ni se pierde: la racha va aparte, por semanas (decisión 0022).
 import type { DayStamp as Day } from '@rolar/core';
 import { memo, useId } from 'react';
-import { Text, View } from 'react-native';
-import Svg, { Circle, Defs, G, LinearGradient, Stop } from 'react-native-svg';
+import { StyleSheet, Text, View } from 'react-native';
+import Svg, { Circle, Defs, LinearGradient, Stop } from 'react-native-svg';
 
 import { type Pose } from '@/figures';
 import { makeStyles, toneOf, type, useTheme } from '@/theme';
 
-import { lightFigure } from './Picto';
+import { SpriteBust } from './Sprite';
 
 /** La pose del sello: lo que hiciste. Gym sin día claro (todo mezclado) va como empuje. */
 export const stampPose = (d: Pick<Day, 'done' | 'focus'>): Pose => (d.done === 'bjj' ? 'bjj' : (d.focus ?? 'push'));
 
 /**
- * El disco con el pictograma (decisión 0023): en los dos estilos, la figura en claro sobre el color de qué tan cerca
- * estaba el tapete. En un sello chico, el atardecer completo sería ruido; el color sigue diciendo la cercanía.
+ * El disco con el busto de tu monito (decisión 0068), sobre el color de qué tan cerca estaba el tapete. En un sello chico, el atardecer completo sería ruido; el color sigue diciendo la cercanía.
  */
 export const StampDisc = memo(function StampDisc({ pose, near, size }: { pose: Pose; near: number; size: number }) {
   const { scheme } = useTheme();
   const id = useId().replace(/[^a-zA-Z0-9]/g, '');
   const tone = toneOf(near, scheme);
   return (
-    <Svg width={size} height={size} viewBox="0 0 200 200" accessible={false}>
-      <Defs>
-        <LinearGradient id={id} x1="0.35" y1="0" x2="0.65" y2="1">
-          <Stop offset="0" stopColor={tone.from} />
-          <Stop offset="1" stopColor={tone.to} />
-        </LinearGradient>
-      </Defs>
-      <Circle cx={100} cy={100} r={100} fill={`url(#${id})`} />
-      {/* La figura un poco más grande que en el emblema: en 40 puntos tiene que leerse. */}
-      <G transform="translate(100 102) scale(1.08) translate(-100 -100)">{lightFigure(pose, 'white')}</G>
-    </Svg>
+    <View style={{ width: size, height: size, borderRadius: size / 2, overflow: 'hidden' }}>
+      <Svg width={size} height={size} viewBox="0 0 200 200" accessible={false} style={StyleSheet.absoluteFill}>
+        <Defs>
+          <LinearGradient id={id} x1="0.35" y1="0" x2="0.65" y2="1">
+            <Stop offset="0" stopColor={tone.from} />
+            <Stop offset="1" stopColor={tone.to} />
+          </LinearGradient>
+        </Defs>
+        <Circle cx={100} cy={100} r={100} fill={`url(#${id})`} />
+      </Svg>
+      {/* En su propia vista: si no, en web el disco le queda encima. */}
+      <View>
+        <SpriteBust pose={pose} size={size} />
+      </View>
+    </View>
   );
 });
 

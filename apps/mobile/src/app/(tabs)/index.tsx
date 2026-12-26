@@ -360,6 +360,7 @@ export default function Hoy() {
             belt={mine.belt}
             width={screen.width}
             height={heroHeight}
+            clear={insets.top + space.md + 34 * fontScale}
             header={
               <View style={[styles.head, { paddingTop: insets.top + space.md }]}>
                 {/* Solo la fecha, en una etiqueta de papel: se lee sobre cualquier escena y no tapa lo que hay en la pared. */}
@@ -672,7 +673,7 @@ function Today({
         >
           {options.map((o) => (
             <View key={o.template ?? (o.whole ? 'todo' : o.focus) ?? 'descanso'} style={[styles.page, { width: size.page }]}>
-              <Persona pose={poseOf(o, matDay)} tone={o.kind === 'rest' && !matDay ? toneOf(near, scheme, 'rest') : tone} width={size.wide} belt={belt} />
+              <Persona moving pose={poseOf(o, matDay)} tone={o.kind === 'rest' && !matDay ? toneOf(near, scheme, 'rest') : tone} width={size.wide} belt={belt} />
             </View>
           ))}
         </ScrollView>
@@ -784,7 +785,7 @@ function InProgress({ draft, tone, hero }: { draft: Draft; tone: Tone; hero: boo
     <View>
       {hero && (
         <View style={styles.page}>
-          <Persona pose={draft.focus ?? 'push'} tone={tone} width={size.wide} />
+          <Persona pose={draft.focus ?? 'push'} tone={tone} moving width={size.wide} />
         </View>
       )}
       <Cartel tone={tone} style={hero && styles.cartelLoose}>
@@ -849,7 +850,7 @@ function Finished({
               <Persona pose={sessionFocus(gym.exercises) ?? 'push'} tone={tone} width={wide} ghost />
             </View>
           ) : gym?.type === 'gym' ? (
-            <Persona pose={sessionFocus(gym.exercises) ?? 'push'} tone={tone} width={size.wide} />
+            <Persona pose={sessionFocus(gym.exercises) ?? 'push'} tone={tone} moving width={size.wide} />
           ) : (
             <Persona pose="bjj" tone={tone} width={size.wide} belt={belt} />
           )}

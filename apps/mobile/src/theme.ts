@@ -5,6 +5,8 @@
 import type { Belt } from '@rolar/core';
 import { StyleSheet, useColorScheme, type TextStyle } from 'react-native';
 
+import { SPRITE_LETTERS } from './figures/sprites';
+
 // Papel (decisión 0029): los grises de iOS, pasados a cálidos para que la app y las escenas sean del mismo material.
 const claro = {
   /** Fondo de Hoy y de lo que va a pantalla completa. */
@@ -180,52 +182,44 @@ export const cartelColors = { paper: '#FFF8EC', soft: '#F4EFFF', pill: 'rgba(20,
 
 // ── Los monitos (components/Sprite.tsx) y las escenas (components/Scene.tsx) ─────
 
-// Las letras de figures/sprites.ts (tools/monito/pixel.mjs): base, sombra y brillo de cada material; «o» es el contorno.
-const SPRITE_BASE: Record<string, string> = {
-  o: '#24173F',
-  // piel
-  a: '#F2A27C', A: '#C9725A', b: '#FFC9A8',
-  // pelo
-  h: '#2A1E5C', H: '#1C1240', i: '#4B3A8C',
-  // kimono
-  g: '#FFFFFF', G: '#C8C0EA', f: '#FFFFFF',
-  // playera
-  t: '#4B2FD1', T: '#33208F', u: '#6E56E8',
-  // short
-  s: '#2A1E5C', S: '#1A1240', r: '#41327E',
-  // tenis
-  w: '#FFFFFF', W: '#C8C0EA', v: '#FFFFFF',
-  // banda, cinturón de gym, botella
-  n: '#FF5A36', N: '#C23E22', m: '#FF8A6A',
-  // fierro: barra, discos, mancuernas
-  p: '#5B5670', P: '#3A3550', q: '#8E89A8',
+// Seis tonos por material, de la línea al brillo, en el orden de SPRITE_LETTERS (figures/sprites.ts, decisión 0068). Las
+// sombras se van al morado y las luces a lo cálido: por eso el monito y su lugar se ven del mismo mundo.
+const SPRITE_RAMPS: Record<Exclude<keyof typeof SPRITE_LETTERS, 'belt'>, readonly string[]> = {
+  skin: ['#7E3438', '#A84F45', '#CC7355', '#EB9A70', '#FFBC8F', '#FFDDB8'],
+  hair: ['#120B2C', '#1C1240', '#2A1E5C', '#3B2D7A', '#5444A0', '#7A6AC8'],
+  gi: ['#6F62A8', '#9A90C8', '#C3BCE2', '#E4E0F3', '#F8F6FD', '#FFFFFF'],
+  tank: ['#1D1158', '#2C1A80', '#3D25AC', '#5236D6', '#735AEE', '#9D8AFA'],
+  shorts: ['#0D0826', '#160F38', '#21184F', '#30246B', '#453687', '#6353AC'],
+  shoe: ['#6F62A8', '#9A90C8', '#C3BCE2', '#E9E6F6', '#FBFAFE', '#FFFFFF'],
+  band: ['#7C1C12', '#A82C1B', '#D03F27', '#F2583A', '#FF7F5E', '#FFB095'],
+  iron: ['#120E22', '#1D1833', '#2C2648', '#413A61', '#625A85', '#9C95BE'],
+  steel: ['#4A4568', '#6D688C', '#938EB0', '#BAB6D0', '#DEDBEC', '#FFFFFF'],
+};
+const SPRITE_OUTLINE = '#1A1030';
+
+/** La cinta del de kimono, en los mismos seis tonos. La blanca lleva sombra lila para verse sobre el kimono. */
+const SPRITE_BELT: Record<Belt, readonly string[]> = {
+  white: ['#5D5294', '#8B80BC', '#ACA2D4', '#D3CDEA', '#F0EDF9', '#FFFFFF'],
+  blue: ['#0B2358', '#123D8F', '#184DB0', '#1F5FD0', '#4F86E8', '#86AFF6'],
+  purple: ['#2E1658', '#4A2A85', '#59349C', '#6A3FB5', '#8C66D1', '#B596EA'],
+  brown: ['#2A170B', '#4A2C17', '#5C381E', '#6F4426', '#8F6040', '#B58560'],
+  black: ['#07070A', '#121216', '#1B1B21', '#26262C', '#44444E', '#6E6E7C'],
 };
 
-/** La cinta del de kimono, en pixeles: base, sombra y brillo. La blanca lleva sombra lila para verse sobre el kimono. */
-const SPRITE_BELT: Record<Belt, readonly [string, string, string]> = {
-  white: ['#F4F2FA', '#BDB7D3', '#FFFFFF'],
-  blue: ['#1F5FD0', '#123D8F', '#4F86E8'],
-  purple: ['#6A3FB5', '#4A2A85', '#8C66D1'],
-  brown: ['#6F4426', '#4A2C17', '#8F6040'],
-  black: ['#26262C', '#121216', '#44444E'],
+const rampLetters = (material: keyof typeof SPRITE_LETTERS, tones: readonly string[]) => [...SPRITE_LETTERS[material]].map((letter, k) => [letter, tones[k]!] as const);
+const SPRITE_BASE: Readonly<Record<string, string>> = {
+  o: SPRITE_OUTLINE,
+  ...Object.fromEntries((Object.keys(SPRITE_RAMPS) as (keyof typeof SPRITE_RAMPS)[]).flatMap((m) => rampLetters(m, SPRITE_RAMPS[m]))),
 };
-
 const beltPalettes: Partial<Record<Belt, Readonly<Record<string, string>>>> = {};
 
-/** Los colores de un monito: lo de siempre y tu cinta en las letras e (base), E (sombra) y d (brillo). */
+/** Los colores de un monito: lo de siempre y tu cinta en las letras de `belt`. */
 export function spritePalette(belt: Belt): Readonly<Record<string, string>> {
-  const [e, E, d] = SPRITE_BELT[belt];
-  return (beltPalettes[belt] ??= { ...SPRITE_BASE, e, E, d });
+  return (beltPalettes[belt] ??= { ...SPRITE_BASE, ...Object.fromEntries(rampLetters('belt', SPRITE_BELT[belt])) });
 }
 
-/**
- * La viñeta fija del Cartel afinado (Ejercicio y Técnica): papel tostado con puntos naranjas, una franja morada de piso y
- * la flecha naranja del movimiento. Es impresa, como las escenas: igual en claro y en oscuro.
- */
-export const vignetteColors = { paper: '#EFD9BD', dots: '#E8812A', band: '#5B2BD1', arrow: '#E8812A', chip: '#FBF7EF', ink: '#16130E', bandText: '#FFFFFF', bandSoft: '#E6DDFF' };
-
 /** La sombra de contacto bajo el apoyo del monito (MONITOS.md, regla del suelo): el morado del contorno, translúcido. */
-export const spriteShadow = { color: SPRITE_BASE.o!, opacity: 0.28 };
+export const spriteShadow = { color: SPRITE_OUTLINE, opacity: 0.34 };
 
 /**
  * Lo que la app pinta junto a las escenas: el grano del emblema, el halo del disco del atardecer, y el papel y la tinta

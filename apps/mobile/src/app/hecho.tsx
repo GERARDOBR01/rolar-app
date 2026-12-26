@@ -93,9 +93,9 @@ export default function Hecho() {
       <ScrollView contentContainerStyle={[styles.moment, { paddingTop: insets.top + space.lg, paddingBottom: insets.bottom + space.xl }]}>
         <Animated.View style={[styles.hero, pop]}>
           {session.type === 'gym' ? (
-            <Persona pose={sessionFocus(session.exercises) ?? 'push'} tone={tone} width={Math.min(width - space.xl * 2, 360)} />
+            <Persona pose={sessionFocus(session.exercises) ?? 'push'} tone={tone} moving width={Math.min(width - space.xl * 2, 360)} />
           ) : (
-            <Persona pose="bjj" tone={tone} width={Math.min(width - space.xl * 2, 360)} belt={readPrefs(userId).belt} />
+            <Persona pose="bjj" tone={tone} moving width={Math.min(width - space.xl * 2, 360)} belt={readPrefs(userId).belt} />
           )}
         </Animated.View>
         <Cartel tone={tone}>

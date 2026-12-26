@@ -79,7 +79,7 @@ export default function Ejercicio() {
     <>
       <Stack.Screen options={{ title: exerciseName(id) }} />
       <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
-        {pose && <Vignette pose={pose} belt={prefs.belt} height={260} arrow={timed ? undefined : 'updown'} />}
+        {pose && <Vignette pose={pose} belt={prefs.belt} height={260} still={timed} />}
         {done && r && (
           <>
             <View style={styles.marks}>

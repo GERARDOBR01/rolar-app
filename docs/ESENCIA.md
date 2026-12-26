@@ -81,11 +81,11 @@ Hoy: lo que toca y por qué ──(un botón)──► La hoja: el día entero d
 Como una buena app de iOS hecha de papel, con algo suyo: **un lugar impreso cada día y tu monito en pixel art**, como un
 juego de peleas de los 90 ([decisión 0029](decisions/0029-lugares-y-monitos.md)).
 
-- **Los lugares** (`components/Scene.tsx`, `figures/scenes.ts`). Escenas impresas a dos tintas sobre papel, con trama y
-  grano: la morada de Rolar y una del lugar. Jiu jitsu adentro de la academia (tatami, cintas, trofeos, dummy) de día o
+- **Los lugares** (`components/Scene.tsx`, `figures/scenes.ts`). Cuartos con luz, sombra y profundidad, con acabado de
+  imprenta: tonos contados, trama de puntos y sombras moradas ([decisión 0068](decisions/0068-monitos-y-lugares-con-volumen.md)). Jiu jitsu adentro de la academia (tatami, cintas, trofeos, dummy) de día o
   de noche; gym en el hierro o el sótano, oscuros y de la vieja escuela ([decisión 0033](decisions/0033-interiores.md));
   descanso en el lago o la hamaca. Cada día que sale un tipo de lugar, el siguiente de ese tipo (`nextScene`). En Hoy van arriba, a todo lo ancho.
-- **Tu monito** (`components/Sprite.tsx`, `figures/sprites.ts`). Pixel art de frente, uno por tipo de día: press con
+- **Tu monito** (`components/Sprite.tsx`, `figures/sprites.ts`). Pixel art con volumen, uno por tipo de día y haciendo su movimiento: press con
   mancuernas, colgado de la barra, sentadilla, descanso con toalla y, en jiu jitsu, de kimono en guardia **con tu cinta**.
   No intenta ser humano: cabeza, manos y pies grandes, contorno de un pixel. Deslizar en Hoy enseña el de la otra opción.
 - **Tres estilos** que eliges en Tú: **Lugares** (el de siempre), **Atardecer** (el monito en un disco con el sol impreso)
@@ -98,7 +98,7 @@ juego de peleas de los 90 ([decisión 0029](decisions/0029-lugares-y-monitos.md)
   el cartel, el botón principal y los sellos. La segunda tinta de cada escena es del lugar y se queda en la escena.
   Lo demás es papel, tinta y grises cálidos. La figura también lo dice: nadie depende de ver bien el color.
 - **El disco.** El disco de pesas, el botón que marca la serie, el aro del descanso, el sello del día y el ícono.
-- **Los sellos** (`components/DayStamp.tsx`). Cada día entrenado queda como un disco con su silueta, en la semana y en el mes. Hoy es un aro;
+- **Los sellos** (`components/DayStamp.tsx`). Cada día entrenado queda como un disco con el busto de tu monito, en la semana y en el mes. Hoy es un aro;
   el jiu jitsu que viene, un aro suave. Los sellos no se pierden; la racha cuenta semanas (ver «Lo que te da gusto»).
 - **Cómo estás** (`components/BodyPanel.tsx`, [decisión 0043](decisions/0043-como-estas.md)). Una barra por parte del cuerpo, de
   azul a rojo, siempre con su palabra al lado y nunca con un número. Tu fuerza va en índigo: ahí lleno es bueno, y no debe

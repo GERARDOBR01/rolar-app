@@ -1,235 +1,343 @@
-// Los monitos de Rolar en pixel art (decisión 0029): uno por tipo de día, de frente, con las proporciones de un juego de
-// peleas (cabeza, manos y pies grandes). Se dibujan con formas sobre la cuadrícula (pixel.mjs) y se guardan como datos
-// en apps/mobile/src/figures/sprites.ts. Los colores los pone la app; la cinta del de kimono es la tuya.
+// Los monitos de Rolar en pixel art con volumen (decisiones 0029 y 0068): uno por tipo de día, con las proporciones de un
+// juego de peleas (cabeza, manos y pies grandes). El cuerpo es uno solo, en 3D (volumen.mjs); cada pose dice dónde van las
+// manos, los pies y la cadera, y de ahí salen también los cuadros de su movimiento. Se guardan como datos en
+// apps/mobile/src/figures/sprites.ts. Los colores los pone la app; la cinta del de kimono es la tuya.
 //
 //   node tools/monito/sprites.mjs           escribe sprites.ts
 //   node tools/monito/sprites.mjs --ver     además, tools/monito/sprites.html para revisarlos en grande
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads';
 
-import { and, bone, ell, EMPTY, MATERIALS, mirror, OUTLINE, poly, rect, render } from './pixel.mjs';
+import { add, ball, bend, cuff, cut, EMPTY, LETTERS, lerp, limb, norm, OUTLINE, ovoid, render, rod, slab, sub } from './volumen.mjs';
 
 const AQUI = path.dirname(fileURLToPath(import.meta.url));
 const SALIDA = path.resolve(AQUI, '../../apps/mobile/src/figures/sprites.ts');
-const H = 60;
-const SKIN_SHADE = MATERIALS.skin[1];
+/** Lo que mide alguien parado, en pixeles: todas las poses van a esta escala. */
+export const STAND = 84;
 
-// ── La cabeza, igual en todos ───────────────────────────────────────────────
-function head(cx, { band = false } = {}) {
-  const parts = [{ mat: 'skin', test: ell(cx, 9.5, 5.8, 6.4), group: 'head' }];
-  if (band) {
-    parts.push({ mat: 'hair', test: and(ell(cx, 6.8, 6.4, 4.6), (x, y) => y <= 5 || ((x <= cx - 6 || x >= cx + 5) && y <= 8)), group: 'head' });
-    parts.push({ mat: 'band', test: and(ell(cx, 9.5, 6.4, 7), (x, y) => y === 6 || y === 7), group: 'head' });
-  } else {
-    parts.push({
-      mat: 'hair',
-      test: and(ell(cx, 7.2, 6.6, 5.4), (x, y) => y <= 6 || x <= cx - 6 || x >= cx + 5 || (y <= 7 && (x === cx - 5 || x === cx + 4))),
-      group: 'head',
+const rotY = ([x, y, z], a) => [x * Math.cos(a) + z * Math.sin(a), y, -x * Math.sin(a) + z * Math.cos(a)];
+
+// ── La cabeza ───────────────────────────────────────────────────────────────
+/** `c`: el centro del cráneo; `turn`: hacia dónde voltea (radianes). */
+function head(c, { band = false, turn = 0, mood = 'firme' } = {}) {
+  const at = (x, y, z) => add(c, rotY([x, y, z], turn));
+  const local = (f) => (x, y, z) => { const p = rotY([x - c[0], y - c[1], z - c[2]], -turn); return f(p[0], p[1], p[2]); };
+  const groups = [
+    { name: 'head', mat: 'skin', k: 3, lit: 1.3, shapes: [ovoid(at(0, 0.6, 0), [9.6, 10, 9.6]), ovoid(at(0, -4.8, 2), [7.6, 6, 7]), ball(at(0, -1.9, 9.7), 1.5)] },
+    { name: 'ears', mat: 'skin', k: 0, shapes: [ovoid(at(-9.8, -1.6, -0.6), [1.9, 2.8, 2]), ovoid(at(9.8, -1.6, -0.6), [1.9, 2.8, 2])] },
+    {
+      // El pelo: un casco que deja la frente libre, con patillas y mechones.
+      name: 'hair', mat: 'hair', k: 1.2, lit: 0.74,
+      shapes: [
+        cut(local(ovoid([0, 1.4, -0.8], [10.9, 11.2, 10.9])), local((x, y, z) => (z > 0 ? 4.6 - y + Math.abs(x) * 0.02 - (Math.abs(x) > 8.6 ? 5 : 0) : -4.5 - y) * 0.8)),
+        ...(band ? [] : [limb(at(-6, 9, 6), at(-1, 6.6, 9.8), 2.6, 1.3), limb(at(-1, 10, 5.5), at(4, 7, 9.4), 2.8, 1.3), limb(at(5, 9.6, 3), at(8.4, 6, 6.6), 2.6, 1.2)]),
+        // El copete: mechones que se levantan hacia atrás y a un lado, para que no parezca gorra.
+        ...[[-7, 7, 3, -9.6, 10.4, 1, 3.6], [-5, 9, 5, -4.5, 14.2, 4.5, 3.8], [-1, 9.5, 5.5, 2, 15.6, 5, 3.9], [3.6, 9, 5, 8, 14, 3.4, 3.6], [7, 7.5, 2, 12, 10.6, 0, 3.2], [1, 9.4, -3, 5, 13.6, -4, 4]].map(([a, b, d, e, f, g, r]) => limb(at(a, b, d), at(e, f, g), r, 1)),
+      ],
+    },
+  ];
+  if (band)
+    groups.push({
+      name: 'headband', mat: 'band', k: 0, over: 1,
+      shapes: [cut(local(ovoid([0, 1.4, -0.5], [11.5, 13, 11.4])), local((x, y) => Math.abs(y - 4.3) - 1.75)), limb(at(9, 4, -7), at(14, -1, -9.5), 1.7, 1.1), limb(at(9, 4.4, -7), at(15, 3.4, -10), 1.6, 1)],
     });
-  }
-  return parts;
-}
-/** Ojos, cejas y boca. `firme`: cejas de concentración; `tranquilo`: cejas rectas y media sonrisa. */
-function face(cx, mood) {
-  const eyes = [[cx - 3, 9], [cx - 3, 10], [cx + 2, 9], [cx + 2, 10]].map(([x, y]) => [x, y, OUTLINE]);
-  const brows =
-    mood === 'firme'
-      ? [[cx - 4, 7], [cx - 3, 8], [cx + 2, 8], [cx + 3, 7]]
-      : [[cx - 4, 8], [cx - 3, 8], [cx + 2, 8], [cx + 3, 8]];
-  const mouth = mood === 'firme' ? [[cx - 1, 13], [cx, 13]] : [[cx - 2, 13], [cx - 1, 14], [cx, 14], [cx + 1, 13]];
-  return [...eyes, ...brows.map(([x, y]) => [x, y, OUTLINE]), ...mouth.map(([x, y]) => [x, y, SKIN_SHADE])];
-}
-/**
- * Playera sin mangas y short, con el cuello en V. `top`: hombros; `waist`: dónde empieza el short.
- * En V: hombros anchos, cintura angosta y el short apenas más ancho que la cadera (antes era el doble que la cintura
- * y la cadera se veía más grande que todo el cuerpo). Trapecios que bajan del cuello y una franja al lado del short.
- */
-function gymBody(cx, { top = 18, waist = 32, hem = 44, chest = 12 } = {}) {
-  const hip = 8.5;
-  const shorts = poly([[cx - hip, waist], [cx + hip, waist], [cx + hip + 1.5, hem], [cx + 1, hem], [cx, hem - 3], [cx - 1, hem], [cx - hip - 1.5, hem]]);
-  return [
-    { mat: 'shorts', test: shorts, group: 'shorts' },
-    { mat: 'band', test: and(shorts, (x, y) => (x === Math.floor(cx - hip - 0.5 + ((y - waist) * 1.5) / (hem - waist)) + 1 || x === Math.ceil(cx + hip - 0.5 + ((y - waist) * 1.5) / (hem - waist)) - 1) && y > waist), group: 'shorts', noLine: true },
-    { mat: 'skin', test: poly([[cx - 2, 13], [cx + 2, 13], [cx + 6, top], [cx - 6, top]]), group: 'neck' },
-    { mat: 'skin', test: poly([[cx - chest, top + 1], [cx - chest + 3, top - 1], [cx + chest - 3, top - 1], [cx + chest, top + 1], [cx + 7.5, waist + 1], [cx - 7.5, waist + 1]]), group: 'torso' },
-    { mat: 'tank', test: poly([[cx - 6, top - 1], [cx - 3, top - 1], [cx, top + 4], [cx + 3, top - 1], [cx + 6, top - 1], [cx + 7.5, waist + 1], [cx - 7.5, waist + 1]]), group: 'tank', noLine: true },
-  ];
+  // Los ojos, las cejas y la boca, pixel por pixel. `=` es blanco (el del kimono) y `o` la tinta.
+  const W = LETTERS.gi[5], S = LETTERS.skin[1], D = LETTERS.skin[0], B = LETTERS.hair[1];
+  const firm = mood === 'firme';
+  const eyeL = firm ? [`${B}${B}  `, ` ${B}${B}${B}`, ` ${W}oo`, ` ${W}oo`, `  oo`] : [` ${B}${B}${B}`, '    ', ` ${W}oo`, ` ${W}oo`, `  oo`];
+  const eyeR = firm ? [`  ${B}${B}`, `${B}${B}${B} `, `oo${W} `, `oo${W} `, `oo  `] : [`${B}${B}${B} `, '    ', `oo${W} `, `oo${W} `, `oo  `];
+  const mouth = firm ? [`${D}${D}${D}${D}`] : [`${D}    ${D}`, ` ${D}${D}${D}${D} `];
+  const marks = [[at(-5.6, 2.6, 8), 'head', eyeL], [at(2.1, 2.6, 8.6), 'head', eyeR], [at(firm ? -2 : -3, -6.6, 8.6), 'head', mouth], [at(-0.6, -3.1, 10), 'head', [`${S}${S}`]]];
+  return { groups, marks };
 }
 
-/** Una pierna con muslo y pantorrilla: de la cadera a la rodilla y de la rodilla al tobillo. */
-const leg = (hip, knee, ankle, thigh = 8.5) => (x, y) => bone(hip, knee, thigh, 6.5)(x, y) || bone(knee, ankle, 6.5, 4.6)(x, y) || ell(knee[0] + (ankle[0] - knee[0]) * 0.3, knee[1] + (ankle[1] - knee[1]) * 0.3, 3.6, 3)(x, y);
-/** Un tenis: el zapato y su suela. */
-const shoe = (cx, cy) => [
-  { mat: 'shoe', test: and(ell(cx, cy, 4.8, 2.8), (x, y) => y < Math.round(cy) + 1), group: 'foot' },
-  { mat: 'band', test: and(ell(cx, cy, 4.8, 2.8), (x, y) => y >= Math.round(cy) + 1), group: 'foot', noLine: true, noHi: true },
+// ── El cuerpo del gym ───────────────────────────────────────────────────────
+const UPPER = 13.4, FORE = 12.2, THIGH = 14.4, SHIN = 14;
+
+/** Un brazo con hombro, bíceps, tríceps y antebrazo. */
+function arm(name, shoulder, hand, pole) {
+  const e = bend(shoulder, hand, UPPER, FORE, pole);
+  const up = (t) => lerp(shoulder, e, t), lo = (t) => lerp(e, hand, t);
+  return {
+    name, mat: 'skin', k: 2.4,
+    shapes: [ball(shoulder, 5.6), limb(shoulder, e, 4.5, 3.5), ovoid(add(up(0.55), [0, 0, 1.3]), [4.3, 4.7, 4.1]), limb(e, hand, 3.6, 2.7), ball(lo(0.28), 4.1)],
+  };
+}
+/** El puño: la mano grande, con el pulgar. */
+const fist = (name, c, thumb = [0, 0, 3.2]) => ({ name, mat: 'skin', k: 1.2, over: 1, shapes: [ovoid(c, [4.5, 4.2, 4.3]), ball(add(c, thumb), 2)] });
+/** Una pierna: muslo, rodilla, pantorrilla. */
+function leg(name, hip, ankle, pole) {
+  const k = bend(hip, ankle, THIGH, SHIN, pole);
+  return { name, knee: k, mat: 'skin', k: 2.4, shapes: [limb(hip, k, 6.2, 4.3), ball(add(k, [0, 0, 0.7]), 4.1), limb(k, ankle, 3.8, 2.7), ovoid(add(lerp(k, ankle, 0.32), [0, 0, -0.8]), [4.4, 5.6, 4.6])] };
+}
+/** El tenis: suela, punta y talón; `out`: cuánto abre la punta. */
+function shoe(name, ankle, out) {
+  const d = [Math.sin(out), 0, Math.cos(out)], c = [ankle[0], 0, ankle[2]];
+  const toe = add(c, [d[0] * 5.4, 2.7, d[2] * 5.4]), heel = add(c, [-d[0] * 2, 3, -d[2] * 2]);
+  return {
+    name, k: 1.6, paint: (x, y) => (y < 1.5 ? 'band' : y > 5.2 && y < 6.6 ? 'band' : 'shoe'),
+    shapes: [limb(heel, toe, 3.3, 3.2), limb([ankle[0], 4, ankle[2]], [ankle[0], 6.2, ankle[2]], 3.5, 3.3), cut(limb(add(heel, [0, -1.6, 0]), add(toe, [0, -1.6, 0]), 4.1, 4), (x, y) => y - 1.5)].map((f) => cut(f, (x, y) => -y)),
+  };
+}
+/** El tronco en V, con pecho, dorsales y playera sin mangas. `c`: el centro de la cadera; `up`: hacia dónde va el pecho. */
+function trunk(hip, chest, { breath = 0 } = {}) {
+  const [hx, hy, hz] = hip, [x0, y0, z0] = chest;
+  const mid = lerp(hip, chest, 0.42);
+  return {
+    name: 'torso', k: 5,
+    paint: (x, y, z) => {
+      const dx = Math.abs(x - x0), up = y - y0;
+      if (z < z0 - 1 && up > 0) return dx < 7 ? 'tank' : 'skin';
+      // El tirante baja del hombro; el escote y la sisa dejan ver el pecho.
+      const neck = up > 1.6 && dx < 2.4 + (up - 1.6) * 0.42;
+      const side = dx > 8.9 - Math.max(0, up + 1) * 0.42;
+      return neck || (side && up > -5) ? 'skin' : 'tank';
+    },
+    shapes: [
+      ovoid([x0, y0, z0], [12.2 + breath * 0.5, 8.2 + breath * 0.3, 7 + breath * 0.6]),
+      ovoid([x0 - 4.7, y0 + 0.6, z0 + 4.2 + breath * 0.5], [5.6, 4.6, 3.7]), ovoid([x0 + 4.7, y0 + 0.6, z0 + 4.2 + breath * 0.5], [5.6, 4.6, 3.7]),
+      ovoid(mid, [8.2, 8.4, 5.8]), ovoid([hx, hy + 1, hz], [8.4, 5, 6.2]),
+      limb([x0 - 8, y0 + 6.4, z0 - 1], [x0 + 8, y0 + 6.4, z0 - 1], 4, 4),
+      limb([x0 - 6.5, y0 + 7.4, z0 - 1.6], [x0, y0 + 12, z0 - 1], 2.8, 3.6), limb([x0 + 6.5, y0 + 7.4, z0 - 1.6], [x0, y0 + 12, z0 - 1], 2.8, 3.6),
+    ],
+  };
+}
+const neck = (chest, headC) => ({ name: 'torso-neck', mat: 'skin', k: 1, shapes: [limb(add(chest, [0, 6, 0]), add(headC, [0, -6, -1]), 4.6, 4.4)] });
+/** El short: la cadera y una pierna de tela por muslo, con su franja a los lados. */
+function shorts(hip, hipL, kneeL, hipR, kneeR, t = 0.62) {
+  const side = (h, k, s) => (x, y, z) => { const e = lerp(h, k, cl01((h[1] - y) / Math.max(4, h[1] - k[1]))); return (x - e[0]) * s > 4.6 && Math.abs(z - e[2]) < 2.6; };
+  const L = side(hipL, kneeL, -1), R = side(hipR, kneeR, 1);
+  return {
+    name: 'shorts', k: 2.2, paint: (x, y, z) => ((x < hip[0] ? L(x, y, z) : R(x, y, z)) && y < hip[1] - 1 ? 'band' : 'shorts'),
+    shapes: [ovoid(add(hip, [0, 0.4, 0]), [9.6, 5.2, 7.4]), cuff(hipL, lerp(hipL, kneeL, t), 6.6, 7.4), cuff(hipR, lerp(hipR, kneeR, t), 6.6, 7.4)],
+  };
+}
+const cl01 = (v) => Math.max(0, Math.min(1, v));
+const liftBelt = (hip) => ({ name: 'liftbelt', mat: 'band', k: 0, over: 1, shapes: [cut(ovoid(add(hip, [0, 5, 0]), [9.8, 12, 7.4]), (x, y) => Math.abs(y - hip[1] - 5.6) - 2.3)] });
+const buckle = (hip) => ({ name: 'buckle', mat: 'steel', k: 0, over: 2, shapes: [slab(add(hip, [0, 5.6, 7.5]), [2.4, 2, 1])] });
+
+/** Una mancuerna de cabezas redondas, acostada de lado a lado. */
+const dumbbell = (name, c, reach = 9.4) => [
+  { name: `${name}-bar`, mat: 'steel', k: 0, shapes: [rod(add(c, [-reach, 0, 0]), add(c, [reach, 0, 0]), 1.4)] },
+  {
+    name, k: 0, paint: (x) => (Math.abs(Math.abs(x - c[0]) - reach) > 1.9 ? 'steel' : 'iron'),
+    shapes: [-1, 1].flatMap((s) => [rod(add(c, [s * (reach - 3), 0, 0]), add(c, [s * reach, 0, 0]), 5.6, 0.8), rod(add(c, [s * (reach - 0.3), 0, 0]), add(c, [s * (reach + 2.2), 0, 0]), 4.2, 0.8)]),
+  },
 ];
-const pair = (w, part) => [part, { ...part, test: mirror(w, part.test), group: part.group ? `${part.group}-r` : undefined }];
+/** La barra olímpica con sus discos. */
+const barbell = (c, reach) => [
+  { name: 'bar', mat: 'steel', k: 0, shapes: [rod(add(c, [-reach, 0, 0]), add(c, [reach, 0, 0]), 1.35)] },
+  ...[-1, 1].flatMap((s) => [
+    { name: `disco-${s}`, k: 0, paint: (x, y, z) => { const r = Math.hypot(y - c[1], z - c[2]); return r < 2.8 ? 'steel' : 'iron'; }, shapes: [rod(add(c, [s * (reach - 11), 0, 0]), add(c, [s * (reach - 7.6), 0, 0]), 12.6, 1)] },
+    { name: `disco2-${s}`, k: 0, paint: (x, y, z) => { const r = Math.hypot(y - c[1], z - c[2]); return r < 2.6 ? 'steel' : 'band'; }, shapes: [rod(add(c, [s * (reach - 7.2), 0, 0]), add(c, [s * (reach - 4.6), 0, 0]), 9.4, 0.9)] },
+  ]),
+];
 
-// ── Jiu jitsu: el de kimono en guardia ──────────────────────────────────────
-function bjj() {
-  const w = 40, cx = 20;
-  const lapel = [];
-  for (let y = 25; y <= 30; y++) lapel.push([Math.round(17 + (y - 18) * 0.25), y, MATERIALS.gi[1]], [Math.round(22 - (y - 18) * 0.25), y, MATERIALS.gi[1]]);
-  const parts = [
-    ...pair(w, { mat: 'gi', test: giLeg, group: 'leg' }),
-    { mat: 'skin', test: rect(18, 13, 21, 18), group: 'neck' },
-    { mat: 'gi', test: poly([[10, 18], [30, 18], [28, 31], [29, 40], [11, 40], [12, 31]]), group: 'torso' },
-    { mat: 'skin', test: poly([[17.5, 18], [22.5, 18], [20, 25]]), group: 'chest', noLine: true },
-    { mat: 'belt', test: (x, y) => rect(11, 31, 28, 33)(x, y) || bone([19, 33], [16.5, 39], 2.2)(x, y) || bone([21, 33], [23, 39], 2.2)(x, y), group: 'belt' },
-    ...pair(w, { mat: 'gi', test: (x, y) => bone([11, 20], [7, 29], 7.5, 6.5)(x, y) || bone([7, 29], [12.5, 22], 6.5, 5.5)(x, y), group: 'arm' }),
-    ...pair(w, { mat: 'skin', test: ell(13.5, 19.5, 3.3, 3.6), group: 'hand' }),
-    ...head(cx),
-  ];
-  return giFeet(w, render(w, H, parts, [...lapel, ...face(cx, 'firme')]));
+/** De la cadera, los pies y las manos sale el cuerpo entero, con ropa de gym. */
+function gymBody({ hip, chest, headC, feet, hands, poles, kneePole = [[-0.35, 0, 1], [0.35, 0, 1]], breath = 0, turn = 0, band = true, mood = 'firme', belt = true, toes = [-0.45, 0.45], shoulderUp = [0, 0], shoulderX = 12.4 }) {
+  const sh = [[chest[0] - shoulderX, chest[1] + 5 + shoulderUp[0], chest[2] - 0.8], [chest[0] + shoulderX, chest[1] + 5 + shoulderUp[1], chest[2] - 0.8]];
+  const hp = [add(hip, [-5, -1.4, 0]), add(hip, [5, -1.4, 0])];
+  const legs = [0, 1].map((i) => leg(`leg${i}`, hp[i], feet[i], kneePole[i]));
+  const h = head(headC, { band, turn, mood });
+  return {
+    groups: [
+      ...[0, 1].map((i) => shoe(`shoe${i}`, feet[i], toes[i])), ...legs, shorts(hip, hp[0], legs[0].knee, hp[1], legs[1].knee),
+      trunk(hip, chest, { breath }), neck(chest, headC), ...(belt ? [liftBelt(hip), buckle(hip)] : []),
+      ...[0, 1].map((i) => arm(`arm${i}`, sh[i], hands[i], poles[i])), ...[0, 1].map((i) => fist(`fist${i}`, hands[i])), ...h.groups,
+    ],
+    marks: h.marks,
+  };
 }
 
-/**
- * La pierna del pantalón del kimono (la izquierda; la derecha es su espejo). Un tubo que se angosta parejo: 11 pixeles
- * con contorno en las filas 41 a 44, 10 en las 45 a 48 y 9 de la 49 a la 54, y se corre un pixel hacia afuera cada
- * cuatro filas (MONITOS.md, secciones 5 y 9). Empieza bajo el torso para que la cintura quede cerrada.
- */
-const GI_LEG = [[41, 44, 9, 17], [45, 48, 8, 15], [49, 54, 7, 13]];
-const giLeg = (x, y) => GI_LEG.some(([y0, y1, x0, x1]) => y >= y0 && y <= y1 && x >= x0 && x <= x1);
-/**
- * El dobladillo y los pies, puestos a mano sobre lo que pintó el motor: el dobladillo es una fila de sombra recta
- * (fila 54) y el pie, de piel, va de la 55 a la 57 con la planta plana y la punta un poco hacia afuera. La luz no se
- * espeja: el brillo va a la izquierda y la sombra a la derecha en los dos pies.
- */
-function giFeet(w, rows) {
-  const out = rows.map((r) => [...r]);
-  const put = (x, y, c) => { out[y][x] = c; };
-  // Columnas de cada fila del pie izquierdo (de piel, sin contorno); el derecho es su espejo.
-  const FOOT = { 55: [6, 13], 56: [4, 14], 57: [4, 14] };
-  for (const side of [0, 1]) {
-    const X = (x) => (side ? w - 1 - x : x);
-    const span = ([a, b]) => { const xs = [X(a), X(b)].sort((m, n) => m - n); return xs; };
-    // El pantalón con la luz pareja en cada fila: brillo a la izquierda, dos de sombra a la derecha.
-    for (const [y0, y1, a, b] of GI_LEG) {
-      const [x0, x1] = span([a, b]);
-      const [base, shade, hi] = MATERIALS.gi;
-      for (let y = Math.max(y0, 41); y <= Math.min(y1, 53); y++) for (let x = x0; x <= x1; x++) put(x, y, x === x0 ? hi : x >= x1 - 1 ? shade : base);
-    }
-    // Dobladillo: sombra del kimono entre los contornos de la pierna.
-    const [h0, h1] = span([7, 13]);
-    for (let x = h0; x <= h1; x++) put(x, 54, MATERIALS.gi[1]);
-    for (let y = 55; y <= 58; y++) for (let x = Math.min(X(2), X(16)); x <= Math.max(X(2), X(16)); x++) put(x, y, EMPTY);
-    for (const [yy, ab] of Object.entries(FOOT)) {
-      const y = Number(yy), [x0, x1] = span(ab);
-      put(x0 - 1, y, OUTLINE);
-      put(x1 + 1, y, OUTLINE);
-      for (let x = x0; x <= x1; x++) {
-        const [base, shade, hi] = MATERIALS.skin;
-        put(x, y, y === 57 || x >= x1 - 1 ? shade : x === x0 ? hi : base);
-      }
-    }
-    // Arriba del empeine, donde el pie sale del pantalón, y la planta.
-    const [t0, t1] = span([4, 5]);
-    for (let x = t0; x <= t1; x++) put(x, 55, OUTLINE);
-    const [s0, s1] = span([4, 14]);
-    for (let x = s0; x <= s1; x++) put(x, 58, OUTLINE);
-  }
-  return out.map((r) => r.join(''));
+// ── Las poses. `t` va de 0 (como se queda quieto) a 1 (la otra punta del movimiento) ─────
+const POSES = {
+  // Empuje: press con mancuernas; sube y baja.
+  push: {
+    view: { w: 84, h: 114, floor: 108, cx: 42, yaw: -13, pitch: 7 }, frames: 5,
+    build(t) {
+      const y = lerp(66, 89, t), x = lerp(23, 15.5, t);
+      const b = gymBody({
+        hip: [0, 32, 0], chest: [0, 49, 0.6], headC: [0, 70, 1], feet: [[-8.5, 5, 0], [8.5, 5, 0]],
+        hands: [[-x, y, 3], [x, y, 3]], poles: [[-1, -0.9, 0.25], [1, -0.9, 0.25]], shoulderUp: [t * 2.4, t * 2.4],
+      });
+      b.groups.push(...dumbbell('dbL', [-x, y, 3.6]), ...dumbbell('dbR', [x, y, 3.6]));
+      return b;
+    },
+  },
+  // Jalón: colgado de la barra; sube hasta la barbilla.
+  pull: {
+    view: { w: 90, h: 120, floor: 114, cx: 45, yaw: -11, pitch: 4 }, frames: 5,
+    build(t) {
+      const up = lerp(6, 21, t), bar = 101;
+      const b = gymBody({
+        hip: [0, 30 + up, 0], chest: [0, 47 + up, 1.4], headC: [0, 67.5 + up, 2.2],
+        feet: [[-4.6, 4.6 + up, -4.5], [5.2, 6 + up, -7]], hands: [[-16.5, bar, 1], [16.5, bar, 1]],
+        poles: [[-1, -0.6, 0.5], [1, -0.6, 0.5]], shoulderUp: [lerp(4, 0.6, t), lerp(4, 0.6, t)], toes: [-0.2, 0.2],
+      });
+      // Los pies cuelgan: el tenis va con la altura del pie.
+      b.groups = b.groups.map((g) => (g.name.startsWith('shoe') ? hanging(g, g.name === 'shoe0' ? up - 0.4 : up + 1) : g));
+      b.groups.push({ name: 'bar', mat: 'steel', k: 0, shapes: [rod([-36, bar + 0.4, 0], [36, bar + 0.4, 0], 1.7)] });
+      // Los postes: la barra está anclada al piso, no flota.
+      for (const s of [-1, 1]) b.groups.push({ name: `post${s}`, k: 0, paint: (x, y) => (y > 95 || y < 2.6 ? 'band' : 'iron'), shapes: [rod([s * 36, 0.4, 0], [s * 36, bar + 3, 0], 2.1, 0.5), slab([s * 36, 1.2, 1], [2.8, 1.3, 7])] });
+      return b;
+    },
+  },
+  // Pierna: sentadilla con la barra en la espalda; de pie a abajo.
+  legs: {
+    view: { w: 100, h: 103, floor: 97, cx: 50, yaw: -17, pitch: 8 }, frames: 5,
+    build(t) {
+      const d = lerp(9, 1, t);
+      const hip = [0, 32 - d * 1.35, -d * 0.8], chest = [0, 49 - d * 1.42, d * 0.1 - 0.4], headC = [0, 69.6 - d * 1.42, 2 + d * 0.2];
+      const bar = [0, chest[1] + 7.4, chest[2] - 5.6];
+      const b = gymBody({
+        hip, chest, headC, feet: [[-11, 5, 0], [11, 5, 0]], hands: [[-18.5, bar[1] - 0.3, bar[2] + 1.6], [18.5, bar[1] - 0.3, bar[2] + 1.6]],
+        poles: [[-0.4, -1, 0.1], [0.4, -1, 0.1]], kneePole: [[-0.75, 0.1, 1], [0.75, 0.1, 1]], toes: [-0.6, 0.6],
+      });
+      b.groups.push(...barbell(bar, 44));
+      return b;
+    },
+  },
+  // Descanso: toalla al cuello y su botella; respira.
+  rest: {
+    view: { w: 60, h: 97, floor: 91, cx: 30, yaw: -15, pitch: 7 }, frames: 3,
+    build(t) {
+      const r = t * 0.9;
+      const b = gymBody({
+        hip: [0, 32, 0], chest: [0, 49 + r * 0.5, 0.2], headC: [0, 70 + r * 0.8, 1], feet: [[-7, 5, 0], [7.4, 5, 1]],
+        hands: [[-17.4, 31 + r * 0.6, 2.5], [17, 33 + r * 0.6, 6]], poles: [[-0.6, 0, -1], [0.7, 0, -1]], breath: t * 1.2, band: false, mood: 'tranquilo', belt: false,
+      });
+      const [bx, by, bz] = [17.4, 33 + r * 0.6, 7.4];
+      b.groups.push(
+        { name: 'bottle', k: 0.6, paint: (x, y) => (y > by + 6.6 ? 'steel' : Math.abs(y - by + 6) < 1.4 ? 'shoe' : 'band'), shapes: [rod([bx, by - 10.5, bz], [bx, by + 6, bz], 3.7, 1.2), rod([bx, by + 6, bz], [bx, by + 9.4, bz], 1.8, 0.5)] },
+        {
+          name: 'towel', k: 1.4, over: 1, paint: (x, y) => (Math.abs(y - 45.5 - r * 0.5) < 1 ? 'band' : 'gi'),
+          shapes: [limb([-7.4, 58 + r, -3], [-7.2, 55 + r, 5.4], 3, 2.8), limb([-7.2, 55 + r, 5.4], [-6.6, 43.6 + r * 0.5, 8.6], 3, 3.1), limb([7.4, 58 + r, -3], [7.2, 55 + r, 5.4], 3, 2.8), limb([7.2, 55 + r, 5.4], [6.6, 41 + r * 0.5, 8.6], 3, 3.1), limb([-7.4, 58.5 + r, -3.4], [7.4, 58.5 + r, -3.4], 3, 3)],
+        },
+      );
+      return b;
+    },
+  },
+  // Jiu jitsu: el de kimono, en guardia de pie; se balancea.
+  bjj: {
+    view: { w: 70, h: 97, floor: 91, cx: 35, yaw: -20, pitch: 8 }, frames: 4,
+    build(t) {
+      const s = lerp(-0.6, 2.4, t), low = lerp(0, -2, t);
+      const hip = [s * 0.5, 29 + low, -1], chest = [s * 0.8, 45.5 + low, 1.6], headC = [s, 66 + low, 4];
+      const feet = [[-11.5, 4, 6], [10.5, 4, -6]];
+      const hp = [add(hip, [-5, -1.4, 0]), add(hip, [5, -1.4, 0])];
+      const knees = [bend(hp[0], feet[0], THIGH, SHIN, [-0.5, 0.1, 1]), bend(hp[1], feet[1], THIGH, SHIN, [0.6, 0.1, 1])];
+      const hands = [[-13.5 + s, 51 + low + t * 2.4, 17], [13.5 + s, 48 + low - t * 1.4, 14.5]];
+      const sh = [[chest[0] - 11.6, chest[1] + 5, chest[2] - 0.6], [chest[0] + 11.6, chest[1] + 5, chest[2] - 0.6]];
+      const el = [bend(sh[0], hands[0], UPPER, FORE, [-1, -0.8, 0]), bend(sh[1], hands[1], UPPER, FORE, [1, -0.8, 0])];
+      const h = head(headC, { turn: 0.05 });
+      const beltY = hip[1] + 5.4;
+      const foot = (i) => {
+        const o = i ? 0.75 : -0.35, d = [Math.sin(o), 0, Math.cos(o)], c = feet[i];
+        return { name: `foot${i}`, mat: 'skin', k: 1.6, shapes: [limb([c[0] - d[0] * 1.6, 2.2, c[2] - d[2] * 1.6], [c[0] + d[0] * 6, 1.8, c[2] + d[2] * 6], 2.7, 2.5), ball([c[0] + d[0] * 7, 1.6, c[2] + d[2] * 7], 2.7), limb([c[0], 3, c[2]], [c[0], 7, c[2]], 2.6)].map((f) => cut(f, (x, y) => -y)) };
+      };
+      const giLeg = (i) => {
+        const cuffEnd = lerp(knees[i], feet[i], 0.8);
+        return { name: `pant${i}`, mat: 'gi', k: 2, shapes: [cuff(hp[i], knees[i], 7.6, 6.4), ball(knees[i], 6.2), cuff(knees[i], cuffEnd, 6.1, 6.7)] };
+      };
+      const sleeve = (i) => {
+        const end = lerp(el[i], hands[i], 0.66);
+        return { name: `sleeve${i}`, mat: 'gi', k: 2.2, shapes: [ball(sh[i], 6.6), limb(sh[i], el[i], 6, 5.4), cuff(el[i], end, 5.2, 5.6)] };
+      };
+      const cross = (x, y) => { const k = (beltY + 23 - y) / 21; return [chest[0] - 6.2 + k * 8.6, chest[0] + 6.2 - k * 8.6]; };
+      return {
+        groups: [
+          foot(0), foot(1), giLeg(0), giLeg(1),
+          {
+            // La chaqueta: cruzada al frente, con solapa ancha, y el faldón que se abre bajo la cinta.
+            name: 'jacket', k: 4,
+            paint: (x, y, z) => {
+              if (z < chest[2] + 1 || y < beltY - 1) return 'gi';
+              const [a, b] = cross(x, y);
+              if (y > beltY + 8 && x > a + 1.4 && x < b - 1.4) return 'skin';
+              return 'gi';
+            },
+            shapes: [ovoid(chest, [12.8, 9, 8]), ovoid(lerp(hip, chest, 0.4), [10.4, 9, 7.6]), limb([sh[0][0] + 4, sh[0][1] + 1.4, sh[0][2]], [sh[1][0] - 4, sh[1][1] + 1.4, sh[1][2]], 5, 5)],
+          },
+          { name: 'skirt', mat: 'gi', k: 1.5, shapes: [cuff([hip[0], beltY + 1, hip[2]], [hip[0], hip[1] - 7, hip[2]], 9.4, 11.6)] },
+          // La solapa, en relieve.
+          { name: 'lapel', mat: 'gi', k: 0.8, over: 1, lit: 1.15, shapes: [limb([chest[0] - 5, chest[1] + 10.5, chest[2] + 2], [chest[0] - 3.2, chest[1] + 3, chest[2] + 7.6], 1.9), limb([chest[0] - 3.2, chest[1] + 3, chest[2] + 7.6], [hip[0] + 3, beltY + 2, hip[2] + 7.8], 1.9), limb([chest[0] + 5, chest[1] + 10.5, chest[2] + 2], [chest[0] + 3.4, chest[1] + 3.4, chest[2] + 7.4], 1.9), limb([chest[0] + 3.4, chest[1] + 3.4, chest[2] + 7.4], [chest[0] + 0.6, chest[1] - 3, chest[2] + 7.8], 1.9)] },
+          neck(chest, headC),
+          { name: 'belt', mat: 'belt', k: 0, over: 2, shapes: [cut(ovoid([hip[0], beltY, hip[2]], [12, 16, 10.2]), (x, y) => Math.abs(y - beltY) - 2.3)] },
+          { name: 'knot', mat: 'belt', k: 0.6, over: 3, shapes: [ovoid([hip[0] + 0.4, beltY, hip[2] + 10.2], [3.2, 2.8, 2]), limb([hip[0], beltY - 1, hip[2] + 10.4], [hip[0] - 5 - t, beltY - 11.5, hip[2] + 12], 1.7, 2), limb([hip[0] + 1, beltY - 1, hip[2] + 10.4], [hip[0] + 5.4 - t, beltY - 10.6, hip[2] + 12.4], 1.7, 2)] },
+          sleeve(0), sleeve(1),
+          ...[0, 1].map((i) => ({ name: `fore${i}`, mat: 'skin', k: 1, shapes: [limb(lerp(el[i], hands[i], 0.5), hands[i], 3.2, 2.8)] })),
+          // Las manos abiertas a medias, listas para agarrar.
+          ...[0, 1].map((i) => { const c = hands[i], u = norm(sub(hands[i], el[i])); return { name: `hand${i}`, mat: 'skin', k: 1.1, over: 1, shapes: [ovoid(c, [4, 4.1, 3.4]), ...[-1.9, 0, 1.9].map((q) => limb(add(c, [q, 1.6, 0.8]), add(c, [q * 1.3 + u[0] * 1.5, 5.6, 2.2]), 1.45, 1.2)), limb(add(c, [i ? -3 : 3, 0, 1]), add(c, [i ? -5 : 5, 3, 2]), 1.5, 1.2)] }; }),
+          ...h.groups,
+        ],
+        marks: h.marks,
+      };
+    },
+  },
+};
+/** Un tenis a la altura de un pie que cuelga, con la punta hacia abajo. */
+function hanging(g, dy) {
+  const a = 0.5;
+  return { ...g, paint: (x, y, z) => { const v = y - dy; return g.paint(x, v * Math.cos(a) + (z + 5) * Math.sin(a), 0); }, shapes: g.shapes.map((f) => (x, y, z) => { const v = y - dy - 5, q = z + 5; return f(x, v * Math.cos(a) + q * Math.sin(a) + 5, -v * Math.sin(a) + q * Math.cos(a) - 5); }) };
 }
 
-// ── Empuje: press con mancuernas sobre la cabeza ────────────────────────────
-function push() {
-  const w = 52, cx = 26, d = 2; // d: todo se corre 2 a la derecha respecto al boceto de 48
-  const dumbbell = (fx) => ({
-    mat: 'iron',
-    test: (x, y) => rect(fx - 7, 4, fx - 5, 13)(x, y) || rect(fx + 5, 4, fx + 7, 13)(x, y) || bone([fx - 5, 8.5], [fx + 5, 8.5], 2.4)(x, y),
-    group: 'iron',
-  });
-  const parts = [
-    ...shoe(16.5 + d, 55).flatMap((p) => pair(w, p)),
-    ...pair(w, { mat: 'skin', test: leg([20 + d, 41], [18.5 + d, 47], [17.5 + d, 53]), group: 'leg' }),
-    ...gymBody(cx, { chest: 12 }),
-    { mat: 'band', test: rect(cx - 8, 31, cx + 7, 33), group: 'belt' },
-    dumbbell(7.5 + d),
-    { ...dumbbell(7.5 + d), test: mirror(w, dumbbell(7.5 + d).test), group: 'iron-r' },
-    ...pair(w, { mat: 'skin', test: (x, y) => bone([13 + d, 20], [4.5 + d, 21], 9, 7)(x, y) || bone([4.5 + d, 21], [6.5 + d, 10], 7.5, 6.5)(x, y), group: 'arm' }),
-    ...pair(w, { mat: 'skin', test: ell(7.5 + d, 8.5, 3.6, 3.6), group: 'fist' }),
-    ...head(cx, { band: true }),
-  ];
-  return render(w, H, parts, face(cx, 'firme'));
+const only = process.argv.find((a) => a.startsWith('--solo='))?.slice(7).split(',');
+const still = process.argv.includes('--quietos');
+const drawFrame = (p, i) => { const s = still ? 0 : i / (p.frames - 1), b = p.build(s * s * (3 - 2 * s)); return render(b.groups, p.view, b.marks); };
+
+/** Cada pose y sus cuadros, en letras: { push: [filas, …], … }. Se reparten entre los núcleos de la computadora. */
+export async function frames() {
+  const jobs = Object.entries(POSES).filter(([k]) => !only || only.includes(k)).flatMap(([k, p]) => Array.from({ length: still ? 1 : p.frames }, (_, i) => [k, i]));
+  const out = {};
+  let next = 0;
+  await Promise.all(Array.from({ length: Math.min(jobs.length, os.availableParallelism()) }, () => new Promise((done, fail) => {
+    const w = new Worker(new URL(import.meta.url), { argv: process.argv.slice(2), workerData: { monito: true } });
+    const give = () => (next < jobs.length ? w.postMessage(jobs[next++]) : w.terminate().then(done));
+    w.on('message', ([k, i, rows]) => { (out[k] ??= [])[i] = rows; give(); });
+    w.on('error', fail);
+    give();
+  })));
+  return Object.fromEntries(Object.keys(POSES).filter((k) => out[k]).map((k) => [k, out[k]]));
 }
+if (!isMainThread && workerData?.monito) parentPort.on('message', ([k, i]) => parentPort.postMessage([k, i, drawFrame(POSES[k], i)]));
 
-// ── Jalón: colgado de la barra ──────────────────────────────────────────────
-function pull() {
-  const w = 46, cx = 23;
-  const parts = [
-    { mat: 'iron', test: (x, y) => rect(2, 4, w - 3, 6)(x, y), group: 'bar' },
-    ...shoe(cx - 4.5, 55).flatMap((p) => pair(w, { ...p, test: and(p.test, ell(cx - 4.5, 55, 3.8, 2.8)) })),
-    ...pair(w, { mat: 'skin', test: leg([cx - 5, 44], [cx - 4.8, 49], [cx - 4.5, 54], 7.5), group: 'leg' }),
-    ...gymBody(cx, { top: 21, waist: 34, hem: 45, chest: 11 }),
-    ...pair(w, { mat: 'skin', test: (x, y) => bone([cx - 10, 23], [cx - 12, 13], 8.5, 7)(x, y) || bone([cx - 12, 13], [cx - 11, 5.5], 7, 6)(x, y), group: 'arm' }),
-    ...pair(w, { mat: 'skin', test: ell(cx - 10.5, 5.5, 3.4, 3.2), group: 'fist' }),
-    ...head(cx, { band: true }).map((p) => ({ ...p, test: ((t) => (x, y) => t(x, y - 4))(p.test) })),
-  ];
-  return render(w, H, parts, face(cx, 'firme').map(([x, y, c]) => [x, y + 4, c]));
-}
-
-// ── Pierna: sentadilla con la barra en la espalda ───────────────────────────
-function legs() {
-  const w = 62, cx = 31;
-  const parts = [
-    { mat: 'iron', test: (x, y) => rect(2, 13, 6, 27)(x, y) || rect(w - 7, 13, w - 3, 27)(x, y) || rect(7, 15, 8, 25)(x, y) || rect(w - 9, 15, w - 8, 25)(x, y), group: 'plates' },
-    { mat: 'iron', test: rect(6, 19, w - 7, 21), group: 'bar' },
-    ...shoe(cx - 13, 55).flatMap((p) => pair(w, p)),
-    ...pair(w, { mat: 'skin', test: (x, y) => bone([cx - 6, 38], [cx - 14, 45], 9, 7.5)(x, y) || bone([cx - 14, 45], [cx - 13, 54], 7, 4.8)(x, y) || ell(cx - 14.2, 48, 3.8, 3)(x, y), group: 'leg' }),
-    { mat: 'shorts', test: poly([[cx - 9, 31], [cx + 9, 31], [cx + 12, 40], [cx + 2, 40], [cx, 37], [cx - 2, 40], [cx - 12, 40]]), group: 'shorts' },
-    { mat: 'skin', test: rect(cx - 2, 13, cx + 1, 18), group: 'neck' },
-    { mat: 'skin', test: poly([[cx - 12, 19], [cx - 9, 17], [cx + 9, 17], [cx + 12, 19], [cx + 7.5, 32], [cx - 7.5, 32]]), group: 'torso' },
-    { mat: 'tank', test: poly([[cx - 6, 18], [cx - 3, 18], [cx, 22], [cx + 3, 18], [cx + 6, 18], [cx + 8, 32], [cx - 8, 32]]), group: 'tank', noLine: true },
-    ...pair(w, { mat: 'skin', test: (x, y) => bone([cx - 11, 21], [cx - 16, 29], 8, 7)(x, y) || bone([cx - 16, 29], [cx - 14, 21], 6.5, 6)(x, y), group: 'arm' }),
-    ...pair(w, { mat: 'skin', test: ell(cx - 14, 20, 3.4, 3.4), group: 'fist' }),
-    ...head(cx, { band: true }),
-  ];
-  return render(w, H, parts, face(cx, 'firme'));
-}
-
-// ── Descanso: toalla al cuello y su botella ─────────────────────────────────
-function rest() {
-  const w = 42, cx = 21;
-  const parts = [
-    ...shoe(cx - 5.5, 55).flatMap((p) => pair(w, p)),
-    ...pair(w, { mat: 'skin', test: leg([cx - 4.5, 42], [cx - 4.8, 48], [cx - 5, 54], 7.5), group: 'leg' }),
-    ...gymBody(cx, { chest: 11 }),
-    { mat: 'skin', test: (x, y) => bone([cx - 10, 20], [cx - 12, 30], 8, 6.5)(x, y) || bone([cx - 12, 30], [cx - 11, 38], 6.5, 5.5)(x, y), group: 'arm-l' },
-    { mat: 'skin', test: ell(cx - 11, 39.5, 3.3, 3.3), group: 'arm-l' },
-    { mat: 'skin', test: (x, y) => bone([cx + 10, 20], [cx + 12, 30], 8, 6.5)(x, y) || bone([cx + 12, 30], [cx + 11, 37], 6.5, 5.5)(x, y), group: 'arm-r' },
-    { mat: 'band', test: (x, y) => rect(cx + 9, 33, cx + 14, 45)(x, y) || rect(cx + 10, 31, cx + 13, 32)(x, y), group: 'bottle' },
-    { mat: 'skin', test: ell(cx + 11.5, 37, 3.4, 3.2), group: 'arm-r' },
-    // La toalla: rodea el cuello y cae corta y ancha sobre el pecho, con una franja.
-    { mat: 'gi', test: (x, y) => bone([cx - 6, 17], [cx - 6, 25], 5, 5)(x, y) || bone([cx + 5, 17], [cx + 5, 25], 5, 5)(x, y) || bone([cx - 6, 16.5], [cx + 5, 16.5], 4.4)(x, y), group: 'towel' },
-    { mat: 'band', test: (x, y) => y === 23 && (bone([cx - 6, 17], [cx - 6, 25], 5, 5)(x, y) || bone([cx + 5, 17], [cx + 5, 25], 5, 5)(x, y)), group: 'towel' },
-    ...head(cx),
-  ];
-  return render(w, H, parts, face(cx, 'tranquilo'));
-}
-
-export const SPRITES = { push: push(), pull: pull(), legs: legs(), rest: rest(), bjj: bjj() };
-
-/** Los colores para revisar fuera de la app (la app usa los de theme.ts). */
-export const PREVIEW_COLORS = { o: '#24173F', a: '#F2A27C', A: '#C9725A', b: '#FFC9A8', h: '#2A1E5C', H: '#1C1240', i: '#4B3A8C', g: '#FFFFFF', G: '#C8C0EA', f: '#FFFFFF', e: '#1F5FD0', E: '#123D8F', d: '#4F86E8', t: '#4B2FD1', T: '#33208F', u: '#6E56E8', s: '#2A1E5C', S: '#1A1240', r: '#41327E', w: '#FFFFFF', W: '#C8C0EA', v: '#FFFFFF', n: '#FF5A36', N: '#C23E22', m: '#FF8A6A', p: '#5B5670', P: '#3A3550', q: '#8E89A8' };
+/** Los colores para revisar fuera de la app (la app usa los de theme.ts, con los mismos valores). */
+export const RAMPS = {
+  skin: ['#7E3438', '#A84F45', '#CC7355', '#EB9A70', '#FFBC8F', '#FFDDB8'],
+  hair: ['#120B2C', '#1C1240', '#2A1E5C', '#3B2D7A', '#5444A0', '#7A6AC8'],
+  gi: ['#6F62A8', '#9A90C8', '#C3BCE2', '#E4E0F3', '#F8F6FD', '#FFFFFF'],
+  belt: ['#0B2358', '#123D8F', '#184DB0', '#1F5FD0', '#4F86E8', '#86AFF6'],
+  tank: ['#1D1158', '#2C1A80', '#3D25AC', '#5236D6', '#735AEE', '#9D8AFA'],
+  shorts: ['#0D0826', '#160F38', '#21184F', '#30246B', '#453687', '#6353AC'],
+  shoe: ['#6F62A8', '#9A90C8', '#C3BCE2', '#E9E6F6', '#FBFAFE', '#FFFFFF'],
+  band: ['#7C1C12', '#A82C1B', '#D03F27', '#F2583A', '#FF7F5E', '#FFB095'],
+  iron: ['#120E22', '#1D1833', '#2C2648', '#413A61', '#625A85', '#9C95BE'],
+  steel: ['#4A4568', '#6D688C', '#938EB0', '#BAB6D0', '#DEDBEC', '#FFFFFF'],
+};
+export const PREVIEW_COLORS = { [OUTLINE]: '#1A1030', ...Object.fromEntries(Object.entries(RAMPS).flatMap(([m, r]) => r.map((c, i) => [LETTERS[m][i], c]))) };
 
 /** Un monito como SVG de pixeles, para las vistas previas. */
-export const spriteSvg = (rows, x, y, s) => `<g transform="translate(${x} ${y}) scale(${s})" shape-rendering="crispEdges">${rows.map((r, yy) => [...r].map((c, xx) => (c === EMPTY ? '' : `<rect x="${xx}" y="${yy}" width="1" height="1" fill="${PREVIEW_COLORS[c]}"/>`)).join('')).join('')}</g>`;
+export const spriteSvg = (rows, x, y, s) => `<g transform="translate(${x} ${y}) scale(${s})" shape-rendering="crispEdges">${rows.map((r, yy) => [...r].map((c, xx) => (c === EMPTY ? '' : `<rect x="${xx}" y="${yy}" width="1.02" height="1.02" fill="${PREVIEW_COLORS[c]}"/>`)).join('')).join('')}</g>`;
+export const groundOf = (rows) => rows.length - [...rows].reverse().findIndex((r) => r.replace(/\./g, ''));
 
-const main = process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1]);
+const main = isMainThread && process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1]);
 
 // ── Escribir los datos ──────────────────────────────────────────────────────
-function write() {
-const ground = (rows) => rows.length - [...rows].reverse().findIndex((r) => r.replace(/\./g, ''));
-const body = Object.entries(SPRITES)
-  .map(([pose, rows]) => `  ${pose}: {\n    w: ${rows[0].length},\n    h: ${rows.length},\n    ground: ${ground(rows)},\n    rows: [\n${rows.map((r) => `      '${r}',`).join('\n')}\n    ],\n  },`)
-  .join('\n');
-const letters = Object.entries(MATERIALS).map(([m, [b, s, h]]) => `${m}: ${b} ${s} ${h}`).join(' · ');
-fs.writeFileSync(
-  SALIDA,
-  `// Generado por tools/monito/sprites.mjs: no se edita a mano (decisión 0029).
-// Los monitos en pixel art: una cuadrícula de letras por pose. «${EMPTY}» es vacío y «${OUTLINE}» el contorno; cada material
-// tiene tres letras (base, sombra, brillo): ${letters}. Los colores los pone \`spritePalette\` en theme.ts.
+/** Una fila comprimida: cuántas veces va cada letra («12.3o»), porque son muchos cuadros. */
+const pack = (row) => row.replace(/(.)\1*/g, (m, c) => (m.length > 1 ? `${m.length}~${c}` : c));
+function write(all) {
+  const body = Object.entries(all)
+    .map(([pose, fs_]) => `  ${pose}: {\n    w: ${fs_[0][0].length},\n    h: ${fs_[0].length},\n    ground: ${groundOf(fs_[0])},\n    frames: [\n${fs_.map((rows) => `      '${rows.map(pack).join('/')}',`).join('\n')}\n    ],\n  },`)
+    .join('\n');
+  fs.writeFileSync(
+    SALIDA,
+    `// Generado por tools/monito/sprites.mjs: no se edita a mano (decisiones 0029 y 0068).
+// Los monitos en pixel art: una cuadrícula de letras por cuadro. «${EMPTY}» es vacío y «${OUTLINE}» el contorno; cada material tiene seis
+// tonos, de la línea al brillo (SPRITE_LETTERS). Los colores los pone \`spritePalette\` en theme.ts. Las filas van separadas
+// por «/» y comprimidas: «3~a» son tres «a». El primer cuadro es la pose quieta; los demás, su movimiento de ida.
 import type { Pose } from './index';
 
 export interface Sprite {
@@ -237,22 +345,30 @@ export interface Sprite {
   h: number;
   /** La fila donde el monito pisa el piso (la de abajo de su contorno, más uno). */
   ground: number;
-  rows: readonly string[];
+  frames: readonly string[];
 }
+
+/** Lo que mide alguien parado, en pixeles del dibujo: todas las poses van a la misma escala. */
+export const SPRITE_STAND = ${STAND};
+
+/** Las letras de cada material, del tono de línea al brillo. */
+export const SPRITE_LETTERS = {
+${Object.entries(LETTERS).map(([m, l]) => `  ${m}: '${l}',`).join('\n')}
+} as const;
 
 export const SPRITES: Record<Pose, Sprite> = {
 ${body}
 };
 `,
-);
-console.log('sprites.ts', Object.entries(SPRITES).map(([p, r]) => `${p} ${r[0].length}×${r.length}`).join(', '));
+  );
+  console.log('sprites.ts', Math.round(fs.statSync(SALIDA).size / 1024), 'KB');
 }
 
 if (main) {
-  write();
+  const all = await frames();
+  if (!only && !still) write(all);
   if (process.argv.includes('--ver')) {
     const svg = (rows, s) => `<svg width="${rows[0].length * s}" height="${rows.length * s}">${spriteSvg(rows, 0, 0, s)}</svg>`;
-    const all = Object.values(SPRITES);
-    fs.writeFileSync(path.join(AQUI, 'sprites.html'), `<!doctype html><body style="margin:0;padding:24px;background:#F2EADB;display:flex;flex-wrap:wrap;gap:36px;align-items:flex-end">${all.map((r) => svg(r, 7)).join('')}<div style="width:100%"></div>${all.map((r) => svg(r, 2)).join('')}</body>`);
+    fs.writeFileSync(path.join(AQUI, 'sprites.html'), `<!doctype html><body style="margin:0;padding:24px;background:#F2EADB">${Object.values(all).map((fs_) => `<div style="display:flex;gap:16px;align-items:flex-end;margin-bottom:16px">${fs_.map((r) => svg(r, 5)).join('')}</div>`).join('')}</body>`);
   }
 }

@@ -1,172 +1,223 @@
-// Los interiores de Rolar (decisión 0033): en vez de lugares del mundo, adentro de donde se entrena. Jiu jitsu en la
-// academia (tatami en cuadros, cintas colgadas, trofeos, dummy, kimonos) y gym en el hierro: oscuro, un foco, rack,
-// discos y gis, como los gyms de la vieja escuela. Sin marcas ni personas reales. Misma imprenta que los lugares: papel,
-// la tinta morada de Rolar y una segunda tinta por escena. 390 × 400, sin personaje: el monito va en `ground`, en `x`.
-// El rincón de arriba a la izquierda (x < 240, y < 165) va vacío: ahí escribe Hoy la fecha y el título.
-import { DEEP, H, halftone, INK, ink, PAPER, W } from './lugares.mjs';
-
-const f = (n) => (+n).toFixed(1);
-
-/** Un piso en perspectiva desde `top` hasta abajo: cuadros que alternan dos rellenos (o uno con menos tinta), con fuga en `vx`. */
-function floorGrid(top, vx, vy, cols, rows, fillA, fillB, line, opB = 1) {
-  const xAt = (xb, y) => vx + ((xb - vx) * (y - vy)) / (H - vy);
-  const ys = Array.from({ length: rows + 1 }, (_, i) => top + (H - top) * (i / rows) ** 1.35);
-  const xs = Array.from({ length: cols + 1 }, (_, i) => -W * 0.9 + (W * 2.8 * i) / cols);
-  let s = '';
-  for (let r = 0; r < rows; r++)
-    for (let c = 0; c < cols; c++) {
-      const [y0, y1] = [ys[r], ys[r + 1]];
-      const pts = [[xAt(xs[c], y0), y0], [xAt(xs[c + 1], y0), y0], [xAt(xs[c + 1], y1), y1], [xAt(xs[c], y1), y1]];
-      s += `<path d="M${pts.map(([x, y]) => `${f(x)},${f(y)}`).join(' L')}Z" fill="${(r + c) % 2 ? fillA : fillB}" fill-opacity="${(r + c) % 2 ? 1 : opB}" stroke="${line}" stroke-width="1.4"/>`;
-    }
-  return s;
-}
-
-/** Una cinta colgada de un gancho: dos tiras que caen, con la punta (la barra de grados) de otro color. */
-function belt(x, y, len, color, tip, outline = DEEP) {
-  return (
-    `<path d="M${x - 5},${y} Q${x},${y - 8} ${x + 5},${y} L${x + 7},${y + len} L${x + 1},${y + len} L${x},${y + 8} L${x - 1},${y + len} L${x - 7},${y + len}Z" fill="${color}" stroke="${outline}" stroke-width="1.2"/>` +
-    (tip ? `<rect x="${x - 7}" y="${y + len - 12}" width="6" height="8" fill="${tip}"/><rect x="${x + 1}" y="${y + len - 12}" width="6" height="8" fill="${tip}"/>` : '')
-  );
-}
-
-/** Una copa de trofeo sobre su base. */
-function trophy(x, base, h, cup, stand) {
-  const w = h * 0.42;
-  return (
-    `<rect x="${f(x - w * 0.55)}" y="${f(base - h * 0.16)}" width="${f(w * 1.1)}" height="${f(h * 0.16)}" fill="${stand}"/>` +
-    `<rect x="${f(x - 2)}" y="${f(base - h * 0.42)}" width="4" height="${f(h * 0.28)}" fill="${cup}"/>` +
-    `<path d="M${f(x - w / 2)},${f(base - h)} L${f(x + w / 2)},${f(base - h)} Q${f(x + w / 2)},${f(base - h * 0.42)} ${f(x)},${f(base - h * 0.42)} Q${f(x - w / 2)},${f(base - h * 0.42)} ${f(x - w / 2)},${f(base - h)}Z" fill="${cup}"/>` +
-    `<path d="M${f(x - w / 2)},${f(base - h * 0.9)} q${f(-w * 0.35)},0 ${f(-w * 0.3)},${f(h * 0.2)} q${f(w * 0.05)},${f(h * 0.1)} ${f(w * 0.35)},${f(h * 0.12)}" stroke="${cup}" stroke-width="2.4" fill="none"/>` +
-    `<path d="M${f(x + w / 2)},${f(base - h * 0.9)} q${f(w * 0.35)},0 ${f(w * 0.3)},${f(h * 0.2)} q${f(-w * 0.05)},${f(h * 0.1)} ${f(-w * 0.35)},${f(h * 0.12)}" stroke="${cup}" stroke-width="2.4" fill="none"/>`
-  );
-}
-
-/** El dummy de grappling: tronco con brazos abiertos y piernas, sin cara. */
-function dummy(x, base, s, fill) {
-  const k = (n) => f(n * s);
-  return `<g transform="translate(${x} ${base})" fill="${fill}"><ellipse cx="0" cy="${k(-112)}" rx="${k(13)}" ry="${k(15)}"/><path d="M${k(-20)},${k(-96)} Q0,${k(-104)} ${k(20)},${k(-96)} L${k(46)},${k(-80)} L${k(42)},${k(-70)} L${k(18)},${k(-78)} L${k(16)},${k(-40)} L${k(22)},0 L${k(6)},0 L0,${k(-36)} L${k(-6)},0 L${k(-22)},0 L${k(-16)},${k(-40)} L${k(-18)},${k(-78)} L${k(-42)},${k(-70)} L${k(-46)},${k(-80)}Z"/></g>`;
-}
-
-/** Un kimono colgado de su gancho, con la cinta amarrada. */
-function hangingGi(x, y, color, beltColor) {
-  return (
-    `<circle cx="${x}" cy="${y - 4}" r="3" fill="${DEEP}"/>` +
-    `<path d="M${x - 26},${y + 8} L${x - 8},${y} L${x},${y + 10} L${x + 8},${y} L${x + 26},${y + 8} L${x + 36},${y + 40} L${x + 24},${y + 44} L${x + 18},${y + 30} L${x + 18},${y + 78} L${x - 18},${y + 78} L${x - 18},${y + 30} L${x - 24},${y + 44} L${x - 36},${y + 40}Z" fill="${color}" stroke="${DEEP}" stroke-width="1.4"/>` +
-    `<path d="M${x - 8},${y} L${x + 6},${y + 34} M${x + 8},${y} L${x - 4},${y + 22}" stroke="${DEEP}" stroke-width="1.2" fill="none"/>` +
-    `<rect x="${x - 18}" y="${y + 50}" width="36" height="6" fill="${beltColor}"/>`
-  );
-}
-
-/** Un disco de pesas visto de frente: aro, cara y centro. */
-function plate(cx, cy, r, face, rim) {
-  return `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${rim}"/><circle cx="${cx}" cy="${cy}" r="${f(r * 0.78)}" fill="${face}"/><circle cx="${cx}" cy="${cy}" r="${f(r * 0.2)}" fill="${rim}"/><circle cx="${cx}" cy="${cy}" r="${f(r * 0.08)}" fill="${face}"/>`;
-}
-
-/** Una mancuerna de lado: dos cabezas y el mango. */
-function dumbbell(x, y, w, h, c) {
-  return `<rect x="${x}" y="${y}" width="${f(w * 0.28)}" height="${h}" rx="2" fill="${c}"/><rect x="${f(x + w * 0.72)}" y="${y}" width="${f(w * 0.28)}" height="${h}" rx="2" fill="${c}"/><rect x="${f(x + w * 0.28)}" y="${f(y + h * 0.38)}" width="${f(w * 0.44)}" height="${f(h * 0.24)}" fill="${c}"/>`;
-}
-
-/** Una cadena que cuelga: eslabones alternados. */
-function chain(x, y0, y1, c) {
-  let s = '';
-  for (let y = y0, i = 0; y < y1; y += 9, i++) s += i % 2 ? `<rect x="${x - 1.5}" y="${y}" width="3" height="11" rx="1.5" fill="${c}"/>` : `<ellipse cx="${x}" cy="${y + 5}" rx="4" ry="6" fill="none" stroke="${c}" stroke-width="2.2"/>`;
-  return s;
-}
-
-const text = (x, y, size, fill, t, anchor = 'middle', spacing = 2) =>
-  `<text x="${x}" y="${y}" font-family="Inter" font-weight="900" font-size="${size}" letter-spacing="${spacing}" text-anchor="${anchor}" fill="${fill}">${t}</text>`;
+// Los interiores de Rolar (decisiones 0033 y 0068): adentro de donde se entrena. Jiu jitsu en la academia (tatami, cintas,
+// trofeos, dummy, kimonos) y gym en el hierro: oscuro, lámparas, rack, discos y gis. Sin marcas ni personas reales.
+// Cada lugar dice sus formas (`map`), sus materiales (`material`), su luz (`light`) y su aire (`haze`); el motor es luz.mjs.
+// El centro va libre: ahí se para el monito.
+const COLORS = /* glsl */ `
+const vec3 INK = vec3(.085, .035, .62), DEEP = vec3(.028, .014, .11), PAPER = vec3(.86, .79, .66), STEEL = vec3(.42, .4, .52);
+`;
+const NO_SKY = 'vec3 sky(vec3 o, vec3 d) { return vec3(.01, .006, .03); }';
+/** El aire con luz bajo una lámpara: un cono que se ve por el polvo. */
+const BEAM = /* glsl */ `
+float beam(vec3 o, vec3 d, float far, vec3 at, float slope, float drop) {
+  float s = 0.; const int N = 26; float a = max(0., o.z - at.z - drop * slope - .4), b = min(far, o.z - at.z + drop * slope + .6);
+  if (b <= a) return 0.;
+  for (int i = 0; i < N; i++) { vec3 p = o + d * (a + (b - a) * (float(i) + .5) / float(N)); float h = at.y - p.y; if (h < 0. || h > drop) continue; float q = length(p.xz - at.xz) / (h * slope + .16); s += smoothstep(1., .35, q) / (1. + h * h * .35); }
+  return s * (b - a) / float(N);
+}`;
 
 export const INTERIORS = [
   {
-    // La academia de día: tatami en cuadros, la pared con las cinco cintas, la repisa de trofeos, el dummy y el «OSS».
-    id: 'academia', kind: 'bjj', name: 'Academia', spot: '#E5352B', ground: 368, x: 196,
-    draw(S) {
-      let s = `<rect width="${W}" height="${H}" fill="${PAPER}"/>${halftone(0, 286, INK, 0.28, 0.8, 7)}`;
-      // Las colchonetas de la pared (protección), a media altura.
-      s += ink(`<rect y="196" width="${W}" height="92" fill="${INK}" fill-opacity=".22"/>` + Array.from({ length: 7 }, (_, i) => `<rect x="${i * 58 - 4}" y="196" width="2" height="92" fill="${INK}" fill-opacity=".45"/>`).join(''));
-      // El tatami: cuadros de la segunda tinta, uno lleno y otro más claro, con fuga en el centro.
-      s += ink(floorGrid(286, 195, 120, 9, 4, S, S, PAPER, 0.72));
-      s += `<rect y="284" width="${W}" height="4" fill="${DEEP}"/>`;
-      // La barra de las cintas, sobre las colchonetas: blanca, azul, morada, café y negra (con su barra roja).
-      s += `<rect x="16" y="172" width="128" height="7" rx="3" fill="${DEEP}"/>`;
-      s += belt(32, 182, 66, PAPER, DEEP) + belt(56, 182, 66, INK, DEEP) + belt(80, 182, 66, '#5B2FA0', DEEP) + belt(104, 182, 66, '#6B4226', DEEP) + belt(128, 182, 66, '#16102E', S, PAPER);
-      // La repisa de trofeos.
-      s += `<rect x="236" y="138" width="138" height="6" fill="${DEEP}"/>` + trophy(256, 138, 40, S, DEEP) + trophy(292, 138, 56, INK, DEEP) + trophy(330, 138, 46, S, DEEP) + trophy(360, 138, 32, INK, DEEP);
-      // El estandarte «OSS».
-      s += `<path d="M300,14 L354,14 L354,58 L327,50 L300,58Z" fill="${S}"/>` + text(327, 42, 20, PAPER, 'OSS', 'middle', 1);
-      // El dummy a la derecha.
-      s += dummy(338, 330, 1.05, DEEP);
-      return s;
-    },
+    // La academia de día: ventanales a la izquierda que dejan cuadros de sol en el tatami, colchonetas en la pared, las
+    // cinco cintas, los trofeos, el estandarte y el dummy sentado.
+    id: 'academia', kind: 'bjj', name: 'Academia', view: { expo: 2.05 },
+    wall: `g.fillStyle='#fff';g.font='900 300px Rolar';g.textAlign='center';g.fillText('OSS',512,420);`,
+    glsl: COLORS + /* glsl */ `
+vec2 map(vec3 p) {
+  vec2 r = vec2(p.y, 1.);
+  // Al fondo, un ventanal entre las cintas y los trofeos.
+  { vec3 q = p - vec3(.12, 2.95, -4.); U(max(max(p.z + 4., -4.35 - p.z), -box(q, vec3(.86, 1.12, 9.), .01)), 2.) vec3 f = vec3(q.xy, q.z + .06);
+    U(min(min(box(vec3(abs(f.x) - .29, f.yz), vec3(.022, 1.12, .03), .004), box(vec3(f.x, abs(f.y) - .37, f.z), vec3(.86, .022, .03), .004)), max(box(f, vec3(.94, 1.2, .09), .01), -box(f, vec3(.85, 1.11, .3), .01))), 5.) }
+  U(max(3.7 - p.x, -4.3 - p.z), 3.) U(max(4.9 - p.y, max(-3.9 - p.x, -4.2 - p.z)), 4.)
+  // La pared de las ventanas, con sus huecos.
+  { vec3 q = p - vec3(-3.75, 2.75, 0); q.z = mod(p.z + 4.1, 2.) - 1.; float w = box(q, vec3(.4, 1.25, .8), .02); float s = max(p.x + 3.55, -w); U(max(s, -p.x - 3.95), 3.)
+    vec3 f = vec3(p.x + 3.72, q.yz); U(min(box(f, vec3(.03, 1.25, .03), .005), min(box(vec3(f.x, f.y - .35, f.z), vec3(.03, .025, .8), .005), box(vec3(f.x, abs(f.y) - 1.25, f.z), vec3(.05, .04, .84), .005))), 5.) }
+  // Colchonetas de la pared, una por metro.
+  if (p.y < 1.6) { vec3 q = p - vec3(0, .72, -3.93); q.x = mod(p.x + .5, 1.) - .5; U(box(q, vec3(.487, .7, .08), .05), 6.)
+    vec3 s = p - vec3(3.63, .72, 0); s.z = mod(p.z, 1.) - .5; U(box(s, vec3(.08, .7, .487), .05), 6.) }
+  // Vigas del techo.
+  { vec3 q = p - vec3(0, 4.75, 0); q.z = mod(p.z + 1., 2.) - 1.; U(max(box(q, vec3(3.5, .16, .09), .01), -4.2 - p.z), 5.) }
+  // La barra de las cintas.
+  B(vec3(-1.95, 2.55, -3.76), vec3(1.1, .62, .16)) { vec3 b = p - vec3(-1.95, 2.95, -3.82); U(cylx(b, 1.02, .032, .01), 7.) U(min(box(b - vec3(-1.0, 0, -.09), vec3(.03, .06, .1), .01), box(b - vec3(1.0, 0, -.09), vec3(.03, .06, .1), .01)), 5.)
+    float i = clamp(floor((b.x + 1.) / .4), 0., 4.); vec3 q = b - vec3(-.8 + i * .4, 0, 0); float lean = .05 * sin(i * 2.4);
+    float k = box(q - vec3(0, -.02, 0), vec3(.062, .06, .055), .02);
+    vec3 a = q - vec3(-.055 - lean * -q.y * .4, -.52, .045), c = q - vec3(.055 + lean * -q.y * .3, -.46, .06); a.z += .02 * sin(q.y * 7. + i); c.z -= .02 * sin(q.y * 6. + i);
+    U(min(k, min(box(a, vec3(.05, .52, .012), .008), box(c, vec3(.05, .46, .012), .008))) * .8, 10. + i) }
+  // La repisa y sus trofeos.
+  B(vec3(2.35, 2.65, -3.78), vec3(1.06, .4, .22)) { U(box(p - vec3(2.35, 2.32, -3.78), vec3(1.02, .035, .2), .01), 7.)
+    for (int i = 0; i < 4; i++) { float f = float(i), s = i == 1 ? 1.35 : i == 2 ? 1.08 : i == 3 ? .8 : .95; vec3 q = (p - vec3(1.62 + f * .49, 2.355, -3.76)) / s;
+      float d = box(q - vec3(0, .05, 0), vec3(.09, .05, .09), .01); U(d * s, 5.)
+      float c = min(cyl(q - vec3(0, .15, 0), .06, .022, .005), max(abs(egg(q - vec3(0, .36, 0), vec3(.12, .18, .12))) - .012, q.y - .39));
+      vec3 h = q - vec3(0, .31, 0); h.x = abs(h.x) - .125; c = min(c, torus(h, .05, .013)); U(c * s * .8, i == 1 || i == 3 ? 9. : 8.) } }
+  // El estandarte.
+  B(vec3(2.35, 3.72, -3.88), vec3(.62, .6, .07)) { vec3 q = p - vec3(2.35, 3.72, -3.9); q.z += .02 * sin(q.x * 9.); float d = box(q, vec3(.52, .52, .015), .005); d = max(d, -(q.y + .52 - .2 * (1. - abs(q.x) / .52))); U(d * .8, 20.) U(cylx(q - vec3(0, .53, .02), .6, .025, .01), 7.) }
+  // El dummy, sentado contra la pared.
+  { vec3 q = p - vec3(2.35, 0, -2.75); B(vec3(2.35, .65, -2.75), vec3(.75, .75, 1.05)) { q.xz = rot(.3) * q.xz; float d = cone(q, vec3(0, .22, -.1), vec3(0, .8, -.3), .22, .26); d = smin(d, egg(q - vec3(0, 1.16, -.33), vec3(.16, .2, .17)), .06); vec3 a = vec3(abs(q.x), q.yz);
+      d = smin(d, cone(a, vec3(.24, .86, -.3), vec3(.46, .5, -.12), .12, .09), .05); d = smin(d, cone(a, vec3(.46, .5, -.12), vec3(.4, .34, .22), .09, .08), .04);
+      d = smin(d, cone(a, vec3(.14, .17, 0.), vec3(.34, .15, .72), .16, .11), .06); U(d, 21.) } }
+  // Un rollo de cinta y un balón en la esquina.
+  { vec3 q = p - vec3(-2.75, .34, -3.1); U(length(q) - .34, 22.) }
+  return r;
+}
+void material(float m, vec3 p, inout vec3 n, inout Mat k) {
+  if (m < 1.5) { vec2 g = p.xz + vec2(.5, .5); vec2 c = floor(g), f = abs(fract(g) - .5); float e = max(f.x, f.y);
+    bool edge = max(abs(p.x), 0.) > 2.5; k.c = mod(c.x + c.y, 2.) > .5 ? vec3(.72, .075, .05) : vec3(.86, .2, .13); if (edge) k.c = INK * 1.15;
+    k.c *= .92 + .1 * fbm(p.xz * 26.); k.c *= 1. - .55 * smoothstep(.482, .497, e); k.gloss = .12; k.refl = .1; n.xz += (vec2(noise(p.xz * 60.), noise(p.zx * 60.)) - .5) * .05; }
+  else if (m < 2.5) { k.c = PAPER * .9; if (p.y > 1.5 && p.y < 1.56) k.c = INK; }
+  else if (m < 3.5) k.c = PAPER * .85; else if (m < 4.5) k.c = PAPER * .6;
+  else if (m < 5.5) k.c = DEEP * 1.6; else if (m < 6.5) { k.c = mix(INK, vec3(.2, .13, .75), .3); k.gloss = .35; k.refl = .06; }
+  else if (m < 7.5) { k.c = vec3(.34, .15, .07); k.gloss = .2; }
+  else if (m < 8.5) { k.c = vec3(.95, .55, .12); k.gloss = 1.4; k.refl = .3; } else if (m < 9.5) { k.c = vec3(.62, .6, .72); k.gloss = 1.4; k.refl = .3; }
+  else if (m < 14.5) { float i = m - 10.; k.c = i < .5 ? vec3(.88) : i < 1.5 ? vec3(.03, .12, .62) : i < 2.5 ? vec3(.2, .05, .5) : i < 3.5 ? vec3(.2, .08, .03) : vec3(.02, .015, .03); float y = p.y - 2.95; if (y < -.76 && y > -.9) k.c = i > 3.5 ? vec3(.75, .05, .04) : vec3(.02, .015, .03); }
+  else if (m < 20.5) { vec2 t = (p.xy - vec2(2.35, 3.72)) / 1.1 + .5; float a = texture(uWall, vec2(t.x, 1. - t.y)).a; k.c = mix(vec3(.72, .06, .04), PAPER, a); }
+  else if (m < 21.5) { k.c = vec3(.09, .06, .24); k.gloss = .3; } else { k.c = vec3(.75, .08, .05); k.gloss = .5; }
+}
+vec3 haze(vec3 o, vec3 d, float t) {
+  // Los rayos que entran por las ventanas.
+  vec3 L = normalize(vec3(-.78, .62, -.06)); float s = 0.; for (int i = 0; i < 40; i++) { vec3 p = o + d * (t * (float(i) + .5) / 40.); if (p.z < -4. || p.z > 2.) continue; float u = (-3.6 - p.x) / L.x; vec3 q = p + L * u; float z = abs(mod(q.z + 4.1, 2.) - 1.); s += smoothstep(.85, .7, z) * smoothstep(1.3, 1.15, abs(q.y - 2.75)) * step(-3.6, p.x); }
+  return vec3(1., .8, .55) * s * t / 40. * .028;
+}
+vec3 light(vec3 p, vec3 n, vec3 v, float o, float gloss) {
+  vec3 c = (vec3(.42, .35, .4) + vec3(.16, .13, .1) * n.y + vec3(.16, .13, .1) * max(-n.x, 0.)) * o;
+  c += sunlight(p, n, v, normalize(vec3(-.78, .62, -.06)), vec3(2.9, 2.2, 1.4), 30., gloss);
+  c += lamp(p, n, v, vec3(.6, 4.2, 3.2), vec3(.8, .72, .7), 6., -2., 7., gloss);
+  return c;
+}
+vec3 sky(vec3 o, vec3 d) { vec2 q = d.xy / max(-d.z, .05); vec3 c = mix(vec3(1.05, .72, .5), vec3(.3, .34, .95), clamp(q.y * 4.5, 0., 1.)); c = mix(c, vec3(1.2, 1.05, .95), smoothstep(.5, .72, fbm(q * vec2(9., 22.) + 2.)) * .8); float b = .07 + .05 * step(.5, fract(q.x * 14.)) * hash(vec2(floor(q.x * 14.), 1.)) + .05 * hash(vec2(floor(q.x * 22.), 4.)); if (d.z < 0. && q.y < b) c = mix(vec3(.2, .14, .6), vec3(.95, .6, .5), smoothstep(b, -.02, q.y)); return c; }`,
   },
   {
-    // La academia de noche: luz de foco sobre el tatami, kimonos colgados en fila, el pizarrón con la técnica del día.
-    id: 'tatami', kind: 'bjj', name: 'Tatami', spot: '#1F8F6A', ground: 368, x: 196,
-    draw(S) {
-      let s = `<rect width="${W}" height="${H}" fill="${PAPER}"/>`;
-      s += ink(`<rect width="${W}" height="288" fill="${DEEP}" fill-opacity=".9"/>${halftone(0, 288, INK, 0.5, 1.2, 6)}`);
-      // Los focos del techo y su luz.
-      for (const x of [80, 195, 310]) s += `<rect x="${x - 16}" y="0" width="32" height="8" fill="${DEEP}"/><path d="M${x - 16},8 L${x + 16},8 L${x + 70},288 L${x - 70},288Z" fill="${PAPER}" fill-opacity=".12"/>`;
-      s += ink(floorGrid(288, 195, 100, 9, 4, S, S, DEEP, 0.7));
-      s += `<rect y="286" width="${W}" height="4" fill="${DEEP}"/>`;
-      // Los kimonos colgados a la izquierda, abajo del título; el pizarrón a la derecha.
-      s += hangingGi(40, 180, PAPER, INK) + hangingGi(104, 186, '#2B2357', '#16102E');
-      s += `<rect x="236" y="96" width="132" height="92" fill="${DEEP}" stroke="${PAPER}" stroke-opacity=".5" stroke-width="3"/>` + text(302, 124, 13, PAPER, 'HOY', 'middle', 3);
-      s += `<path d="M252,150 q20,-16 40,0 t40,0" stroke="${S}" stroke-width="3" fill="none"/><circle cx="262" cy="166" r="5" fill="none" stroke="${PAPER}" stroke-width="2"/><path d="M276,166 L344,166" stroke="${PAPER}" stroke-width="2" stroke-dasharray="5 5"/>`;
-      // Dos dummies al fondo, a la derecha.
-      s += dummy(340, 300, 0.8, DEEP) + dummy(372, 298, 0.72, DEEP);
-      return s;
-    },
+    // La academia de noche: pared de duela, lámparas de papel, la luna en la ventana redonda, kimonos colgados y pizarrón.
+    id: 'tatami', kind: 'bjj', name: 'Tatami',
+    wall: `g.strokeStyle=g.fillStyle='#fff';g.font='900 110px Rolar';g.textAlign='center';g.fillText('HOY',512,250);g.lineWidth=16;g.lineCap='round';g.beginPath();g.arc(300,470,60,0,7);g.moveTo(380,520);g.bezierCurveTo(480,360,560,640,700,470);g.lineTo(650,450);g.moveTo(700,470);g.lineTo(700,530);g.moveTo(240,640);g.lineTo(780,640);g.moveTo(240,710);g.lineTo(640,710);g.stroke();`,
+    glsl: COLORS + /* glsl */ `
+float gi(vec3 q, float s) { q.z += .018 * sin(q.x * 26. + q.y * 5. + s) * smoothstep(0., -.4, q.y); vec3 a = vec3(abs(q.x), q.yz);
+  float d = box(q - vec3(0, -.42, 0), vec3(.27 + .05 * -q.y, .42, .05), .045); d = smin(d, cone(a, vec3(.2, -.07, 0), vec3(.5, -.42, .02), .1, .105), .06); return d * .75; }
+vec2 map(vec3 p) {
+  vec2 r = vec2(p.y, 1.); U(max(3.7 - abs(p.x), -4.3 - p.z), 3.) U(max(4.7 - p.y, -4.2 - p.z), 4.)
+  // Pared de duela, con la ventana redonda.
+  { float g = abs(fract(p.x * 2.) - .5); float w = p.z + 4. - .02 * smoothstep(.5, .46, g); float hole = length(p.xy - vec2(-.1, 3.05)) - .82; U(max(max(w, -4.35 - p.z), -hole), 2.) U(torus(p - vec3(-.1, 3.05, -3.97), .84, .055), 5.)
+    if (hole < .1) U(min(box(p - vec3(-.1, 3.05, -4.05), vec3(.85, .018, .02), .005), box(p - vec3(-.1, 3.05, -4.05), vec3(.018, .85, .02), .005)), 5.) }
+  U(box(p - vec3(0, .1, -3.95), vec3(4., .12, .08), .01), 5.)
+  // Lámparas de papel.
+  for (int i = 0; i < 3; i++) { vec3 a = i == 0 ? vec3(-2.1, 3.35, -2.4) : i == 1 ? vec3(2.05, 3.55, -2.) : vec3(.95, 4., -3.3); vec3 q = p - a; float s = i == 2 ? .8 : 1.; if (!FULL && length(q.xz) > .5) { r.x = min(r.x, length(q.xz) - .38); continue; } float d = egg(q, vec3(.36, .3, .36) * s) + .008 * sin(q.y * 62.); U(d * .8, 8.) U(min(cyl(q - vec3(0, .29 * s, 0), .025, .13, .01), cyl(q + vec3(0, .29 * s, 0), .025, .12, .01)), 5.) U(cyl(q - vec3(0, 1., 0), .75, .008, .001), 5.) }
+  // Kimonos en su barra.
+  B(vec3(-2.3, 1.75, -3.7), vec3(1.42, .66, .16)) { vec3 b = p - vec3(-2.3, 2.2, -3.72); U(cylx(b, 1.25, .03, .01), 7.) float i = clamp(floor((b.x + 1.2) / .82), 0., 2.); vec3 q = b - vec3(-.8 + i * .82, -.1, .04); U(gi(q, i), 10. + i) U(box(q - vec3(0, -.5, .03), vec3(.32, .032, .062), .015), 14. + i) U(max(torus(q - vec3(0, .06, 0), .05, .009), -q.x - .03), 5.) }
+  // El pizarrón.
+  B(vec3(2.3, 2.1, -3.85), vec3(1.02, .78, .14)) { vec3 q = p - vec3(2.3, 2.12, -3.9); U(box(q, vec3(.94, .64, .03), .01), 20.) U(max(box(q, vec3(1., .7, .05), .01), -box(q, vec3(.93, .63, .2), .01)), 7.) U(box(q - vec3(0, -.72, .08), vec3(.7, .02, .07), .005), 7.) }
+  // Colchonetas enrolladas y un banco bajo.
+  { vec3 q = p - vec3(2.5, 0, -3.1); U(box(q - vec3(0, .4, 0), vec3(.85, .035, .2), .01), 7.) q.x = abs(q.x) - .68; U(box(q - vec3(0, .19, 0), vec3(.04, .19, .16), .01), 7.)
+    vec3 e = p - vec3(2.9, .56, -3.1); U(cylz(e, .16, .13, .02), 21.) e = p - vec3(2.58, .56, -3.08); U(cylz(e, .15, .12, .02), 22.) }
+  // Dummy de pie, a la izquierda, en su base.
+  return r;
+}
+void material(float m, vec3 p, inout vec3 n, inout Mat k) {
+  if (m < 1.5) { vec2 g = vec2(p.x + .5, p.z * .5 + (mod(floor(p.x + .5), 2.) > .5 ? .5 : 0.)); vec2 c = floor(g), f = abs(fract(g) - .5); k.c = mod(c.x + c.y, 2.) > .5 ? vec3(.035, .36, .23) : vec3(.07, .5, .32); if (abs(p.x) > 2.5) k.c = INK;
+    k.c *= .85 + .2 * noise(vec2(p.x * 90., p.z * 5.)); k.c *= 1. - .6 * smoothstep(.475, .495, max(f.x, 0.)) ; k.c *= 1. - .6 * smoothstep(.487, .497, f.y); k.gloss = .25; k.refl = .22; n.xz += (vec2(noise(p.xz * 50.), noise(p.zx * 50.)) - .5) * .06; }
+  else if (m < 2.5) { float i = floor(p.x * 2.); k.c = vec3(.3, .13, .16) * (.75 + .5 * hash(vec2(i, 3.))) * (.8 + .4 * noise(vec2(p.x * 30., p.y * 2.))); k.gloss = .2; }
+  else if (m < 3.5) k.c = vec3(.1, .06, .22); else if (m < 4.5) k.c = vec3(.05, .03, .12); else if (m < 5.5) k.c = vec3(.02, .012, .05);
+  else if (m < 7.5) { k.c = vec3(.3, .13, .07); k.gloss = .3; } else if (m < 8.5) { k.c = vec3(.9, .7, .45); k.glow = vec3(1.7, 1.05, .5) * (.72 + .28 * sin(p.y * 62.)); }
+  else if (m < 12.5) { float i = m - 10.; k.c = i < .5 ? vec3(.85, .83, .9) : i < 1.5 ? vec3(.05, .09, .45) : vec3(.85, .83, .9); vec2 q = vec2(p.x - (-3.1 + i * .82), p.y - 2.1); float l = abs(abs(q.x - (q.y + .3) * .0) - (.02 + max(0., q.y + .42) * .22)); if (q.y > -.42 && l < .022) k.c *= .55; if (abs(q.x) < max(0., q.y + .36) * .2 - .02) k.c *= .3; }
+  else if (m < 16.5) { float i = m - 14.; k.c = i < .5 ? vec3(.04, .16, .7) : i < 1.5 ? vec3(.02) : vec3(.24, .06, .55); }
+  else if (m < 20.5) { vec2 t = (p.xy - vec2(2.3, 2.12)) / vec2(1.9, 1.75) + .5; float a = texture(uWall, vec2(t.x, 1. - t.y)).a; k.c = mix(vec3(.025, .075, .07), vec3(.8, .85, .8), a * (.6 + .4 * noise(p.xy * 80.))); }
+  else if (m < 21.5) k.c = vec3(.85); else k.c = INK * 1.3;
+}
+vec3 haze(vec3 o, vec3 d, float t) { vec3 s = vec3(0); for (int i = 0; i < 3; i++) { vec3 a = i == 0 ? vec3(-2.1, 3.35, -2.4) : i == 1 ? vec3(2.05, 3.55, -2.) : vec3(.95, 4., -3.3); vec3 q = a - o; float u = clamp(dot(q, d), 0., t); s += vec3(1., .6, .28) * .02 / (dot(q - d * u, q - d * u) + .06); } return s; }
+vec3 light(vec3 p, vec3 n, vec3 v, float o, float gloss) {
+  vec3 c = (vec3(.2, .16, .36) + vec3(.06, .05, .12) * n.y) * o;
+  c += lamp(p, n, v, vec3(-2.1, 2.95, -2.4), vec3(2.4, 1.5, .8), 1.9, -2., 6., gloss) + lamp(p, n, v, vec3(2.05, 3.15, -2.), vec3(2.4, 1.5, .8), 1.9, -2., 6., gloss);
+  c += lamp(p, n, v, vec3(-.4, 4.5, .8), vec3(2.8, 2.4, 2.1), 3.8, .7, 9., gloss);
+  return c + max(-n.z, 0.) * .0;
+}
+vec3 sky(vec3 o, vec3 d) { vec3 c = mix(vec3(.12, .07, .4), vec3(.03, .02, .16), clamp(d.y * 4., 0., 1.)); vec2 q = d.xy / -d.z - vec2(-.034, .162); float l = length(q); c += vec3(1., .93, .75) * 1.5 * smoothstep(.034, .031, l) * (1. - .22 * smoothstep(.45, .6, noise(q * 90. + 4.))); c += vec3(.35, .25, .6) * .02 / (l + .03); c += step(.985, hash(floor(d.xy / -d.z * 160.))) * .7; return c; }`,
   },
   {
-    // El hierro: gym oscuro de la vieja escuela. Un foco, el rack con la barra cargada, discos, mancuernas, cadena y gis.
-    id: 'hierro', kind: 'gym', name: 'Hierro', spot: '#F2A900', ground: 370, x: 196,
-    draw(S) {
-      let s = `<rect width="${W}" height="${H}" fill="${DEEP}"/>`;
-      // Ladrillo de la pared, apenas.
-      for (let y = 10, r = 0; y < 290; y += 18, r++) for (let x = r % 2 ? -20 : 0; x < W; x += 40) s += `<rect x="${x + 1}" y="${y}" width="38" height="16" fill="${INK}" fill-opacity=".16"/>`;
-      // El foco y su luz.
-      s += `<rect x="304" y="0" width="2" height="34" fill="${PAPER}" fill-opacity=".5"/><path d="M286,48 L324,48 L314,34 L296,34Z" fill="${INK}"/><circle cx="305" cy="50" r="6" fill="${S}"/>`;
-      s += `<path d="M288,50 L322,50 L370,372 L60,372Z" fill="${S}" fill-opacity=".14"/>`;
-      // El piso de hule.
-      s += `<rect y="300" width="${W}" height="100" fill="#120C26"/>` + Array.from({ length: 5 }, (_, i) => `<rect x="${i * 86 - 20}" y="300" width="1.5" height="100" fill="${INK}" fill-opacity=".5"/>`).join('') + `<rect y="340" width="${W}" height="1.5" fill="${INK}" fill-opacity=".5"/>`;
-      // El rack: dos postes, travesaño, ganchos y la barra cargada.
-      s += `<rect x="108" y="172" width="10" height="134" fill="${INK}"/><rect x="272" y="172" width="10" height="134" fill="${INK}"/><rect x="100" y="166" width="190" height="10" fill="${INK}"/>`;
-      for (let y = 188; y < 300; y += 14) s += `<circle cx="113" cy="${y}" r="1.6" fill="${DEEP}"/><circle cx="277" cy="${y}" r="1.6" fill="${DEEP}"/>`;
-      s += `<rect x="40" y="212" width="310" height="5" fill="${PAPER}" fill-opacity=".85"/>` + plate(70, 214, 40, INK, '#16102E') + plate(320, 214, 40, INK, '#16102E') + plate(88, 214, 30, S, '#16102E') + plate(302, 214, 30, S, '#16102E');
-      s += chain(258, 0, 160, PAPER);
-      // El árbol de discos a la derecha y el rack de mancuernas a la izquierda.
-      s += `<rect x="352" y="252" width="6" height="54" fill="${INK}"/><rect x="336" y="302" width="38" height="6" fill="${INK}"/>` + plate(355, 272, 18, INK, '#16102E') + plate(355, 290, 13, S, '#16102E');
-      s += `<rect x="8" y="270" width="84" height="5" fill="${INK}"/><rect x="8" y="300" width="84" height="5" fill="${INK}"/><rect x="10" y="275" width="4" height="30" fill="${INK}"/><rect x="86" y="275" width="4" height="30" fill="${INK}"/>`;
-      for (const [x, w, h] of [[14, 22, 13], [40, 22, 15], [66, 22, 17]]) s += dumbbell(x, 270 - h, w, h, PAPER) + dumbbell(x, 300 - h - 1, w, h + 2, S);
-      // El cartel de la pared y el gis en el aire.
-      s += `<rect x="284" y="90" width="92" height="40" fill="none" stroke="${S}" stroke-width="2.5"/>` + text(330, 116, 15, S, 'HIERRO', 'middle', 3);
-      for (let i = 0; i < 70; i++) {
-        const x = 120 + ((i * 53) % 160), y = 250 + ((i * 37) % 110);
-        s += `<circle cx="${x}" cy="${y}" r="${f(0.8 + (i % 3) * 0.5)}" fill="${PAPER}" fill-opacity=".35"/>`;
-      }
-      return s;
-    },
+    // El hierro: gym oscuro de la vieja escuela. Ladrillo, lámparas de campana, el rack con la barra cargada, el mueble de
+    // mancuernas, el árbol de discos, la banca y el gis en el aire.
+    id: 'hierro', kind: 'gym', name: 'Hierro',
+    wall: `g.fillStyle='#fff';g.font='900 200px Rolar';g.textAlign='center';g.letterSpacing='14px';g.fillText('HIERRO',512,560);`,
+    glsl: COLORS + BEAM + /* glsl */ `
+const vec3 L1 = vec3(0., 3.7, -.6), L2 = vec3(-2.35, 3.5, -2.7), L3 = vec3(2.35, 3.5, -2.7);
+float shadeL(vec3 q) { float d = max(abs(length(q - vec3(0, -.32, 0)) - .42) - .012, -(q.y + .1)); return min(d, cyl(q - vec3(0, .12, 0), .06, .06, .02)); }
+vec2 map(vec3 p) {
+  vec2 r = vec2(p.y, 1.); U(p.z + 4., 2.) U(3.75 - abs(p.x), 3.) U(4.8 - p.y, 4.)
+  // Vigas y ductos.
+  { vec3 q = p - vec3(0, 4.55, 0); q.z = mod(p.z + 1.1, 2.2) - 1.1; U(min(box(q - vec3(0, .1, 0), vec3(4., .03, .12), .005), box(q, vec3(4., .12, .02), .005)), 5.) U(cylx(p - vec3(0, 4.15, -3.7), 5., .15, .01), 6.) }
+  for (int i = 0; i < 3; i++) { vec3 a = i == 0 ? L1 : i == 1 ? L2 : L3; vec3 q = p - a; if (!FULL && length(q.xz) > .6) r.x = min(r.x, length(q.xz) - .48); else { U(shadeL(q), 7.) U(cyl(q - vec3(0, .7, 0), .6, .01, .001), 5.) U(length(q + vec3(0, .02, 0)) - .1, 8.) } }
+  // El mueble de mancuernas, contra la pared de la izquierda.
+  B(vec3(-2.28, .64, -3.3), vec3(1.28, .66, .5)) { vec3 q = p - vec3(-2.28, 0, -3.35);
+    for (int j = 0; j < 3; j++) { float f = float(j); vec3 s = q - vec3(0, .3 + f * .42, .22 - f * .16); s.yz = rot(-.25) * s.yz; U(box(s, vec3(1.18, .025, .2), .01), 5.) vec3 b = s - vec3(0, .11, 0); float c = .29 + 0. * f, i = clamp(floor(b.x / c + .5), -3.5, 3.5); i = clamp(floor(b.x / c), -4., 3.) + .5; b.x -= i * c; U(bell(b, 1.12 - f * .1 + i * .015), 9. + mod(f, 2.)) }
+    vec3 e = vec3(abs(q.x) - 1.2, q.y - .62, q.z - .03); U(box(e, vec3(.035, .62, .27), .01), 11.) }
+  // El rack, atrás a la derecha, con su barra cargada.
+  B(vec3(2.05, 1.32, -2.5), vec3(1.3, 1.32, 1.2)) { vec3 q = p - vec3(2.05, 0, -2.75); vec3 a = vec3(abs(q.x) - .62, q.y, abs(q.z) - .5); U(box(a - vec3(0, 1.3, 0), vec3(.045, 1.3, .045), .008), 11.) U(min(box(vec3(q.x, q.y - 2.56, a.z), vec3(.66, .045, .045), .008), min(box(vec3(a.x, q.y - 2.56, q.z), vec3(.045, .045, .5), .008), box(vec3(a.x, q.y - .05, q.z), vec3(.05, .05, .62), .008))), 11.)
+    vec3 b = q - vec3(0, 1.42, .62); U(cylx(b, 1.25, .018, .004), 12.) U(box(vec3(abs(b.x) - .62, b.y + .03, b.z + .02), vec3(.05, .05, .08), .01), 5.) vec3 s = vec3(abs(b.x), b.yz); U(plate(s - vec3(.88, 0, 0), .33, .035), 13.) U(plate(s - vec3(.965, 0, 0), .33, .035), 14.) U(plate(s - vec3(1.035, 0, 0), .22, .025), 13.)
+    // La banca del rack.
+    vec3 k = q - vec3(0, 0, .75); U(box(k - vec3(0, .46, 0), vec3(.16, .06, .62), .04), 14.) U(box(vec3(k.x, k.y - .22, abs(k.z) - .45), vec3(.2, .2, .03), .01), 11.) }
+  // Discos recargados y en el piso.
+  { vec3 q = p - vec3(-.62, .34, -3.72); q.yz = rot(.18) * q.yz; U(plate(q.zyx, .34, .04), 13.) q = p - vec3(-.2, .24, -3.55); q.yz = rot(.22) * q.yz; U(plate(q.zyx, .24, .035), 14.) q = p - vec3(2.0, .045, -.7); U(plate(q.yxz, .3, .04), 13.) q = p - vec3(2.06, .12, -.68); U(plate(q.yxz, .22, .035), 14.) }
+  // El bote de gis.
+  { vec3 q = p - vec3(-1.95, 0, -1.); float b = cyl(q - vec3(0, .3, 0), .3, .2, .03); b = max(b, -cyl(q - vec3(0, .62, 0), .1, .17, .01)); U(b, 11.) U(egg(q - vec3(0, .53, 0), vec3(.17, .05, .17)), 15.) }
+  return r;
+}
+void material(float m, vec3 p, inout vec3 n, inout Mat k) {
+  if (m < 1.5) { vec2 f = abs(fract(p.xz) - .5); float s = smoothstep(.49, .498, max(f.x, f.y)); k.c = vec3(.055, .045, .095) * (.8 + .5 * fbm(p.xz * 3.)); k.c += step(.965, hash(floor(p.xz * 46.))) * vec3(.06, .04, .22); k.c *= 1. - .6 * s; float gis = smoothstep(.5, .8, fbm(p.xz * 2.4 + 3.)) * smoothstep(1.9, .5, length(p.xz * vec2(.8, 1.2))); k.c += gis * .12; k.gloss = .35; k.refl = .3; n.xz += (vec2(noise(p.xz * 40.), noise(p.zx * 40.)) - .5) * .05; }
+  else if (m < 3.5) { vec2 q = m < 2.5 ? p.xy : p.zy; float row = floor(q.y / .15); q.x += mod(row, 2.) * .21; vec2 id = vec2(floor(q.x / .42), row), f = abs(vec2(fract(q.x / .42), fract(q.y / .15)) - .5); float mo = max(smoothstep(.465, .485, f.x), smoothstep(.4, .45, f.y)); vec3 b = mix(vec3(.17, .07, .2), vec3(.3, .1, .16), hash(id)); if (hash(id + 7.) > .9) b *= .5; k.c = mix(b * (.75 + .5 * noise(q * 22.)), vec3(.05, .035, .09), mo); if (m < 2.5) { n.xy += (hash(id + 3.) - .5) * vec2(.16, .22); vec2 t = (p.xy - vec2(.05, 2.72)) / 2.9 + .5; float a = texture(uWall, vec2(t.x, 1. - t.y)).a * smoothstep(.2, .45, noise(p.xy * 14.) + .25) * (1. - mo * .6); k.c = mix(k.c, vec3(.95, .55, .08), a * .95); } }
+  else if (m < 4.5) k.c = vec3(.03, .02, .07); else if (m < 5.5) k.c = vec3(.035, .025, .08); else if (m < 6.5) { k.c = vec3(.2, .18, .3); k.gloss = .6; }
+  else if (m < 7.5) { k.c = INK * .8; k.gloss = .6; if (n.y < .1) k.glow = vec3(.5, .3, .1) * .35; } else if (m < 8.5) k.glow = vec3(3.2, 2.1, 1.);
+  else if (m < 10.5) { k.c = m < 9.5 ? vec3(.2, .18, .3) : vec3(.9, .45, .05); k.gloss = 1.1; k.refl = .1; }
+  else if (m < 11.5) { k.c = mix(INK, vec3(.16, .09, .75), .35); k.gloss = .6; } else if (m < 12.5) { k.c = vec3(.6, .58, .7); k.gloss = 1.5; k.refl = .3; }
+  else if (m < 13.5) { k.c = vec3(.05, .04, .09); k.gloss = .6; } else if (m < 14.5) { k.c = vec3(.95, .5, .05); k.gloss = .5; } else k.c = vec3(.9);
+}
+vec3 haze(vec3 o, vec3 d, float t) { return vec3(1., .72, .4) * (beam(o, d, t, L1, .52, 3.7) * .085 + (beam(o, d, t, L2, .5, 3.5) + beam(o, d, t, L3, .5, 3.5)) * .07); }
+vec3 light(vec3 p, vec3 n, vec3 v, float o, float gloss) {
+  vec3 c = (vec3(.2, .16, .38) + vec3(.05, .04, .12) * n.y) * o;
+  c += lamp(p, n, v, L1 - vec3(0, .1, 0), vec3(10.5, 7.6, 4.8), 2.2, .55, 10., gloss) + lamp(p, n, v, L2 - vec3(0, .1, 0), vec3(5.2, 3.6, 2.1), 1.9, .3, 9., gloss) + lamp(p, n, v, L3 - vec3(0, .1, 0), vec3(5.2, 3.6, 2.1), 1.9, .3, 9., gloss);
+  c += vec3(.3, .22, .75) * max(dot(n, normalize(vec3(-.5, .3, .8))), 0.) * .5 * o;
+  return c;
+}
+${NO_SKY}`,
   },
   {
-    // El sótano: costal, banca plana, pesas rusas y espejo con su reflejo. Para el día de empuje o de pierna.
-    id: 'sotano', kind: 'gym', name: 'Sótano', spot: '#E5352B', ground: 370, x: 196,
-    draw(S) {
-      let s = `<rect width="${W}" height="${H}" fill="#1B1340"/>${halftone(0, 300, INK, 0.45, 0.6, 6)}`;
-      // El espejo grande a la derecha, con dos rayas de reflejo.
-      s += `<rect x="244" y="80" width="132" height="186" fill="${INK}" fill-opacity=".35" stroke="${PAPER}" stroke-opacity=".35" stroke-width="3"/><path d="M262,98 L298,98 L272,250 L254,250Z" fill="${PAPER}" fill-opacity=".08"/><path d="M314,98 L326,98 L298,250 L290,250Z" fill="${PAPER}" fill-opacity=".06"/>`;
-      // El costal colgado a la izquierda, abajo del título (la cadena, en la tinta morada, casi no se ve).
-      s += chain(52, 0, 166, INK) + `<rect x="30" y="164" width="44" height="100" rx="16" fill="${S}"/><rect x="30" y="184" width="44" height="6" fill="#16102E"/><rect x="30" y="242" width="44" height="6" fill="#16102E"/>`;
-      // Piso y banca plana.
-      s += `<rect y="296" width="${W}" height="104" fill="#100A22"/><rect y="296" width="${W}" height="3" fill="${INK}"/>`;
-      s += `<rect x="248" y="270" width="110" height="14" rx="5" fill="${S}"/><rect x="262" y="284" width="8" height="30" fill="${INK}"/><rect x="336" y="284" width="8" height="30" fill="${INK}"/><rect x="254" y="312" width="96" height="5" fill="${INK}"/>`;
-      // Pesas rusas en el piso.
-      for (const [x, r] of [[44, 15], [82, 12], [114, 10]]) s += `<path d="M${x - r * 0.6},${300 - r * 1.6} q${r * 0.6},${-r * 1.1} ${r * 1.2},0" stroke="${PAPER}" stroke-width="4" fill="none"/><circle cx="${x}" cy="${300 - r * 0.6}" r="${r}" fill="${PAPER}"/>`;
-      // La palabra de la pared.
-      s += text(310, 62, 18, S, 'UNA MÁS', 'middle', 4);
-      return s;
-    },
+    // El sótano: el costal en su cadena, el espejo que devuelve el cuarto, la banca, las pesas rusas y el letrero de neón.
+    id: 'sotano', kind: 'gym', name: 'Sótano',
+    wall: `g.strokeStyle=g.fillStyle='#fff';g.font='900 190px Rolar';g.textAlign='center';g.lineWidth=15;g.lineJoin='round';g.letterSpacing='18px';g.strokeText('UNA',512,395);g.strokeText('MÁS',512,650);g.globalAlpha=.42;g.filter='blur(34px)';g.fillText('UNA',512,395);g.fillText('MÁS',512,650);`,
+    glsl: COLORS + BEAM + /* glsl */ `
+const vec3 L1 = vec3(0., 3.45, -.5);
+vec2 map(vec3 p) {
+  vec2 r = vec2(p.y, 1.); U(p.z + 4., 2.) U(3.75 - abs(p.x), 3.) U(3.9 - p.y, 4.)
+  // Tubos del techo.
+  U(min(cylx(p - vec3(0, 3.62, -3.3), 5., .1, .01), min(cylx(p - vec3(0, 3.7, -2.95), 5., .055, .01), cylz(p - vec3(-3.3, 3.5, 0), 6., .13, .01))), 6.)
+  { vec3 q = p - vec3(-3.3, 3.5, 0); q.z = mod(p.z, 1.6) - .8; U(cylz(q, .05, .16, .01), 6.) }
+  // La lámpara: una rejilla con su foco.
+  { vec3 q = p - L1; U(cyl(q - vec3(0, .25, 0), .2, .012, .001), 5.) U(max(abs(length(q - vec3(0, -.26, 0)) - .36) - .012, -(q.y + .08)), 7.) U(length(q + vec3(0, .01, 0)) - .09, 8.) }
+  // El costal.
+  { vec3 q = p - vec3(-1.72, 0, -1.55); U(chain(q, 3.9, 2.62), 12.) vec3 s = q - vec3(0, 1.62, 0); float d = cyl(s, .72, .3 + .012 * sin(s.y * 5.), .09); d -= .012 * smoothstep(.02, .0, abs(abs(s.y) - .46) - .03); U(d, 9.) for (int i = 0; i < 3; i++) { float a = 2.09 * float(i) + .5; U(cap(q, vec3(0, 2.66, 0), vec3(.24 * cos(a), 2.32, .24 * sin(a)), .013), 12.) } }
+  // El espejo, con marco.
+  B(vec3(2.28, 1.72, -3.94), vec3(1.27, 1.41, .09)) { vec3 q = p - vec3(2.28, 1.72, -3.96); U(box(q, vec3(1.18, 1.32, .03), .005), 10.) U(max(box(q, vec3(1.25, 1.39, .06), .01), -box(q, vec3(1.17, 1.31, .2), .01)), 11.) }
+  // La banca, de tres cuartos.
+  { vec3 q = p - vec3(2.1, 0, -1.75); q.xz = rot(-.5) * q.xz; U(box(q - vec3(0, .48, 0), vec3(.72, .065, .17), .05), 9.) U(min(box(vec3(abs(q.x) - .5, q.y - .22, q.z), vec3(.035, .22, .035), .01), min(box(vec3(abs(q.x) - .5, q.y - .03, q.z), vec3(.045, .03, .26), .01), box(q - vec3(0, .36, 0), vec3(.5, .03, .03), .01))), 11.) }
+  // Pesas rusas en fila y una caja de salto.
+  { vec3 q = p - vec3(-2.95, 0, -2.6); U(kettle(p - vec3(-2.62, 0, -.85), 1.25), 13.) U(kettle(p - vec3(-2.2, 0, -.55), 1.0), 14.) U(kettle(p - vec3(-1.86, 0, -.3), .82), 13.) U(box(p - vec3(-2.9, .32, -3.2), vec3(.5, .32, .4), .01), 15.) U(box(p - vec3(-2.95, .79, -3.25), vec3(.34, .15, .28), .01), 15.) }
+  // Una cuerda enrollada.
+  { vec3 q = p - vec3(.98, 0, -3.35); float d = 1e3; for (int i = 0; i < 4; i++) { float f = float(i); d = min(d, torus((q - vec3(.02 * sin(f * 2.), .05 + f * .085, 0)).xzy, .24 - .012 * f, .045)); } U(d, 16.) }
+  return r;
+}
+void material(float m, vec3 p, inout vec3 n, inout Mat k) {
+  if (m < 1.5) { vec2 f = abs(fract(p.xz + .5) - .5); k.c = vec3(.07, .055, .13) * (.7 + .6 * fbm(p.xz * 2.6)); k.c += step(.97, hash(floor(p.xz * 46.))) * vec3(.22, .02, .03); k.c *= 1. - .6 * smoothstep(.49, .498, max(f.x, f.y)); k.gloss = .5; k.refl = .38; n.xz += (vec2(noise(p.xz * 36.), noise(p.zx * 36.)) - .5) * .045; }
+  else if (m < 3.5) { vec2 q = m < 2.5 ? p.xy : p.zy; vec2 b = vec2(q.x / .8 + mod(floor(q.y / .4), 2.) * .5, q.y / .4), f = abs(fract(b) - .5); float mo = max(smoothstep(.482, .492, f.x), smoothstep(.464, .484, f.y)); k.c = vec3(.17, .12, .36) * (.7 + .45 * fbm(q * 2.6)) * (.9 + .2 * hash(floor(b))); k.c *= 1. - .5 * mo; if (q.y < 1.) k.c *= vec3(.55, .5, .62); if (abs(q.y - 1.) < .03) k.c = vec3(.7, .08, .05);
+    if (m < 2.5) { vec2 t = (p.xy - vec2(-.42, 2.55)) / 2.3 + .5; float a = texture(uWall, vec2(t.x, 1. - t.y)).a; k.glow = mix(vec3(1.5, .1, .1) * a * 1.1, vec3(3., 1.25, .95), smoothstep(.75, .95, a)); } }
+  else if (m < 4.5) k.c = vec3(.05, .035, .12); else if (m < 5.5) k.c = vec3(.03, .02, .07); else if (m < 6.5) { k.c = vec3(.24, .2, .4); k.gloss = .7; }
+  else if (m < 7.5) { k.c = INK * .8; k.gloss = .6; } else if (m < 8.5) k.glow = vec3(3., 2.2, 1.4);
+  else if (m < 9.5) { k.c = vec3(.78, .06, .035); k.gloss = .55; k.refl = .05; float y = p.y - 1.62; if (p.x < 0. && (abs(abs(y) - .46) < .035)) k.c = vec3(.03, .02, .05); if (p.x < 0. && abs(y) < .1) k.c = PAPER * .8; }
+  else if (m < 10.5) { k.c = vec3(.05, .05, .12); k.refl = .86; } else if (m < 11.5) { k.c = mix(INK, vec3(.16, .09, .75), .35); k.gloss = .6; } else if (m < 12.5) { k.c = vec3(.6, .58, .7); k.gloss = 1.3; }
+  else if (m < 14.5) { k.c = m < 13.5 ? vec3(.1, .08, .17) : vec3(.95, .5, .05) * .9; k.gloss = 1.; k.refl = .1; } else if (m < 15.5) { k.c = vec3(.42, .22, .11) * (.8 + .4 * noise(vec2(p.x * 5., p.y * 40.))); } else k.c = vec3(.5, .36, .2) * (.7 + .4 * sin((p.x + p.y + p.z) * 60.));
+}
+vec3 haze(vec3 o, vec3 d, float t) { return vec3(1., .75, .5) * beam(o, d, t, L1, .55, 3.45) * .085; }
+vec3 light(vec3 p, vec3 n, vec3 v, float o, float gloss) {
+  vec3 c = (vec3(.17, .12, .36) + vec3(.06, .04, .12) * n.y) * o;
+  c += lamp(p, n, v, L1 - vec3(0, .1, 0), vec3(12., 8.8, 6.), 2.4, .34, 10., gloss);
+  c += lamp(p, n, v, vec3(-.42, 2.5, -3.3), vec3(2.6, .3, .32), 1.5, -2., 5., gloss);
+  c += lamp(p, n, v, vec3(2.6, 3.3, .6), vec3(.9, .65, 1.9), 2.4, -2., 6., gloss);
+  return c;
+}
+${NO_SKY}`,
   },
 ];
