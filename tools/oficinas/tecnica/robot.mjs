@@ -125,16 +125,21 @@ const pruebas = {
   async 'en un teléfono chico nada se sale, se corta ni se encima'(b) {
     const mal = [];
     // La cinta negra tiene el mapa completo; la azul, dos columnas.
-    const casos = [...PANTALLAS.filter((r) => r !== '/grabar').map((ruta) => [ruta, 'blue']), ['/mapa', 'white'], ['/mapa', 'purple'], ['/mapa', 'black']];
+    const todas = PANTALLAS.filter((r) => r !== '/grabar');
+    const casos = [
+      ...todas.map((ruta) => [ruta, 'blue', 320, 1]), ['/mapa', 'white', 320, 1], ['/mapa', 'purple', 320, 1], ['/mapa', 'black', 320, 1],
+      // Con la letra grande del teléfono, en uno angosto de los comunes.
+      ...todas.map((ruta) => [ruta, 'black', 360, 1.3]),
+    ];
     const lote = async (l) => {
-      for (const [ruta, cinta] of l) {
-        const { context, page, foto } = await abrir(b, { ruta, mundo: { __CINTA: cinta }, pantalla: { viewport: { width: 320, height: 640 } } });
+      for (const [ruta, cinta, width, letra] of l) {
+        const { context, page, foto } = await abrir(b, { ruta, mundo: { __CINTA: cinta, __LETRA: letra }, pantalla: { viewport: { width, height: 640 } } });
         await page.waitForFunction(() => document.body.innerText.trim().length >= 20, null, { timeout: 15_000 }).catch(() => {});
         await page.waitForTimeout(1500);
         // En el Diario, el resumen de cada sesión son dos renglones a propósito: al tocarlo se abre completa.
         const x = (await page.evaluate(revisarCabe)).filter((q) => !(ruta === '/diario' && q.startsWith('se corta')));
-        if (x.length) await foto(`chico${ruta.replace(/\W+/g, '-')}-${cinta}`);
-        for (const que of x) mal.push(`${ruta} (${cinta}): ${que}`);
+        if (x.length) await foto(`chico${ruta.replace(/\W+/g, '-')}-${cinta}-${width}`);
+        for (const que of x) mal.push(`${ruta} (cinta ${cinta}, ${width} puntos, letra ${letra}): ${que}`);
         await context.close();
       }
     };
