@@ -201,12 +201,22 @@ export function hintOf(d: Draft, i: number): Progression | null {
 export function draftApplyHint(d: Draft, i: number): Draft {
   const hint = hintOf(d, i);
   if (!hint) return d;
+  // Otro ejercicio trae sus propias series: las marcas del anterior (como «al fallo») no le sirven.
+  if (hint.to) {
+    return {
+      ...d,
+      log: { ...d.log, exercises: d.log.exercises.map((ex, k) => (k === i ? { ...ex, exercise_id: hint.to!, sets: hint.sets.map((s) => ({ ...s })) } : ex)) },
+      done: d.done.map((row, k) => (k === i ? hint.sets.map(() => false) : row)),
+      last: d.last.map((l, k) => (k === i ? null : l)),
+      hints: d.hints!.map((h, k) => (k === i ? null : h)),
+    };
+  }
   const exercises = d.log.exercises.map((ex, k) =>
     k !== i
       ? ex
-      : { ...ex, ...(hint.to ? { exercise_id: hint.to } : {}), sets: ex.sets.map((s, j) => (d.done[i]?.[j] ? s : withSetKind({ ...(hint.sets[j] ?? hint.sets[hint.sets.length - 1]!) }, setKind(s)))) },
+      : { ...ex, sets: ex.sets.map((s, j) => (d.done[i]?.[j] ? s : withSetKind({ ...(hint.sets[j] ?? hint.sets[hint.sets.length - 1]!) }, setKind(s)))) },
   );
-  return { ...d, log: { ...d.log, exercises }, ...(hint.to ? { last: d.last.map((l, k) => (k === i ? null : l)) } : {}), hints: d.hints!.map((h, k) => (k === i ? null : h)) };
+  return { ...d, log: { ...d.log, exercises }, hints: d.hints!.map((h, k) => (k === i ? null : h)) };
 }
 
 export function draftUpdateSet(d: Draft, i: number, j: number, patch: Partial<GymSet>): Draft {

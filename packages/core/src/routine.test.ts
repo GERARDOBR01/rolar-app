@@ -15,8 +15,8 @@ describe('buildRoutine', () => {
     expect(ids).toHaveLength(5);
     expect(ids[0]).toBe('bench_press');
     expect(new Set(muscles(ids))).toEqual(new Set(['chest', 'shoulders', 'triceps']));
-    // En un día fuerte, la última va al fallo.
-    expect(r.exercises[0]!.sets).toEqual([{ reps: 8 }, { reps: 8 }, { reps: 8, to_failure: true }]);
+    // Lo que nunca has hecho no va al fallo, ni en un día fuerte.
+    expect(r.exercises[0]!.sets).toEqual([{ reps: 8 }, { reps: 8 }, { reps: 8 }]);
     expect(ids).toEqual(['bench_press', 'overhead_press', 'incline_dumbbell_press', 'lateral_raise', 'triceps_pushdown']);
     expect(r.exercises.find((e) => e.exercise_id === 'lateral_raise')!.sets[0]).toEqual({ reps: 12 });
     expect(r.exercises.every((e) => e.last === null)).toBe(true);

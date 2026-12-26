@@ -10,7 +10,7 @@ import { exerciseName } from './confirm';
 import { avoidedJoints, type Pain } from './health';
 import type { Fit } from './profile';
 import type { DayOption } from './recommend';
-import { planWith, similarExercises, type Routine } from './routine';
+import { planWith, similarExercises, withoutTwins, type Routine } from './routine';
 import { isCompound } from './training';
 
 export interface Template {
@@ -253,7 +253,7 @@ export function routineFromTemplate(input: {
   size?: number;
 }): Routine {
   const { template, exclude, fit, size, ...ctx } = input;
-  const plan = planWith(ctx);
+  const plan = planWith({ ...ctx, ...(exclude ? { exclude } : {}), ...(fit ? { fit } : {}), taken: new Set(template.exercises.map((e) => e.exercise_id)) });
   const avoid = avoidedJoints(ctx.pains);
   const inRoutine = template.exercises.map((e) => e.exercise_id);
   const exercises = template.exercises.flatMap((e) => {
@@ -270,7 +270,8 @@ export function routineFromTemplate(input: {
     return [{ ...planned, ...(e.superset_group !== undefined ? { superset_group: e.superset_group } : {}) }];
   });
   // Las de tu entrenador no dicen su día: se deduce de lo que trae (para la persona y el color de Hoy).
-  const routine: Routine = { focus: template.focus ?? sessionFocus(template.exercises), intensity: ctx.intensity, exercises };
+  const hints = withoutTwins(exercises);
+  const routine: Routine = { focus: template.focus ?? sessionFocus(template.exercises), intensity: ctx.intensity, exercises: exercises.map((e, k) => ({ ...e, progression: hints[k]!.progression })) };
   return size ? shorten(routine, size) : routine;
 }
 

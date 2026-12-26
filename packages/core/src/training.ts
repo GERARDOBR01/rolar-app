@@ -9,6 +9,8 @@ import type { GymSet, Muscle } from '@rolar/catalog';
 
 import { catalogItem } from './body';
 import { stepFor } from './confirm';
+import { daysBetween } from './dates';
+import { setKg } from './weight';
 
 /** Los grupos grandes: un básico de estos (según el libro, `mechanic`) pide más descanso. */
 const BIG: Muscle[] = ['chest', 'back', 'shoulders', 'quads', 'hamstrings', 'glutes'];
@@ -48,6 +50,8 @@ export interface Progression {
   kind?: 'up' | 'reset';
   /** Sin peso, al llegar a lo alto: la variante más difícil que sigue (decisión 0064). */
   to?: string;
+  /** Se cambia porque ya no mejorabas (decisión 0066), no porque ya te quedó fácil. */
+  plateau?: true;
   /** Las series que se proponen, una por cada serie de la última vez. */
   sets: GymSet[];
 }
@@ -227,6 +231,24 @@ function steadyLoad(sets: GymSet[]): { weight: number; unit: 'kg' | 'lb'; reps: 
   if (!first || first.weight === undefined || first.weight === 0 || !first.unit || first.reps === undefined) return null;
   if (!work.every((s) => s.weight === first.weight && s.unit === first.unit && s.reps !== undefined)) return null;
   return { weight: first.weight, unit: first.unit, reps: work.reduce((n, s) => n + (s.reps ?? 0), 0), work };
+}
+
+/** Seis semanas, y al menos seis veces, para decir que un ejercicio ya no da más por ahora. */
+const PLATEAU_DAYS = 42;
+const PLATEAU_TIMES = 6;
+
+/**
+ * Si llevas unas seis semanas con un ejercicio sin mejorar tu mejor serie (decisión 0066): lo mejor de las últimas tres
+ * no pasa lo mejor de las tres anteriores. Lo más nuevo primero, y solo días fuertes. Sin peso no aplica.
+ */
+export function isPlateau(sessions: { date: string; sets: GymSet[] }[], exerciseId: string): boolean {
+  const newest = sessions[0]?.date;
+  if (!newest) return false;
+  const best = (list: { sets: GymSet[] }[]) => Math.max(0, ...list.flatMap((s) => s.sets.filter((x) => x.set_type !== 'warmup').map((x) => oneRep(setKg(x, exerciseId), Math.min(20, x.reps ?? 0)))));
+  const near = sessions.map((s) => ({ ...s, ago: daysBetween(s.date, newest) })).filter((s) => s.ago < PLATEAU_DAYS);
+  if (near.length < PLATEAU_TIMES || near.at(-1)!.ago < PLATEAU_DAYS - 10) return false;
+  const [late, early] = [near.filter((s) => s.ago < PLATEAU_DAYS / 2), near.filter((s) => s.ago >= PLATEAU_DAYS / 2)];
+  return early.length >= 2 && late.length >= 2 && best(early) > 0 && best(late) <= best(early);
 }
 
 /**

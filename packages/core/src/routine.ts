@@ -8,7 +8,7 @@ import { summarizeSets } from './confirm';
 import { daysBetween, localDate, relativeDay } from './dates';
 import { avoidedJoints, type Pain } from './health';
 import { GOAL_REPS, type Fit, type TrainingGoal, type TrainingStyle } from './profile';
-import { HARDER, feelOf, gainedOn, progressionFor, stallFor, weightStep, type Progression } from './training';
+import { HARDER, isPlateau, feelOf, gainedOn, progressionFor, stallFor, weightStep, type Progression } from './training';
 
 export interface PlannedExercise {
   exercise_id: string;
@@ -49,6 +49,8 @@ const isCompound = (e: CatalogItem) => (e.mechanic ? e.mechanic === 'compound' :
 const capFor = (muscle: string) => (muscle === 'back' ? 3 : 2);
 /** Solo cuenta lo que hiciste en este tiempo para saber qué ejercicios son «los tuyos». */
 const USUAL_DAYS = 60;
+/** Lo que descansa un ejercicio que cambiaste porque ya no mejorabas. */
+const REST_DAYS = 42;
 /** Cuánta técnica pide cada nivel del libro, para compararlos. */
 const LEVEL_RANK = { beginner: 0, intermediate: 1, advanced: 2 } as const;
 
@@ -191,6 +193,9 @@ interface PlanContext {
   style: TrainingStyle;
   goal?: TrainingGoal;
   exclude?: ReadonlySet<string>;
+  fit?: Fit;
+  /** Los demás ejercicios del día: no se propone cambiar por uno que ya está. */
+  taken?: ReadonlySet<string>;
 }
 
 /**
@@ -215,13 +220,21 @@ function wholeAgain(light: GymSet[], item: CatalogItem | null, goal?: TrainingGo
   return [...light, ...Array.from({ length: Math.max(0, missing) }, () => ({ ...last }))];
 }
 
+/** Si dos ejercicios son el mismo movimiento con otra cosa: press banca y press con mancuernas. */
+const sameMove = (a: CatalogItem | null, b: CatalogItem | null) =>
+  !!a && !!b && a.id !== b.id && a.muscle === b.muscle && a.pattern === b.pattern && a.mechanic === b.mechanic && a.tracking === b.tracking;
+
+/** El parecido por el que se cambia uno en que topaste: el mismo movimiento, también con peso, que puedas hacer hoy. */
+const alternative = (id: string, pains: Pain[], exclude?: ReadonlySet<string>, fit?: Fit, taken?: ReadonlySet<string>): CatalogItem | null =>
+  similarExercises(id, avoidedJoints(pains), 20, exclude, fit).find((e) => sameMove(catalogItem(id), e) && !taken?.has(e.id)) ?? null;
+
 /**
  * Un ejercicio de la rutina: las series de tu última vez en un día fuerte (o las que se dan, o unas de partida), en un
  * día suave la mitad, y si toca subir. Un día suave no cambia tu medida: si la siguiente vez saliera de él, cada descarga
  * te dejaría con la mitad de las series para siempre (decisión 0034). Lo que sí se queda es lo que ganaste en él: si
  * subiste el peso un día antes de rolar, de ahí se sigue (decisión 0035).
  */
-function planExercise(id: string, { newest, intensity, grow, trim, pains, today, style, goal, exclude }: PlanContext, given?: GymSet[]): PlannedExercise {
+function planExercise(id: string, { newest, intensity, grow, trim, pains, today, style, goal, exclude, fit, taken }: PlanContext, given?: GymSet[], swap = true): PlannedExercise {
   const item = catalogItem(id);
   const setsIn = (s: GymActivity) => s.exercises.filter((x) => x.exercise_id === id).flatMap((x) => x.sets);
   const sessions = newest.filter((s) => setsIn(s).length > 0);
@@ -252,10 +265,11 @@ function planExercise(id: string, { newest, intensity, grow, trim, pains, today,
       : item
         ? startingSets(item, goal)
         : [{ reps: 10 }];
+  // Lo que nunca has hecho no va al fallo: la primera vez se aprende el movimiento.
   // Tras un mes o más sin hacerlo se vuelve con un poco menos de peso, y no se propone subir si pasaron tres semanas.
   const gap = session ? daysBetween(localDate(new Date(session.at)), today) : 0;
   const ready = gap >= RUSTY_DAYS ? base.map((s) => eased(s, id)) : base;
-  const sets = prescribe(intensity === 'light' ? lighter(ready, trim) : ready, intensity, item, style);
+  const sets = prescribe(intensity === 'light' ? lighter(ready, trim) : ready, intensity, item, style).map(({ to_failure, ...s }): GymSet => (to_failure && session ? { ...s, to_failure } : s));
   const last = session ? `${summarizeSets(setsIn(session), id)}, ${relativeDay(localDate(new Date(session.at)), today)}` : null;
   const sore = (item?.joints ?? []).some((j) => pains.some((p) => p.joint === j));
   // Si toca subir; si no, si llevas tres veces igual (tus últimos tres días fuertes: uno suave trae menos reps a propósito).
@@ -263,6 +277,13 @@ function planExercise(id: string, { newest, intensity, grow, trim, pains, today,
   const up = !sore && gap < STALE_DAYS && lastSets.length && (intensity === 'train' || grow) ? progressionFor(lastSets, id, before && setsIn(before)) : null;
   // Bajar por estancado, solo en un día fuerte, si no ganaste nada desde entonces y no se te hizo fácil.
   const stall = !sore && gap < STALE_DAYS && !up && !gained && intensity === 'train' && feelOf(lastSets) !== 'easy' ? stallFor(recent, id) : null;
+  // Si ya topaste ahí por semanas, bajar otra vez da lo mismo: se cambia por uno parecido un tiempo (decisión 0066).
+  const other = stall && swap && isPlateau(strong.map((s) => ({ date: localDate(new Date(s.at)), sets: setsIn(s) })), id) ? alternative(id, pains, exclude, fit, taken) : null;
+  if (other) {
+    const fresh = planExercise(other.id, { newest, intensity, ...(grow ? { grow } : {}), ...(trim ? { trim } : {}), pains, today, style, ...(goal ? { goal } : {}) }, undefined, false);
+    const text = `Seis semanas sin mejorar: cambia a ${other.names.es.toLowerCase()}.`;
+    return { exercise_id: id, sets, last, progression: { text, kind: 'up', to: other.id, plateau: true, sets: fresh.sets } };
+  }
   const progress = up && intensity === 'light' ? { ...up, sets: lighter(up.sets, trim) } : (up ?? stall);
   // La variante que sigue no entra si carga algo que te duele o si no te gusta.
   const to = progress?.to;
@@ -272,7 +293,7 @@ function planExercise(id: string, { newest, intensity, grow, trim, pains, today,
 }
 
 /** Para planear ejercicios sueltos con el mismo historial (lo usan las rutinas guardadas). */
-export function planWith(ctx: { history: GymActivity[]; intensity: Intensity; grow?: boolean; trim?: 'third'; pains: Pain[]; today: string; style?: TrainingStyle; goal?: TrainingGoal; exclude?: ReadonlySet<string> }) {
+export function planWith(ctx: { history: GymActivity[]; intensity: Intensity; grow?: boolean; trim?: 'third'; pains: Pain[]; today: string; style?: TrainingStyle; goal?: TrainingGoal; exclude?: ReadonlySet<string>; fit?: Fit; taken?: ReadonlySet<string> }) {
   const newest = [...ctx.history].sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
   return (id: string, given?: GymSet[]) => planExercise(id, { ...ctx, newest, style: ctx.style ?? 'bodybuilding' }, given);
 }
@@ -304,9 +325,14 @@ export interface RoutineInput {
   fit?: Fit;
 }
 
-/** Cambiar a la variante que sigue no se ofrece si ya está en la misma rutina. */
-const withoutTwins = (list: PlannedExercise[]): PlannedExercise[] =>
-  list.map((e) => (e.progression?.to && list.some((x) => x.exercise_id === e.progression!.to) ? { ...e, progression: null } : e));
+/** Cambiar a otro no se ofrece si ya está en la misma rutina; y por haber topado, uno a la vez, el primero. */
+export const withoutTwins = (list: PlannedExercise[]): PlannedExercise[] => {
+  const first = list.findIndex((e) => e.progression?.plateau);
+  return list.map((e, k) => {
+    const to = e.progression?.to;
+    return (to && list.some((x) => x.exercise_id === to)) || (e.progression?.plateau && k !== first) ? { ...e, progression: null } : e;
+  });
+};
 
 /** Los dos grupos de cada parte que se alternan de una sesión a otra. */
 const PAIR: Record<Focus, readonly [string, string]> = { push: ['chest', 'shoulders'], pull: ['back', 'biceps'], legs: ['quads', 'hamstrings'] };
@@ -358,8 +384,26 @@ export function buildRoutine({ focus, whole = false, intensity, grow = false, tr
     uses.delete(easy);
   }
 
+  // Lo mismo si cambiaste uno en que topaste: el nuevo toma su lugar, y el de antes descansa seis semanas.
+  const resting = new Set<string>();
+  for (const old of [...uses.keys()]) {
+    const since = lastUsed.get(old)!;
+    if (daysBetween(localDate(new Date(since)), today) >= REST_DAYS) continue;
+    const next = [...uses.keys()].find((id) => sameMove(catalogItem(old), catalogItem(id)) && lastUsed.get(id)! > since && !recent.some((s) => Date.parse(s.at) <= since && s.exercises.some((e) => e.exercise_id === id)));
+    if (!next) continue;
+    const strong = newest.flatMap((s) => {
+      const sets = s.intensity === 'light' ? [] : s.exercises.filter((e) => e.exercise_id === old).flatMap((e) => e.sets);
+      return sets.length ? [{ date: localDate(new Date(s.at)), sets }] : [];
+    });
+    if (!isPlateau(strong, old)) continue;
+    uses.set(next, uses.get(next)! + uses.get(old)!);
+    uses.delete(old);
+    resting.add(old);
+  }
+
   // Lo más fácil que algo que ya haces (lagartijas con manos elevadas, si ya haces las normales) entra solo si no hay más.
   const outgrown = (id: string): boolean => {
+    if (resting.has(id)) return true;
     for (let next = HARDER[id]?.[0]; next; next = HARDER[next]?.[0]) if (uses.has(next)) return !uses.has(id);
     return false;
   };
@@ -392,7 +436,7 @@ export function buildRoutine({ focus, whole = false, intensity, grow = false, tr
   };
   if (whole) {
     for (const e of wholeBody(focus, poolOf, newest, size)) take(e);
-    const plan = planWith({ history, intensity, grow, ...(trim ? { trim } : {}), pains, today, style, ...(goal ? { goal } : {}), ...(exclude ? { exclude } : {}) });
+    const plan = planWith({ history, intensity, grow, ...(trim ? { trim } : {}), pains, today, style, ...(goal ? { goal } : {}), ...(exclude ? { exclude } : {}), fit, taken: new Set(chosen.map((e) => e.id)) });
     return { focus, whole: true, intensity, exercises: withoutTwins(chosen.map((e) => plan(e.id))) };
   }
   const pool = poolOf(focus);
@@ -406,7 +450,7 @@ export function buildRoutine({ focus, whole = false, intensity, grow = false, tr
   }
   chosen.sort((a, b) => orderIndex(focus, a.id) - orderIndex(focus, b.id));
 
-  const plan = planWith({ history, intensity, grow, ...(trim ? { trim } : {}), pains, today, style, ...(goal ? { goal } : {}), ...(exclude ? { exclude } : {}) });
+  const plan = planWith({ history, intensity, grow, ...(trim ? { trim } : {}), pains, today, style, ...(goal ? { goal } : {}), ...(exclude ? { exclude } : {}), fit, taken: new Set(chosen.map((e) => e.id)) });
   const exercises = withoutTwins(chosen.map((e) => plan(e.id)));
 
   return { focus, intensity, exercises };
