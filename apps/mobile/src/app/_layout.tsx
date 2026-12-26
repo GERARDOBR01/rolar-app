@@ -6,7 +6,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import * as SystemUI from 'expo-system-ui';
 import { useEffect } from 'react';
-import { Alert, Linking, Platform } from 'react-native';
+import { Alert, AppState, Linking, Platform } from 'react-native';
 
 import { ErrorScreen } from '@/components/ErrorScreen';
 import { useToday } from '@/lib/awake';
@@ -68,7 +68,11 @@ function Gate() {
   const today = useToday();
   const consented = hasConsent(session?.user) && hasAge(prefs, today);
   // El archivo de tus datos no se queda en el teléfono de una vez a otra.
-  useEffect(clearExports, []);
+  useEffect(() => {
+    clearExports('old');
+    const sub = AppState.addEventListener('change', (s) => s === 'active' && clearExports('old'));
+    return () => sub.remove();
+  }, []);
   // La política cambió desde la última vez: se dice una vez, y qué cambió.
   const news = !!session && consented && prefs.onboarded && prefs.policy < POLICY_VERSION;
   useEffect(() => {

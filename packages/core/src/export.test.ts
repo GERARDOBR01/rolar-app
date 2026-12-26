@@ -58,6 +58,17 @@ describe('tus datos en un archivo', () => {
     expect(rows.filter((r) => r[2] === 'Dolor').map((r) => r.at(-1))).toEqual(['Fuerte. Hasta el 2026-12-08', 'Molestia. Sigue']);
   });
 
+  it('un ejercicio sin series no desaparece, y el calentamiento se distingue', () => {
+    const gym = [{ performed_at: at('2026-12-10'), duration_min: null, session_rpe: 8, gym_exercises: [
+      { position: 0, exercise_id: 'bench_press', gym_sets: [] },
+      { position: 1, exercise_id: 'back_squat', gym_sets: [{ position: 0, reps: 10, weight: 40, unit: 'kg' as const, set_type: 'warmup' }, { position: 1, reps: 5, weight: 100, unit: 'kg' as const }] },
+    ] }];
+    expect(leer(exportCsv({ ...EMPTY, gym })).slice(1).map((r) => [r[3], r[4], r[9], r[12]])).toEqual([
+      ['Press banca', '', '8', 'Sin series anotadas'],
+      ['Sentadilla con barra', '1', '', 'Calentamiento'],
+      ['Sentadilla con barra', '2', '8', ''],
+    ]);
+  });
   it('del más viejo al más nuevo', () => {
     const days = rows.slice(1).map((r) => r[0]!).filter(Boolean);
     expect(days).toEqual([...days].sort());

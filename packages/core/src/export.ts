@@ -11,6 +11,7 @@ import type { Joint } from '@rolar/catalog';
 
 interface ExportSet {
   position: number;
+  set_type?: string | null;
   reps?: number | null;
   weight?: number | null;
   unit?: 'kg' | 'lb' | null;
@@ -69,16 +70,18 @@ export function exportCsv(d: ExportData): string {
   const dated: Cell[][] = [];
   for (const s of d.gym) {
     const [day, hour] = at(s.performed_at);
-    byPosition(s.gym_exercises).forEach((e) =>
+    byPosition(s.gym_exercises).forEach((e) => {
+      // Un ejercicio del que no dijiste series también es tuyo: va en su fila.
+      if (!e.gym_sets.length) dated.push(row(day, hour, 'Gym', exerciseName(e.exercise_id), { rpe: s.session_rpe, minutes: s.duration_min, detail: 'Sin series anotadas' }));
       byPosition(e.gym_sets).forEach((x, k) =>
         dated.push(
           row(day, hour, 'Gym', exerciseName(e.exercise_id), {
-            set: k + 1, reps: x.reps, weight: x.weight, unit: x.weight === null || x.weight === undefined ? null : x.unit, seconds: x.duration_s, rpe: x.rpe ?? s.session_rpe, rir: x.rir, minutes: s.duration_min,
-            detail: [x.per_side ? 'Peso por lado' : '', x.to_failure ? 'Al fallo' : ''].filter(Boolean).join('. '),
+            set: k + 1, reps: x.reps, weight: x.weight, unit: x.weight === null || x.weight === undefined ? null : x.unit, seconds: x.duration_s, rpe: x.rpe ?? (x.set_type === 'warmup' ? null : s.session_rpe), rir: x.rir, minutes: s.duration_min,
+            detail: [x.set_type === 'warmup' ? 'Calentamiento' : x.set_type === 'drop' ? 'Descendente' : '', x.per_side ? 'Peso por lado' : '', x.to_failure ? 'Al fallo' : ''].filter(Boolean).join('. '),
           }),
         ),
-      ),
-    );
+      );
+    });
   }
   for (const b of d.bjj) dated.push(row(...at(b.performed_at), 'Jiu jitsu', BJJ_KIND_NAME[b.kind] ?? b.kind, { rpe: b.rpe, minutes: b.duration_min, detail: b.note }));
   for (const c of d.checkins) if (c.energy) dated.push(row(c.day, '', 'Cómo llegas', ENERGY[c.energy] ?? c.energy));

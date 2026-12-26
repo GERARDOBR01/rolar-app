@@ -78,7 +78,8 @@ export function syncAction(
   // Un teléfono que nunca pasó por la bienvenida no tiene nada que valga subir sobre lo de la cuenta.
   if (!cloud) return local.value.onboarded ? 'push' : 'none';
   if (sameCloudPrefs(cloudPart(local.value), cloud.prefs)) return 'none';
-  if (!local.value.onboarded) return 'pull';
+  // Sin la bienvenida contestada en ningún lado, gana lo más nuevo: el año que dijiste sin señal no se pide otra vez.
+  if (!local.value.onboarded && cloud.prefs.onboarded) return 'pull';
   return cloud.at > local.savedAt ? 'pull' : 'push';
 }
 

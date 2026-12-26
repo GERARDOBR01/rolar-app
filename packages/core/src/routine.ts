@@ -158,14 +158,14 @@ function plannedSet(s: GymSet): GymSet {
  * La intensidad de cada serie, como en una hoja de gym: el calentamiento es ligero, las demás pesadas y, en un día
  * fuerte, la última al fallo en los aislados (decisión 0077): ahí el músculo es lo que se acaba y fallar no te pone nada encima.
  * En un básico (press, prensa, dominadas) llegar cerca ya da casi lo mismo y cansa mucho menos para el tapete.
- * Nunca al fallo en un día suave, en lo que va por tiempo ni en lo que carga la espalda baja.
+ * Un ejercicio tuyo, que no se sabe cuál es, tampoco. Nunca al fallo en un día suave, en lo que va por tiempo ni en lo que carga la espalda baja.
  */
 function prescribe(sets: GymSet[], intensity: Intensity, item: CatalogItem | null, style: TrainingStyle): GymSet[] {
   const clean = sets.map(({ to_failure: _f, ...s }) => s);
   const last = clean.map((s) => s.set_type !== 'warmup').lastIndexOf(true);
   const risky = (item?.joints ?? []).includes('lower_back');
   // El atleta deja reps en reserva: llega fresco a lo suyo.
-  if (intensity === 'light' || style !== 'bodybuilding' || last === -1 || risky || (item && isCompound(item)) || clean[last]!.duration_s !== undefined) return clean;
+  if (intensity === 'light' || style !== 'bodybuilding' || last === -1 || risky || !item || isCompound(item) || clean[last]!.duration_s !== undefined) return clean;
   return clean.map((s, k) => (k === last ? { ...s, to_failure: true } : s));
 }
 

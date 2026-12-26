@@ -9,6 +9,7 @@ import { addDays, daysBetween } from './dates';
 import { activityLoad, ZONES } from './fatigue';
 import { loadSpike } from './health';
 import { recommend } from './recommend';
+import { planWith } from './routine';
 import { isCompound } from './training';
 
 const atleta = (o: Partial<Atleta>): Atleta => ({ nombre: 'x', gym: [1, 3, 5], tapete: [], clase: 'mixed', ...o });
@@ -22,6 +23,11 @@ it('Rolar solo pone al fallo los aislados', () => {
     aislados++;
   }
   expect(aislados).toBeGreaterThan(0);
+});
+
+it('ni un ejercicio propio, que no se sabe si es básico', () => {
+  const history = [{ type: 'gym' as const, at: '2026-12-18T18:00:00Z', exercises: [{ exercise_id: 'u_mi_press', sets: [{ reps: 10, weight: 40, unit: 'kg' as const }] }] }];
+  expect(planWith({ history, intensity: 'train', pains: [], today: TODAY })('u_mi_press').sets.some((s) => s.to_failure)).toBe(false);
 });
 
 describe('un torneo que ya pasó o que está lejos', () => {

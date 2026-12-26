@@ -27,6 +27,12 @@ describe('cómo entrenas, en tu cuenta', () => {
     expect(syncAction({ value: { onboarded: false, belt: 'white' }, savedAt: 99 }, { prefs: mine, at: 1 })).toBe('pull');
   });
 
+  it('a media bienvenida y sin señal, lo de aquí no se pierde', () => {
+    const cloud = { prefs: { policy: 2 }, at: 1 };
+    expect(syncAction({ value: { policy: 2, guardianAt: 'x' }, savedAt: 9 }, cloud)).toBe('push');
+    expect(syncAction({ value: { policy: 0 }, savedAt: 1 }, { ...cloud, at: 9 })).toBe('pull');
+  });
+
   it('gana lo más nuevo', () => {
     const other = { ...mine, gymDays: [2, 4] };
     expect(syncAction({ value: mine, savedAt: 10 }, { prefs: other, at: 20 })).toBe('pull');

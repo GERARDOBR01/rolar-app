@@ -15,6 +15,10 @@ describe('el rango que vienes siguiendo', () => {
   it('después de subir de 12, sigue siendo de 8 a 12', () => expect(rangeOf(was([8, 42], [12, 40]), 'lateral_raise')).toEqual([8, 12]));
   it('lo que ya se había encogido se recupera', () => expect(rangeOf(was([6, 44], [8, 42], [12, 40]), 'lateral_raise')).toEqual([8, 12]));
   it('repetir el mismo peso entre medio no lo pierde', () => expect(rangeOf(was([9, 42], [8, 42], [12, 40]), 'lateral_raise')).toEqual([8, 12]));
+  it('una sesión con pesos mezclados en medio no lo corta', () => {
+    const mixed = { date: '2026-12-10', sets: [...sets(8, 42, 2), ...sets(8, 40, 1)] };
+    expect(rangeOf([{ date: '2026-12-20', sets: sets(8, 42) }, mixed, { date: '2026-12-06', sets: sets(8, 42) }, { date: '2026-12-01', sets: sets(12, 40) }], 'lateral_raise')).toEqual([8, 12]);
+  });
   it('bajar por estancado tampoco', () => expect(rangeOf(was([8, 54], [10, 60], [10, 60]), 'bench_press')).toEqual([8, 12]));
   it('fuerza: 5 por 5 sigue de 3 a 5', () => expect(rangeOf(was([5, 105], [5, 100]), 'back_squat')).toEqual([3, 5]));
   it('cambiar a propósito se respeta', () => expect(rangeOf(was([5, 80], [12, 60]), 'bench_press')).toEqual([3, 5]));

@@ -58,6 +58,9 @@ describe(`${SEMANAS.length} semanas distintas de gym y tapete, ${N} semanas cada
         if (antes !== undefined && marca > antes + 1e-9) conMarca.add(d.semana);
         mejor.set(e.exercise_id, Math.max(marca, antes ?? 0));
       }
+      // Y que lo proponga Rolar: el atleta inventado suma una rep por su cuenta, así que las marcas solas no lo prueban.
+      const subidas = dias.flatMap((d) => d.rutina?.exercises ?? []).filter((e) => e.progression?.kind === 'up').length;
+      if (subidas < 5) return `${subidas} subidas`;
       // La primera semana escoges pesos; la otra es margen para la ligera.
       return conMarca.size < entrenadas.size - 2 && `${conMarca.size} de ${entrenadas.size} semanas`;
     })).toEqual([]);

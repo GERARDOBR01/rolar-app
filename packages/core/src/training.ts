@@ -53,7 +53,8 @@ const RANGE_GAP_DAYS = 28;
  * de llegar a lo alto (o de que se te hizo fácil), o bajar un poco por estancado. Si cambiaste a propósito (de 12 con 60 a 5 con 80), manda lo nuevo.
  */
 export function rangeOf(sessions: { date: string; sets: GymSet[] }[], exerciseId: string): [number, number] | null {
-  const loads = sessions.map((s) => ({ ...s, load: steadyLoad(s.sets) }));
+  // Una sesión con pesos mezclados no dice el rango: se salta, no lo corta.
+  const loads = sessions.map((s) => ({ ...s, load: steadyLoad(s.sets) })).filter((s) => s.load);
   const now = loads[0]?.load;
   if (!now) return null;
   let range = repRange(now.work[0]!.reps!);

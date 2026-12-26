@@ -11,7 +11,7 @@ import { AgeFields } from '@/components/Age';
 import { ask, Body, Button, Check, Title } from '@/components/ui';
 import { deleteAccount } from '@/lib/account';
 import { removeAvatar } from '@/lib/avatar';
-import { ageData, CONSENT_TEXT, consentData, hasAge, hasConsent } from '@/lib/consent';
+import { ageData, CONSENT_TEXT, consentData, hasAge, hasConsent, POLICY_NEWS } from '@/lib/consent';
 import { PRIVACY_URL } from '@/lib/links';
 import { usePrefs } from '@/lib/prefs';
 import { useSession } from '@/lib/session';
@@ -64,6 +64,13 @@ export default function Permiso() {
           <>
             <Body>¿En qué año naciste? Rolar es para quien tiene 13 años o más. Antes de los 18, con permiso de tu mamá, tu papá o tu tutor.</Body>
             <AgeFields born={born} onBorn={setBorn} guardian={guardian} onGuardian={setGuardian} />
+            {/* Lo que cambió en la política se dice aquí: al seguir ya no sale el aviso (_layout.tsx). */}
+            <Text style={styles.consent}>
+              Cambió la política de privacidad. {POLICY_NEWS}{' '}
+              <Text style={styles.link} accessibilityRole="link" onPress={() => Linking.openURL(PRIVACY_URL)}>
+                Leerla
+              </Text>
+            </Text>
           </>
         )}
         {needs.consent && <Body>

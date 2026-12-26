@@ -16,6 +16,8 @@ no con ids. Un archivo por tabla sería más exacto para una máquina, pero esto
 por pregunta y si no, el archivo saldría cortado sin avisar. Un texto que parece fórmula lleva un apóstrofo, para que la hoja de cálculo no lo ejecute.
 
 **Lo que no lleva:** ids, dónde está tu audio, lo que respondió la IA, tu correo, tu nombre, tu foto, ni lo de Health Connect. Si algo no ha subido, se
-dice antes. El archivo vive en la memoria de paso y se borra al abrir la app, al pedir otro, al salir y al borrar la cuenta.
+dice antes. El archivo vive en la memoria de paso y se borra al volver a la app pasada una
+hora (antes podría dejar a medias a la app que lo lee), al pedir otro, al salir y al borrar la cuenta.
 
-**La política cambió, y la app lo dice una vez.** La página lo prometía y no había cómo. `POLICY_VERSION` en `lib/consent.ts`.
+**La política cambió, y la app lo dice una vez.** La página lo prometía y no había cómo. A quien se le pide el año se le dice en esa misma
+pantalla. `POLICY_VERSION` en `lib/consent.ts`.
