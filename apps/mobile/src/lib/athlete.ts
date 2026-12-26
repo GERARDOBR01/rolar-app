@@ -9,6 +9,13 @@ import { useOutbox } from './outbox';
 import { useSession } from './session';
 import { supabase, timeoutSignal } from './supabase';
 
+/** Qué hace Rolar con «Bajar», según tu edad (decisión 0075). Lo dicen Atleta y Comida. */
+export const WEIGHT_GOAL_HELP = {
+  yes: 'Si tienes torneo y categoría, manda el plan para llegar a tu peso.',
+  minor: 'Estás creciendo: aunque digas bajar, tu comida va para mantener. Es un aproximado.',
+  unknown: 'Para bajar hace falta el año en que naciste. Mientras, tu comida va para mantener.',
+};
+
 const key = (userId: string) => `athlete-days:${userId}`;
 /** Cuántos días se traen de la nube: un año y algo, lo que enseñan las gráficas. */
 const CLOUD_DAYS = 400;

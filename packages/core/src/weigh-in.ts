@@ -66,16 +66,22 @@ export function weighInPlan(args: { profile: AthleteProfile; trend: TrendPoint[]
   else if (weeklyNeeded <= trend * MAX_WEEKLY_LOSS) status = 'tight';
   else status = 'unsafe';
   const deficit = status === 'easy' || status === 'tight' ? Math.round(Math.min((weeklyNeeded * KCAL_PER_KG) / 7, args.energy * MAX_DEFICIT) / 10) * 10 : 0;
-  return { status, target, trend, toLose, daysLeft, weeklyNeeded, weeklyNow, projected, deficit, above: status === 'unsafe' || status === 'late' || status === 'minor' ? divisionAbove(profile) : null };
+  // Adonde sí llega: un menor o quien ya no tiene tiempo, con el peso de hoy; los demás, con lo que sí se baja sin riesgo.
+  const reach = status === 'unsafe' ? trend - trend * MAX_WEEKLY_LOSS * weeksToLose : trend;
+  const above = status === 'unsafe' || status === 'late' || status === 'minor' ? divisionAbove(profile, reach) : null;
+  return { status, target, trend, toLose, daysLeft, weeklyNeeded, weeklyNow, projected, deficit, above };
 }
 
-/** La categoría de arriba de la tuya (en las mismas reglas), o null si ya es la última o es un límite propio. */
-export function divisionAbove(p: Pick<AthleteProfile, 'division' | 'sex'>): Division | null {
+/**
+ * La primera categoría arriba de la tuya (en las mismas reglas) en la que cabe un cuerpo de `kg`; sin peso, la siguiente. Null si ya
+ * es la última o es un límite propio. Antes daba siempre la siguiente, y a quien le sobraban muchos kilos le seguía pidiendo bajar.
+ */
+export function divisionAbove(p: Pick<AthleteProfile, 'division' | 'sex'>, kg = 0): Division | null {
   const d = divisionById(p.division);
   if (!d) return null;
   const list = divisionsFor(d.sex ?? p.sex, d.ruleset);
   const i = list.findIndex((x) => x.id === d.id);
-  return list[i + 1] ?? null;
+  return list.slice(i + 1).find((x) => (bodyLimitOf({ division: x.id, custom_limit_kg: null, custom_ruleset: null }) ?? Infinity) >= round1(kg)) ?? null;
 }
 
 const fmt = (kg: number, unit: 'kg' | 'lb') => `${kgIn(kg, unit)} ${unit}`;

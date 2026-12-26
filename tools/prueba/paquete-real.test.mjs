@@ -34,3 +34,4 @@ for (const [que, k] of Object.entries({ Supabase: LLAVE, JWT, 'llave privada': [
     assert.ok(!r.ok);
     assert.ok(!r.dijo.includes(k));
   });
+test('una llave entre miles de coincidencias, tampoco', () => assert.ok(!revisar(`${URL_}\n${`${LLAVE}\n`.repeat(60_000)}`).ok));

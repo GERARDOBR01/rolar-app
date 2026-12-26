@@ -10,5 +10,5 @@ const rows = await sql(`
   where first_day >= current_date - 1
   group by screen order by times desc`);
 if (!rows.length) console.log('✓ Sin errores nuevos.');
-for (const r of rows) console.log(`::error::Error nuevo en «${String(r.screen).replace(/[^\w()[\]/ -]/g, '')}», versión ${String(r.version).replace(/[^\w.-]/g, '')}: ${r.times} veces. El detalle, en la tabla app_errors.`);
+for (const r of rows) console.log(`::error::Error nuevo en «${String(r.screen).replace(/[^\w()[\]/ -]/g, '')}», versión ${String(r.version).replace(/[^\w.+-]/g, '')}: ${r.times} veces. El detalle, en la tabla app_errors.`);
 if (rows.length) process.exit(1);

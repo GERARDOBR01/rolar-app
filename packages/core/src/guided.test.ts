@@ -13,6 +13,7 @@ import {
   draftRemoveSet,
   draftReplaceExercise,
   draftSetFeel,
+  draftSwap,
   draftToLog,
   markAllDone,
   elapsedMinutes,
@@ -262,6 +263,29 @@ describe('agregar un ejercicio a tu rutina', () => {
 
   it('los recientes salen del más nuevo al más viejo y sin repetir', () => {
     const at = (day: number, ...ids: string[]) => ({ at: `2026-12-${day}T10:00:00Z`, exercises: ids.map((exercise_id) => ({ exercise_id })) });
-    expect(recentExercises([at(10, 'squat', 'bench_press'), at(20, 'lat_pulldown', 'bench_press')], 3).map((e) => e.id)).toEqual(['lat_pulldown', 'bench_press', 'squat']);
+    expect(recentExercises([at(10, 'squat', 'bench_press'), at(20, 'lat_pulldown', 'bench_press')]).map((e) => e.id)).toEqual(['lat_pulldown', 'bench_press', 'squat']);
+  });
+  it('los recientes no traen lo que no te gusta', () => {
+    expect(recentExercises([{ at: '2026-12-20T10:00:00Z', exercises: [{ exercise_id: 'squat' }, { exercise_id: 'bench_press' }] }], new Set(['squat'])).map((e) => e.id)).toEqual(['bench_press']);
+  });
+});
+
+describe('cambiar un ejercicio de tu rutina', () => {
+  const START = '2026-12-26T10:00:00Z';
+  const planned = { exercise_id: 'lat_pulldown', sets: [{ reps: 10, weight: 60, unit: 'kg' as const }], last: '10 con 60 kg, el lunes', progression: null };
+  const bench = { exercise_id: 'bench_press', sets: [{ reps: 8, weight: 80, unit: 'kg' as const }, { reps: 8, weight: 80, unit: 'kg' as const }], last: null, progression: null };
+  const start = draftAddPlanned({ ...emptyDraft('x', START), source: 'guided' }, bench);
+
+  it('sin nada hecho, llega con lo de su última vez y sin marcar', () => {
+    const d = draftSwap(start, 0, planned);
+    expect(d.log.exercises[0]).toMatchObject({ exercise_id: 'lat_pulldown', sets: planned.sets });
+    expect(d.done).toEqual([[false]]);
+  });
+
+  it.each([['una serie marcada', toggleDone(start, 0, 0), [true, false], 1], ['todo hecho (la hoja, «Cambió algo»)', markAllDone(start), [true, true], 2]] as const)('con %s, lo hecho se queda y se guarda con el nombre nuevo', (_, before, done, sets) => {
+    const d = draftSwap(before, 0, planned);
+    expect(d.done).toEqual([done]);
+    const log = draftToLog(d, Date.parse(START) + 3_600_000);
+    expect(log.ok && log.log.exercises.map((e) => [e.exercise_id, e.sets.length, e.sets[0]!.weight])).toEqual([['lat_pulldown', sets, 80]]);
   });
 });

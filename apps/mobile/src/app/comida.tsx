@@ -14,6 +14,7 @@ import {
   learnedEnergy,
   localDate,
   macrosOf,
+  mayLose,
   portionsFor,
   relativeDay,
   trainingFor,
@@ -31,7 +32,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { FoodSearch } from '@/components/FoodSearch';
 import { BottomSheet, Button, Group, GroupBox, Muted, RoundButton } from '@/components/ui';
-import { useAthleteDays } from '@/lib/athlete';
+import { useAthleteDays, WEIGHT_GOAL_HELP } from '@/lib/athlete';
 import { useToday } from '@/lib/awake';
 import { useCached } from '@/lib/cache';
 import { dayKey } from '@/lib/draft';
@@ -139,6 +140,8 @@ export default function Comida() {
             <Bar label="Grasa" now={eaten.fat} goal={targets.fat} color={color.faint} />
           </View>
         </View>
+
+        {a.weight_goal === 'lose' && !targets.camp && mayLose(a.born_year, today) !== 'yes' && <Muted>{WEIGHT_GOAL_HELP[mayLose(a.born_year, today)]}</Muted>}
 
         <Button label="Buscar alimento" variant="secondary" onPress={() => setSearching(true)} />
 

@@ -299,7 +299,11 @@ export function recommend(ctx: DayContext): DayOption[] {
         : `Hoy ya entrenaste ${(sessionTitle(doneToday.exercises) ?? 'gym').toLowerCase()}.`,
     );
   }
-  if (camp?.phase === 'fight') restWhy.push(campLine(camp));
+  if (camp?.phase === 'fight') {
+    restWhy.push(campLine(camp));
+    const bad = pains.find((p) => p.level === 3);
+    if (bad) restWhy.push(`Te duele fuerte ${JOINT[bad.joint].the}: antes de competir, que te revise alguien de salud.`);
+  }
   else if (until === 0) restWhy.push(ill ? 'Hoy hay jiu jitsu: vienes de enfermarte, mejor técnica y sin rolas duras.' : (matWithPain(pains) ?? 'Hoy hay jiu jitsu: llega fresco.'));
   if (streak >= 6) restWhy.push(`${streak} días seguidos: hoy, descanso.`);
   if (FOCI.every((f) => focusFatigue(fatigue, f) >= LOADED)) restWhy.push('Todo viene cargado: hoy, descanso o movilidad.');

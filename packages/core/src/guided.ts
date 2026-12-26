@@ -151,6 +151,13 @@ export function draftReplaceWithPlan(d: Draft, i: number, planned: PlannedExerci
   };
 }
 
+/**
+ * «Cambiar» el ejercicio i por otro. Si no has hecho nada de él, llega planeado, con lo de tu última vez. Si ya marcaste alguna
+ * serie, se quedan tus series y tus marcas y solo cambia el nombre: lo hecho no se borra (decisión 0075).
+ */
+export const draftSwap = (d: Draft, i: number, planned: PlannedExercise): Draft =>
+  d.done[i]?.some(Boolean) ? draftReplaceExercise(d, i, planned.exercise_id) : draftReplaceWithPlan(d, i, planned);
+
 export function draftRemoveExercise(d: Draft, i: number): Draft {
   const log = removeExercise(d.log, i);
   return perExercise(d, { ...log, exercises: normalizeSupersets(log.exercises) }, (row) => row.filter((_, k) => k !== i));

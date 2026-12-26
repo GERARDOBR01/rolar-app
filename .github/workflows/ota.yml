@@ -49,7 +49,8 @@ jobs:
     needs: [probado, recorrer, robot]
     if: ${{ !cancelled() && needs.probado.result == 'success' && needs.robot.result == 'success' && (needs.probado.outputs.ok == 'true' || needs.recorrer.result == 'success') }}
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # La espera a «Nube» puede llegar a 18.
+    timeout-minutes: 50
     env:
       # Públicos por diseño, los mismos del APK (también están en el ambiente «production» de EAS).
       EXPO_PUBLIC_SUPABASE_URL: https://ckzbjztpmnjmesvkdhry.supabase.co

@@ -8,6 +8,7 @@ sentido semana tras semana**, que **la app responda** en un teléfono modesto y 
 | Quién | Qué hace | Dónde |
 |---|---|---|
 | **Los atletas** | 91 semanas distintas de gym y tapete obedecen a Rolar doce semanas. Se busca lo que un preparador no firmaría: una parte olvidada, pocas o demasiadas series, un peso que no avanza, días de más, sesiones que no caben en tu tiempo, un dolor, una enfermedad, un torneo | `packages/core/src/atletas.test.ts` |
+| **Los parecidos** | 765 días contra uno casi igual: con el historial en desorden, ocho semanas después, con menos energía, con un dolor o habiendo rolado ayer | `packages/core/src/parecidos.test.ts` |
 | **El robot** | Usa la app como alguien con prisa: sin señal, con la red lenta, de un día para otro, con tres años de datos y un procesador seis veces más lento, a toques al azar, con prisa (tres toques a la vez) en un teléfono de 320 puntos, y encima de la versión que ya está en los teléfonos | `tools/oficinas/tecnica/robot.mjs`, flujo «Robot» |
 | **Las reglas** | Que lo ya arreglado no regrese y que lo que viene se sepa antes | `tools/oficinas/tecnica/reglas.mjs` |
 | **El recorrido** | La app compilada, en un Android | `tools/prueba/recorrido.sh` |
@@ -23,6 +24,7 @@ El flujo «Robot» corre en cada cambio de la app, antes de mandar una actualiza
 | `lo-guardado-al-dia` | Lo que llega de la nube mientras la pantalla se pinta no se pierde ([decisión 0074](../decisions/0074-un-toque-y-lo-guardado.md)) |
 | `salir-sin-ciclo` | «¿Salir sin guardar?» deja salir: antes tumbaba la app, y lo encontraron los toques al azar |
 | `lecturas` · `memoria` | Cada lectura tiene límite de tiempo; lo guardado entra y sale por un solo lado |
+| `publicar` · `ideas` | La app no sale antes que su base y se publica lo que se revisó; ninguna idea se da por hecha sin auditoría ni prueba |
 | `ventana` · `pruebas` | Los atletas ven lo mismo que la app, y nadie apaga una prueba |
 | `guiones` · `peso` · `fechas` | Lo que corre en GitHub se puede correr, la app no engorda y nada vence sin aviso |
 | `actualizaciones` · `principal` | Lo que se arregla sí llega a los teléfonos, y main está en verde |

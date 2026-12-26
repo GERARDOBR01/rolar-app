@@ -4,7 +4,8 @@
 completa, con lo que se descartó, está en [`ideas.md`](../oficinas/ideas.md). Aquí, el porqué de lo que cambió.
 
 **Un menor no baja de peso para competir.** Rolar le armaba a alguien de 14 años con torneo un plan con hasta 25 % menos de comida. Ahora come
-lo que gasta, se le dice la categoría de arriba y que lo hable en su casa y con un médico. Solo se guarda el año en que nació, así que el año
+lo que gasta, se le dice la categoría que ya da con su peso de hoy y que lo hable en su casa y con un médico. A un adulto que no llega, la primera
+a la que sí llega sin riesgo (antes, siempre la siguiente, aunque tampoco la diera). Solo se guarda el año en que nació, así que el año
 en que cumple 18 cuenta como menor. Sin año no se sabe, y tampoco se baja: primero se pregunta. El corte en 18 es prudencia nuestra, no una
 cifra de un estudio. La fórmula de lo que se gasta es de adultos, así que en un menor es un aproximado.
 
@@ -27,7 +28,14 @@ lo escrito cuenta como hecho. Dos toques pegados ya no marcan dos series. Quitar
 deshace con un toque; cualquier otro cambio retira la oferta, así deshacer nunca se lleva algo hecho después. El descanso vive fuera de la pantalla.
 La fila de cada serie se reparte según el ancho: en 360 puntos la ✕ se salía de la tarjeta y en 320 no se alcanzaba el + del peso.
 
-**Al salir de la cuenta no queda ningún aviso.** «Hoy toca gym» seguía sonando después de cerrar sesión.
+**Al salir de la cuenta no queda ningún aviso.** «Hoy toca gym» seguía sonando después de cerrar sesión. Al volver a entrar regresa como lo dejaste.
+
+**Lo que encontró la segunda auditoría.** Quien construye no se aprueba solo: el auditor revisó lo ya hecho y no lo aprobó a la primera. «Cambiar»
+un ejercicio con series marcadas las borraba (la falla era nueva, de esta ronda); ahora se quedan y se puede deshacer. También salieron de ahí la
+categoría que el menor sí da, el aviso que no volvía y el dolor fuerte el día del torneo.
+
+**Queda pendiente.** «Me duele» a medio ejercicio cambia el ejercicio y borra las series que ya habías hecho de él. Es de antes y así estaba escrito a
+propósito, pero lo hecho no debería perderse: está en `ideas.md`.
 
 **Cómo se cuida.** `parecidos.test.ts` compara 765 días contra uno parecido (historial en desorden, ocho semanas después, menos energía, un dolor,
 haber rolado ayer). El robot usa el guiado serie por serie y ahora ve lo que se asoma de su tarjeta, no solo lo que se sale de la pantalla.

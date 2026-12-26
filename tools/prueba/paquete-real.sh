@@ -17,7 +17,9 @@ for marca in '00000000-0000-4000-8000-000000000001' 'prueba@ejemplo.com' 'prueba
 done
 # Con la forma entera de cada llave: en el paquete las palabras van pegadas, y la librería de Supabase trae el puro prefijo «sb_secret_».
 LLAVES='sb_secret_[A-Za-z0-9_-]{22}_[A-Za-z0-9_-]{8}|sbp_[a-f0-9]{40}|eyJ[A-Za-z0-9_-]{15,}\.eyJ[A-Za-z0-9_-]{15,}\.[A-Za-z0-9_-]{15,}|AIza[0-9A-Za-z_-]{35}|gsk_[A-Za-z0-9]{40}|sk-(proj|ant)-[A-Za-z0-9_-]{30}|-----BEGIN [A-Z ]*PRIVATE KEY-----'
-if grep -ahoE -e "$LLAVES" "${CODIGO[@]}" | grep -qE '[0-9]|PRIVATE KEY'; then
+# Primero se junta todo y luego se mira: con «| grep -q» y pipefail, muchas coincidencias cortarían el primer grep y saldría «limpio».
+HALLADO=$(grep -ahoE -e "$LLAVES" "${CODIGO[@]}" || true)
+if grep -qE '[0-9]|PRIVATE KEY' <<<"$HALLADO"; then
   echo "::error::El paquete trae algo que parece una llave privada. No se publica."
   exit 1
 fi

@@ -36,6 +36,9 @@ function arm(endsAt: number | null) {
   }, Math.max(0, endsAt - Date.now()));
 }
 
+/** Al salir de la cuenta: que no vibre después. */
+export const stopAlarm = () => arm(null);
+
 function setRest(userId: string, rest: Rest) {
   writeCache(key(userId), rest);
   arm(rest.endsAt);

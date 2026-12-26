@@ -22,6 +22,7 @@ import {
   draftRemoveSet,
   draftReplaceExercise,
   draftReplaceWithPlan,
+  draftSwap,
   draftSetFeel,
   draftToggleSuperset,
   draftToLog,
@@ -219,7 +220,7 @@ export default function Entreno() {
   const [prefs] = usePrefs();
   const rest = useRestTimer(userId);
   // Lo último que se quitó o se marcó, para deshacerlo. Cualquier otro cambio lo olvida: así deshacer nunca se lleva algo más.
-  const [undo, setUndo] = useState<{ text: string; back: Draft } | null>(null);
+  const [undo, setUndo] = useState<{ text: string; back: Draft; marked?: boolean } | null>(null);
   const routines = useTemplates();
   const { notes, setNote } = useExerciseNotes();
   const [savedAs, setSavedAs] = useState<string | null>(null);
@@ -285,9 +286,9 @@ export default function Entreno() {
   };
 
   /** Un cambio que se puede deshacer con un toque: en vez de preguntar «¿seguro?» con las manos sudadas. */
-  const editWithUndo = (next: Draft, text: string) => {
+  const editWithUndo = (next: Draft, text: string, marked = false) => {
     edit(next);
-    setUndo({ text, back: draft! });
+    setUndo({ text, back: draft!, marked });
   };
 
   /**
@@ -339,7 +340,7 @@ export default function Entreno() {
     const marking = !draft!.done[i]![j];
     const next = toggleDone(draft!, i, j);
     // En la lista se corrige tocándola otra vez; en foco ya no está a la vista.
-    if (marking && inFocus) editWithUndo(next, `Serie ${j + 1} marcada.`);
+    if (marking && inFocus) editWithUndo(next, `Serie ${j + 1} marcada.`, true);
     else edit(next);
     if (marking) {
       // Un golpe corto al marcar: se siente sin mirar la pantalla.
@@ -352,7 +353,7 @@ export default function Entreno() {
     if (!undo) return;
     edit(undo.back);
     // Si era una serie marcada sin querer, el descanso que arrancó con ella tampoco va.
-    if (inFocus) rest.skip();
+    if (undo.marked) rest.skip();
   }
 
   function pick(exerciseId: string) {
@@ -361,8 +362,11 @@ export default function Entreno() {
       // En tu rutina llega con lo de tu última vez, sin marcar. A mano, vacío: ahí toda serie escrita cuenta como hecha.
       edit(marks ? draftAddPlanned(draft!, planFor(draft!)(exerciseId)) : draftAddExercise(draft!, exerciseId));
       setOpen(draft!.log.exercises.length);
-    } else if (marks) edit(draftReplaceWithPlan(draft!, picking.exercise, planFor(draft!)(exerciseId)));
-    else edit(draftReplaceExercise(draft!, picking.exercise, exerciseId));
+    } else {
+      const was = exerciseName(draft!.log.exercises[picking.exercise]!.exercise_id);
+      const next = marks ? draftSwap(draft!, picking.exercise, planFor(draft!)(exerciseId)) : draftReplaceExercise(draft!, picking.exercise, exerciseId);
+      editWithUndo(next, `Cambiaste ${was}.`);
+    }
     setPicking(null);
   }
 
@@ -651,7 +655,7 @@ export default function Entreno() {
       )}
 
       <View style={[styles.footer, inFocus && styles.footerFocus, { paddingBottom: Math.max(insets.bottom, space.lg) }]}>
-        {undo && !sheet && (
+        {undo && (
           <View style={styles.dictation}>
             <Text style={styles.heard} numberOfLines={2} accessibilityLiveRegion="polite">
               {undo.text}
@@ -722,7 +726,7 @@ export default function Entreno() {
         title={picking?.kind === 'replace' ? 'Cambiar ejercicio' : 'Elige el ejercicio'}
         similarTo={picking?.kind === 'replace' ? draft.log.exercises[picking.exercise]?.exercise_id : undefined}
         exclude={excludedIds(exercisePrefs.prefs)}
-        recent={picking?.kind === 'add' ? recentExercises(gymHistory()) : []}
+        recent={picking?.kind === 'add' ? recentExercises(gymHistory(), excludedIds(exercisePrefs.prefs)) : []}
         onPick={pick}
         onClose={() => setPicking(null)}
       />

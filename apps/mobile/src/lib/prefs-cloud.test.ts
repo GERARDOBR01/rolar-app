@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { cloudPart, readCloudCopy, sameCloudPrefs, syncAction, withCloud } from './prefs-cloud';
+import { cloudPart, readCloudCopy, reminderOf, sameCloudPrefs, syncAction, withCloud } from './prefs-cloud';
 
 const mine = { onboarded: true, welcome: 2, goal: 'strength' as const, gymDays: [1, 3], belt: 'white' as const };
 
@@ -47,5 +47,16 @@ describe('cómo entrenas, en tu cuenta', () => {
     expect(readCloudCopy(undefined)).toBeNull();
     expect(readCloudCopy({ prefs: 'x' })).toBeNull();
     expect(readCloudCopy({ prefs: { prefs: { ...mine, avatar: 'a.jpg' }, at: 3 } })).toEqual({ prefs: mine, at: 3 });
+  });
+});
+
+describe('el aviso de los días de gym al volver a entrar', () => {
+  const p = { reminder: 7, gymDays: [1, 3], sick: null };
+  it('vuelve como lo dejaste', () => expect(reminderOf(p)).toEqual({ days: [1, 3], hour: 7 }));
+  it('calla apagado, sin días o enfermo; ya bien, vuelve', () => {
+    expect(reminderOf({ ...p, reminder: null })).toBeNull();
+    expect(reminderOf({ ...p, gymDays: null })).toBeNull();
+    expect(reminderOf({ ...p, sick: { since: '2026-12-20', until: null } })).toBeNull();
+    expect(reminderOf({ ...p, sick: { since: '2026-12-20', until: '2026-12-24' } })).not.toBeNull();
   });
 });

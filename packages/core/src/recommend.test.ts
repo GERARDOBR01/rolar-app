@@ -324,6 +324,12 @@ describe('hoy hay clase y algo te duele (decisión 0075)', () => {
   const pain = (level: 1 | 2 | 3) => [{ joint: 'knee' as const, level, since: TODAY }];
   const said = (over: Partial<DayContext>) => recommend(ctx({ nextBjj: { date: TODAY, kind: 'mixed' }, ...over })).map((o) => o.reasons.join(' '));
 
+  it('en torneo con un dolor fuerte, se dice; con uno medio, no', () => {
+    const at = (level: 2 | 3) => recommend(ctx({ activities: [PUSH_DAY(4)], tournamentOn: TODAY, pains: [{ joint: 'knee', level, since: TODAY }] }))[0]!.reasons.join(' ');
+    expect(at(3)).toContain('Te duele fuerte la rodilla: antes de competir, que te revise alguien de salud');
+    expect(at(2)).not.toContain('Te duele');
+  });
+
   it('fuerte: no ruedes; medio: técnica suave; una molestia: como siempre', () => {
     expect(said({ pains: pain(3) })[0]).toContain('la rodilla te duele fuerte: no ruedes');
     expect(said({ pains: pain(2) })[0]).toContain('técnica suave, sin rolas duras');

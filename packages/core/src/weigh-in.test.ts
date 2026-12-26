@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { addDays } from './dates';
-import { EMPTY_ATHLETE, lastBornYear, weightTrend, type AthleteProfile } from './athlete';
+import { bodyLimitOf, EMPTY_ATHLETE, lastBornYear, weightTrend, type AthleteProfile } from './athlete';
 import { divisionAbove, foodPlan, weighInLines, weighInPlan } from './weigh-in';
 
 const TODAY = '2026-12-06';
@@ -111,6 +111,22 @@ describe('un menor de edad no baja de peso para competir (decisión 0075)', () =
         const keep = foodPlan({ ...args, tournamentOn: null, profile: { ...born(age), weight_goal: 'keep' } })!;
         expect(foodPlan({ ...args, profile: { ...born(age), weight_goal } })!.targets).toEqual(keep.targets);
       }
+  });
+
+  it('si le sobran varias categorías, se le dice la que sí da hoy, no la siguiente', () => {
+    for (const kg of [76, 82, 88, 95]) {
+      const p = plan(kg, 63, born(15))!;
+      expect(p.above === null || (bodyLimitOf({ division: p.above.id, custom_limit_kg: null }) ?? Infinity) >= p.trend, `${kg} kg: ${p.above?.name}`).toBe(true);
+    }
+    expect(plan(76, 63, born(15))!.above!.id).not.toBe(plan(88, 63, born(15))!.above!.id);
+  });
+
+  it('un adulto que no llega: la primera a la que sí llega sin riesgo; a días del torneo, la que da hoy', () => {
+    for (const [kg, days] of [[80, 28], [90, 28], [100, 40], [88, 5]] as const) {
+      const p = plan(kg, days)!;
+      const reach = days < 7 ? p.trend : p.trend * (1 - (0.01 * (days - 7)) / 7);
+      expect((bodyLimitOf({ division: p.above!.id, custom_limit_kg: null }) ?? Infinity) + 0.1, `${kg} kg a ${days} días: ${p.above!.name}`).toBeGreaterThanOrEqual(reach);
+    }
   });
 
   it('si ya da el peso, nada que decirle de más; y un adulto, como siempre', () => {

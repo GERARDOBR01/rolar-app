@@ -1,8 +1,10 @@
 import type { Session } from '@supabase/supabase-js';
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 
-import { forgetNotifications } from './notify';
-import { syncPrefs } from './prefs';
+import { forgetNotifications, restoreGymReminders } from './notify';
+import { readPrefs, syncPrefs } from './prefs';
+import { reminderOf } from './prefs-cloud';
+import { stopAlarm } from './rest-timer';
 import { supabase } from './supabase';
 
 interface SessionState {
@@ -29,8 +31,12 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     supabase.auth.getSession().then(({ data }) => set(data.session));
     const { data } = supabase.auth.onAuthStateChange((event, session) => {
       // Al salir, al vencer la sesión o al borrar la cuenta: sus avisos se van con ella.
-      if (event === 'SIGNED_OUT') forgetNotifications();
+      if (event === 'SIGNED_OUT') {
+        stopAlarm();
+        forgetNotifications();
+      }
       set(session);
+      if (event === 'SIGNED_IN') restoreGymReminders(reminderOf(readPrefs(session?.user.id)));
     });
     return () => data.subscription.unsubscribe();
   }, []);

@@ -44,7 +44,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { NumberSheet, type NumberAsk } from '@/components/NumberSheet';
 import { Button, Choice, Group, GroupBox, LinkRow, Muted, SelectRow } from '@/components/ui';
 import { WeightChart } from '@/components/WeightChart';
-import { useAthleteDays } from '@/lib/athlete';
+import { useAthleteDays, WEIGHT_GOAL_HELP } from '@/lib/athlete';
 import { useToday } from '@/lib/awake';
 import { useCached } from '@/lib/cache';
 import { dayKey } from '@/lib/draft';
@@ -71,11 +71,6 @@ const SPANS = [
   { value: 365, label: 'Un año' },
 ];
 
-const WEIGHT_GOAL_HELP = {
-  yes: 'Si tienes torneo y categoría, manda el plan para llegar a tu peso.',
-  minor: 'Estás creciendo: aunque digas bajar, tu comida va para mantener. Es un aproximado.',
-  unknown: 'Para bajar hace falta el año en que naciste. Mientras, tu comida va para mantener.',
-};
 
 export default function Atleta() {
   const styles = useStyles();

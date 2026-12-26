@@ -326,6 +326,16 @@ const pruebas = {
     await toca(page, 'Deshacer');
     await page.waitForTimeout(400);
     if ((await total()) !== antes) mal.push(`deshacer dejó ${await total()} y eran ${antes}`);
+    // Cambiar por otro un ejercicio con una serie ya hecha: lo hecho no se borra.
+    if (!antes?.startsWith('1 ')) mal.push(`para cambiar un ejercicio hacía falta una serie hecha, y va en «${antes}»`);
+    await toca(page, 'Cambiar ejercicio');
+    await espera(page, /^Parecidos, por si/);
+    const parecido = page.getByText(/^Parecidos, por si/).locator('xpath=following::*[@role="button"][1]');
+    const otro = await parecido.innerText();
+    await parecido.click();
+    await espera(page, /^Cambiaste /).catch(() => mal.push('cambiar un ejercicio no ofrece deshacer'));
+    if ((await total()) !== antes) mal.push(`cambiar por ${otro} dejó ${await total()} y eran ${antes}`);
+    await foto('cambiado');
     if (mal.length) await foto('serie-por-serie');
     await context.close();
     return [...mal, ...errores];
