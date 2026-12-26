@@ -52,7 +52,7 @@ export function daysAhead({ ctx, marked, schedule, todayOption, templates, days 
     const history = acts.filter((a): a is GymActivity => a.type === 'gym');
     const template = plan.find((t) => t.id === o.template);
     const how = { intensity, history, pains, today: date };
-    const routine = template ? routineFromTemplate({ template, ...how }) : buildRoutine({ focus: o.focus, ...how });
+    const routine = template ? routineFromTemplate({ template, ...how }) : buildRoutine({ focus: o.focus, whole: !!o.whole, ...how });
     const when = at(date, 17).toISOString();
     acts.push({ type: 'gym', at: when, ...GYM, intensity, exercises: routine.exercises.map((e) => ({ exercise_id: e.exercise_id, sets: e.sets })) });
     if (template) plan = plan.map((t) => (t.id === template.id ? { ...t, used_at: when } : t));
@@ -95,7 +95,7 @@ function lightWhy(o: DayOption, date: string, nextBjj: NextBjj | null, tournamen
   if (camp === 'taper' || camp === 'camp') return 'Suave: se acerca tu torneo.';
   if (camp === 'recover') return 'Suave: vienes de competir.';
   if (o.reasons.some((r) => r.includes('de descarga'))) return 'Suave: semana de descarga.';
-  if (nextBjj && o.focus !== 'push' && daysBetween(date, nextBjj.date) === 1) return 'Suave: al otro día hay jiu jitsu.';
+  if (nextBjj && (o.whole || o.focus !== 'push') && daysBetween(date, nextBjj.date) === 1) return 'Suave: al otro día hay jiu jitsu.';
   return 'Suave: para que te recuperes.';
 }
 

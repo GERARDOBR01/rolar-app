@@ -175,7 +175,7 @@ export function coachPlan(base: DayContext, read: CoachRead, mine: { templates?:
   let options = withMisses(withPlan(recommend(ctx), other ? null : routine, ctx.pains), mine.misses ?? [], today);
   options = withTime(options, read.minutes, routine);
   if (read.wants) {
-    const wanted = options.find((o) => (read.wants === 'rest' ? o.kind === 'rest' : o.focus === read.wants));
+    const wanted = options.find((o) => (read.wants === 'rest' ? o.kind === 'rest' : o.focus === read.wants && !o.whole));
     if (wanted) {
       options = [wanted, ...options.filter((o) => o !== wanted)];
       understood.push(read.wants === 'rest' ? 'Quieres descansar.' : `Quieres ${FOCUS[read.wants].short}.`);

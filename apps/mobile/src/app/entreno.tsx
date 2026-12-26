@@ -6,6 +6,7 @@
 //   /entreno?sesion=<id>          corregir una ya guardada
 //   /entreno                      seguir la que está en curso
 import {
+  draftTitle,
   applySpoken,
   avoidedJoints,
   buildRoutine,
@@ -29,7 +30,6 @@ import {
   exerciseName,
   feelOf,
   canFeel,
-  FOCUS,
   intensityOf,
   JOINT,
   jointsOf,
@@ -107,7 +107,7 @@ const FOCI = ['push', 'pull', 'legs'];
 /** Palabras que ayudan al dictado a acertar. Fuera del componente: si cambiara en cada render, la escucha se reiniciaría. */
 const SET_WORDS = ['kilos', 'libras', 'repeticiones', 'segundos', 'al fallo', 'igual', 'saltar', 'deshacer', 'con', 'por'];
 
-type Params = { focus?: string; suave?: string; sube?: string; quita?: string; modo?: string; sesion?: string; n?: string; rutina?: string };
+type Params = { focus?: string; todo?: string; suave?: string; sube?: string; quita?: string; modo?: string; sesion?: string; n?: string; rutina?: string };
 
 /** El entreno con que abre la pantalla. Null si se pidió corregir una sesión que no está en el teléfono. */
 function initialDraft(userId: string, params: Params, entries: OutboxEntry[]): Draft | null {
@@ -152,6 +152,7 @@ function initialDraft(userId: string, params: Params, entries: OutboxEntry[]): D
     const size = Number(params.n) >= 1 ? Number(params.n) : sizeForMinutes(prefs.minutes);
     const base = buildRoutine({
       focus: params.focus as Focus,
+      whole: params.todo === '1',
       intensity: params.suave === '1' ? 'light' : 'train',
       grow: params.sube === '1',
       ...(params.quita === 'tercio' ? { trim: 'third' as const } : {}),
@@ -311,7 +312,7 @@ export default function Entreno() {
   const clockLine = draft.editing ? '' : sessionClock(draft.started_at, now);
   // Si lo vuelves a agregar, ya entró.
   const cut = (draft.cut ?? []).filter((id) => !draft.log.exercises.some((e) => e.exercise_id === id));
-  const title = draft.editing ? 'Corregir sesión' : draft.focus ? FOCUS[draft.focus].title : marks ? 'Tu rutina' : 'Sesión a mano';
+  const title = draft.editing ? 'Corregir sesión' : draftTitle(draft) ? draftTitle(draft)! : marks ? 'Tu rutina' : 'Sesión a mano';
 
   function toggle(i: number, j: number) {
     const marking = !draft!.done[i]![j];

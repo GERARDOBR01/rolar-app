@@ -283,7 +283,7 @@ export function withPlan(options: DayOption[], next: Template | null, pains: Pai
   const gym = options.find((o) => o.focus);
   if (!next || !gym) return options;
   const focus = next.focus ?? sessionFocus(next.exercises) ?? gym.focus;
-  const same = options.find((o) => o.focus === focus) ?? gym;
+  const same = options.find((o) => o.focus === focus && !o.whole) ?? gym;
   const avoid = avoidedJoints(pains);
   const hurt = [...avoid].filter((j) => next.exercises.some((e) => (catalogItem(e.exercise_id)?.joints ?? []).includes(j)));
   const swap = hurt.length ? [`Lo que carga ${hurt.map((j) => JOINT[j].the).join(' y ')} se cambia por un parecido.`] : [];

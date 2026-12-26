@@ -3,7 +3,7 @@
 import { EXERCISES, type CatalogItem, type GymSet, type Joint } from '@rolar/catalog';
 
 import type { GymActivity, Intensity } from './activity';
-import { catalogItem, FOCUS, type Focus } from './body';
+import { catalogItem, FOCI, FOCUS, type Focus } from './body';
 import { summarizeSets } from './confirm';
 import { daysBetween, localDate, relativeDay } from './dates';
 import { avoidedJoints, type Pain } from './health';
@@ -27,6 +27,8 @@ export interface PlannedExercise {
 export interface Routine {
   /** Null en una rutina guardada de una sesión a mano. */
   focus: Focus | null;
+  /** Es de cuerpo completo; `focus` es por dónde empieza. */
+  whole?: true;
   intensity: Intensity;
   exercises: PlannedExercise[];
   /** Lo que hoy no entró por falta de tiempo (una rutina tuya, en corto). */
@@ -272,6 +274,8 @@ export function planWith(ctx: { history: GymActivity[]; intensity: Intensity; gr
 
 export interface RoutineInput {
   focus: Focus;
+  /** Cuerpo completo (DayOption.whole): de empuje, espalda y pierna, empezando por `focus`. */
+  whole?: boolean;
   intensity: Intensity;
   /** Un día suave en que sí puede tocar subir (DayOption.grow). */
   grow?: boolean;
@@ -295,7 +299,37 @@ export interface RoutineInput {
   fit?: Fit;
 }
 
-export function buildRoutine({ focus, intensity, grow = false, trim, history, pains, today, size: wanted, nudge = 0, style = 'bodybuilding', exclude, goal, fit = {} }: RoutineInput): Routine {
+/** Los dos grupos de cada parte que se alternan de una sesión a otra. */
+const PAIR: Record<Focus, readonly [string, string]> = { push: ['chest', 'shoulders'], pull: ['back', 'biceps'], legs: ['quads', 'hamstrings'] };
+
+/**
+ * Los ejercicios de un día de cuerpo completo (decisión 0063): uno de cada parte, empezando por `lead`, y otra vuelta si
+ * caben más. En empuje y pierna va primero el grupo que llevas más tiempo sin trabajar, así dos sesiones seguidas se
+ * completan solas (pecho y femoral, luego hombro y cuádriceps); la espalda va siempre.
+ */
+function wholeBody(lead: Focus, poolOf: (f: Focus) => CatalogItem[], newest: GymActivity[], size: number): CatalogItem[] {
+  const lastOf = (m: string) => {
+    const s = newest.findIndex((a) => a.exercises.some((e) => catalogItem(e.exercise_id)?.muscle === m));
+    return s === -1 ? Infinity : s;
+  };
+  const parts = [lead, ...FOCI.filter((f) => f !== lead)].map((f) => {
+    const [a, b] = PAIR[f];
+    return { pool: poolOf(f), muscles: f !== 'pull' && lastOf(b) > lastOf(a) ? [b, a] : [a, b] };
+  });
+  const out: CatalogItem[] = [];
+  // Si a una parte ya no le queda nada (por un dolor, o sin equipo), su lugar lo toman las otras.
+  for (let round = 0; round < MAX_SIZE && out.length < size; round++) {
+    for (const { pool, muscles } of parts) {
+      if (out.length >= size) break;
+      const left = pool.filter((e) => !out.includes(e));
+      const next = left.find((e) => e.muscle === muscles[round % 2]) ?? left.find((e) => muscles.includes(e.muscle!)) ?? (round < 2 ? undefined : left[0]);
+      if (next) out.push(next);
+    }
+  }
+  return out;
+}
+
+export function buildRoutine({ focus, whole = false, intensity, grow = false, trim, history, pains, today, size: wanted, nudge = 0, style = 'bodybuilding', exclude, goal, fit = {} }: RoutineInput): Routine {
   const newest = [...history].sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
   const recent = newest.filter((s) => daysBetween(localDate(new Date(s.at)), today) <= USUAL_DAYS);
   // Los tuyos: los que más repites y, entre iguales, los más recientes.
@@ -309,11 +343,11 @@ export function buildRoutine({ focus, intensity, grow = false, trim, history, pa
   }
 
   // El atleta, primero los básicos; dentro de ellos, los tuyos.
-  const compoundFirst = style !== 'bodybuilding';
+  const compoundFirst = whole || style !== 'bodybuilding';
   // Lo de potencia (saltos, cargadas, burpees) no entra solo en un día de gym: solo si ya es de los tuyos.
   // Lo que ya haces entra aunque no quepa en tu experiencia o tu equipo: si lo haces, lo puedes hacer.
   // En un día suave de espalda, nada solo de antebrazo: suele ser suave porque ruedas, y el agarre se guarda para el tapete.
-  const pool = candidates(focus, avoidedJoints(pains), exclude)
+  const poolOf = (focus: Focus) => candidates(focus, avoidedJoints(pains), exclude)
     .filter((e) => !(intensity === 'light' && e.muscle === 'forearms'))
     .filter((e) => uses.has(e.id) || (e.pattern !== 'power' && fits(e, fit)))
     .sort(
@@ -333,6 +367,12 @@ export function buildRoutine({ focus, intensity, grow = false, trim, history, pa
     chosen.push(e);
     perMuscle.set(e.muscle!, (perMuscle.get(e.muscle!) ?? 0) + 1);
   };
+  if (whole) {
+    for (const e of wholeBody(focus, poolOf, newest, size)) take(e);
+    const plan = planWith({ history, intensity, grow, ...(trim ? { trim } : {}), pains, today, style, ...(goal ? { goal } : {}) });
+    return { focus, whole: true, intensity, exercises: chosen.map((e) => plan(e.id)) };
+  }
+  const pool = poolOf(focus);
   for (const m of FOCUS[focus].muscles.slice(0, 3)) {
     const first = pool.find((e) => e.muscle === m);
     if (first && chosen.length < size) take(first);

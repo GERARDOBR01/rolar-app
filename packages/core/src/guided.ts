@@ -4,7 +4,7 @@
 import type { GymLog, GymSet } from '@rolar/catalog';
 
 import type { Intensity } from './activity';
-import type { Focus } from './body';
+import { FOCUS, WHOLE_TITLE, type Focus } from './body';
 import {
   addExercise,
   addSet,
@@ -31,6 +31,8 @@ export interface Draft {
   source: DraftSource;
   /** Null si se escribe a mano. */
   focus: Focus | null;
+  /** Cuerpo completo; `focus` es por dónde empieza. */
+  whole?: true;
   /** ISO 8601: cuándo empezó. Si es una sesión que ya existía, cuándo fue. */
   started_at: string;
   /** Si se está corrigiendo una sesión ya guardada: no se le suma el tiempo de ahora. */
@@ -62,6 +64,7 @@ export function draftFromRoutine(r: Routine, id: string, startedAt: string): Dra
     id,
     source: 'guided',
     focus: r.focus,
+    ...(r.whole ? { whole: true as const } : {}),
     started_at: startedAt,
     editing: false,
     log: {
@@ -265,3 +268,6 @@ export function draftToLog(d: Draft, now: number): Prepared {
   }
   return prepareConfirmation(log);
 }
+
+/** El nombre del día de un entreno en curso, o null si es una sesión a mano o una rutina tuya. */
+export const draftTitle = (d: Pick<Draft, 'focus' | 'whole'>): string | null => (d.whole ? WHOLE_TITLE : d.focus ? FOCUS[d.focus].title : null);

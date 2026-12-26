@@ -214,7 +214,9 @@ export function planSummary(p: PlanAnswers): { title: string; lines: string[] } 
   if (both.length) lines.push(`El ${dayList(both)} llevas los dos: el gym va antes y suave.`);
 
   lines.push(
-    bjj.length
+    gym.length === 1 || gym.length === 2
+      ? `Cada día de gym lleva de todo: empuje, espalda y pierna.${bjj.length ? ' El día antes de rolar, más suave.' : ''}`
+      : bjj.length
       ? 'Cada día de gym te digo qué toca: empuje, jalón o pierna, según cómo vienes. El día antes de rolar, nada pesado de pierna ni de agarre.'
       : 'Cada día de gym te digo qué toca: empuje, jalón o pierna, según cómo vienes.',
   );

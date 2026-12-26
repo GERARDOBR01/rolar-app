@@ -5,6 +5,7 @@
 // Las reglas deciden (packages/core): aquí solo se pintan. Funciona sin señal con lo último guardado y lo del buzón.
 import type { Joint } from '@rolar/catalog';
 import {
+  draftTitle,
   activityTitle,
   addDays,
   bjjDefaults,
@@ -19,7 +20,6 @@ import {
   dateOf,
   daysAhead,
   exerciseList,
-  FOCUS,
   foodPlan,
   healthNotice,
   isMatDay,
@@ -668,7 +668,7 @@ function Today({
           onMomentumScrollEnd={(e) => onAt(Math.max(0, Math.min(options.length - 1, Math.round(e.nativeEvent.contentOffset.x / size.page))))}
         >
           {options.map((o) => (
-            <View key={o.template ?? o.focus ?? 'descanso'} style={[styles.page, { width: size.page }]}>
+            <View key={o.template ?? (o.whole ? 'todo' : o.focus) ?? 'descanso'} style={[styles.page, { width: size.page }]}>
               <Persona pose={poseOf(o, matDay)} tone={o.kind === 'rest' && !matDay ? toneOf(near, scheme, 'rest') : tone} width={size.wide} belt={belt} />
             </View>
           ))}
@@ -681,7 +681,7 @@ function Today({
           {options.length > 1 && (
             <Pressable accessibilityRole="button" accessibilityLabel="Otra opción" hitSlop={20} onPress={() => onAt((at + 1) % options.length)} style={styles.dots}>
               {options.map((o, k) => (
-                <View key={o.template ?? o.focus ?? 'descanso'} style={[styles.dot, k === at && styles.dotOn]} />
+                <View key={o.template ?? (o.whole ? 'todo' : o.focus) ?? 'descanso'} style={[styles.dot, k === at && styles.dotOn]} />
               ))}
             </Pressable>
           )}
@@ -712,7 +712,7 @@ function Today({
                   params: option.template
                     ? // Con su día: si la rutina ya no está en el teléfono, sale la de ese día en vez de una hoja vacía.
                       { rutina: option.template, focus: option.focus, suave: option.kind === 'light' ? '1' : '0', ...(option.grow ? { sube: '1' } : {}), ...(option.trim ? { quita: 'tercio' } : {}), ...(option.size ? { n: String(option.size) } : {}) }
-                    : { focus: option.focus ?? 'push', suave: option.kind === 'light' ? '1' : '0', ...(option.grow ? { sube: '1' } : {}), ...(option.trim ? { quita: 'tercio' } : {}), ...(option.size ? { n: String(option.size) } : {}) },
+                    : { focus: option.focus ?? 'push', ...(option.whole ? { todo: '1' } : {}), suave: option.kind === 'light' ? '1' : '0', ...(option.grow ? { sube: '1' } : {}), ...(option.trim ? { quita: 'tercio' } : {}), ...(option.size ? { n: String(option.size) } : {}) },
                 })
               }
             />
@@ -784,7 +784,7 @@ function InProgress({ draft, tone, hero }: { draft: Draft; tone: Tone; hero: boo
       <View style={[styles.side, !hero && styles.sideBelow]}>
         <Text style={[styles.label, { color: tone.text }]}>{draft.source === 'manual' ? 'Sesión escrita a mano' : 'Entreno en curso'}</Text>
         <Text accessibilityRole="header" style={styles.title}>
-          {draft.focus ? FOCUS[draft.focus].title : exerciseList(draft.log.exercises.map((e) => e.exercise_id)) || 'Sin ejercicios aún'}
+          {draftTitle(draft) ?? (exerciseList(draft.log.exercises.map((e) => e.exercise_id)) || 'Sin ejercicios aún')}
         </Text>
         {draft.source === 'guided' && (
           <Text style={styles.reason}>

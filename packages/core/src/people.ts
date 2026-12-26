@@ -117,7 +117,7 @@ export function live(p: Person, days: number): Day[] {
       const size = sizeForMinutes(p.minutes);
       const intensity = option.kind === 'light' ? 'light' : 'train';
       routine = buildRoutine({
-        focus: option.focus, intensity, grow: !!option.grow, ...(option.trim ? { trim: option.trim } : {}), history, pains, today: date, goal: p.goal,
+        focus: option.focus, whole: !!option.whole, intensity, grow: !!option.grow, ...(option.trim ? { trim: option.trim } : {}), history, pains, today: date, goal: p.goal,
         style: styleFor(p.goal, p.gymDays.length), fit: fitFor(p.experience, p.place), ...(size ? { size } : {}),
       });
     }

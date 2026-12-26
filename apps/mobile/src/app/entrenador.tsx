@@ -144,7 +144,7 @@ export default function Entrenador() {
     save(plan);
     router.replace({
       pathname: '/entreno',
-      params: { ...(option.template ? { rutina: option.template } : {}), focus: option.focus, suave: option.kind === 'light' ? '1' : '0', ...(option.grow ? { sube: '1' } : {}), ...(option.trim ? { quita: 'tercio' } : {}), ...(option.size ? { n: String(option.size) } : {}) },
+      params: { ...(option.template ? { rutina: option.template } : {}), focus: option.focus, ...(option.whole ? { todo: '1' } : {}), suave: option.kind === 'light' ? '1' : '0', ...(option.grow ? { sube: '1' } : {}), ...(option.trim ? { quita: 'tercio' } : {}), ...(option.size ? { n: String(option.size) } : {}) },
     });
   }
 

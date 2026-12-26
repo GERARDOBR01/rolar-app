@@ -133,6 +133,9 @@ export const FOCUS: Record<Focus, FocusInfo> = {
   },
 };
 
+/** Con uno o dos días de gym por semana, cada sesión lleva de todo (decisión 0063). */
+export const WHOLE_TITLE = 'Cuerpo completo';
+
 export function focusOfMuscle(m: Muscle): Focus | null {
   for (const f of FOCI) if (FOCUS[f].muscles.includes(m)) return f;
   return null;
@@ -159,6 +162,18 @@ const TITLE_MUSCLES: Partial<Record<Focus, Muscle[]>> = {
   pull: ['back', 'biceps'],
 };
 
+/** Si una sesión trabajó empuje, espalda y pierna, cada uno con al menos una quinta parte de las series. */
+export function isWhole(exercises: Logged[]): boolean {
+  const by = new Map<Focus, number>();
+  let total = 0;
+  for (const [m, n] of setsByMuscle(exercises)) {
+    total += n;
+    const f = focusOfMuscle(m);
+    if (f) by.set(f, (by.get(f) ?? 0) + n);
+  }
+  return total > 0 && FOCI.every((f) => (by.get(f) ?? 0) >= total / 5);
+}
+
 /**
  * Cómo se llama una sesión por lo que trabajó: «Espalda y antebrazo», «Pecho, hombro y tríceps», «Pierna».
  * Entran los grupos con al menos una cuarta parte de las series, hasta tres. Null si no hay nada del catálogo.
@@ -170,6 +185,7 @@ export function sessionTitle(exercises: Logged[]): string | null {
   const total = counts.reduce((n, [, c]) => n + c, 0);
   if (!total) return null;
   const top = counts.filter(([, c]) => c >= total / 4).slice(0, 3).map(([m]) => m);
+  if (isWhole(exercises)) return WHOLE_TITLE;
   if (top.every((m) => LEG_MUSCLES.has(m))) return 'Pierna';
   for (const f of FOCI) {
     const named = TITLE_MUSCLES[f];

@@ -3,7 +3,7 @@
 // demás son «Otra opción». Cada una dice por qué, en dos frases como máximo.
 import { BJJ_KIND_NAME, dateOf, newestFirst, streakDays, type Activity, type BjjKind } from './activity';
 import { campFor, campLine } from './camp';
-import { FOCI, FOCUS, JOINT, sessionFocus, sessionTitle, type Focus } from './body';
+import { FOCI, FOCUS, isWhole, JOINT, sessionFocus, sessionTitle, WHOLE_TITLE, type Focus } from './body';
 import { capitalize, dayName, daysBetween, futureDay, mondayIndex, relativeDay, weekday, weekStart } from './dates';
 import { fatigueAt, LOADED, RECOVERING, type ZoneLoad } from './fatigue';
 import { avoidedJoints, hardInARow, loadSpike, type Pain } from './health';
@@ -61,6 +61,8 @@ export interface DayOption {
   /** Null en descanso. */
   focus: Focus | null;
   title: string;
+  /** Cuerpo completo: `focus` es por dónde empieza (decisión 0063). */
+  whole?: true;
   /** Por qué, en frases cortas. Hasta dos. */
   reasons: string[];
   /**
@@ -141,7 +143,7 @@ export function recommend(ctx: DayContext): DayOption[] {
   const last = newest.find((a) => daysBetween(dateOf(a), today) <= 2) ?? null;
 
   const daysSince = (f: Focus) => {
-    const s = newest.find((a) => a.type === 'gym' && sessionFocus(a.exercises) === f);
+    const s = newest.find((a) => a.type === 'gym' && (sessionFocus(a.exercises) === f || isWhole(a.exercises)));
     return s ? daysBetween(dateOf(s), today) : null;
   };
   // Lo que nunca has entrenado cuenta desde tu primera actividad (sin historia, como una semana).
@@ -186,25 +188,28 @@ export function recommend(ctx: DayContext): DayOption[] {
     camp?.phase === 'camp' && energy !== 'low' && !tough && !taper && !comeback && !ill && focusFatigue(fatigue, f) < RECOVERING && !bjjBefore(f);
   const canGrow = (f: Focus) => !wholeBody && focusFatigue(gymFatigue, f) < RECOVERING;
 
+  const planned = new Set(ctx.gymDays ?? []).size;
+
   // Las frases que pueden explicar una opción de gym, en orden de importancia.
-  function gymReasons(f: Focus, kind: OptionKind): string[] {
+  function gymReasons(f: Focus, kind: OptionKind, whole = false): string[] {
     const out: string[] = [];
-    if (last && !(last.type === 'gym' && sessionFocus(last.exercises) === f)) out.push(lastActivityLine(last, today));
+    if (last && !(last.type === 'gym' && sessionFocus(last.exercises) === f && !whole)) out.push(lastActivityLine(last, today));
     if (until !== null && until >= 1 && until <= 2 && bjjKind) {
       const when = capitalize(futureDay(nextBjj!.date, today));
       const what = bjjKind === 'sparring' ? 'rolas' : bjjKind === 'competition' ? 'competencia' : 'jiu jitsu';
       // «Suave» solo si de verdad lo es: antes lo decía en un día fuerte con la última serie al fallo.
-      if (bjjPenalty(f, until, bjjKind) > 0 && kind === 'light') out.push(`${when} hay ${what}: suave y sin llegar al fallo.`);
+      if ((whole || bjjPenalty(f, until, bjjKind) > 0) && kind === 'light') out.push(`${when} hay ${what}: suave y sin llegar al fallo.`);
+      else if (whole) out.push(`${when} hay ${what}.`);
       else if (until === 1) out.push(`${when} hay ${what}: pierna y agarre, mejor después.`);
       else out.push(`${when} hay ${what}: pierna, mejor después.`);
     }
     // Lo que duele va primero: es lo que acabas de decir y lo que cambió el día.
-    const hurt = [...avoid].filter((j) => remainingShare(f, new Set([j])) < 1);
+    const hurt = [...avoid].filter((j) => (whole ? FOCI : [f]).some((x) => remainingShare(x, new Set([j])) < 1));
     if (hurt.length) out.unshift(`Sin ejercicios que carguen ${joinNames(hurt.map((j) => JOINT[j].the))}.`);
     if (kind === 'light' && energy === 'low') out.push('Llegas con poca energía: sesión corta y suave.');
-    if (kind === 'light' && focusFatigue(fatigue, f) >= RECOVERING) out.push(`${capitalize(FOCUS[f].short)}, todavía en recuperación: suave.`);
+    if (!whole && kind === 'light' && focusFatigue(fatigue, f) >= RECOVERING) out.push(`${capitalize(FOCUS[f].short)}, todavía en recuperación: suave.`);
     const since = daysSince(f);
-    if (since !== null && since >= 4) out.push(`Hace ${since} días que no entrenas ${FOCUS[f].short}.`);
+    if (!whole && since !== null && since >= 4) out.push(`Hace ${since} días que no entrenas ${FOCUS[f].short}.`);
     if (kind === 'light' && deload !== null) out.unshift(`Llevas ${deload} semanas fuertes seguidas: esta, de descarga.`);
     else if (kind === 'light' && tough) out.push('Vienes de días duros: hoy, suave.');
     if (comeback) out.unshift(`${off} días sin gym: hoy vuelves con menos series. La próxima, normal.`);
@@ -213,6 +218,7 @@ export function recommend(ctx: DayContext): DayOption[] {
     else if (camp && campLight) out.unshift(campLine(camp));
     else if (camp?.phase === 'build') out.push(campLine(camp));
     if (!activities.length) out.push('Para empezar. Rolar aprende de lo que anotes.');
+    if (whole) out.push(`Vas al gym ${planned === 1 ? 'un día' : 'dos días'} por semana: cada vez, todo el cuerpo.`);
     // Nunca sin decir por qué.
     if (!out.length) out.push(since === null ? `Todavía no entrenas ${FOCUS[f].short}.` : since <= 1 ? `${capitalize(FOCUS[f].short)}, si quieres repetir.` : 'Es lo que sigue en tu semana.');
     return out.slice(0, 2);
@@ -224,6 +230,26 @@ export function recommend(ctx: DayContext): DayOption[] {
       const kind = intensity(f);
       return { kind, focus: f, title: FOCUS[f].title, reasons: gymReasons(f, kind), ...(kind === 'light' && canGrow(f) ? { grow: true as const } : {}), ...(onlyCamp(f) ? { trim: 'third' as const } : {}) };
     });
+
+  // Con uno o dos días de gym, partir en empuje, espalda y pierna deja a cada grupo dos o tres semanas sin nada: va todo el
+  // cuerpo, y los días sueltos quedan como otra opción (decisión 0063).
+  if (planned === 1 || planned === 2) {
+    const lead = gym[0]!.focus!;
+    // Ninguna parte lleva mucho, así que cansa menos que un día entero de pierna: va suave si una viene cargada de verdad o si
+    // mañana hay rolas, y entonces se quita un tercio, no la mitad.
+    const loaded = FOCI.some((f) => focusFatigue(fatigue, f) >= LOADED);
+    const kind: OptionKind = wholeBody || loaded || (until === 1 && bjjKind !== 'technique') ? 'light' : 'train';
+    const onlyMat = kind === 'light' && !wholeBody && FOCI.every(canGrow);
+    gym.unshift({
+      kind,
+      focus: lead,
+      whole: true,
+      title: WHOLE_TITLE,
+      reasons: gymReasons(lead, kind, true),
+      ...(onlyMat ? { grow: true as const } : {}),
+      ...(onlyMat || FOCI.every(onlyCamp) ? { trim: 'third' as const } : {}),
+    });
+  }
 
   // Cuándo el descanso va primero, y por qué.
   const restWhy: string[] = [];

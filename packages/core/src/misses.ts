@@ -2,7 +2,7 @@
 // ese momento y queda anotado qué propuso y por qué, para afinar las reglas con casos reales.
 // Solo una cosa se aprende sola: si dices dos veces en cuatro semanas que fue muy largo (o muy corto), sale un ejercicio
 // menos (o más). Lo demás no: una regla no cambia por un mal día, y lo que duele nunca se salta.
-import type { Focus } from './body';
+import { WHOLE_TITLE, type Focus } from './body';
 import { addDays } from './dates';
 import type { DayOption } from './recommend';
 
@@ -55,7 +55,7 @@ export function addMiss(list: Miss[], m: Miss): Miss[] {
 export function withMisses(options: DayOption[], misses: Miss[], today: string): DayOption[] {
   const now = misses.filter((m) => m.day === today);
   if (!now.length) return options;
-  const said = (o: DayOption, kind: MissKind) => now.some((m) => m.kind === kind && m.focus === o.focus);
+  const said = (o: DayOption, kind: MissKind) => now.some((m) => m.kind === kind && m.focus === o.focus && (m.title === WHOLE_TITLE) === !!o.whole);
   const say = (o: DayOption, line: string): string[] => {
     const pain = o.reasons.filter((r) => r.startsWith('Sin ejercicios que carguen') || r.startsWith('Lo que carga'));
     return [...pain, line].slice(0, 2);
