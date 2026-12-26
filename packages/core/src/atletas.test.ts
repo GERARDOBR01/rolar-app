@@ -45,7 +45,7 @@ describe(`${SEMANAS.length} semanas distintas de gym y tapete, ${N} semanas cada
   });
 
   // Antes contaba subidas de peso, y las que pedían cada vez menos reps contaban como avance (decisión 0077).
-  it('se avanza: casi cada semana hay una marca nueva, con más peso o más reps, también para quien rueda diario', () => {
+  it('el peso avanza: casi cada semana hay una marca nueva, con más peso o más reps, también para quien rueda diario', () => {
     expect(mal(({ dias }) => {
       const mejor = new Map<string, number>();
       const [entrenadas, conMarca] = [new Set<number>(), new Set<number>()];
