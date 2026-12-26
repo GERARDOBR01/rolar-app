@@ -1,6 +1,6 @@
 # 0059. Gym y jiu jitsu el mismo día, si escogiste los dos
 
-**Fecha:** 2026-12-25. **Estado:** cambia una parte de la 0042.
+**Fecha:** 2026-12-25. **Estado:** cambia una parte de la 0042. La [0073](0073-dia-fuerte-y-uso-real.md) lo hace fuerte un día por semana, si no hay otro.
 
 **Contexto.** Con gente inventada se vio que, si un día fijo de gym caía en día de clase, Rolar siempre proponía descanso. A quien tenía
 todos sus días así (pesas en la mañana, clase en la noche), en 100 días no le propuso gym ni una vez.

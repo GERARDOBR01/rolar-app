@@ -28,7 +28,7 @@ atletas inventados que obedecen a Rolar doce semanas; falta uso real.
 
 **Lo que no se cambió, y por qué.**
 - **Tres días de gym sin rodar siguen partidos** (0063). Juntarlos da casi las mismas series: ayuda algo a la fuerza y no al músculo.
-- **El gym el mismo día de la clase sigue suave** (0059). Muchos preparadores lo harían pesado; es práctica, no evidencia de jiu jitsu.
+- **El gym el mismo día de la clase** se quedó suave aquí; la [0073](0073-dia-fuerte-y-uso-real.md) lo cambió un día por semana.
 - **La potencia no entra sola.** Saltos y cargadas piden técnica que Rolar no puede ver.
 
 **Lo que cuesta.** Quien va cinco o seis días y rueda dos deja de tener su día de pierna, salvo que lo escoja. La semana ligera cae igual

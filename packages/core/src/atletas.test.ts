@@ -85,6 +85,16 @@ describe(`${SEMANAS.length} semanas distintas de gym y tapete, ${N} semanas cada
     })).toEqual([]);
   });
 
+  it('quien rueda tres veces también tiene su día fuerte, y nunca llega al fallo antes de una clase', () => {
+    expect(mal(({ a, dias }) => {
+      if (!a.gym || a.gym.length < 2 || a.tapete.length < 2) return false;
+      const fuertes = dias.filter((d) => d.rutina?.intensity === 'train');
+      if (fuertes.some((d) => d.tapete && d.rutina!.exercises.some((e) => [...e.sets, ...(e.progression?.sets ?? [])].some((s) => s.to_failure)))) return 'al fallo antes de la clase';
+      // Con cinco clases no siempre hay un día con la noche y la mañana libres; con rolas duras diarias, tampoco conviene.
+      return a.tapete.length <= 3 && fuertes.length < 5 && `${fuertes.length} días fuertes`;
+    })).toEqual([]);
+  });
+
   it('en cuerpo completo alterna jalar y remar', () => {
     expect(mal(({ dias }) => {
       const lados = dias.filter((d) => d.opcion.whole && d.rutina).map((d) => d.rutina!.exercises.map((e) => catalogItem(e.exercise_id)!).find((e) => e.muscle === 'back')?.pattern);

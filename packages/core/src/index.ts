@@ -52,6 +52,7 @@ export * from './weigh-in';
 export * from './matwork';
 export * from './guide';
 export * from './misses';
+export * from './trial';
 export * from './panel';
 export * from './bjjmap';
 export * from './bjjtech';

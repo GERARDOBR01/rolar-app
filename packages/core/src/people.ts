@@ -97,8 +97,14 @@ export function person(seed: number, days: number): Person {
 }
 
 /** Vive `days` días haciendo lo primero que Rolar recomienda, como alguien real: falta, tiene días malos y sube cuando toca. */
-export function live(p: Person, days: number): Day[] {
+/**
+ * Con `own`, además hace lo que quiere, como la gente: escoge otra opción, entrena en descanso, deja la sesión a medias, va a
+ * una clase que no estaba o no la anota.
+ */
+export function live(p: Person, days: number, own = false): Day[] {
   const r = random(p.seed + 1_000_003);
+  const w = random(p.seed + 2_000_003);
+  const wants = (x: number) => own && w() < x;
   const acts: Activity[] = [];
   const out: Day[] = [];
   for (let n = 0; n < days; n++) {
@@ -111,7 +117,7 @@ export function live(p: Person, days: number): Day[] {
     const history = acts.filter((a): a is GymActivity => a.type === 'gym').slice(-WINDOW.gym);
     const known = [...history, ...acts.filter((a) => a.type === 'bjj').slice(-WINDOW.bjj)];
     const options = recommend({ now: Date.parse(at(date, 17)), today: date, activities: known, nextBjj, energy, pains, gymDays: p.gymDays, matDays: p.bjjDays, tournamentOn: p.tournamentOn });
-    const option = options[0]!;
+    const option = wants(0.25) ? options[Math.floor(w() * options.length)]! : options[0]!;
     const last = history.at(-1);
     let routine: Routine | null = null;
     if (option.focus) {
@@ -131,14 +137,15 @@ export function live(p: Person, days: number): Day[] {
         rpe: bad ? 9 : 6 + Math.floor(r() * 3),
         minutes: p.minutes ?? 60,
         intensity: routine.intensity,
-        exercises: routine.exercises.map((e) => {
+        exercises: (wants(0.2) ? routine.exercises.slice(0, Math.ceil(routine.exercises.length / 2)) : routine.exercises).map((e) => {
           const take = e.progression && r() < 0.8 ? e.progression : null;
           const id = take?.to ?? e.exercise_id;
           return { exercise_id: id, sets: lift(take?.sets ?? e.sets, r, bad, p.answers, loaded(id, p.place)) };
         }),
       });
     }
-    if (p.bjjDays.includes(weekday(date)) && r() >= p.skips) acts.push({ type: 'bjj', at: at(date, 20), kind: p.kind, minutes: 90 });
+    const mat = p.bjjDays.includes(weekday(date)) ? r() >= p.skips && !wants(0.2) : wants(0.06);
+    if (mat) acts.push({ type: 'bjj', at: at(date, 20), kind: p.kind, minutes: 90 });
   }
   return out;
 }

@@ -80,7 +80,7 @@ export function daysAhead({ ctx, marked, schedule, todayOption, templates, days 
     if (nextBjj?.date === date) {
       doGym(o, date);
       doMat(nextBjj);
-      if (o.focus) return { date, when, kind: 'gym', focus: o.focus, title: o.title, why: 'Suave, y después jiu jitsu.', mat: true };
+      if (o.focus) return { date, when, kind: 'gym', focus: o.focus, title: o.title, why: o.kind === 'light' ? 'Suave, y después jiu jitsu.' : 'Fuerte, y después jiu jitsu.', mat: true };
       return { date, when, kind: 'bjj', focus: null, title: nextBjj.kind === 'competition' ? 'Competencia' : 'Jiu jitsu', why: null };
     }
     if (!o.focus) return { date, when, kind: 'rest', focus: null, title: 'Descanso', why: null };

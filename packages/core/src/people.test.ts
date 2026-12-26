@@ -10,13 +10,17 @@ import { fitFor } from './profile';
 import { COMEBACK_DAYS } from './recommend';
 
 const DAYS = 120;
-const everyone = Array.from({ length: 48 }, (_, k) => live(person(k + 1, DAYS), DAYS)).flat();
-const trained = everyone.filter((d) => d.routine);
 const who = (d: Day) => `persona ${d.person.seed}, día ${d.n}`;
 /** Los días que no cumplen. Vacío es que todos cumplen. */
 const broken = (days: Day[], ok: (d: Day) => boolean) => days.filter((d) => !ok(d)).map(who).slice(0, 5);
 
-describe('con cuarenta y ocho personas distintas, nunca', () => {
+describe.each([
+  ['que hacen lo que toca', false],
+  ['que hacen lo que quieren', true],
+])('con cuarenta y ocho personas distintas %s, nunca', (_, own) => {
+  const everyone = Array.from({ length: 48 }, (_x, k) => live(person(k + 1, DAYS), DAYS, own)).flat();
+  const trained = everyone.filter((d) => d.routine);
+
   it('(son suficientes para que cuente)', () => {
     expect(trained.length).toBeGreaterThan(1500);
     expect(trained.some((d) => d.option.trim)).toBe(true);

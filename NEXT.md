@@ -19,7 +19,7 @@ cuidarse y cómo le ayuda al tapete. Se afina lo que ya hay antes de sumar panta
 
 1. **La nube, viva.** El proyecto gratis de Supabase se pausó en diciembre por falta de uso. El flujo «Vigilancia» la revisa
    dos veces al día. Antes de abrirla a más gente, decidir si se paga el plan que no se pausa.
-2. **El motor.** Lo de la auditoría del 23 de diciembre ya está en main; lo de la oficina técnica (decisiones 0071 y 0072), en su rama. Falta verlo con uso real.
+2. **El motor.** Lo de la auditoría del 23 de diciembre ya está en main; lo de la oficina técnica (decisiones 0071 a 0073), en su rama. Falta verlo con uso real: [la prueba con gente](docs/oficinas/prueba-con-gente.md) está lista para hacerse.
 3. **Lo que falta para publicar** (abajo, «Tu parte»). Los textos y la ficha de Google Play están en [`lanzamiento.md`](docs/lanzamiento.md).
 4. **Dos semanas de uso propio**, anotando en qué se equivocó Hoy. Luego, 3 a 5 compañeros del tapete.
 5. **Prueba cerrada en Google Play** (12 personas durante 14 días, si la cuenta es personal y nueva).

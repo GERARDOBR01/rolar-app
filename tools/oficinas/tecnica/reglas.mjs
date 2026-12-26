@@ -11,7 +11,7 @@ const linea = (s, i) => s.slice(0, i).split('\n').length;
 const REPO = 'GERARDOBR01/rolar-app';
 
 /** Las pruebas de las que vive esta oficina: si alguien quita una, se sabe. */
-export const ATLETAS = ['ninguna parte del cuerpo se queda olvidada', 'el peso avanza', 'nunca más de seis días seguidos', 'la sesión cabe en el tiempo que dijiste', 'con un dolor largo', 'se recuerda como tal'];
+export const ATLETAS = ['ninguna parte del cuerpo se queda olvidada', 'el peso avanza', 'nunca más de seis días seguidos', 'la sesión cabe en el tiempo que dijiste', 'con un dolor largo', 'se recuerda como tal', 'también tiene su día fuerte'];
 export const ROBOT = ['cada pantalla abre', 'en la mañana es otro día', 'la red muy lenta', 'sin señal la primera vez', 'no se pierde', 'no tapa el día siguiente', 'sigue siendo rápida', 'toques al azar'];
 
 export const FECHAS = [

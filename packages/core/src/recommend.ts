@@ -78,7 +78,10 @@ export interface DayOption {
    * Cansado, en descarga, con un pico de carga, recién entrenada esa zona o cerca de un torneo, no.
    */
   grow?: true;
-  /** En el campamento se quita un tercio de las series, no la mitad (decisión 0037). */
+  /**
+   * Suave: se quita un tercio de las series, no la mitad (decisión 0037). Fuerte: van todas, pero ninguna al fallo, porque
+   * después hay clase (decisión 0073).
+   */
   trim?: 'third';
   /** Si es una rutina de tu plan (`withPlan`), su id: se empieza esa. */
   template?: string;
@@ -98,6 +101,8 @@ export const COMEBACK_DAYS = 14;
  * es un consejo y no cambia lo que toca (docs/research/que-sigue.md).
  */
 const BEFORE_MAT = 'Hoy también hay jiu jitsu: pesas primero y, si puedes, tres horas o más en medio.';
+/** El día fuerte de quien no tiene uno lejos del tapete (decisión 0073). */
+const STRONG_BEFORE_MAT = 'Tu día fuerte: pesas primero y, si puedes, seis horas antes de la clase.';
 const AFTER_MAT = 'Ya fuiste a jiu jitsu: si haces pesas, mejor unas horas después.';
 /** Cuántos días antes de una competencia empieza la puesta a punto. */
 export const TAPER_DAYS = 14;
@@ -302,8 +307,15 @@ export function recommend(ctx: DayContext): DayOption[] {
   // Solo si la clase es la única razón para descansar; en competencia, no.
   if (week?.isGymDay && until === 0 && restWhy.length === 1 && bjjKind !== 'competition' && camp?.phase !== 'fight' && energy !== 'low') {
     const pain = (r: string) => r.startsWith('Sin ejercicios que carguen');
+    // Lo duro con lo duro: si ningún día de gym cae lejos del tapete, el fuerte de la semana va el día de clase, con mañana
+    // libre para reponerte. Pesado y sin llegar al fallo: lo que estorba en la clase es la pierna agotada (decisión 0073).
+    const mats = new Set(ctx.matDays ?? []);
+    const far = (ctx.gymDays ?? []).some((d) => ![d, (d + 1) % 7].some((x) => mats.has(x)));
+    const strong =
+      !wholeBody && !avoid.size && mats.size >= 2 && !far && !mats.has((weekday(today) + 1) % 7) && FOCI.every((f) => focusFatigue(gymFatigue, f) < LOADED) &&
+      !newest.some((a) => a.type === 'gym' && a.intensity !== 'light' && daysBetween(dateOf(a), today) < 6);
     return [
-      ...gym.map(({ trim: _t, ...o }): DayOption => ({
+      ...gym.map(({ trim: _t, grow: _g, ...o }): DayOption => strong && o.whole ? { ...o, kind: 'train', trim: 'third', reasons: [STRONG_BEFORE_MAT, 'Pesado, pero sin llegar al fallo.'] } : ({
         ...o,
         kind: 'light',
         reasons: [...o.reasons.filter(pain), BEFORE_MAT, ...o.reasons.filter((r) => !pain(r))].slice(0, 2),

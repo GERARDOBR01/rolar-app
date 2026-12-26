@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { buildRoutine } from './routine';
 import { bjjToConfirm, recommend, type DayContext } from './recommend';
 import { catalogItem } from './body';
-import { bjj, LEG_DAY, NOW, PULL_DAY, PUSH_DAY, TODAY } from './test-helpers';
+import { gym, sets, bjj, LEG_DAY, NOW, PULL_DAY, PUSH_DAY, TODAY } from './test-helpers';
 import { addDays, weekday, capitalize, futureDay } from './dates';
 
 const ctx = (over: Partial<DayContext> = {}): DayContext => ({
@@ -172,6 +172,16 @@ describe('gym y jiu jitsu el mismo día (decisión 0042)', () => {
     expect(recommend(ctx({ ...over, nextBjj: { date: TODAY, kind: 'competition' } }))[0]!.kind).toBe('rest');
     expect(recommend(ctx({ ...over, activities: [bjj(0, 'mixed')], now: NOW + 6 * 3_600_000 }))[0]!.kind).toBe('rest');
     expect(recommend(ctx({ ...over, gymDays: [(weekday(TODAY) + 1) % 7] }))[0]!.kind).toBe('rest');
+  });
+  it('es tu día fuerte si ninguno de gym cae lejos del tapete y mañana no hay clase (decisión 0073)', () => {
+    const d = weekday(TODAY);
+    const over = { nextBjj: { date: TODAY, kind: 'mixed' as const }, gymDays: [d], matDays: [d, (d + 2) % 7, (d + 4) % 7], activities: [gym(7, [['bench_press', sets(3, 8, 60)]])] };
+    expect(recommend(ctx(over))[0]).toMatchObject({ kind: 'train', whole: true, trim: 'third' });
+    // Mañana hay clase, ya hubo uno fuerte, duele algo o hay un día de gym lejos del tapete: suave, como siempre.
+    expect(recommend(ctx({ ...over, matDays: [d, (d + 1) % 7] }))[0]!.kind).toBe('light');
+    expect(recommend(ctx({ ...over, activities: [gym(4, [['bench_press', sets(3, 8, 60)]])] }))[0]!.kind).toBe('light');
+    expect(recommend(ctx({ ...over, pains: [{ joint: 'knee', level: 2, since: TODAY }] }))[0]!.kind).toBe('light');
+    expect(recommend(ctx({ ...over, gymDays: [d, (d + 5) % 7] }))[0]!.kind).toBe('light');
   });
   it('en competencia no se sugiere combinar', () => {
     for (const o of both({ nextBjj: { date: TODAY, kind: 'competition' } })) expect(o.reasons.join()).not.toContain('pesas primero');

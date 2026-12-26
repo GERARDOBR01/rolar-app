@@ -269,7 +269,8 @@ function planExercise(id: string, { newest, intensity, grow, trim, pains, today,
   // Tras un mes o más sin hacerlo se vuelve con un poco menos de peso, y no se propone subir si pasaron tres semanas.
   const gap = session ? daysBetween(localDate(new Date(session.at)), today) : 0;
   const ready = gap >= RUSTY_DAYS ? base.map((s) => eased(s, id)) : base;
-  const sets = prescribe(intensity === 'light' ? lighter(ready, trim) : ready, intensity, item, style).map(({ to_failure, ...s }): GymSet => (to_failure && session ? { ...s, to_failure } : s));
+  // Un día fuerte con clase después (`trim` en día fuerte): todas las series, ninguna al fallo.
+  const sets = prescribe(intensity === 'light' ? lighter(ready, trim) : ready, intensity, item, trim ? 'athlete' : style).map(({ to_failure, ...s }): GymSet => (to_failure && session ? { ...s, to_failure } : s));
   const last = session ? `${summarizeSets(setsIn(session), id)}, ${relativeDay(localDate(new Date(session.at)), today)}` : null;
   const sore = (item?.joints ?? []).some((j) => pains.some((p) => p.joint === j));
   // Si toca subir; si no, si llevas tres veces igual (tus últimos tres días fuertes: uno suave trae menos reps a propósito).

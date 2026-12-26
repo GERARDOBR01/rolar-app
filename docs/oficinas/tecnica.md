@@ -38,12 +38,12 @@ Un límite que no se cumple se arregla en la app. Subirlo es una decisión, y va
 
 ## Lo que queda fuera, y por qué
 
-- **Un atleta inventado no se cansa ni se aburre.** Las reglas salen del libro y del criterio; falta uso real y que las lean un
-  entrenador y un fisioterapeuta.
+- **Un atleta inventado no se cansa ni se aburre.** Hay 48 que faltan, dejan sesiones a medias y escogen otra cosa
+  (`people.test.ts`), pero lo que se siente solo lo dice gente. Está lista la [prueba con gente](prueba-con-gente.md); falta hacerla.
 - **Con cinco clases de rolas fuertes** salen unas tres sesiones de gym por semana aunque marques cuatro o más: casi siempre vienes
   cargado, y empujar sería peor.
-- **Quien rueda lunes, miércoles y viernes o diario casi no tiene días fuertes de gym**, aunque el peso sí sube. Muchos preparadores
-  ponen lo pesado el mismo día de las rolas; aquí ese día va suave (decisión 0059) hasta que lo revise un entrenador.
+- **Sin día fuerte se queda** quien hace rolas duras a diario, y quien solo va al gym en vísperas de clase. El peso sí sube. El día
+  fuerte antes de clase ([decisión 0073](../decisions/0073-dia-fuerte-y-uso-real.md)) es práctica de preparadores: falta que lo lea un entrenador.
 - **Principiante sin equipo:** en cuerpo completo no hay femoral, porque el catálogo no tiene uno a su nivel.
 - **El navegador no es un teléfono.** El robot mide con el procesador frenado; el gesto, el teclado y la batería los ve el recorrido en
   Android y una persona. En iPhone no se ha probado.
