@@ -1,42 +1,58 @@
-// La página de Rolar: una sola página, estática, para GitHub Pages. Mismo arte que la campaña.
+// La página de Rolar: una sola página, estática, para GitHub Pages. Con el cartel, los colores y los lugares de la app
+// (decisiones 0067 a 0069); las capturas son las de docs/capturas, con datos inventados.
 // Uso: node sitio.mjs <carpeta-de-salida>
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { C, disco } from './disco.mjs';
 
 const AQUI = path.dirname(fileURLToPath(import.meta.url));
+const RAIZ = path.resolve(AQUI, '../..');
 const OUT = path.resolve(process.argv[2] || path.join(AQUI, 'sitio'));
 const URL_SITIO = 'https://gerardobr01.github.io/rolar/';
+const CODIGO = 'https://github.com/GERARDOBR01/rolar-app';
 const CORREO = 'palestra.dev@gmail.com';
 const CHROME = process.env.CHROME || 'C:/Program Files/Google/Chrome/Application/chrome.exe';
-const CAPTURAS = path.resolve(AQUI, '../../docs/capturas');
+/** La página para donar (Ko-fi, PayPal…). Vacía, la opción de donar no sale. */
+const DONAR = '';
+
+// Los mismos de apps/mobile/src/theme.ts.
+const C = { papel: '#F8F3EA', celda: '#FFFDF9', tinta: '#16130E', gris: '#5F594F', linea: 'rgba(60,45,90,.14)', noche: '#140F1E', gym: '#4E46EA', tapete: '#7A2FE0', crema: '#FFF8EC' };
+
 fs.mkdirSync(path.join(OUT, 'img'), { recursive: true });
-
-for (const f of ['hoy.jpg', 'me-duele.jpg', 'hoja.jpg', 'hecho.jpg']) fs.copyFileSync(path.join(CAPTURAS, f), path.join(OUT, 'img', f));
-fs.copyFileSync(path.join(AQUI, 'pantalla.jpg'), path.join(OUT, 'img', 'pantalla.jpg'));
-fs.writeFileSync(path.join(OUT, 'favicon.svg'), disco('bjj'));
+for (const f of ['hoy', 'gym', 'me-duele', 'hoja', 'hecho', 'mapa']) fs.copyFileSync(path.join(RAIZ, 'docs/capturas', `${f}.jpg`), path.join(OUT, 'img', `${f}.jpg`));
+fs.copyFileSync(path.join(RAIZ, 'apps/mobile/assets/escenas/tatami.webp'), path.join(OUT, 'img/tatami.webp'));
 // Las páginas legales (privacidad, borrar cuenta, cuenta confirmada) salen de web/legal: la app y Supabase enlazan a /legal/.
-fs.cpSync(path.resolve(AQUI, '../../web/legal'), path.join(OUT, 'legal'), { recursive: true });
+fs.cpSync(path.join(RAIZ, 'web/legal'), path.join(OUT, 'legal'), { recursive: true });
 
-const probar = `mailto:${CORREO}?subject=${encodeURIComponent('Avísame cuando salga Rolar')}&body=${encodeURIComponent('Avísame cuando salga. Entreno: jiu jitsu / MMA / los dos\n')}`;
+const correo = (asunto, cuerpo) => `mailto:${CORREO}?subject=${encodeURIComponent(asunto)}&body=${encodeURIComponent(cuerpo)}`;
+const probar = correo('Quiero probar Rolar', 'Mi correo de Google Play: \nEntreno: jiu jitsu / MMA / los dos\nDías de gym y de tapete por semana: \nMi teléfono: \n');
+const revisar = correo('Puedo revisar algo de Rolar', 'Soy: fisioterapeuta / entrenador / profe de jiu jitsu / otra cosa\n');
 
-const tarjetas = [
-  ['legs', 'white', 'Mañana ruedas.', 'El día antes de rolar no te pone nada pesado de pierna ni de agarre. Llegas al tapete con piernas y con manos.'],
-  ['push', 'white', '¿Te duele el hombro?', 'Un toque en «Me duele» y lo que carga esa zona sale de tu rutina. Entra un ejercicio parecido que no la cargue.'],
-  ['bjj', 'blue', 'Para la próxima.', 'Al salir de clase anotas qué te falta mejorar. Antes de la siguiente, te lo recuerda.'],
-  ['rest', 'white', 'Dormiste 5 horas.', 'Con tu sueño y tu pulso de Health Connect sabe cómo llegas y ajusta el día. Esos datos no salen de tu teléfono.'],
+const dias = [
+  ['gym', 'gym', 'Lunes', 'Mañana ruedas', 'Hoy va pecho. La pierna y el agarre esperan, para que llegues al tapete con piernas y con manos.', 'Hoy: pecho, hombro y tríceps, porque mañana hay jiu jitsu'],
+  ['gym', 'me-duele', 'El mismo lunes', 'Te duele el hombro', 'Lo tocas en «Me duele» y el día cambia a espalda, sin nada que cargue el hombro.', 'Con el hombro marcado, hoy toca espalda y bíceps'],
+  ['tapete', 'hoy', 'Martes', 'Hay jiu jitsu', 'No hay gym que te robe la clase. Te recuerda en qué ibas a trabajar y anotas cómo te fue.', 'Hoy: jiu jitsu, con tu intención para la clase'],
 ];
 
 const mas = [
-  ['Funciona sin internet', 'En el gym del sótano también: lo que anotas se sube cuando vuelve la señal.'],
-  ['Más de 150 ejercicios', 'Con cómo se hacen y qué evitar, incluidos agarre, cuello y cargas para el tapete.'],
-  ['Tu racha cuenta semanas', 'Descansar no la rompe. Récords e insignias por hitos de verdad.'],
-  ['Tus rutinas o la de tu coach', 'Crea la tuya, pega la de tu entrenador tal cual o toma un programa del libro.'],
-  ['Tu próximo torneo', 'Campamento y puesta a punto, con menos volumen las últimas semanas.'],
-  ['Sin anuncios', 'Tus datos son tuyos: no se venden, y puedes borrar tu cuenta y todo lo tuyo cuando quieras.'],
+  ['Sin señal', 'En el gym del sótano también. Lo que anotas sube cuando vuelve la señal.'],
+  ['Tu rutina o la de tu coach', 'Ármala, pégala como te la mandaron o toma un programa del libro. Más de 150 ejercicios con cómo se hacen.'],
+  ['Tu torneo', 'El volumen baja poco a poco las últimas semanas, para que llegues entero.'],
+  ['Tu sueño y tu pulso', 'Si activas Health Connect, un mal sueño afloja el día. Esos datos no salen de tu teléfono.'],
+  ['Rachas de semanas', 'Descansar no las rompe.'],
+  ['Sin anuncios', 'Tus datos no se venden. Borras tu cuenta y se va todo.'],
 ];
+
+const apoyos = [
+  ...(DONAR ? [['Dona', 'Rolar no cobra ni pone anuncios. Lo que llegue paga la cuenta de Google Play y la nube, que hoy corre en planes gratis.', 'Apoyar con dinero', DONAR]] : []),
+  ['Pruébala', 'Google pide 12 personas con Android usándola 14 días antes de dejarla publicar. Si entrenas y tienes Android, una puedes ser tú.', 'Quiero probarla', probar],
+  ['Revísala', 'Falta que un fisioterapeuta lea la parte de dolores, un entrenador la de cargas y un profe el mapa de jiu jitsu.', 'Puedo revisar algo', revisar],
+  ['Pásala', 'Mándale esta página a alguien de tu academia que también levante.', 'Compartir', '#compartir'],
+];
+
+const fila = ([titulo, texto]) => `<div><dt>${titulo}</dt><dd>${texto}</dd></div>`;
+const captura = (n, alt, extra = '') => `<img src="img/${n}.jpg" width="720" height="1466" alt="${alt}"${extra}>`;
 
 const html = `<!doctype html>
 <html lang="es">
@@ -44,178 +60,199 @@ const html = `<!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Rolar · Tu gym, acomodado a tu jiu jitsu</title>
-<meta name="description" content="La app de gym para quien entrena jiu jitsu o MMA: qué entrenar hoy según cuándo ruedas, cómo llegas y lo que te duele.">
-<meta name="theme-color" content="${C.night}">
+<meta name="description" content="La app de gym para quien entrena jiu jitsu o MMA: qué entrenar hoy según cuándo ruedas, cómo llegas y lo que te duele. Gratis, para Android.">
+<meta name="theme-color" content="${C.gym}">
+<link rel="canonical" href="${URL_SITIO}">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <meta property="og:type" content="website">
+<meta property="og:locale" content="es_MX">
 <meta property="og:title" content="Rolar · Tu gym no sabe que peleas. Rolar sí.">
-<meta property="og:description" content="La app de gym para jiu jitsu y MMA. Muy pronto en Google Play.">
+<meta property="og:description" content="La app de gym para jiu jitsu y MMA. Buscamos a las primeras personas que la prueben.">
 <meta property="og:image" content="${URL_SITIO}og.png">
 <meta property="og:url" content="${URL_SITIO}">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;900&display=swap" rel="stylesheet">
 <style>
 *{box-sizing:border-box}
-html{scroll-behavior:smooth}
-body{margin:0;background:${C.night};color:#fff;font-family:Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased;line-height:1.5}
+html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+body{margin:0;background:${C.papel};color:${C.tinta};font:400 18px/1.5 Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+img{display:block;max-width:100%;height:auto}
 a{color:inherit}
-.envoltura{max-width:1120px;margin:0 auto;padding:0 24px}
-.sol{background:linear-gradient(180deg,${C.sun[0]},${C.sun[1]});-webkit-background-clip:text;background-clip:text;color:transparent}
-.grano{position:fixed;inset:0;background-image:radial-gradient(rgba(255,255,255,.05) 1px,transparent 1.2px);background-size:6px 6px;pointer-events:none;z-index:0}
-main,header,footer{position:relative;z-index:1}
-.disco svg{display:block;width:100%;height:auto}
-header{display:flex;align-items:center;justify-content:space-between;padding:22px 0}
-.marca{display:flex;align-items:center;gap:12px;font-weight:800;letter-spacing:6px;font-size:18px;text-decoration:none}
-.marca .disco{width:38px}
-.boton{display:inline-block;background:linear-gradient(135deg,${C.sun[0]},${C.sun[1]});color:${C.night};font-weight:800;text-decoration:none;padding:16px 28px;border-radius:999px;font-size:17px;box-shadow:0 12px 40px rgba(255,122,89,.35);transition:transform .15s}
-.boton:hover{transform:translateY(-2px)}
-.boton.chico{padding:10px 18px;font-size:14px;box-shadow:none}
-.cielo{position:absolute;left:0;right:0;top:-200px;height:1100px;z-index:0;background:radial-gradient(60% 55% at 75% 40%,rgba(196,58,168,.45),transparent 70%),radial-gradient(45% 45% at 15% 10%,rgba(59,43,217,.45),transparent 70%);pointer-events:none}
-.heroe{display:grid;grid-template-columns:1.1fr .9fr;gap:40px;align-items:center;padding:56px 0 96px;position:relative}
-.antetitulo{font-weight:700;font-size:14px;letter-spacing:3px;text-transform:uppercase;color:${C.rim};margin:0 0 18px}
-h1{font-size:clamp(46px,7vw,92px);line-height:.98;letter-spacing:-.045em;font-weight:900;margin:0 0 26px}
-.entrada{font-size:clamp(18px,2vw,21px);color:rgba(255,255,255,.82);max-width:520px;margin:0 0 34px}
-.nota{display:block;margin-top:16px;font-size:14px;color:rgba(255,255,255,.6)}
-.arte{position:relative;min-height:520px}
-.arte .disco{position:absolute;width:88%;right:-4%;top:0;filter:drop-shadow(0 40px 90px rgba(255,140,80,.35))}
-.telefono{position:absolute;left:0;bottom:-30px;width:46%;border-radius:34px;border:8px solid #07060f;overflow:hidden;box-shadow:0 30px 80px rgba(0,0,0,.6),0 0 0 1px rgba(255,255,255,.06)}
-.telefono img{display:block;width:100%}
-section{padding:88px 0}
-h2{font-size:clamp(32px,4.4vw,54px);line-height:1.02;letter-spacing:-.04em;font-weight:900;margin:0 0 16px}
-.sub{color:rgba(255,255,255,.72);font-size:19px;max-width:640px;margin:0 0 44px}
-.tarjetas{display:grid;grid-template-columns:repeat(4,1fr);gap:18px}
-.tarjeta{background:linear-gradient(180deg,rgba(255,255,255,.06),rgba(255,255,255,.02));border:1px solid rgba(255,255,255,.08);border-radius:28px;padding:26px 22px 28px}
-.tarjeta .disco{width:120px;margin:0 0 20px}
-.tarjeta h3{font-size:23px;letter-spacing:-.02em;margin:0 0 8px;font-weight:800}
-.tarjeta p{margin:0;color:rgba(255,255,255,.72);font-size:16px}
-.capturas{display:flex;gap:18px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:12px}
-.capturas img{width:250px;flex:none;border-radius:24px;scroll-snap-align:start;box-shadow:0 20px 60px rgba(0,0,0,.45)}
-.mas{display:grid;grid-template-columns:repeat(3,1fr);gap:28px 36px}
-.mas h3{font-size:19px;margin:0 0 6px;font-weight:800}
-.mas p{margin:0;color:rgba(255,255,255,.7);font-size:16px}
-.probar{background:linear-gradient(165deg,${C.sky[0]} 0%,${C.sky[1]} 58%,${C.sky[2]} 100%);border-radius:40px;padding:64px 56px;display:grid;grid-template-columns:1.2fr .8fr;gap:30px;align-items:center;overflow:hidden}
-.probar .disco{width:100%;max-width:340px;justify-self:end}
-.probar p{font-size:19px;color:rgba(255,255,255,.92);max-width:520px;margin:0 0 30px}
-.probar .boton{background:${C.night};color:#fff;box-shadow:0 12px 40px rgba(20,16,43,.4)}
-.nombre{display:grid;grid-template-columns:.6fr 1.4fr;gap:40px;align-items:center}
-.nombre .disco{max-width:260px}
-.nombre p{font-size:19px;color:rgba(255,255,255,.78);margin:0;max-width:620px}
-footer{border-top:1px solid rgba(255,255,255,.08);padding:36px 0 56px;color:rgba(255,255,255,.55);font-size:14px}
-footer .fila{display:flex;flex-wrap:wrap;gap:12px 28px;justify-content:space-between}
-footer a{text-decoration:none;color:rgba(255,255,255,.75)}
+a:focus-visible,button:focus-visible{outline:3px solid ${C.tinta};outline-offset:3px;border-radius:8px}
+.cartel a:focus-visible{outline-color:${C.crema}}
+.ancho{max-width:1120px;margin:0 auto;padding-inline:24px}
+.cartel{color:${C.crema};background-color:var(--tono);position:relative;overflow:hidden}
+.cartel::before{content:"";position:absolute;inset:0 0 auto;height:150px;background:radial-gradient(circle,rgba(20,15,30,.38) 2.2px,transparent 2.6px) 0 0/10px 10px;-webkit-mask:linear-gradient(#000,transparent);mask:linear-gradient(#000,transparent);pointer-events:none}
+.cartel>*{position:relative}
+.gym{--tono:${C.gym}}.tapete{--tono:${C.tapete}}
+h1,h2,.dia h3{font-weight:900;text-transform:uppercase;letter-spacing:-.035em;line-height:1.02;margin:0;text-wrap:balance}
+h1{font-size:clamp(44px,6.6vw,88px)}
+h2{font-size:clamp(32px,4.4vw,56px)}
+p{margin:0}
+.barra{display:flex;align-items:center;justify-content:space-between;gap:16px;padding-block:20px}
+.marca{font-weight:900;font-size:22px;letter-spacing:-.03em;text-transform:uppercase;text-decoration:none}
+.barra nav{display:flex;gap:22px;font-size:16px;font-weight:600}
+.barra nav a{text-decoration:none;padding-block:10px}
+.boton{display:inline-block;background:${C.crema};color:${C.gym};font-weight:700;font-size:18px;text-decoration:none;padding:16px 28px;border-radius:999px;border:0;cursor:pointer;font-family:inherit}
+.boton:hover{background:#fff}
+.heroe{display:grid;grid-template-columns:1.15fr .85fr;gap:48px;align-items:end;padding-top:56px}
+.heroe-texto{padding-bottom:88px}
+.heroe p{font-size:clamp(18px,1.8vw,21px);max-width:33em;margin:24px 0 32px}
+.heroe small{display:block;margin-top:16px;font-size:16px}
+.tel{border:7px solid ${C.noche};border-radius:38px;overflow:hidden;background:${C.noche};box-shadow:0 24px 50px rgba(20,15,30,.28)}
+.heroe .tel{width:min(100%,340px);justify-self:end;border-bottom:0;border-radius:38px 38px 0 0;height:600px;box-shadow:none}
+section{padding-block:96px}
+.intro{max-width:36em;margin-top:18px;color:${C.gris}}
+.dias{display:grid;grid-template-columns:repeat(3,1fr);gap:40px 32px;margin-top:56px}
+.dia .cuando{font-weight:700;color:var(--tono);margin-bottom:6px}
+.dia h3{font-size:clamp(24px,2.3vw,30px)}
+.dia .que{margin:12px 0 24px;color:${C.gris}}
+.dias{grid-template-rows:auto auto}
+.dia{display:grid;grid-template-rows:subgrid;grid-row:span 2;gap:0}
+.dia .tel{max-width:320px}
+.hoja{display:grid;grid-template-columns:1fr 1fr;gap:64px;align-items:center}
+.pareja{display:flex;gap:20px}
+.pareja .tel{flex:1;border-radius:30px;border-width:6px}
+.pareja .tel:last-child{margin-top:56px;margin-bottom:-56px}
+dl{display:grid;grid-template-columns:repeat(3,1fr);margin:0;border-top:1px solid ${C.linea}}
+dl div{padding:28px 28px 28px 0;border-bottom:1px solid ${C.linea}}
+dt{font-weight:700;font-size:20px;letter-spacing:-.01em}
+dd{margin:6px 0 0;color:${C.gris}}
+.mas{padding-top:0}
+.apoya .ancho{padding-block:96px}
+.apoya .intro{color:inherit}
+.apoyos{list-style:none;padding:0;margin:48px 0 0;border-top:1px solid rgba(255,248,236,.35)}
+.apoyos li{display:grid;grid-template-columns:200px 1fr auto;gap:12px 32px;align-items:center;padding-block:26px;border-bottom:1px solid rgba(255,248,236,.35)}
+.apoyos strong{font-weight:900;font-size:26px;letter-spacing:-.03em;text-transform:uppercase}
+.apoyos .boton{color:${C.tapete};text-align:center;min-width:220px;font-size:17px}
+.nombre{display:grid;grid-template-columns:1fr 1fr;gap:64px;align-items:center}
+.nombre img{border-radius:24px;width:100%}
+.nombre p{margin-top:20px;color:${C.gris};font-size:19px}
+footer{border-top:1px solid ${C.linea};padding-block:36px 56px;color:${C.gris};font-size:16px}
+footer .ancho{display:grid;gap:14px}
+footer a{margin-right:20px}
 @media (max-width:900px){
-  .heroe{grid-template-columns:1fr;padding:24px 0 64px}
-  .arte{min-height:0;height:430px;order:-1}
-  .arte .disco{width:76%;right:0}
-  .telefono{width:44%;bottom:0}
-  .tarjetas{grid-template-columns:1fr 1fr}
-  .mas{grid-template-columns:1fr 1fr}
-  .probar{grid-template-columns:1fr;padding:44px 28px}
-  .probar .disco{max-width:220px;justify-self:start;order:-1}
-  .nombre{grid-template-columns:1fr}
-  .nombre .disco{max-width:180px}
+  .heroe{grid-template-columns:1fr;gap:0;padding-top:32px}
+  .heroe-texto{padding-bottom:48px}
+  .heroe .tel{justify-self:center;height:430px}
+  .dias,.hoja,.nombre{grid-template-columns:1fr}
+  .dias{grid-template-rows:none;gap:64px}
+  .dia{grid-template-rows:auto;grid-row:auto}
+  .dia .tel{margin-inline:auto}
+  dl{grid-template-columns:1fr 1fr}
+  .apoyos li{grid-template-columns:1fr}
+  .apoyos .boton{justify-self:start;margin-top:8px}
+  section{padding-block:72px}
 }
 @media (max-width:560px){
-  .tarjetas,.mas{grid-template-columns:1fr}
-  .arte{height:360px}
-  section{padding:64px 0}
-  header .boton{display:none}
+  .barra nav a:first-child{display:none}
+  dl{grid-template-columns:1fr}
+  .pareja{gap:12px}
 }
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 </style>
 </head>
 <body>
-<div class="grano"></div>
-<div class="cielo"></div>
-<div class="envoltura">
-<header>
-  <a class="marca" href="#"><span class="disco">${disco('bjj')}</span>ROLAR</a>
-  <a class="boton chico" href="#probar">Avísame</a>
-</header>
-<main>
-  <div class="heroe">
-    <div>
-      <p class="antetitulo">App de gym para jiu jitsu y MMA</p>
-      <h1>Tu gym no sabe que peleas. <span class="sol">Rolar sí.</span></h1>
-      <p class="entrada">Te dice qué entrenar hoy según cuándo ruedas, cómo llegas y lo que te duele. Si algo duele, la rutina cambia sola.</p>
-      <a class="boton" href="#probar">Avísame cuando salga</a>
-      <span class="nota">Para Android · gratis · muy pronto en Google Play</span>
+<div class="cartel gym">
+  <header class="ancho barra">
+    <a class="marca" href="./">Rolar</a>
+    <nav><a href="#como">Cómo funciona</a><a href="#apoya">Apoyar</a></nav>
+  </header>
+  <div class="ancho heroe">
+    <div class="heroe-texto">
+      <h1>Tu gym no sabe que peleas. Rolar sí.</h1>
+      <p>Una app de gym para quien entrena jiu jitsu o MMA. Te dice qué toca hoy según cuándo ruedas, cómo llegas y lo que te duele.</p>
+      <a class="boton" href="#apoya">Quiero probarla</a>
+      <small>Gratis, para Android. En pruebas antes de llegar a Google Play.</small>
     </div>
-    <div class="arte" aria-hidden="true">
-      <div class="disco">${disco('bjj')}</div>
-      <div class="telefono"><img src="img/pantalla.jpg" alt="La pantalla Hoy de Rolar: qué toca hoy y lo de mañana en el tapete"></div>
+    <div class="tel">${captura('gym', 'La pantalla Hoy: toca pecho, hombro y tríceps, porque mañana hay jiu jitsu', ' fetchpriority="high"')}</div>
+  </div>
+</div>
+<main>
+  <section id="como" class="ancho">
+    <h2>La misma semana, tres respuestas</h2>
+    <p class="intro">Las apps de gym cuentan series y no saben que mañana ruedas. Rolar acomoda el gym alrededor del tapete, y te dice por qué.</p>
+    <div class="dias">
+${dias.map(([tono, img, cuando, titulo, texto, alt]) => `      <article class="dia ${tono}">
+        <div><p class="cuando">${cuando}</p><h3>${titulo}</h3><p class="que">${texto}</p></div>
+        <div class="tel">${captura(img, alt, ' loading="lazy"')}</div>
+      </article>`).join('\n')}
+    </div>
+  </section>
+
+  <section class="ancho hoja">
+    <div>
+      <h2>Guarda el teléfono y entrena</h2>
+      <p class="intro">El día entero cabe en una hoja: cada ejercicio con su peso. Al terminar, si salió como estaba, un toque lo guarda. Si cambió algo, corriges solo eso o lo cuentas con la voz.</p>
+    </div>
+    <div class="pareja">
+      <div class="tel">${captura('hoja', 'La hoja del día, con el peso de cada ejercicio', ' loading="lazy"')}</div>
+      <div class="tel">${captura('hecho', 'Hecho: tu entreno número diez', ' loading="lazy"')}</div>
+    </div>
+  </section>
+
+  <section class="ancho mas">
+    <dl>${mas.map(fila).join('')}</dl>
+  </section>
+
+  <div class="cartel tapete apoya" id="apoya">
+    <div class="ancho">
+      <h2>Ayuda a que salga</h2>
+      <p class="intro">Rolar la hace una sola persona, que también rueda. La app ya funciona; esto es lo que falta para que la use cualquiera.</p>
+      <ul class="apoyos">
+${apoyos.map(([t, d, b, href]) => `        <li><strong>${t}</strong><span>${d}</span>${href === '#compartir' ? `<button class="boton" type="button" id="compartir">${b}</button>` : `<a class="boton" href="${href.replace(/&/g, '&amp;')}">${b}</a>`}</li>`).join('\n')}
+      </ul>
     </div>
   </div>
 
-  <section>
-    <h2>Lo que pocas apps de gym hacen.</h2>
-    <p class="sub">Las apps de gym cuentan series. Las de jiu jitsu traen un programa fijo. Rolar junta las dos cosas: tu gym, acomodado a tu tapete.</p>
-    <div class="tarjetas">
-      ${tarjetas.map(([p, b, t, d]) => `<article class="tarjeta"><div class="disco">${disco(p, b)}</div><h3>${t}</h3><p>${d}</p></article>`).join('\n      ')}
-    </div>
-  </section>
-
-  <section>
-    <h2>Abres, ves lo que toca <span class="sol">y entrenas.</span></h2>
-    <p class="sub">Una cosa por pantalla. Sin relojes ni avisos que no pediste.</p>
-    <div class="capturas">
-      <img src="img/hoy.jpg" alt="Qué toca hoy, en una frase">
-      <img src="img/me-duele.jpg" alt="Si algo duele, la rutina cambia sola">
-      <img src="img/hoja.jpg" alt="Todo el día de un vistazo">
-      <img src="img/hecho.jpg" alt="Cada entreno cuenta">
-    </div>
-  </section>
-
-  <section>
-    <div class="mas">
-      ${mas.map(([t, d]) => `<div><h3>${t}</h3><p>${d}</p></div>`).join('\n      ')}
-    </div>
-  </section>
-
-  <section id="probar">
-    <div class="probar">
-      <div>
-        <h2>Muy pronto en Google Play.</h2>
-        <p>Escríbeme y te aviso el día que salga. Si entrenas jiu jitsu o MMA y tienes una idea para la app, también cuéntamela.</p>
-        <a class="boton" href="${probar}">Avísame</a>
-      </div>
-      <div class="disco">${disco('legs', 'white', true)}</div>
-    </div>
-  </section>
-
-  <section class="nombre">
-    <div class="disco">${disco('bjj', 'blue')}</div>
+  <section class="ancho nombre">
+    <img src="img/tatami.webp" alt="El tatami de una academia, dibujado para la app" loading="lazy">
     <div>
-      <h2>¿Por qué <span class="sol">Rolar?</span></h2>
-      <p>Porque así se le dice en el tapete al sparring: probar lo que entrenaste contra alguien que no se deja. Es el momento de la verdad, y todo lo demás, el gym incluido, está para llegar bien ahí.</p>
+      <h2>Por qué Rolar</h2>
+      <p>Así se le dice en el tapete al sparring: probar lo que entrenaste contra alguien que no se deja. Todo lo demás, el gym incluido, está para llegar bien ahí.</p>
     </div>
   </section>
 </main>
 <footer>
-  <div class="fila">
-    <span>© 2026 Gerardo Barrera. Rolar no diagnostica: si algo duele fuerte o dura más de una semana, que lo vea un profesional.</span>
-    <span><a href="https://gerardobr01.github.io/rolar/legal/">Privacidad</a> · <a href="https://github.com/GERARDOBR01/rolar-app">Código</a> · <a href="mailto:${CORREO}">Contacto</a></span>
+  <div class="ancho">
+    <span><a href="legal/">Privacidad</a><a href="${CODIGO}">Código</a><a href="mailto:${CORREO}">Contacto</a></span>
+    <span>Rolar no diagnostica: si algo duele fuerte o dura más de una semana, que lo vea un profesional.</span>
+    <span lang="en">Rolar is a strength app for BJJ and MMA that plans your lifting around your mat days. Spanish only for now. <a href="${CODIGO}#in-english">Read more in English</a></span>
+    <span>© 2026 Gerardo Barrera</span>
   </div>
 </footer>
-</div>
+<script>
+document.getElementById('compartir').addEventListener('click', async (e) => {
+  const boton = e.currentTarget;
+  const datos = { title: 'Rolar', text: 'Una app de gym que sabe cuándo ruedas.', url: '${URL_SITIO}' };
+  try {
+    if (navigator.share) return await navigator.share(datos);
+    await navigator.clipboard.writeText(datos.url);
+    boton.textContent = 'Enlace copiado';
+  } catch (err) {
+    if (err.name !== 'AbortError') boton.textContent = 'gerardobr01.github.io/rolar';
+  }
+});
+</script>
 </body>
 </html>
 `;
 fs.writeFileSync(path.join(OUT, 'index.html'), html);
 
 // La imagen para cuando se comparte el enlace (1200 × 630).
-const og = `<!doctype html><html><head><meta charset="utf-8"><style>
-@font-face{font-family:Inter;font-weight:900;src:url("${pathToFileURL(path.join(process.env.FUENTES || path.resolve(AQUI, '../../node_modules/@expo-google-fonts/inter'), '900Black/Inter_900Black.ttf')).href}")}
-@font-face{font-family:Inter;font-weight:700;src:url("${pathToFileURL(path.join(process.env.FUENTES || path.resolve(AQUI, '../../node_modules/@expo-google-fonts/inter'), '700Bold/Inter_700Bold.ttf')).href}")}
-html,body{margin:0;width:1200px;height:630px;overflow:hidden;font-family:Inter}
-body{background:radial-gradient(70% 90% at 80% 60%,rgba(196,58,168,.5),transparent 70%),radial-gradient(50% 60% at 10% 0%,rgba(59,43,217,.45),transparent 70%),${C.night};color:#fff;position:relative}
-h1{position:absolute;left:72px;top:150px;margin:0;font-size:84px;line-height:.98;letter-spacing:-3px;font-weight:900;width:640px}
-.sol{background:linear-gradient(180deg,${C.sun[0]},${C.sun[1]});-webkit-background-clip:text;background-clip:text;color:transparent}
-.m{position:absolute;left:74px;bottom:62px;font-weight:700;letter-spacing:6px;font-size:22px;opacity:.9}
-.d{position:absolute;right:40px;top:65px;width:500px}.d svg{width:100%;display:block}
-</style></head><body><h1>Tu gym no sabe que peleas. <span class="sol">Rolar sí.</span></h1><div class="m">ROLAR</div><div class="d">${disco('bjj')}</div></body></html>`;
+const letra = pathToFileURL(path.join(RAIZ, 'node_modules/@expo-google-fonts/inter/900Black/Inter_900Black.ttf')).href;
+const og = `<!doctype html><meta charset="utf-8"><style>
+@font-face{font-family:Inter;font-weight:900;src:url("${letra}")}
+html,body{margin:0;width:1200px;height:630px;overflow:hidden;font:900 84px/1.04 Inter;letter-spacing:-.04em;text-transform:uppercase;color:${C.crema};background:${C.gym}}
+body::before{content:"";position:absolute;inset:0 0 auto;height:200px;background:radial-gradient(circle,rgba(20,15,30,.38) 2.8px,transparent 3.2px) 0 0/13px 13px;-webkit-mask:linear-gradient(#000,transparent)}
+h1{position:absolute;left:64px;top:128px;width:700px;margin:0;font-size:inherit}
+b{position:absolute;left:66px;bottom:52px;font-size:34px}
+img{position:absolute;right:64px;top:64px;width:350px;border:8px solid ${C.noche};border-radius:42px}
+</style><h1>Tu gym no<br>sabe que<br>peleas.<br>Rolar sí.</h1><b>Rolar</b><img src="${pathToFileURL(path.join(OUT, 'img/gym.jpg')).href}">`;
 const ogHtml = path.join(AQUI, 'html', 'og.html');
+fs.mkdirSync(path.dirname(ogHtml), { recursive: true });
 fs.writeFileSync(ogHtml, og);
-execFileSync(CHROME, ['--headless=new', '--disable-gpu', '--hide-scrollbars', '--force-device-scale-factor=1', '--allow-file-access-from-files',
+execFileSync(CHROME, ['--headless', '--no-sandbox', '--disable-gpu', '--hide-scrollbars', '--force-device-scale-factor=1', '--allow-file-access-from-files',
   '--window-size=1200,630', '--virtual-time-budget=3000', `--screenshot=${path.join(OUT, 'og.png')}`, pathToFileURL(ogHtml).href], { stdio: 'ignore' });
 console.log('ok', OUT);

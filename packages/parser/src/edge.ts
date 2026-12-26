@@ -42,10 +42,10 @@ export interface EdgeDeps {
   ears: SpeechToText[];
   brains: GymParser[];
   /**
-   * Cuántos audios procesó hoy (UTC) este usuario. Con esto se pone un tope por persona: la cuota gratis de la IA es de
-   * todos (decisión 0019). Sin esto, no hay tope.
+   * Aparta uno de los `max` audios de hoy (UTC) de este usuario; false si ya no le quedan. La cuota gratis de la IA es de
+   * todos (decisiones 0019 y 0069). Sin esto, no hay tope.
    */
-  usedToday?(userId: string): Promise<number>;
+  takeTurn?(userId: string, max: number): Promise<boolean>;
 }
 
 /** Cuántos audios se procesan al día por usuario. Lo ya procesado (lo que devuelve `existingParse`) no cuenta. */
@@ -99,15 +99,12 @@ async function handle(req: Request, deps: EdgeDeps): Promise<Response> {
   if (typeof recordingId !== 'string' || !UUID.test(recordingId)) return fail(400, 'Falta recording_id (uuid).');
 
   const rec = await deps.getRecording(recordingId, user.id);
-  if (!rec) return fail(404, 'No existe esa grabación o no es tuya.');
+  // La función baja con permisos de dueño: solo de la carpeta de quien llama, diga lo que diga la fila.
+  if (!rec || !rec.storage_path.startsWith(`${user.id}/`) || rec.storage_path.includes('..')) return fail(404, 'No existe esa grabación o no es tuya.');
 
   if (body?.force !== true) {
     const done = await deps.existingParse(rec.id, user.id, PARSER_VERSION);
     if (done) return json(done, 200);
-  }
-
-  if (deps.usedToday && (await deps.usedToday(user.id)) >= MAX_PARSES_PER_DAY) {
-    return fail(429, `Ya contaste ${MAX_PARSES_PER_DAY} sesiones con la voz hoy. Mañana se puede otra vez; mientras, anótala a mano.`);
   }
 
   let audio: Uint8Array;
@@ -118,6 +115,11 @@ async function handle(req: Request, deps: EdgeDeps): Promise<Response> {
   }
   if (audio.byteLength === 0) return fail(422, 'El audio está vacío.');
   if (audio.byteLength > MAX_AUDIO_BYTES) return fail(413, 'El audio pasa de 25 MB.');
+
+  // Al final, ya con un audio que sirve: lo que no llega a la IA no gasta turno.
+  if (deps.takeTurn && !(await deps.takeTurn(user.id, MAX_PARSES_PER_DAY))) {
+    return fail(429, `Ya contaste ${MAX_PARSES_PER_DAY} sesiones con la voz hoy. Mañana se puede otra vez; mientras, anótala a mano.`);
+  }
 
   // Sin alias se procesa igual: son una ayuda, no un requisito.
   const aliases = await deps.aliases(user.id).catch(() => []);

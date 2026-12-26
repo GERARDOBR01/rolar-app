@@ -16,21 +16,29 @@ cuándo ruedas, y si algo te duele, cambia la rutina sola.
 Rolar no diagnostica. Si algo duele fuerte o dura más de una semana, que lo vea un profesional.
 
 <p align="center">
-  <img src="docs/capturas/hoy.jpg" width="200" alt="Hoy, día de jiu jitsu: tu monito de kimono, con tu cinta, en Brasil">
-  <img src="docs/capturas/gym.jpg" width="200" alt="Hoy, día de gym: qué toca y por qué, en Miami">
+  <img src="docs/capturas/hoy.jpg" width="200" alt="Hoy, día de jiu jitsu: tu monito de kimono, con tu cinta, en la academia">
+  <img src="docs/capturas/gym.jpg" width="200" alt="Hoy, día de gym: toca pecho, porque mañana hay jiu jitsu">
   <img src="docs/capturas/hoja.jpg" width="200" alt="La hoja del día">
   <img src="docs/capturas/hecho.jpg" width="200" alt="Hecho: tu sesión en una línea">
 </p>
 
-**Estado:** en pruebas, todavía no está en Google Play. La prueba cerrada empieza pronto; si entrenas jiu jitsu o MMA y
-tienes Android, escribe a [palestra.dev@gmail.com](mailto:palestra.dev@gmail.com).
+**Estado:** en pruebas, todavía no está en Google Play.
+
+## Apoyar
+
+- **Pruébala.** Google pide 12 personas con Android usándola 14 días antes de dejarla publicar. Si entrenas jiu jitsu o
+  MMA, escribe a [palestra.dev@gmail.com](mailto:palestra.dev@gmail.com?subject=Quiero%20probar%20Rolar) con tu correo de Google Play.
+- **Revísala.** Falta que un fisioterapeuta lea la parte de dolores, un entrenador la de cargas y un profe el mapa de jiu jitsu.
+- **Pásala** a alguien de tu academia que también levante: [gerardobr01.github.io/rolar](https://gerardobr01.github.io/rolar/).
+
+¿Encontraste una falla de seguridad? [Cómo avisar](.github/SECURITY.md).
 
 ## In English
 
-**Rolar is the gym app that knows when you roll.** A strength training app for BJJ and MMA athletes: every day
+**Rolar is the gym app that knows when you roll.** It is Spanish only for now. A strength training app for BJJ and MMA athletes: every day
 it tells you what to train based on your week, how you feel and your mat schedule (no heavy legs or grip the day
 before you spar), and if something hurts, one tap swaps the exercises that load it. It also keeps your jiu jitsu notes
-("next time: escape mount") and reminds you before your next class. Spanish-first, Android, works offline, reads sleep
+("next time: escape mount") and reminds you before your next class. Android, works offline, reads sleep
 and resting heart rate from Health Connect (that data never leaves the phone).
 
 Built with Expo (React Native), TypeScript and Supabase. Source-available under

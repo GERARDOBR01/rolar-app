@@ -120,6 +120,38 @@ describe('avisos de error', () => {
   });
 });
 
+describe('el tope de la IA', () => {
+  // Como la Edge Function: con la service role.
+  const take = (user: string, max: number, kind = 'voice') =>
+    db.transaction(async (tx) => {
+      await tx.exec('set local role service_role');
+      return (await tx.query<{ ok: boolean }>('select public.take_ai_turn($1, $2, $3) as ok', [user, kind, max])).rows[0]?.ok;
+    });
+  it('deja pasar hasta el tope, por persona y por tipo', async () => {
+    expect([await take(ANA, 2), await take(ANA, 2), await take(ANA, 2)]).toEqual([true, true, false]);
+    expect(await take(BETO, 2)).toBe(true);
+    expect(await take(ANA, 2, 'coach')).toBe(true);
+  });
+  it('nadie lo ve, lo borra ni aparta turnos desde la app', async () => {
+    for (const sql of ['select * from public.ai_uses', 'delete from public.ai_uses', `select public.take_ai_turn('${BETO}', 'voice', 9)`])
+      for (const who of [ANA, null]) await expect(as(db, who, sql)).rejects.toThrow(/permission denied/);
+    expect(await take(ANA, 2)).toBe(false);
+  });
+  it('al otro día empieza de cero y no guarda los de antes', async () => {
+    await db.exec(`update public.ai_uses set day = day - 1 where user_id = '${ANA}'`);
+    expect(await take(ANA, 1)).toBe(true);
+    expect((await db.query(`select 1 from public.ai_uses where user_id = '${ANA}'`)).rows).toHaveLength(1);
+  });
+});
+
+describe('las grabaciones', () => {
+  const record = (path: string) => as(db, ANA, `insert into public.recordings (storage_path, mime) values ($1, 'audio/mp4') returning id`, [path]);
+  it('solo apuntan a tu carpeta', async () => {
+    expect(await record(`${ANA}/uno.m4a`)).toHaveLength(1);
+    for (const path of [`${BETO}/uno.m4a`, `${ANA}/../${BETO}/uno.m4a`, 'uno.m4a']) await expect(record(path)).rejects.toThrow(/recordings_path_propia/);
+  });
+});
+
 // Lo que hace `sendNewest` (apps/mobile/src/lib/outbox.tsx): cambiar si lo de la nube no es más nuevo y, si no había nada, ponerlo.
 describe('dos teléfonos', () => {
   const send = async (at: string, food: string) => {

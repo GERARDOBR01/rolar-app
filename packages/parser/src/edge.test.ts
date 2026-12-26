@@ -151,7 +151,7 @@ describe('handleParseRecording', () => {
 
 describe('el tope diario por persona', () => {
   it('con 12 audios procesados hoy, el siguiente no gasta la cuota de todos y lo dice', async () => {
-    const d = deps({ usedToday: async () => MAX_PARSES_PER_DAY });
+    const d = deps({ takeTurn: async () => false });
     const res = await handleParseRecording(post({ recording_id: REC }), d);
     expect(res.status).toBe(429);
     expect(d.inserted).toHaveLength(0);
@@ -160,14 +160,32 @@ describe('el tope diario por persona', () => {
 
   it('lo ya procesado se devuelve aunque esté en el tope: no gasta nada', async () => {
     const done = { id: 'parse-0', log_json: {} };
-    const res = await handleParseRecording(post({ recording_id: REC }), deps({ usedToday: async () => 99, existingParse: async () => done }));
+    const res = await handleParseRecording(post({ recording_id: REC }), deps({ takeTurn: async () => false, existingParse: async () => done }));
     expect(res.status).toBe(200);
   });
 
   it('abajo del tope, sigue como siempre', async () => {
-    const d = deps({ usedToday: async () => MAX_PARSES_PER_DAY - 1 });
+    const asked: unknown[] = [];
+    const d = deps({ takeTurn: async (...a) => (asked.push(a), true) });
     // 201: una fila nueva, como siempre.
     expect((await handleParseRecording(post({ recording_id: REC }), d)).status).toBe(201);
     expect(d.inserted).toHaveLength(1);
+    expect(asked).toEqual([['user-1', MAX_PARSES_PER_DAY]]);
+  });
+
+  it('un audio vacío no gasta turno', async () => {
+    let taken = 0;
+    const d = deps({ takeTurn: async () => (taken++, true), download: async () => new Uint8Array() });
+    expect((await handleParseRecording(post({ recording_id: REC }), d)).status).toBe(422);
+    expect(taken).toBe(0);
+  });
+});
+
+describe('la carpeta de cada quien', () => {
+  it.each(['otra-persona/a.m4a', 'user-1/../otra-persona/a.m4a', 'user-1x/a.m4a'])('no baja %s aunque la fila sea tuya', async (storage_path) => {
+    let downloads = 0;
+    const d = deps({ getRecording: async () => ({ id: REC, storage_path, mime: 'audio/mp4' }), download: async () => (downloads++, new Uint8Array([1])) });
+    expect((await handleParseRecording(post({ recording_id: REC }), d)).status).toBe(404);
+    expect(downloads).toBe(0);
   });
 });

@@ -107,6 +107,7 @@ La app sale con la voz en beta ([decisión 0008](decisions/0008-beta-con-mejora-
 | Cómo estás: barras por parte del cuerpo y tu fuerza | `packages/core/src/panel.ts`, `components/{BodyPanel,LoadBar}.tsx` | ✅ |
 | «No me tocaba» (en «Cambiar el día»): acomoda el día y queda anotado en el teléfono | `packages/core/src/misses.ts`, `lib/misses.ts` | ✅ |
 | Calentar y estirar con dibujos y reloj | `packages/core/src/guide.ts`, `figures/moves.ts`, `components/MoveFigure.tsx`, `app/guia/paso.tsx` | ✅ |
+| Tope diario de la IA por persona, en un contador que la app no puede tocar | `supabase/migrations/*_topes_que_no_se_borran.sql`, `take_ai_turn` | ⏳ Con tests; se aplica al mergear ([decisión 0069](decisions/0069-lista-para-ensenarla.md)) |
 | Fechas en español, semana y línea de cierre | `packages/core/src/{dates,progress}.ts` | ✅ Con tests |
 | Cola sin conexión (audio en Documentos, estado en SQLite) | `apps/mobile/src/lib/{uploads.tsx,upload-steps.ts}` | ✅ Pasos con tests |
 | BJJ: sesiones (tipo, minutos, esfuerzo) | `bjj_sessions` | ✅ Cuentan para la fatiga |

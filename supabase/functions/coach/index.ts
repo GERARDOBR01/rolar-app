@@ -37,12 +37,11 @@ Deno.serve((req) =>
       return error || !data.user ? null : { id: data.user.id };
     },
     brains: brains(),
-    // El tope por persona: cuántos turnos hoy (UTC). La cuota gratis de la IA es de todos.
-    async turnsToday(userId: string) {
-      const since = `${new Date().toISOString().slice(0, 10)}T00:00:00Z`;
-      const { count, error } = await admin.from('coach_turns').select('id', { count: 'exact', head: true }).eq('user_id', userId).gte('created_at', since);
+    // El tope por persona, en un contador que nadie puede borrar (decisión 0069). La cuota gratis de la IA es de todos.
+    async takeTurn(userId: string, max: number) {
+      const { data, error } = await admin.rpc('take_ai_turn', { p_user: userId, p_kind: 'coach', p_max: max });
       if (error) throw error;
-      return count ?? 0;
+      return data === true;
     },
     // La service role salta RLS: la fila lleva el usuario del token, nunca uno que venga en la petición.
     async saveTurn(turn: Record<string, unknown>) {

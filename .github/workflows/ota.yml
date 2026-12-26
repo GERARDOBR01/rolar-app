@@ -47,12 +47,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
-      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
       # Públicos por diseño, los mismos del APK (también están en el ambiente «production» de EAS).
       EXPO_PUBLIC_SUPABASE_URL: https://ckzbjztpmnjmesvkdhry.supabase.co
       EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_OkfnAsAqndt0BJ28XG_QOg_0EYwRvVX
     steps:
       - name: Que esté el token de Expo
+        # El token va solo en los pasos que lo usan, no en `npm ci` (decisión 0069).
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
         run: |
           if [ -z "$EXPO_TOKEN" ]; then
             echo "::error::Falta el secreto EXPO_TOKEN: no se publicó la actualización. Settings > Secrets and variables > Actions."
@@ -75,6 +77,7 @@ jobs:
         working-directory: apps/mobile
         env:
           # El mensaje va por variable y no dentro del comando: así no se interpreta.
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
           MENSAJE: ${{ github.event.head_commit.message || 'A mano' }}
         run: |
           npx -y eas-cli@28 update --channel production --environment production --platform android \

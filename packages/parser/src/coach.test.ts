@@ -79,7 +79,7 @@ describe('el tope diario del entrenador', () => {
       userFromToken: async () => ({ id: 'u1' }),
       brains: [{ name: 'a', complete: async () => { called++; return '{}'; } } as unknown as JsonBrain],
       saveTurn: async () => undefined,
-      turnsToday: async () => MAX_COACH_PER_DAY,
+      takeTurn: async (_user, max) => { expect(max).toBe(MAX_COACH_PER_DAY); return false; },
     };
     const res = await handleCoach(new Request('https://x/coach', { method: 'POST', headers: { authorization: 'Bearer ok' }, body: JSON.stringify({ text: 'hola', today: '2026-11-27' }) }), deps);
     expect(res.status).toBe(429);

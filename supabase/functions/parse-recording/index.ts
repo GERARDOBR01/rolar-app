@@ -70,12 +70,11 @@ Deno.serve((req) =>
     },
     ears: ears(env),
     brains: brains(env),
-    // El tope por persona: cuántos procesó hoy (UTC). La cuota gratis de la IA es de todos.
-    async usedToday(userId: string) {
-      const since = `${new Date().toISOString().slice(0, 10)}T00:00:00Z`;
-      const { count, error } = await admin.from('parses').select('id', { count: 'exact', head: true }).eq('user_id', userId).gte('created_at', since);
+    // El tope por persona, en un contador que nadie puede borrar (decisión 0069). La cuota gratis de la IA es de todos.
+    async takeTurn(userId: string, max: number) {
+      const { data, error } = await admin.rpc('take_ai_turn', { p_user: userId, p_kind: 'voice', p_max: max });
       if (error) throw error;
-      return count ?? 0;
+      return data === true;
     },
   })),
 );

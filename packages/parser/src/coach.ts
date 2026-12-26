@@ -73,8 +73,8 @@ export interface CoachDeps {
   saveTurn(turn: CoachTurn): Promise<void>;
   /** Tiempo máximo por cerebro. */
   timeoutMs?: number;
-  /** Cuántos turnos tuvo hoy (UTC) este usuario: un tope por persona, la cuota de la IA es de todos. Sin esto, no hay tope. */
-  turnsToday?(userId: string): Promise<number>;
+  /** Aparta uno de los `max` turnos de hoy (UTC) de este usuario; false si ya no le quedan. La cuota de la IA es de todos. Sin esto, no hay tope. */
+  takeTurn?(userId: string, max: number): Promise<boolean>;
 }
 
 /** Cuántos turnos con el entrenador al día por usuario. Sin la nube, la app lee con reglas: nada se rompe. */
@@ -120,7 +120,6 @@ async function handle(req: Request, deps: CoachDeps): Promise<Response> {
   if (!token) return fail(401, 'Falta el token del usuario.');
   const user = await deps.userFromToken(token);
   if (!user) return fail(401, 'El token no es válido o ya venció.');
-  if (deps.turnsToday && (await deps.turnsToday(user.id)) >= MAX_COACH_PER_DAY) return fail(429, 'Llegaste al tope de hoy con el entrenador.');
 
   const body = (await req.json().catch(() => null)) as { text?: unknown; today?: unknown } | null;
   const text = typeof body?.text === 'string' ? body.text.trim() : '';
@@ -128,6 +127,7 @@ async function handle(req: Request, deps: CoachDeps): Promise<Response> {
   if (!text) return fail(400, 'Falta text.');
   if (text.length > MAX_COACH_TEXT) return fail(413, `El texto pasa de ${MAX_COACH_TEXT} caracteres.`);
   if (typeof today !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(today) || Number.isNaN(Date.parse(today))) return fail(400, 'Falta today (YYYY-MM-DD).');
+  if (deps.takeTurn && !(await deps.takeTurn(user.id, MAX_COACH_PER_DAY))) return fail(429, 'Llegaste al tope de hoy con el entrenador.');
 
   const input = {
     system: coachSystemPrompt(today, looksLikeQuestion(text)),

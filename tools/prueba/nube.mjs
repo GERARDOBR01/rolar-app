@@ -37,6 +37,7 @@ const WRITES = {
 const RPCS = {
   save_gym_session: { p_id: 'no-es-uuid', p_log: {}, p_performed_at: 'no-es-fecha', p_source: 'contrato' },
   report_error: { p_message: '', p_screen: 'contrato', p_version: '0' },
+  take_ai_turn: { p_user: 'no-es-uuid', p_kind: 'contrato', p_max: 0 },
   confirm_parse: { p_parse_id: 'no-es-uuid', p_log: {}, p_aliases: [] },
 };
 

@@ -20,12 +20,15 @@ cuidarse y cómo le ayuda al tapete. Se afina lo que ya hay antes de sumar panta
 1. **La nube, viva.** El proyecto gratis de Supabase se pausó en diciembre por falta de uso. El flujo «Vigilancia» la revisa
    dos veces al día. Antes de abrirla a más gente, decidir si se paga el plan que no se pausa.
 2. **El motor.** Lo de la auditoría del 23 de diciembre ya está en main. Falta verlo con uso real.
-3. **Lo que falta para publicar** (abajo, «Tu parte»).
+3. **Lo que falta para publicar** (abajo, «Tu parte»). Los textos y la ficha de Google Play están en [`lanzamiento.md`](docs/lanzamiento.md).
 4. **Dos semanas de uso propio**, anotando en qué se equivocó Hoy. Luego, 3 a 5 compañeros del tapete.
 5. **Prueba cerrada en Google Play** (12 personas durante 14 días, si la cuenta es personal y nueva).
 
 ## Tu parte
 
+- [ ] Abrir la cuenta para donaciones y poner su enlace en `DONAR` (`tools/marca/sitio.mjs`) y en `.github/FUNDING.yml`.
+- [ ] GitHub > Settings > Advanced Security: prender Dependabot alerts, secret scanning y push protection.
+- [ ] Al mergear, correr «Nube» a mano con «voz» marcada, cuando `gym-5` esté medido: mientras, el tope de la voz sigue siendo el de antes (decisión 0069).
 - [ ] Guardar en una USB la llave de los respaldos (`Documents\Rolar-respaldos`): sin ella no se abren.
 - [ ] `bash subir-secretos.sh` en `Documents\Palestra-Play`: los cuatro `ROLAR_UPLOAD_*` que pide `play.yml`.
 - [ ] Supabase > SQL Editor, si no lo has hecho: `insert into public.app_admins (user_id) values ('<tu id>');` para publicar
