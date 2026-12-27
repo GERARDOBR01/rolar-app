@@ -4,7 +4,7 @@ import { BELT_NAME, kgLabel, monthYear, type Belt, type ProfileStats } from '@ro
 import { Image } from 'expo-image';
 import { Pressable, Text, View } from 'react-native';
 
-import { makeStyles, radius, space, toneOf, type, useTheme } from '@/theme';
+import { makeStyles, radius, space, type, useTheme } from '@/theme';
 
 import { Icon } from './Icon';
 
@@ -26,8 +26,7 @@ export function ProfileCard({
   onOpen: () => void;
 }) {
   const styles = useStyles();
-  const { scheme, color } = useTheme();
-  const tone = toneOf(1, scheme);
+  const { color, tone } = useTheme();
   const since = stats?.since ? `desde ${monthYear(stats.since)}` : null;
   const numbers = stats
     ? [

@@ -7,7 +7,6 @@ import type { Joint } from '@rolar/catalog';
 import {
   draftTitle,
   activityTitle,
-  addDays,
   bjjDefaults,
   bjjToConfirm,
   bodyParts,
@@ -28,11 +27,9 @@ import {
   JOINT,
   localDate,
   longDate,
-  matDays,
   energyFromBody,
   intentionIdeas,
   matIntention,
-  nearness,
   parseBjjNote,
   nextInPlan,
   painToRecheck,
@@ -92,6 +89,7 @@ import { useIntention } from '@/lib/intention';
 import { readBody } from '@/lib/health';
 import { useMisses } from '@/lib/misses';
 import { useTimeToday } from '@/lib/time-today';
+import { useDayPart, usePlaceOfToday } from '@/lib/place';
 import { useOutbox } from '@/lib/outbox';
 import { outboxName, type OutboxKind } from '@/lib/outbox-steps';
 import { readPrefs, useLook, usePrefs, WELCOME_VERSION } from '@/lib/prefs';
@@ -100,7 +98,7 @@ import { useSession } from '@/lib/session';
 import { useTemplates } from '@/lib/templates';
 import { describe, type Upload } from '@/lib/upload-steps';
 import { useUploads } from '@/lib/uploads';
-import { cartelColors, font, makeStyles, posterSize, radius, sceneColors, space, toneOf, type, useTheme, type Tone } from '@/theme';
+import { cartelColors, font, kindTone, makeStyles, posterSize, radius, sceneColors, space, type, useTheme, type Tone } from '@/theme';
 
 /** La hora de un día local como ISO, para anotar algo de ayer sin hora. */
 function atLocal(date: string, hour: number): string {
@@ -110,7 +108,7 @@ function atLocal(date: string, hour: number): string {
 
 export default function Hoy() {
   const styles = useStyles();
-  const { color, scheme } = useTheme();
+  const { color, scheme, tone } = useTheme();
   const insets = useSafeAreaInsets();
   const room = useTabRoom();
   const { fontScale } = useWindowDimensions();
@@ -252,8 +250,6 @@ export default function Hoy() {
       : null;
 
   const plan = { nextBjj: ctx?.nextBjj ?? null, schedule: mine.bjj };
-  const near = ctx ? nearness(today, matDays(ctx.activities, plan, today, addDays(today, -2), addDays(today, 2))) : 0.5;
-  const tone = toneOf(near, scheme);
   // Tu intención en el tapete, el día de tu clase y el día antes (core/intention.ts).
   const { chosen, choose } = useIntention();
   const reminder = ctx && !ill ? matIntention(ctx.activities, plan, mine.belt, today, chosen, mine.techLevels) : null;
@@ -326,9 +322,12 @@ export default function Hoy() {
       : shownOptions.map((o) => poseOf(o, mat));
   const heroAt = draft || finishedToday || !shownOptions.length ? 0 : pick % shownOptions.length;
   const firstPose = heroPoses[0];
-  // Solo en los lugares y cuando ya se sabe qué toca: pedirla hace avanzar la vuelta de ese tipo de lugar.
-  const scene =
-    lugares && firstPose ? sceneFor(sceneKind({ mat: finishedToday ? !gymDone : mat, gym: firstPose !== 'rest' && firstPose !== 'bjj' }), today) : null;
+  // Cuando ya se sabe qué toca: pedirla hace avanzar la vuelta de ese tipo de lugar.
+  const place = firstPose ? sceneFor(sceneKind({ mat: finishedToday ? !gymDone : mat, gym: firstPose !== 'rest' && firstPose !== 'bjj' }), today) : null;
+  const part = useDayPart();
+  usePlaceOfToday(place?.id ?? null);
+  const scene = lugares ? place : null;
+  const light = scene?.at[part];
   // Entera si cabe; si no, se recorta el cielo para que el botón no quede tan abajo (nunca menos que la fecha y el monito).
   const fullScene = (screen.width * SCENE_BOX.height) / SCENE_BOX.width;
   // Con una pregunta arriba, la escena le hace lugar: si no, el botón principal quedaba detrás de la barra.
@@ -340,7 +339,7 @@ export default function Hoy() {
   const heroHeight = Math.round(Math.min(fullScene, Math.max(screen.height - room - (BELOW_SCENE + (asks || (reminder ? NOTE_ROOM : 0))) * fontScale, insets.top + MIN_SCENE)));
   // Sobre la escena, la hora va del color que más se lee en ella (`dark`, medido al generarla), también en
   // modo oscuro. Al salir, como siempre.
-  const onDark = Boolean(lugares && scene?.dark);
+  const onDark = Boolean(lugares && light?.dark);
   useFocusEffect(
     useCallback(() => {
       if (!lugares) return;
@@ -460,7 +459,7 @@ export default function Hoy() {
                 <Text style={styles.cardTitle}>{capitalize(askBjj.question)}</Text>
                 <Muted>{capitalize(BJJ_KIND_NAME[askBjj.kind])}. Se anota con lo típico; lo corriges en Diario.</Muted>
                 <View style={styles.actions}>
-                  <Button label="Sí" tone={toneOf(1, scheme)} onPress={() => answerBjj(true)} style={styles.small} />
+                  <Button label="Sí" tone={kindTone('bjj', scheme)} onPress={() => answerBjj(true)} style={styles.small} />
                   <Button variant="secondary" label="No fui" onPress={() => answerBjj(false)} style={styles.small} />
                 </View>
               </Card>
@@ -506,7 +505,6 @@ export default function Hoy() {
             at={pick % shownOptions.length}
             onAt={setPick}
             matDay={matDay && !alsoGym}
-            near={near}
             belt={mine.belt}
             hero={!lugares}
             asking={asks > 0}
@@ -567,7 +565,7 @@ export default function Hoy() {
         }}
         onClose={() => setAheadOpen(false)}
       />
-      <StatusBand color={lugares ? (scene?.top ?? sceneColors.paper) : color.bg} />
+      <StatusBand color={lugares ? (light?.top ?? sceneColors.paper) : color.bg} />
     </View>
   );
 }
@@ -621,7 +619,6 @@ function Today({
   at,
   onAt,
   matDay,
-  near,
   belt,
   hero,
   asking,
@@ -639,7 +636,6 @@ function Today({
   at: number;
   onAt: (n: number) => void;
   matDay: boolean;
-  near: number;
   belt: Belt;
   /** El monito y su disco van aquí; en los lugares, la escena de arriba ya lo trae y el título va en letra de póster. */
   hero: boolean;
@@ -661,7 +657,7 @@ function Today({
   onSick: (() => void) | null;
 }) {
   const styles = useStyles();
-  const { scheme } = useTheme();
+  const { tone } = useTheme();
   const size = useHero((reminder ? 52 : 0) + (bodyNote ? 52 : 0) + (asking ? 150 : 0));
   const pager = useRef<ComponentRef<typeof ScrollView>>(null);
   const [hurting, setHurting] = useState(false);
@@ -674,7 +670,6 @@ function Today({
   const hurtLabel = hurt.length > 1 ? `${hurt.length} zonas` : firstHurt ? capitalize(JOINT[firstHurt].name) : 'Me duele';
   const option = options[at]!;
   const pose = poseOf(option, matDay);
-  const tone = toneOf(near, scheme);
   const label = option.kind === 'rest' ? 'Hoy' : option.kind === 'light' ? 'Hoy toca, suave' : 'Hoy toca';
   const title = pose === 'bjj' ? 'Jiu jitsu' : option.title;
 
@@ -696,7 +691,7 @@ function Today({
         >
           {options.map((o) => (
             <View key={o.template ?? (o.whole ? 'todo' : o.focus) ?? 'descanso'} style={[styles.page, { width: size.page }]}>
-              <Persona moving pose={poseOf(o, matDay)} tone={o.kind === 'rest' && !matDay ? toneOf(near, scheme, 'rest') : tone} width={size.wide} belt={belt} />
+              <Persona moving pose={poseOf(o, matDay)} tone={tone} width={size.wide} belt={belt} />
             </View>
           ))}
         </ScrollView>
@@ -935,6 +930,8 @@ function MatNote({ label, text, onPress }: { label: string; text: string; onPres
   return (
     <Pressable
       style={styles.matNote}
+      // Son dos renglones: solos no llegan a 44.
+      hitSlop={{ top: space.xs, bottom: space.xs }}
       disabled={!onPress}
       onPress={onPress}
       accessible
@@ -971,7 +968,7 @@ function Week({ days, onPress }: { days: Day[]; onPress: () => void }) {
     >
       {days.map((d) => (
         <View key={d.date} style={styles.weekDay}>
-          <Text style={[styles.letter, { color: d.today ? toneOf(d.planned ? 1 : d.near, scheme).text : color.muted }]}>{d.letter}</Text>
+          <Text style={[styles.letter, { color: d.today ? kindTone(d.planned ? 'bjj' : 'gym', scheme).text : color.muted }]}>{d.letter}</Text>
           <DayStamp day={d} size={40} />
         </View>
       ))}

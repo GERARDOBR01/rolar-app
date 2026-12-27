@@ -8,6 +8,36 @@ import { daysBetween } from './dates';
 
 export type SceneKind = 'bjj' | 'gym' | 'rest';
 
+/** La luz del lugar, según la hora del teléfono (decisión 0079). */
+export type DayPart = 'noche' | 'amanecer' | 'dia' | 'tarde';
+
+/** Desde qué hora empieza cada parte; antes de las 6 sigue siendo de noche. */
+const PARTS: readonly (readonly [number, DayPart])[] = [
+  [6, 'amanecer'],
+  [9, 'dia'],
+  [17, 'tarde'],
+  [20, 'noche'],
+];
+
+export function partOfDay(at: Date): DayPart {
+  const hour = at.getHours();
+  let part: DayPart = 'noche';
+  for (const [from, name] of PARTS) if (hour >= from) part = name;
+  return part;
+}
+
+/** Cuánto falta (ms) para que cambie la luz: con la pantalla abierta, el lugar cambia solo. */
+export function untilNextPart(at: Date): number {
+  const next = PARTS.find(([from]) => at.getHours() < from);
+  const then = new Date(at);
+  if (next) then.setHours(next[0], 0, 0, 0);
+  else {
+    then.setDate(then.getDate() + 1);
+    then.setHours(PARTS[0]![0], 0, 0, 0);
+  }
+  return then.getTime() - at.getTime();
+}
+
 /** La escena que salió un día: su lugar en la lista de su tipo. */
 export interface SceneTurn {
   date: string;

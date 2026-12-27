@@ -23,7 +23,7 @@ import { putPain } from '@/lib/pains';
 import { usePrefs, WELCOME_VERSION, type Prefs } from '@/lib/prefs';
 import { BJJ_KINDS, EXPERIENCE_OPTIONS, GOAL_OPTIONS, MINUTES, PLACE_OPTIONS, REMINDER_QUICK } from '@/lib/profile-options';
 import { useSession } from '@/lib/session';
-import { hairline, makeStyles, radius, space, toneOf, type, useTheme } from '@/theme';
+import { hairline, makeStyles, radius, space, type, useTheme } from '@/theme';
 
 const UNITS: { value: Prefs['unit']; label: string }[] = [
   { value: 'kg', label: 'Kilos' },
@@ -43,7 +43,7 @@ const leave = () => (router.canGoBack() ? router.back() : router.replace('/'));
 
 export default function Bienvenida() {
   const styles = useStyles();
-  const { scheme } = useTheme();
+  const { tone } = useTheme();
   const insets = useSafeAreaInsets();
   const win = useWindowDimensions();
   const [prefs, change] = usePrefs();
@@ -223,7 +223,6 @@ export default function Bienvenida() {
   const last = step === steps.length - 1;
   const now = steps[step]!;
   // Solo la primera lleva persona: las preguntas y el plan caben sin desplazar.
-  const near = step === 0 ? 1 : last ? 0.6 : Math.min(1, step / QUESTIONS);
   const pose = 'bjj';
   const wide = Math.min(win.width - 40, Math.max(180, (win.height - insets.top - insets.bottom - 520) * 1.17));
 
@@ -254,20 +253,20 @@ export default function Bienvenida() {
   return (
     <View style={[styles.screen, { paddingTop: insets.top }]}>
       <ScrollView ref={scroll} contentContainerStyle={styles.content}>
-        {now.hero ? <Persona moving pose={pose} tone={toneOf(near, scheme)} width={wide} belt={prefs.belt} style={styles.hero} /> : null}
+        {now.hero ? <Persona moving pose={pose} tone={tone} width={wide} belt={prefs.belt} style={styles.hero} /> : null}
         {step > 0 && !last ? (
-          <Text style={[styles.count, { color: toneOf(near, scheme).text }]}>
+          <Text style={[styles.count, { color: tone.text }]}>
             {step} de {QUESTIONS}
           </Text>
         ) : last ? (
-          <Text style={[styles.count, { color: toneOf(near, scheme).text }]}>Tu plan</Text>
+          <Text style={[styles.count, { color: tone.text }]}>Tu plan</Text>
         ) : null}
         <Title style={styles.title}>{now.title}</Title>
         {now.help ? <Muted>{now.help}</Muted> : null}
         <View style={styles.body}>{now.body}</View>
       </ScrollView>
       <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, space.lg) }]}>
-        <Button label={step === 0 ? 'Empezar' : last ? 'Listo' : step === steps.length - 2 ? 'Ver mi plan' : 'Siguiente'} tone={toneOf(near, scheme)} onPress={next} />
+        <Button label={step === 0 ? 'Empezar' : last ? 'Listo' : step === steps.length - 2 ? 'Ver mi plan' : 'Siguiente'} tone={tone} onPress={next} />
         <View style={styles.row}>
           {step > 0 && <Button variant="ghost" label="Atrás" onPress={() => setStep(step - 1)} style={styles.half} />}
           {!last && <Button variant="ghost" label="Lo hago después" onPress={() => leave()} style={styles.half} />}

@@ -4,6 +4,7 @@ import { nudge } from '@rolar/core';
 import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
+import { sideReach } from '@/lib/touch';
 import { font, makeStyles, radius, type } from '@/theme';
 
 import { Field, numText, parseNum } from './ui';
@@ -17,6 +18,7 @@ export function NumField({
   showLabel = true,
   step,
   button = 34,
+  gap = 6,
   max,
 }: {
   value: number | undefined;
@@ -30,6 +32,8 @@ export function NumField({
   step?: number;
   /** El ancho de ±, donde la fila va apretada. */
   button?: number;
+  /** Lo que hay hasta el vecino de al lado: de ahí sale cuánto puede alcanzar de más el dedo. */
+  gap?: number;
   max?: number;
 }) {
   const styles = useStyles();
@@ -67,11 +71,11 @@ export function NumField({
         field
       ) : (
         <View style={styles.stepper}>
-          <Pressable accessibilityRole="button" accessibilityLabel={`Menos ${label}`} hitSlop={{ top: 2, bottom: 2, left: 8 }} onPress={() => bump(-1)} style={({ pressed }) => [styles.btn, { width: button }, pressed && styles.pressed]}>
+          <Pressable accessibilityRole="button" accessibilityLabel={`Menos ${label}`} hitSlop={{ top: 2, bottom: 2, left: sideReach(button, gap) }} onPress={() => bump(-1)} style={({ pressed }) => [styles.btn, { width: button }, pressed && styles.pressed]}>
             <Text style={styles.btnText}>−</Text>
           </Pressable>
           {field}
-          <Pressable accessibilityRole="button" accessibilityLabel={`Más ${label}`} hitSlop={{ top: 2, bottom: 2, right: 8 }} onPress={() => bump(1)} style={({ pressed }) => [styles.btn, { width: button }, pressed && styles.pressed]}>
+          <Pressable accessibilityRole="button" accessibilityLabel={`Más ${label}`} hitSlop={{ top: 2, bottom: 2, right: sideReach(button, gap) }} onPress={() => bump(1)} style={({ pressed }) => [styles.btn, { width: button }, pressed && styles.pressed]}>
             <Text style={styles.btnText}>+</Text>
           </Pressable>
         </View>

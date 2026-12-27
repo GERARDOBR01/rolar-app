@@ -295,7 +295,7 @@ function Heard({ row, startOpen }: { row: ParseRow; startOpen: boolean }) {
   const [open, setOpen] = useState(startOpen);
   return (
     <View style={styles.block}>
-      <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} onPress={() => setOpen(!open)} hitSlop={8}>
+      <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} onPress={() => setOpen(!open)} hitSlop={13}>
         <Text style={styles.toggle}>{open ? 'Ocultar lo que oí' : 'Ver lo que oí'}</Text>
       </Pressable>
       {open && (

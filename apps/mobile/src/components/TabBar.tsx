@@ -9,7 +9,7 @@ import Animated, { ReduceMotion, useAnimatedStyle, useSharedValue, withSpring } 
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
-import { hairline, makeStyles, radius, space, SPRING, TAB_BAR, toneOf, type, useTheme } from '@/theme';
+import { hairline, makeStyles, radius, space, SPRING, TAB_BAR, type, useTheme } from '@/theme';
 
 import { Disc } from './Disc';
 import { Icon, type IconName } from './Icon';
@@ -34,10 +34,9 @@ export function useTabRoom() {
   return TAB_BAR.room + insets.bottom + (useContext(LiveContext) ? TAB_BAR.live : 0);
 }
 
-export function TabBar({ state, emitter, navigateToTab, insets, draft, near }: BottomTabBarProps & { draft: Draft | null; near: number }) {
+export function TabBar({ state, emitter, navigateToTab, insets, draft }: BottomTabBarProps & { draft: Draft | null }) {
   const styles = useStyles();
-  const { color, scheme } = useTheme();
-  const tone = toneOf(near, scheme);
+  const { color, tone } = useTheme();
   const [width, setWidth] = useState(0);
   const [anchor, setAnchor] = useState<Anchor | null>(null);
   const plus = useRef<ComponentRef<typeof View>>(null);
@@ -71,7 +70,7 @@ export function TabBar({ state, emitter, navigateToTab, insets, draft, near }: B
         <View style={[styles.solid, { backgroundColor: behind }]} />
       </View>
 
-      {draft && <InProgress draft={draft} near={near} />}
+      {draft && <InProgress draft={draft} />}
 
       <View style={[styles.row, { paddingBottom: bottom }]}>
         <View style={styles.bar} accessibilityRole="tablist" onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
@@ -127,13 +126,12 @@ export function TabBar({ state, emitter, navigateToTab, insets, draft, near }: B
 }
 
 /** Un entreno empezado y sin guardar: se sigue donde se quedó. */
-function InProgress({ draft, near }: { draft: Draft; near: number }) {
+function InProgress({ draft }: { draft: Draft }) {
   const styles = useStyles();
-  const { scheme } = useTheme();
+  const { tone } = useTheme();
   const p = progressOf(draft);
   const what = draft.source === 'manual' ? 'Sesión escrita a mano' : 'Entreno en curso';
   const title = draftTitle(draft) ?? (exerciseList(draft.log.exercises.map((e) => e.exercise_id)) || 'Sin ejercicios aún');
-  const tone = toneOf(near, scheme);
   return (
     <Pressable accessibilityRole="button" accessibilityHint="Seguir el entreno" onPress={() => router.push('/entreno')} style={({ pressed }) => [styles.live, pressed && styles.pressed]}>
       <Disc size={34} tone={tone} />

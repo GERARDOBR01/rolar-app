@@ -1,4 +1,4 @@
-import { Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold, Inter_900Black } from '@expo-google-fonts/inter';
+import { Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold } from '@expo-google-fonts/inter';
 import { useFonts } from 'expo-font';
 import * as Notifications from 'expo-notifications';
 import { router, Stack } from 'expo-router';
@@ -18,24 +18,29 @@ import { OutboxProvider } from '@/lib/outbox';
 import { usePrefs } from '@/lib/prefs';
 import { useRoutinesSync } from '@/lib/templates';
 import { useAthleteSync } from '@/lib/athlete';
+import { restorePlace } from '@/lib/place';
 import { UploadsProvider } from '@/lib/uploads';
 import { SessionProvider, useSession } from '@/lib/session';
-import { nativeBackground, type, useTheme } from '@/theme';
+import { type, useTheme } from '@/theme';
 
 // La pantalla de inicio se queda hasta que estén las fuentes y se sepa si hay sesión: así no parpadea nada.
 SplashScreen.preventAutoHideAsync();
+// Con los colores del último lugar desde el primer cuadro.
+restorePlace();
 
 // Si algo falla al pintarse, se ve qué pasó y un botón para seguir, no una pantalla en blanco.
 export { ErrorScreen as ErrorBoundary };
 
 export default function RootLayout() {
   // Con useFonts funcionan también en Expo Go. Si una fuente falla, la app sigue con la del sistema.
-  const [fontsLoaded, fontError] = useFonts({ Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold, Inter_900Black });
-  const { scheme } = useTheme();
+  const [fontsLoaded, fontError] = useFonts({
+    Archivo_900Black_Expanded: require('../../assets/fonts/Archivo_900Black_Expanded.ttf'),
+    Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold });
+  const { color } = useTheme();
   // Lo que se ve detrás de las pantallas mientras cambian: sin esto, en oscuro parpadea blanco.
   useEffect(() => {
-    SystemUI.setBackgroundColorAsync(nativeBackground[scheme]).catch(() => {});
-  }, [scheme]);
+    SystemUI.setBackgroundColorAsync(color.bg).catch(() => {});
+  }, [color.bg]);
   if (!fontsLoaded && !fontError) return null;
   return (
     <SessionProvider>

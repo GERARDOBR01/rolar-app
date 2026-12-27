@@ -309,7 +309,7 @@ export function SessionFields({
   const styles = useStyles();
   return (
     <View style={styles.sessionFields}>
-      <NumField label="minutos" int width={56} step={5} max={600} value={duration} onChange={(v) => onChange({ duration_min: v, session_rpe: rpe })} />
+      <NumField label="minutos" gap={space.xl} int width={56} step={5} max={600} value={duration} onChange={(v) => onChange({ duration_min: v, session_rpe: rpe })} />
       <NumField
         label="esfuerzo 1-10"
         width={48}
@@ -365,7 +365,7 @@ const useStyles = makeStyles(({ color }) => ({
   link: { ...type.sub, fontFamily: font.medium, color: color.accent },
   hint: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.xs },
   hintText: { ...type.sub, color: color.accent, flex: 1 },
-  hintButton: { minHeight: 40, paddingHorizontal: space.md },
+  hintButton: { minHeight: 44, paddingHorizontal: space.md },
   unitHead: { color: color.accent, fontFamily: font.medium },
   check: { width: 32, height: 32, borderRadius: 16, borderWidth: 1.5, borderColor: color.faint, alignItems: 'center', justifyContent: 'center' },
   checkOn: { backgroundColor: color.accentSolid, borderColor: color.accentSolid },

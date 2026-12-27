@@ -1,134 +1,130 @@
-// El tema de Rolar (decisiones 0015 y 0029): claro u oscuro según el teléfono, la escala de letra de iOS y un solo color
-// que camina del azul al morado según qué tan cerca está tu tapete (packages/core/src/mat.ts). En claro, la app es de
-// papel, como las escenas impresas de Hoy.
+// El tema de Rolar (Barrio, decisión 0079): claro u oscuro según el teléfono, la escala de letra de iOS y los colores del lugar
+// de hoy. En el sótano la app es ladrillo; en el tatami, verde.
 // Todo color, fuente y espacio de la app sale de aquí: cambiar la paleta es cambiar este archivo. Ver docs/ESENCIA.md.
 import type { Belt } from '@rolar/core';
+import { useSyncExternalStore } from 'react';
 import { StyleSheet, useColorScheme, type TextStyle } from 'react-native';
 
+import type { Place } from './figures/scenes';
 import { SPRITE_LETTERS } from './figures/sprites';
 
-// Papel (decisión 0029): los grises de iOS, pasados a cálidos para que la app y las escenas sean del mismo material.
-const claro = {
+/** Los colores de un lugar en un modo: el fondo, los bloques, lo suave (lo elegido) y la tinta con color. */
+interface Wash {
+  bg: string;
+  block: string;
+  soft: string;
+  accent: string;
+}
+
+/** De cada lugar: el color del cartel y del botón, y sus dos paletas. */
+const PLACES: Record<Place, { solid: string; light: Wash; dark: Wash }> = {
+  sotano: { solid: '#9C3024', light: { bg: '#FBF0DF', block: '#FFF9EC', soft: '#F7DCC8', accent: '#94291B' }, dark: { bg: '#1F151B', block: '#2C1F25', soft: '#50302C', accent: '#FFB08A' } },
+  hierro: { solid: '#8E3A22', light: { bg: '#FAF0E0', block: '#FFF9ED', soft: '#F3DFC6', accent: '#87331A' }, dark: { bg: '#1E1619', block: '#2B2123', soft: '#4C3429', accent: '#FFB980' } },
+  tatami: { solid: '#0F5F5C', light: { bg: '#F3F0E0', block: '#FCFAEE', soft: '#CFE6D8', accent: '#0C5A55' }, dark: { bg: '#121D1F', block: '#1C2B2C', soft: '#1F4A48', accent: '#94DCC0' } },
+  academia: { solid: '#0F5F5C', light: { bg: '#F7F0E0', block: '#FFFAEE', soft: '#D6E6D6', accent: '#0C5A55' }, dark: { bg: '#171C1E', block: '#22292A', soft: '#25484A', accent: '#94DCC0' } },
+  lago: { solid: '#54415F', light: { bg: '#F8EFE2', block: '#FFF9EF', soft: '#E8DAE2', accent: '#54415F' }, dark: { bg: '#1C1822', block: '#292331', soft: '#453950', accent: '#E3C4D6' } },
+  hamaca: { solid: '#93431E', light: { bg: '#FCF1DE', block: '#FFFAEE', soft: '#F8DFBE', accent: '#8A3D18' }, dark: { bg: '#201711', block: '#2E221A', soft: '#533A26', accent: '#FFC284' } },
+};
+
+const claro = ({ bg, block, soft, accent }: Wash, solid: string) => ({
   /** Fondo de Hoy y de lo que va a pantalla completa. */
-  bg: '#F8F3EA',
+  bg,
   /** Fondo de las listas agrupadas (Diario, Tú, la hoja). */
-  grouped: '#F3EDE2',
+  grouped: bg,
   /** Bloque de una lista agrupada. */
-  cell: '#FFFDF9',
+  cell: block,
   /** Bloque suelto sobre `bg`: avisos. */
-  card: '#FFFDF9',
+  card: block,
   /** Relleno de botones y campos que no son el principal. */
-  fill: '#EBE4D8',
+  fill: '#F1E4CE',
   /** Lo mismo, presionado. */
-  fillPressed: '#DDD4C5',
+  fillPressed: '#E4D3B8',
   /** Un botón que no es el principal: papel con una orilla fina, para que no parezca apagado. */
-  button: '#FFFDF9',
-  buttonLine: 'rgba(60, 45, 90, 0.16)',
+  button: block,
+  buttonLine: 'rgba(42, 27, 32, 0.16)',
   /** El segmento elegido. */
-  thumb: '#FFFDF9',
+  thumb: block,
   /** La hoja que sube desde abajo. */
-  sheet: '#F3EDE2',
+  sheet: bg,
   /** Barras y botones que flotan. Sólido: en Android desenfocar en vivo sale caro. */
-  floating: '#FFFDF9',
-  floatingLine: 'rgba(60, 40, 10, 0.09)',
+  floating: block,
+  floatingLine: 'rgba(42, 27, 32, 0.09)',
   /** La pestaña elegida, dentro de la barra. */
-  floatingOn: '#EFE8FB',
-  shadow: '#2A1E10',
+  floatingOn: soft,
+  shadow: '#2A1B20',
   /** Para lo que deja ver el fondo. */
   clear: 'transparent',
   /** Detrás de un menú o panel: oscurece lo demás sin taparlo. */
-  scrim: 'rgba(30, 20, 5, 0.28)',
-  line: 'rgba(60, 45, 90, 0.12)',
-  text: '#16130E',
-  muted: '#5F594F',
+  scrim: 'rgba(30, 16, 20, 0.34)',
+  line: 'rgba(42, 27, 32, 0.11)',
+  text: '#2A1B20',
+  muted: '#6B564E',
   // Solo para líneas y marcas, nunca para texto: no llega al contraste mínimo.
-  faint: '#C6BDB0',
-  /** Índigo: ligas, lo elegido y el botón principal donde no hay un día que le dé color. */
-  accent: '#4A3DEB',
-  accentSolid: '#4E46EA',
-  accentText: '#FFFFFF',
-  accentSoft: 'rgba(78, 70, 234, 0.11)',
+  faint: '#C9B49C',
+  /** El color del lugar: ligas, lo elegido y el botón principal. */
+  accent,
+  accentSolid: solid,
+  accentText: '#FFF8EC',
+  accentSoft: soft,
   // Estos tres se leen también sobre botones (`fill`): 4.5 de contraste o más (theme.test.ts).
-  ok: '#17682A',
-  warn: '#8A4900',
-  danger: '#B80012',
-  // Tu cuerpo (components/BodyMap.tsx): los mismos colores que las barras (`loadColors`), morado recuperándose y rojo cargado.
-  bodyBase: '#EBE3D6',
-  bodyHair: '#CFC5B6',
-  bodyMid: '#A06BE0',
-  bodyFull: '#D3203A',
-  bodyShade: 'rgba(40, 25, 0, 0.1)',
-  // El mapa BJJ-gym (app/(tabs)/mapa.tsx): morado para lo de BJJ, naranja punteado para el gym que lo refuerza.
-  mapMove: '#5B2BD1',
-};
+  ok: '#1F5F33',
+  warn: '#804300',
+  danger: '#B3121B',
+  // Tu cuerpo (components/BodyMap.tsx): los mismos colores que las barras (`loadColors`), mostaza recuperándose y rojo cargado.
+  bodyBase: '#EDDCC2',
+  bodyHair: '#D2BC9C',
+  bodyMid: '#C27A12',
+  bodyFull: '#C22A26',
+  bodyShade: 'rgba(60, 25, 0, 0.1)',
+  // El mapa BJJ-gym (app/(tabs)/mapa.tsx): el verde del tapete para lo de BJJ, sea cual sea el lugar del día.
+  mapMove: '#0F6B66',
+});
 
-export type Palette = typeof claro;
+export type Palette = ReturnType<typeof claro>;
 export type Scheme = 'light' | 'dark';
 
-// La noche de las escenas (decisión 0067): tinta morada en vez del negro de iOS, y letra color papel.
-const oscuro: Palette = {
-  button: '#2F2641',
+// La noche de Barrio: ciruela cálida en vez del negro de iOS, y letra color crema.
+const oscuro = ({ bg, block, soft, accent }: Wash, solid: string): Palette => ({
+  button: '#40302F',
   buttonLine: 'transparent',
-  bg: '#140F1E',
-  grouped: '#140F1E',
-  cell: '#211A2F',
-  card: '#211A2F',
-  fill: '#2F2641',
-  fillPressed: '#3C3252',
-  thumb: '#51456B',
-  sheet: '#1B1527',
-  floating: '#2A2139',
-  floatingLine: 'rgba(214, 196, 255, 0.13)',
-  floatingOn: '#41355A',
+  bg,
+  grouped: bg,
+  cell: block,
+  card: block,
+  fill: '#3D2D30',
+  fillPressed: '#503D3E',
+  thumb: '#66504F',
+  sheet: bg,
+  floating: block,
+  floatingLine: 'rgba(255, 229, 178, 0.13)',
+  floatingOn: soft,
   shadow: '#000000',
   clear: 'transparent',
   scrim: 'rgba(0, 0, 0, 0.6)',
-  line: 'rgba(200, 180, 255, 0.14)',
-  text: '#F7F1E6',
-  muted: '#B0A7BE',
-  faint: '#62577A',
-  accent: '#A3A6FF',
-  accentSolid: '#5B50F0',
-  accentText: '#FFFFFF',
-  accentSoft: 'rgba(130, 144, 255, 0.22)',
-  ok: '#5BD07B',
-  warn: '#F0A94A',
-  danger: '#FF6961',
-  bodyBase: '#3B314E',
-  bodyHair: '#554968',
-  bodyMid: '#A868F0',
-  bodyFull: '#FF4D5E',
+  line: 'rgba(243, 228, 204, 0.12)',
+  text: '#F3E4CC',
+  muted: '#BCA89B',
+  faint: '#6E5A55',
+  accent,
+  accentSolid: solid,
+  accentText: '#FFF8EC',
+  accentSoft: soft,
+  ok: '#7ED09A',
+  warn: '#F2B45A',
+  danger: '#FF9385',
+  bodyBase: '#4A3836',
+  bodyHair: '#66504C',
+  bodyMid: '#E59A32',
+  bodyFull: '#F2604F',
   bodyShade: 'rgba(0, 0, 0, 0.16)',
-  mapMove: '#A88BFF',
-};
-
-export interface Theme {
-  scheme: Scheme;
-  color: Palette;
-}
-
-const THEMES: Record<Scheme, Theme> = { light: { scheme: 'light', color: claro }, dark: { scheme: 'dark', color: oscuro } };
-
-/** Las dos paletas, para revisar su contraste (theme.test.ts). */
-export const palettes: Record<Scheme, Palette> = { light: claro, dark: oscuro };
-
-/** El color de la ventana, fuera de React: lo que se ve mientras carga una pantalla (app/_layout.tsx). */
-export const nativeBackground: Record<Scheme, string> = { light: claro.bg, dark: oscuro.bg };
-
-export function useTheme(): Theme {
-  return THEMES[useColorScheme() === 'dark' ? 'dark' : 'light'];
-}
-
-// ── El color del día ─────────────────────────────────────────────────────────
-
-/** De qué día se habla: el de descanso va apagado. */
-export type ToneKind = 'train' | 'rest';
+  mapMove: '#68C8AE',
+});
 
 export interface Tone {
   /** Degradado del disco, de arriba a abajo. */
   from: string;
   to: string;
-  /** Degradado del disco cuando lleva texto encima: más hondo, para que el blanco se lea. */
+  /** Degradado del disco cuando lleva texto encima: más hondo, para que la letra se lea. */
   deep: string;
   /** Botón principal y aros. */
   solid: string;
@@ -144,41 +140,76 @@ const mix = (a: string, b: string, t: number) => {
 };
 
 /**
- * Las barras de cómo estás (components/LoadBar.tsx): azul fresca, roja cargada. Siempre con su palabra al lado: el color no va
+ * Las barras de cómo estás (components/LoadBar.tsx): verde fresca, roja cargada. Siempre con su palabra al lado: el color no va
  * solo. Se ven sobre la fila en los dos modos (theme.test.ts).
  */
 export const loadColors: Record<Scheme, { from: string; mid: string; to: string }> = {
-  light: { from: '#1F6FF2', mid: '#8A3FD6', to: '#D3203A' },
-  dark: { from: '#4B93FF', mid: '#A868F0', to: '#FF4D5E' },
+  light: { from: '#14837A', mid: '#B3690A', to: '#C22A26' },
+  dark: { from: '#3CB49C', mid: '#E59A32', to: '#F2604F' },
 };
 
-/** Azul lejos del tapete, índigo a un par de días, morado en el tapete. */
-const RAMP = {
-  from: ['#46A5FF', '#8290FF', '#B583FF'],
-  to: ['#0F5BF2', '#4A3DEB', '#7427DE'],
-  solid: ['#0F62F5', '#4E46EA', '#7A32E0'],
-  textLight: ['#0B57E3', '#4A3DEB', '#7427DE'],
-  textDark: ['#6BB3FF', '#A3A6FF', '#C9A2FF'],
-} as const;
+const toneFrom = (solid: string, text: string, dark: boolean): Tone => ({
+  from: mix(solid, '#FFB35E', 0.4),
+  to: solid,
+  deep: mix(solid, '#FFB35E', 0.08),
+  solid,
+  text,
+  soft: mix(solid, dark ? '#000000' : '#FFFFFF', dark ? 0.1 : 0.4),
+});
 
-/** El color para una cercanía de 0 a 1 (`near`, en packages/core/src/mat.ts). */
-export function toneOf(near: number, scheme: Scheme, kind: ToneKind = 'train'): Tone {
-  const u = Math.max(0, Math.min(1, near));
-  const at = (r: readonly [string, string, string]) => (u <= 0.5 ? mix(r[0], r[1], u * 2) : mix(r[1], r[2], (u - 0.5) * 2));
-  const dark = scheme === 'dark';
-  const from = at(RAMP.from);
-  const to = at(RAMP.to);
-  const solid = at(RAMP.solid);
-  const tone = { deep: mix(from, to, 0.55), solid, text: at(dark ? RAMP.textDark : RAMP.textLight), soft: mix(solid, dark ? '#000000' : '#FFFFFF', dark ? 0.25 : 0.5) };
-  if (kind === 'train') return { from, to, ...tone };
-  return dark ? { from: mix(from, '#2A2A33', 0.45), to: mix(to, '#101016', 0.55), ...tone } : { from: mix(from, '#FFFFFF', 0.62), to: mix(to, '#FFFFFF', 0.66), ...tone };
+export interface Theme {
+  scheme: Scheme;
+  place: Place;
+  color: Palette;
+  /** El color del lugar de hoy: el cartel, el disco y el botón principal (decisión 0079). */
+  tone: Tone;
 }
 
+/** Los lugares con color propio. */
+export const PLACE_IDS = Object.keys(PLACES) as Place[];
+
+const build = (place: Place, scheme: Scheme): Theme => {
+  const { solid, light, dark } = PLACES[place];
+  const color = scheme === 'dark' ? oscuro(dark, solid) : claro(light, solid);
+  return { scheme, place, color, tone: toneFrom(solid, color.accent, scheme === 'dark') };
+};
+const THEMES = Object.fromEntries(PLACE_IDS.map((p) => [p, { light: build(p, 'light'), dark: build(p, 'dark') }])) as Record<Place, Record<Scheme, Theme>>;
+
+export const themeOf = (place: Place, scheme: Scheme): Theme => THEMES[place][scheme];
+
+// El lugar de hoy, para toda la app. Lo pone Hoy al saber qué toca (lib/place.ts); antes de eso, el sótano.
+let place: Place = 'sotano';
+const watching = new Set<() => void>();
+export function setPlace(next: Place) {
+  if (next === place) return;
+  place = next;
+  for (const f of watching) f();
+}
+const watchPlace = (f: () => void) => {
+  watching.add(f);
+  return () => {
+    watching.delete(f);
+  };
+};
+const currentPlace = () => place;
+
+export function useTheme(): Theme {
+  const at = useSyncExternalStore(watchPlace, currentPlace, currentPlace);
+  return THEMES[at][useColorScheme() === 'dark' ? 'dark' : 'light'];
+}
+
+/** El color de cada cosa que se anota: el gym, ladrillo; el jiu jitsu, el verde del tapete. En sellos, aros y semanas, sin importar el lugar de hoy. */
+const KINDS: Record<'gym' | 'bjj', Record<Scheme, Tone>> = {
+  gym: { light: { ...toneFrom('#A83427', '#94291B', false), from: '#F08A4A', to: '#C8432F' }, dark: { ...toneFrom('#A83427', '#FFB08A', true), from: '#F08A4A', to: '#C8432F' } },
+  bjj: { light: { ...toneFrom('#0F6B66', '#0C5A55', false), from: '#3CB49C', to: '#0F6B66' }, dark: { ...toneFrom('#0F6B66', '#94DCC0', true), from: '#3CB49C', to: '#0F6B66', soft: '#279C8A' } },
+};
+export const kindTone = (kind: 'gym' | 'bjj', scheme: Scheme): Tone => KINDS[kind][scheme];
+
 /**
- * Lo que va sobre el cartel (components/Cartel.tsx, decisión 0067): papel sobre el color del día, igual en claro y en oscuro.
- * `pill` oscurece en vez de aclarar: así la letra se lee también en el azul (theme.test.ts).
+ * Lo que va sobre el cartel (components/Cartel.tsx): crema sobre el color del lugar, igual en claro y en oscuro.
+ * `pill` oscurece en vez de aclarar: así la letra se lee en cualquier lugar (theme.test.ts).
  */
-export const cartelColors = { paper: '#FFF8EC', soft: '#F4EFFF', pill: 'rgba(20, 10, 50, 0.24)', dot: 'rgba(255, 248, 236, 0.45)', dots: '#1A1033', dotsOpacity: 0.42 };
+export const cartelColors = { paper: '#FFF1D8', soft: '#FFF1D8', pill: 'rgba(27, 16, 38, 0.24)', dot: 'rgba(255, 241, 216, 0.45)' };
 
 // ── Los monitos (components/Sprite.tsx) y las escenas (components/Scene.tsx) ─────
 
@@ -186,23 +217,23 @@ export const cartelColors = { paper: '#FFF8EC', soft: '#F4EFFF', pill: 'rgba(20,
 // sombras se van al morado y las luces a lo cálido: por eso el monito y su lugar se ven del mismo mundo.
 const SPRITE_RAMPS: Record<Exclude<keyof typeof SPRITE_LETTERS, 'belt'>, readonly string[]> = {
   skin: ['#7E3438', '#A84F45', '#CC7355', '#EB9A70', '#FFBC8F', '#FFDDB8'],
-  hair: ['#120B2C', '#1C1240', '#2A1E5C', '#3B2D7A', '#5444A0', '#7A6AC8'],
-  gi: ['#6F62A8', '#9A90C8', '#C3BCE2', '#E4E0F3', '#F8F6FD', '#FFFFFF'],
-  tank: ['#1D1158', '#2C1A80', '#3D25AC', '#5236D6', '#735AEE', '#9D8AFA'],
-  shorts: ['#0D0826', '#160F38', '#21184F', '#30246B', '#453687', '#6353AC'],
-  shoe: ['#6F62A8', '#9A90C8', '#C3BCE2', '#E9E6F6', '#FBFAFE', '#FFFFFF'],
-  band: ['#7C1C12', '#A82C1B', '#D03F27', '#F2583A', '#FF7F5E', '#FFB095'],
-  iron: ['#120E22', '#1D1833', '#2C2648', '#413A61', '#625A85', '#9C95BE'],
-  steel: ['#4A4568', '#6D688C', '#938EB0', '#BAB6D0', '#DEDBEC', '#FFFFFF'],
+  hair: ['#1B1026', '#2A1830', '#40203A', '#5C2C44', '#7C3C50', '#A85C60'],
+  gi: ['#6A6C8C', '#A3A5BC', '#CFCFDA', '#EDEBE8', '#FFF9EE', '#FFFFFF'],
+  tank: ['#0C4A48', '#0F6A64', '#128479', '#16A090', '#3CC2AC', '#86E4CC'],
+  shorts: ['#1B1026', '#2C1A36', '#40264A', '#563460', '#744C7C', '#9C74A0'],
+  shoe: ['#8C5A50', '#C89A7E', '#EBD0AE', '#FFF1D8', '#FFFAF0', '#FFFFFF'],
+  band: ['#8A2410', '#B83418', '#E04A22', '#FF6A3C', '#FF9468', '#FFC4A0'],
+  iron: ['#1B1026', '#2C2036', '#423449', '#5E4E62', '#857484', '#BBAAB2'],
+  steel: ['#5A4658', '#7E6A78', '#A8949C', '#CDBCBC', '#EEE2D8', '#FFFFFF'],
 };
-const SPRITE_OUTLINE = '#1A1030';
+const SPRITE_OUTLINE = '#1B1026';
 
 /** La cinta del de kimono, en los mismos seis tonos. La blanca lleva sombra lila para verse sobre el kimono. */
 const SPRITE_BELT: Record<Belt, readonly string[]> = {
-  white: ['#5D5294', '#8B80BC', '#ACA2D4', '#D3CDEA', '#F0EDF9', '#FFFFFF'],
+  white: ['#6E6A78', '#A39C9C', '#CFC7BC', '#F1EADB', '#FFF9EE', '#FFFFFF'],
   blue: ['#0B2358', '#123D8F', '#184DB0', '#1F5FD0', '#4F86E8', '#86AFF6'],
   purple: ['#2E1658', '#4A2A85', '#59349C', '#6A3FB5', '#8C66D1', '#B596EA'],
-  brown: ['#2A170B', '#4A2C17', '#5C381E', '#6F4426', '#8F6040', '#B58560'],
+  brown: ['#35200F', '#4E2E18', '#643C20', '#7A4A2A', '#9A6740', '#C08C60'],
   black: ['#07070A', '#121216', '#1B1B21', '#26262C', '#44444E', '#6E6E7C'],
 };
 
@@ -225,14 +256,14 @@ export const spriteShadow = { color: SPRITE_OUTLINE, opacity: 0.34 };
  * Lo que la app pinta junto a las escenas: el grano del emblema, el halo del disco del atardecer, y el papel y la tinta
  * de las escenas, para lo que va encima de ellas (la fecha y el «Hoy»), que no cambia en oscuro.
  */
-export const sceneColors = { grain: '#FFFFFF', sunHalo: '#FF7A4A', paper: '#F2EADB', ink: '#16130E' };
+export const sceneColors = { grain: '#FFFFFF', sunHalo: '#FF9F55', paper: '#FFF1D8', ink: '#2A1B20' };
 
 /** El tamaño del póster de Hoy según el largo del título: los cortos, enormes; los largos, que quepan sin cortarse. */
 export function posterSize(title: string): { fontSize: number; lineHeight: number; letterSpacing: number } {
-  const n = title.length;
-  const fontSize = n <= 10 ? 50 : n <= 14 ? 44 : n <= 20 ? 38 : 32;
-  // El espacio entre letras va con el tamaño: fijo, en los títulos largos se encimaban.
-  return { fontSize, lineHeight: Math.round(fontSize * 1.04), letterSpacing: Math.round(fontSize * -0.32) / 10 };
+  // Lo que manda es la palabra más larga: no se puede partir, y esta letra es ancha.
+  const word = Math.max(...title.split(' ').map((w) => w.length));
+  const fontSize = title.length <= 10 && word <= 8 ? 46 : word <= 9 ? 38 : word <= 11 ? 32 : 27;
+  return { fontSize, lineHeight: Math.round(fontSize * 1.04), letterSpacing: Math.round(fontSize * -0.2) / 10 };
 }
 
 /** Luz y sombra de la cinta de Tú (components/BeltBand.tsx). */
@@ -245,12 +276,12 @@ export const shade = '#000000';
  */
 export const pictoColors = {
   figure: '#FFFFFF',
-  ink: '#1B1830',
+  ink: '#1B1026',
   grain: '#FFFFFF',
-  sky: ['#3B2BD9', '#C43AA8', '#FF8F45'] as const,
+  sky: ['#5C2744', '#C24A40', '#FFB35E'] as const,
   rim: '#FFD2A1',
   /** La cinta blanca sobre una figura blanca: un gris lila para que se vea. */
-  beltOnLight: '#D9D6EE',
+  beltOnLight: '#CFC7BC',
 };
 
 // ── La cinta ─────────────────────────────────────────────────────────────────
@@ -272,8 +303,8 @@ export const font = {
   medium: 'Inter_500Medium',
   bold: 'Inter_600SemiBold',
   heavy: 'Inter_700Bold',
-  /** Solo para la letra de póster de Hoy (decisión 0029). */
-  black: 'Inter_900Black',
+  /** Los títulos: Archivo expandida, la letra de los carteles de pelea (decisión 0079). */
+  black: 'Archivo_900Black_Expanded',
 };
 
 export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 20, xxl: 40 };
@@ -286,8 +317,8 @@ export const TAB_BAR = { height: 62, gap: 14, room: 108, live: 68 };
 
 /** Escala de texto de iOS, sin color: cada estilo agrega el suyo. */
 export const type = {
-  large: { fontFamily: font.heavy, fontSize: 34, lineHeight: 41, letterSpacing: -0.9 },
-  title: { fontFamily: font.heavy, fontSize: 28, lineHeight: 34, letterSpacing: -0.8 },
+  large: { fontFamily: font.black, fontSize: 32, lineHeight: 38, letterSpacing: -0.64 },
+  title: { fontFamily: font.black, fontSize: 25, lineHeight: 31, letterSpacing: -0.5 },
   heading: { fontFamily: font.heavy, fontSize: 22, lineHeight: 28, letterSpacing: -0.55 },
   headline: { fontFamily: font.bold, fontSize: 17, lineHeight: 22, letterSpacing: -0.35 },
   body: { fontFamily: font.text, fontSize: 17, lineHeight: 23, letterSpacing: -0.3 },
@@ -299,7 +330,7 @@ export const type = {
   caption: { fontFamily: font.bold, fontSize: 12, lineHeight: 15 },
   data: { fontFamily: font.medium, fontSize: 17, letterSpacing: -0.3, fontVariant: ['tabular-nums'] },
   /** El título de Hoy en los lugares: grande, pesado y en mayúsculas, como un cartel de pelea. */
-  poster: { fontFamily: font.black, fontSize: 50, lineHeight: 52, letterSpacing: -2, textTransform: 'uppercase' },
+  poster: { fontFamily: font.black, fontSize: 46, lineHeight: 48, letterSpacing: -0.9, textTransform: 'uppercase' },
   /** Lo que va arriba del póster («HOY TOCA»): chico, espaciado. */
   kicker: { fontFamily: font.heavy, fontSize: 13, lineHeight: 17, letterSpacing: 2.6, textTransform: 'uppercase' },
 } satisfies Record<string, TextStyle>;
@@ -311,16 +342,16 @@ export const SPRING = { duration: 520, dampingRatio: 1 };
 type Styles = Parameters<typeof StyleSheet.create>[0];
 
 /**
- * Estilos con los colores del tema: se arman una vez por modo (claro y oscuro) y el hook devuelve el que toca.
+ * Estilos con los colores del tema: se arman una vez por lugar y modo (claro y oscuro) y el hook devuelve el que toca.
  *   const useStyles = makeStyles((t) => ({ screen: { backgroundColor: t.color.bg } }));
  *   const styles = useStyles();
  * El `& Styles` es el mismo truco de StyleSheet.create: da el tipo esperado a cada estilo para que 'row' siga
  * siendo 'row' y no se ensanche a string.
  */
 export function makeStyles<T extends Styles>(build: (t: Theme) => T & Styles): () => Readonly<T> {
-  const sheets: Partial<Record<Scheme, Readonly<T>>> = {};
+  const sheets: Partial<Record<`${Place}-${Scheme}`, Readonly<T>>> = {};
   return function useStyles() {
     const theme = useTheme();
-    return (sheets[theme.scheme] ??= StyleSheet.create(build(theme)));
+    return (sheets[`${theme.place}-${theme.scheme}`] ??= StyleSheet.create(build(theme)));
   };
 }

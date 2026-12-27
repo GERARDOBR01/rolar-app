@@ -16,11 +16,10 @@ import { Button, Group, Muted, Title } from '@/components/ui';
 import { readCache } from '@/lib/cache';
 import { dayKey, historyKey } from '@/lib/draft';
 import { activitiesOf, historyWithPending, withPending, type DayData, type HistoryData } from '@/lib/history';
-import { nearToday } from '@/lib/near';
 import { useOutbox } from '@/lib/outbox';
 import { readPrefs } from '@/lib/prefs';
 import { useSession } from '@/lib/session';
-import { cartelColors, makeStyles, posterSize, space, SPRING, toneOf, type, useTheme } from '@/theme';
+import { cartelColors, kindTone, makeStyles, posterSize, space, SPRING, type, useTheme } from '@/theme';
 
 const kg = (n: number) => (Number.isInteger(n) ? String(n) : String(Math.round(n * 10) / 10));
 
@@ -62,8 +61,8 @@ export default function Hecho() {
   const pop = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
 
   const done = () => (router.canGoBack() ? router.back() : router.replace('/'));
-  // El color de siempre: el tapete en morado; el gym, según qué tan cerca está. Antes todo salía en morado.
-  const tone = toneOf(moment?.session.type === 'gym' && userId ? nearToday(userId, outbox.entries) : 1, scheme);
+  // El mismo color de su sello: el gym, ladrillo; el jiu jitsu, verde.
+  const tone = kindTone(moment?.session.type === 'gym' ? 'gym' : 'bjj', scheme);
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
 

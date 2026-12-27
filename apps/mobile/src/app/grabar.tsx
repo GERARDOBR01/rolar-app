@@ -15,7 +15,7 @@ import { Alert, Pressable, Text, View } from 'react-native';
 import { Disc } from '@/components/Disc';
 import { Body, Button, Muted } from '@/components/ui';
 import { useUploads } from '@/lib/uploads';
-import { makeStyles, space, toneOf, type, useTheme } from '@/theme';
+import { makeStyles, space, type, useTheme } from '@/theme';
 
 // Voz: mono y 64 kbps alcanzan y suben rápido.
 const OPTIONS = { ...RecordingPresets.HIGH_QUALITY, numberOfChannels: 1, bitRate: 64_000, isMeteringEnabled: true };
@@ -34,7 +34,7 @@ type Phase =
 
 export default function Grabar() {
   const styles = useStyles();
-  const { scheme } = useTheme();
+  const { tone } = useTheme();
   const recorder = useAudioRecorder(OPTIONS);
   const state = useAudioRecorderState(recorder, 100);
   const { enqueue } = useUploads();
@@ -187,7 +187,7 @@ export default function Grabar() {
           onPress={recording ? finish : start}
           style={({ pressed }) => [styles.record, recording && styles.recordOn, pressed && { opacity: 0.8 }]}
         >
-          {!recording && <Disc size={176} tone={toneOf(0.5, scheme)} deep style={styles.recordDisc} />}
+          {!recording && <Disc size={176} tone={tone} deep style={styles.recordDisc} />}
           <Text style={[styles.recordText, recording && styles.recordTextOn]}>{recording ? 'Terminar' : 'Grabar'}</Text>
         </Pressable>
         {recording ? (

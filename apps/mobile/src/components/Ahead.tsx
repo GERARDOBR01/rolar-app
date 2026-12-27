@@ -1,5 +1,5 @@
 // Lo que viene (decisión 0056): tus próximos días en una hoja, con el sello de cada uno. Sale de packages/core/src/ahead.ts.
-import { matDays, nearness, type AheadDay, type MatPlan, type Activity } from '@rolar/core';
+import { type AheadDay, type MatPlan, type Activity } from '@rolar/core';
 import { Text, View } from 'react-native';
 
 import { StampDisc } from '@/components/DayStamp';
@@ -27,8 +27,6 @@ export function Ahead({
   onClose: () => void;
 }) {
   const styles = useStyles();
-  const last = days[days.length - 1]?.date ?? today;
-  const mats = matDays(activities, plan, today, today, last);
   return (
     <BottomSheet visible={visible} title="Lo que viene" onClose={onClose}>
       <Group inset={space.lg + 40 + space.md}>
@@ -37,7 +35,7 @@ export function Ahead({
             {d.kind === 'rest' ? (
               <View style={styles.rest} />
             ) : (
-              <StampDisc pose={d.focus ?? 'bjj'} near={d.focus ? nearness(d.date, mats) : 1} size={40} />
+              <StampDisc pose={d.focus ?? 'bjj'} size={40} />
             )}
             <View style={styles.words}>
               <Text style={styles.when}>{d.when}</Text>

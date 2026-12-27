@@ -1,5 +1,5 @@
-// Una barra que se llena de azul a rojo: cuánto carga una parte del cuerpo. El degradado está fijo en la barra entera, así que lo
-// corto se ve azul y solo lo muy cargado llega al rojo. Sin número: la palabra va al lado (decisión 0043).
+// Una barra que se llena de verde a rojo: cuánto carga una parte del cuerpo. El degradado está fijo en la barra entera, así que lo
+// corto se ve verde y solo lo muy cargado llega al rojo. Sin número: la palabra va al lado (decisión 0043).
 import { useId, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';

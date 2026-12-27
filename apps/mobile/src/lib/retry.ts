@@ -43,3 +43,24 @@ export function isPermanentStatus(status: number | undefined): boolean {
 export function isPermanentPgCode(code: string | undefined): boolean {
   return !!code && (code.startsWith('22') || code.startsWith('23'));
 }
+
+/** Cuánto se espera antes de volver a leer: pronto las primeras veces, y luego cada minuto. */
+const READ_AGAIN_MS = [5_000, 15_000, OFFLINE_RETRY_MS];
+
+/**
+ * Repite una lectura hasta que salga. `read` dice si ya no hace falta repetirla. Devuelve cómo parar. Para lo que se lee una
+ * sola vez al abrir: si justo entonces no había señal, llega cuando vuelve.
+ */
+export function untilRead(read: () => Promise<boolean>): () => void {
+  let stopped = false;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const go = async (n: number) => {
+    const done = await read().catch(() => false);
+    if (!done && !stopped) timer = setTimeout(() => void go(n + 1), READ_AGAIN_MS[Math.min(n, READ_AGAIN_MS.length - 1)]);
+  };
+  void go(0);
+  return () => {
+    stopped = true;
+    clearTimeout(timer);
+  };
+}

@@ -152,7 +152,7 @@ export default function Comida() {
             if (!goal && !n && g.id === 'azucares') return null;
             return (
               <View key={g.id} style={styles.row}>
-                <Pressable accessibilityRole="button" accessibilityHint="Qué es una porción" onPress={() => setAbout(g)} style={styles.grow}>
+                <Pressable accessibilityRole="button" accessibilityHint="Qué es una porción" hitSlop={{ top: 4, bottom: 4 }} onPress={() => setAbout(g)} style={styles.grow}>
                   <Text maxFontSizeMultiplier={1.3} style={styles.name}>{g.name}</Text>
                   <Text style={styles.example} numberOfLines={3}>
                     {g.examples[0]}

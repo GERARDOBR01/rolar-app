@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { addDays } from './dates';
-import { nextScene, sceneKind, sceneOfDay, type SceneTurn } from './scene';
+import { nextScene, sceneKind, sceneOfDay, type SceneTurn, partOfDay, untilNextPart } from './scene';
 
 describe('nextScene', () => {
   it('la primera vez empieza por la fecha', () => {
@@ -64,5 +64,22 @@ describe('sceneKind', () => {
   it('gym si toca gym; si no, descanso', () => {
     expect(sceneKind({ mat: false, gym: true })).toBe('gym');
     expect(sceneKind({ mat: false, gym: false })).toBe('rest');
+  });
+});
+
+describe('la hora del lugar', () => {
+  const at = (h: number, m = 0) => new Date(2026, 11, 14, h, m);
+  it('cambia a las 6, a las 9, a las 5 de la tarde y a las 8 de la noche', () => {
+    expect([0, 5, 6, 8, 9, 16, 17, 19, 20, 23].map((h) => partOfDay(at(h, 59)))).toEqual([
+      'noche', 'noche', 'amanecer', 'amanecer', 'dia', 'dia', 'tarde', 'tarde', 'noche', 'noche',
+    ]);
+  });
+  it('dice cuánto falta para el siguiente cambio, también de noche a amanecer', () => {
+    expect(untilNextPart(at(16, 30))).toBe(30 * 60_000);
+    expect(untilNextPart(at(2))).toBe(4 * 3_600_000);
+    expect(untilNextPart(at(23))).toBe(7 * 3_600_000);
+  });
+  it('al llegar ese momento, la luz ya es otra', () => {
+    for (let h = 0; h < 24; h++) expect(partOfDay(new Date(at(h).getTime() + untilNextPart(at(h))))).not.toBe(partOfDay(at(h)));
   });
 });

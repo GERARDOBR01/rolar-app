@@ -9,6 +9,7 @@ import { ScrollView, View, type StyleProp, type ViewStyle } from 'react-native';
 import type { Pose } from '@/figures';
 import { SCENE_BOX, type Scene } from '@/figures/scenes';
 import { SPRITES } from '@/figures/sprites';
+import { useDayPart } from '@/lib/place';
 import { sceneColors } from '@/theme';
 
 import { MovingSprite, pixelSize, Sprite } from './Sprite';
@@ -29,11 +30,12 @@ function spriteSpot(scene: Scene, pose: Pose, width: number, height: number, cle
   return { left: scene.x * k - (sprite.w * px) / 2, top: floor - sprite.ground * px, px };
 }
 
-/** La imagen de la escena, a lo ancho y pegada abajo. */
+/** La imagen de la escena, a la luz de esta hora, a lo ancho y pegada abajo. */
 function Backdrop({ scene, width, height }: { scene: Scene; width: number; height: number }) {
+  const part = useDayPart();
   return (
     <Image
-      source={scene.image}
+      source={scene.at[part].image}
       style={{ position: 'absolute', left: 0, bottom: 0, width, height: (SCENE_BOX.height * width) / SCENE_BOX.width }}
       contentFit="cover"
       accessible
@@ -102,13 +104,14 @@ export function SceneHero({
   /** Lo que va arriba, sobre el cielo. No recibe toques: deslizar funciona en toda la escena. */
   header: ReactNode;
 }) {
+  const part = useDayPart();
   const pager = useRef<ComponentRef<typeof ScrollView>>(null);
   useEffect(() => {
     pager.current?.scrollTo({ x: at * width, animated: true });
   }, [at, width]);
   return (
     // El fondo, del color de la orilla de la escena (o el papel si no hay): mientras llega la imagen, la fecha se sigue leyendo.
-    <View style={{ width, height, overflow: 'hidden', backgroundColor: scene?.top ?? sceneColors.paper }}>
+    <View style={{ width, height, overflow: 'hidden', backgroundColor: scene?.at[part].top ?? sceneColors.paper }}>
       {scene && <Backdrop scene={scene} width={width} height={height} />}
       <ScrollView
         ref={pager}

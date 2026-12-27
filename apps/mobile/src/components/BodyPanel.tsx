@@ -1,4 +1,4 @@
-// «Cómo estás»: una barra por parte del cuerpo, de azul (fresca) a rojo (pide descanso), y tu fuerza contra tu mejor marca.
+// «Cómo estás»: una barra por parte del cuerpo, de verde (fresca) a rojo (pide descanso), y tu fuerza contra tu mejor marca.
 // Las cuentas viven en packages/core/src/panel.ts. Tocar una parte dice qué la cargó y cuándo vuelve.
 import type { Joint } from '@rolar/catalog';
 import { bodyLine, bodyParts, exerciseName, partDetail, strengthNow, strengthWord, ZONE_STATE_NAME, type Activity, type Part } from '@rolar/core';
@@ -23,7 +23,7 @@ export function BodyPanel({ activities, now, today, pains }: { activities: Activ
       <Text accessibilityRole="header" style={styles.line}>
         {bodyLine(parts)}
       </Text>
-      <Group title="Qué tan cargado estás" note="Azul, para entrenar. Rojo, pide descanso. Toca una para ver qué la cargó.">
+      <Group title="Qué tan cargado estás" note="Verde, para entrenar. Rojo, pide descanso. Toca una para ver qué la cargó.">
         {shown.map((p) => {
           const detail = open === p.part ? partDetail(activities, p.part, now, today) : null;
           const word = p.hurts ? `${ZONE_STATE_NAME[p.state]} · te duele` : ZONE_STATE_NAME[p.state];

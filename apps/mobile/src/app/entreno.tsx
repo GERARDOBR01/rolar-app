@@ -95,7 +95,6 @@ import { clearDraft, dayKey, historyKey, readDraft, saveDraft } from '@/lib/draf
 import { activitiesOf, logOf, painsOf, withPending, type DayData, type HistoryData, type OutboxEntry, type PainRow } from '@/lib/history';
 import { useExerciseNotes } from '@/lib/exercise-notes';
 import { readExercisePrefs, useExercisePrefs } from '@/lib/exercise-prefs';
-import { nearToday } from '@/lib/near';
 import { hideWorkout, showWorkout } from '@/lib/notify';
 import { readMisses } from '@/lib/misses';
 import { useOutbox } from '@/lib/outbox';
@@ -104,7 +103,7 @@ import { readPrefs, routineProfile, usePrefs } from '@/lib/prefs';
 import { useRestTimer } from '@/lib/rest-timer';
 import { useSession } from '@/lib/session';
 import { markTemplateUsed, readTemplates, useTemplates } from '@/lib/templates';
-import { cartelColors, makeStyles, radius, space, toneOf, type, useTheme } from '@/theme';
+import { cartelColors, makeStyles, radius, space, type, useTheme } from '@/theme';
 
 type Picking = { kind: 'add' } | { kind: 'replace'; exercise: number } | null;
 
@@ -195,7 +194,7 @@ function initialDraft(userId: string, params: Params, entries: OutboxEntry[]): D
 
 export default function Entreno() {
   const styles = useStyles();
-  const { scheme } = useTheme();
+  const { tone } = useTheme();
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<Params>();
   // Con letra grande, la escena se encoge para dejarle lugar al título.
@@ -227,8 +226,6 @@ export default function Entreno() {
   // Tocar un ejercicio de la rutina de hoy: cuál, y dónde está su fila en la hoja (components/ExerciseActions.tsx).
   const [acting, setActing] = useState<{ i: number; anchor: Anchor | null } | null>(null);
   // El color del día: qué tan cerca está el tapete.
-  const [tone0] = useState(() => nearToday(userId, outbox.entries));
-  const tone = toneOf(tone0, scheme);
   const exercisePrefs = useExercisePrefs();
   // La hoja lleva el cartel hasta arriba: ahí la hora va clara. Al salir, como siempre.
   const onCartel = onSheet && !!draft && marksSets(draft);

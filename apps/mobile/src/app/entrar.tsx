@@ -14,15 +14,14 @@ import { Body, Button, Check, Field, Muted, RoundButton, Title } from '@/compone
 import { ageData, CONSENT_TEXT, consentData } from '@/lib/consent';
 import { CONFIRMED_URL, PRIVACY_URL } from '@/lib/links';
 import { errorMessage, supabase, supabaseConfigured } from '@/lib/supabase';
-import { makeStyles, space, toneOf, type, useTheme } from '@/theme';
+import { makeStyles, space, type, useTheme } from '@/theme';
 
 type Mode = 'entrar' | 'crear';
 
 export default function Entrar() {
   const styles = useStyles();
-  const { scheme } = useTheme();
+  const { tone } = useTheme();
   const win = useWindowDimensions();
-  const tone = toneOf(1, scheme);
   // Primero qué es Rolar; el correo, cuando ya sabes si vas a crear cuenta o a entrar.
   const [mode, setMode] = useState<Mode | null>(null);
   const [email, setEmail] = useState('');

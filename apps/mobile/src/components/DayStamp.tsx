@@ -1,4 +1,4 @@
-// El sello de un día: lo que hiciste, en un disco con el color de qué tan cerca estaba el tapete. Hoy es un aro; lo que
+// El sello de un día: lo que hiciste, en un disco ladrillo si fue gym y verde si fue jiu jitsu. Hoy es un aro; lo que
 // viene de jiu jitsu, un aro suave. Un sello no se gana ni se pierde: la racha va aparte, por semanas (decisión 0022).
 import type { DayStamp as Day } from '@rolar/core';
 import { memo, useId } from 'react';
@@ -6,7 +6,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Defs, LinearGradient, Stop } from 'react-native-svg';
 
 import { type Pose } from '@/figures';
-import { makeStyles, toneOf, type, useTheme } from '@/theme';
+import { kindTone, makeStyles, type, useTheme } from '@/theme';
 
 import { SpriteBust } from './Sprite';
 
@@ -14,12 +14,12 @@ import { SpriteBust } from './Sprite';
 export const stampPose = (d: Pick<Day, 'done' | 'focus'>): Pose => (d.done === 'bjj' ? 'bjj' : (d.focus ?? 'push'));
 
 /**
- * El disco con el busto de tu monito (decisión 0068), sobre el color de qué tan cerca estaba el tapete. En un sello chico, el atardecer completo sería ruido; el color sigue diciendo la cercanía.
+ * El disco con el busto de tu monito (decisión 0068), sobre el color de lo que hiciste. En un sello chico, el lugar completo sería ruido.
  */
-export const StampDisc = memo(function StampDisc({ pose, near, size }: { pose: Pose; near: number; size: number }) {
+export const StampDisc = memo(function StampDisc({ pose, size }: { pose: Pose; size: number }) {
   const { scheme } = useTheme();
   const id = useId().replace(/[^a-zA-Z0-9]/g, '');
-  const tone = toneOf(near, scheme);
+  const tone = kindTone(pose === 'bjj' ? 'bjj' : 'gym', scheme);
   return (
     <View style={{ width: size, height: size, borderRadius: size / 2, overflow: 'hidden' }}>
       <Svg width={size} height={size} viewBox="0 0 200 200" accessible={false} style={StyleSheet.absoluteFill}>
@@ -43,9 +43,9 @@ export const StampDisc = memo(function StampDisc({ pose, near, size }: { pose: P
 export const DayStamp = memo(function DayStamp({ day, size, number }: { day: Day; size: number; number?: boolean }) {
   const styles = useStyles();
   const { scheme, color } = useTheme();
-  if (day.done) return <StampDisc pose={stampPose(day)} near={day.done === 'bjj' ? 1 : day.near} size={size} />;
-  const tone = toneOf(day.planned ? 1 : day.near, scheme);
-  const ring = day.today ? { borderWidth: 2.5, borderColor: tone.solid } : day.planned ? { borderWidth: 2, borderColor: tone.soft } : null;
+  if (day.done) return <StampDisc pose={stampPose(day)} size={size} />;
+  const tone = kindTone(day.planned ? 'bjj' : 'gym', scheme);
+  const ring = day.today ? { borderWidth: 2.5, borderColor: tone.text } : day.planned ? { borderWidth: 2, borderColor: tone.soft } : null;
   const text = day.today || day.planned ? tone.text : color.muted;
   return (
     <View style={[styles.empty, { width: size, height: size, borderRadius: size / 2 }, ring ?? (!number && styles.rest)]}>

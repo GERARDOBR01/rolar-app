@@ -22,6 +22,7 @@ import Animated, { ReduceMotion, useAnimatedStyle, useSharedValue, withSpring } 
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useOnce } from '@/lib/once';
+import { TOUCH } from '@/lib/touch';
 import { cartelColors, font, hairline, makeStyles, radius, space, SPRING, type, useTheme, type Tone } from '@/theme';
 
 import { Icon, type IconName } from './Icon';
@@ -97,6 +98,7 @@ export function RoundButton({ icon, label, onPress, size = 44, repeat, style }: 
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
+      hitSlop={Math.max(0, (TOUCH - size) / 2)}
       onPress={repeat ? onPress : once}
       style={({ pressed }) => [styles.round, { width: size, height: size, borderRadius: size / 2 }, pressed && styles.pressed, style]}
     >
@@ -249,6 +251,7 @@ export function Choice<T extends string | number>({
             accessibilityRole="radio"
             // Un radio se anuncia con `checked` (TalkBack y la web); `selected` solo no decía cuál estaba elegido.
             accessibilityState={{ checked: on, selected: on }}
+            hitSlop={fill ? { top: 4, bottom: 4 } : undefined}
             onPress={() => onChange(o.value)}
             style={({ pressed }) => (fill ? [styles.segment, on && styles.segmentOn, pressed && !on && styles.pressed] : [styles.choice, on && styles.choiceOn, pressed && styles.pressed])}
           >

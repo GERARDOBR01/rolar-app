@@ -1,6 +1,6 @@
 // El tapete y tu gym: qué tan cerca está el jiu jitsu de cada día y cómo se marca la semana y el mes.
-// De aquí sale el color de la app (decisión 0015): azul lejos del tapete, morado en el tapete. No es adorno: es la misma
-// cercanía con la que las reglas cuidan pierna y agarre (recommend.ts).
+// La cercanía es la misma con la que las reglas cuidan pierna y agarre (recommend.ts). Dio el color de la app hasta la decisión
+// 0079; ahora el color es del lugar, y la cercanía la dicen las palabras y los aros de la semana.
 import { dateOf, type Activity } from './activity';
 import { sessionFocus, type Focus } from './body';
 import { addDays, daysBetween, weekday, weekStart } from './dates';

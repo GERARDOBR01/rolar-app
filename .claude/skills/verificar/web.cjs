@@ -40,8 +40,8 @@ function cortados() {
   // Sin esta opción, la base del teléfono (expo-sqlite en WebAssembly) no abre en Chromium sin pantalla.
   const browser = await chromium.launch({ args: ['--enable-features=SharedArrayBuffer'] });
   const context = await browser.newContext({ ...devices['Pixel 7'], deviceScaleFactor: 1, ...(process.env.CHICO ? { viewport: { width: 360, height: 640 } } : {}), colorScheme: process.env.OSCURO ? 'dark' : 'light' });
-  // OSCURO=1, en modo oscuro. CHICO=1, en un teléfono de 360 x 640. DIA=2026-12-15 abre la app en otro día, a las 10 de la mañana.
-  if (process.env.DIA) await context.clock.setSystemTime(new Date(`${process.env.DIA}T10:00:00`));
+  // OSCURO=1, en modo oscuro. CHICO=1, en un teléfono de 360 x 640. DIA=2026-12-15 abre la app en otro día, a las 10 de la mañana (o a la HORA=21 que digas).
+  if (process.env.DIA) await context.clock.setSystemTime(new Date(`${process.env.DIA}T${process.env.HORA ?? "10"}:00:00`));
   // LETRA=1.3: la letra grande del teléfono. Además de la foto, dice qué texto se corta o se sale de la pantalla.
   if (process.env.LETRA) await context.addInitScript(`globalThis.__LETRA = ${Number(process.env.LETRA)}`);
   const page = await context.newPage();
