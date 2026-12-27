@@ -19,20 +19,20 @@ function dedo(x,w,t,b,c,g){
  ${poly([[X(.05),Y(.6)],[X(.72),Y(.52)],[X(.97),Y(.6)],[X(.9),Y(.68)],[X(.12),Y(.7)]],c.d)}
  ${poly([[X(.7),Y(.69)],[X(.9),Y(.68)],[X(1),Y(.86)],[X(.82),Y(1)],[X(.5),Y(1)]],c.s)}
  ${poly([[X(.14),Y(.73)],[X(.4),Y(.72)],[X(.34),Y(.84)],[X(.12),Y(.84)]],c.l)}`,c)}`;}
-function puno({c,g=26,venda,barra,giro=-13,rayas=''}){
+function puno({c,g=26,venda,barra,giro=-13,rayas='',pesa='',escala=1.04,en=[512,512],brazo=true}){
  const D=[[258,132,306,632],[390,136,262,640],[526,130,276,634],[656,112,324,604]];
  const palma=[[246,600],[330,560],[700,560],[778,600],[782,694],[742,792],[700,846],[336,846],[262,772],[226,690]];
  const pulgar=[[214,640],[262,566],[352,556],[470,580],[590,566],[646,600],[650,658],[604,706],[486,726],[398,770],[300,790],[232,744]];
- const ante=[[352,900],[690,900],[728,1300],[300,1300]];
+ const ante=[[352,900],[690,900],[748,1500],[280,1500]];
  const v=[[330,828],[708,828],[716,866],[704,946],[718,1012],[326,1012],[340,946],[322,866]];
  const borde=`stroke="${c.o}" stroke-width="${g*2}" stroke-linejoin="round"`;
- return `<g transform="translate(512 512) rotate(${giro}) scale(1.04) translate(-512 -590)">${rayas}
- <rect x="40" y="396" width="944" height="112" rx="22" fill="${c.o}" stroke="${c.o}" stroke-width="${g*2}"/>
+ return `<g transform="translate(${en}) rotate(${giro}) scale(${escala}) translate(-512 -590)">${rayas}
+ ${pesa||`<rect x="40" y="396" width="944" height="112" rx="22" fill="${c.o}" stroke="${c.o}" stroke-width="${g*2}"/>
  <rect x="40" y="396" width="944" height="112" rx="22" fill="${barra[1]}"/><rect x="48" y="408" width="928" height="26" rx="10" fill="${barra[0]}"/><rect x="40" y="470" width="944" height="38" rx="14" fill="${barra[2]}"/>
- ${[96,146,196,828,878,928].map((x)=>linea([[x,440],[x-20,468]],barra[2],10)).join('')}
- ${poly(ante,c.o,borde)}${poly(palma,c.o,borde)}${poly(pulgar,c.o,borde)}${poly(v,c.o,borde)}
+ ${[96,146,196,828,878,928].map((x)=>linea([[x,440],[x-20,468]],barra[2],10)).join('')}`}
+ ${brazo?poly(ante,c.o,borde):''}${poly(palma,c.o,borde)}${poly(pulgar,c.o,borde)}${poly(v,c.o,borde)}
  ${D.map(([x,w,t,b])=>dedo(x,w,t,b,c,g*2)).join('')}
- ${planos(ante,poly([[560,1000],[700,1000],[728,1300],[590,1300]],c.s)+(c.suave?linea([[420,1010],[440,1080],[410,1160]],c.l,16)+linea([[520,1010],[505,1100],[530,1200]],c.l,12):''),c)}
+ ${!brazo?'':planos(ante,poly([[560,1000],[700,1000],[748,1500],[600,1500]],c.s)+(c.suave?linea([[420,1010],[440,1080],[410,1160]],c.l,16)+linea([[520,1010],[505,1100],[530,1200]],c.l,12):''),c)}
  ${poly([[330,690],[650,640],[778,600],[782,694],[742,792],[700,846],[336,846],[290,780]],c.o,`stroke="${c.o}" stroke-width="${g*.8}" stroke-linejoin="round"`)}
  ${planos([[400,760],[604,706],[660,640],[772,612],[776,690],[738,788],[700,846],[336,846],[300,790]],`${poly([[676,644],[772,612],[776,690],[738,788],[700,846],[590,846],[650,760]],c.s)}${poly([[420,778],[560,738],[540,790],[430,820]],c.l)}`,c)}
  ${poly(pulgar,c.o,`stroke="${c.o}" stroke-width="${g}" stroke-linejoin="round"`)}
@@ -57,7 +57,7 @@ const logos={
  real:{name:'Puño realista',fondo:FILTROS+'<rect width="1024" height="1024" fill="url(#foco)"/>',dibujo:puno({c:REAL,venda:['#EFE3CC','#A8937C'],barra:['#E9E6E4','#8D8A90','#37343D'],g:12,giro:-15})},
 };
 const icon=(k)=>`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-label="${logos[k].name}">${logos[k].fondo}${logos[k].dibujo}</svg>`;
-module.exports={logos,icon,puno,PIEL,CREMA,ACERO,ORO};
+module.exports={logos,icon,poly,linea,rayos,estrella,puno,PIEL,CREMA,ACERO,ORO};
 if(require.main===module)(async()=>{const {chromium}=require('playwright');const b=await chromium.launch();const p=await b.newPage({viewport:{width:1500,height:430}});
 const c=(s,r,h)=>`<div style="width:${s}px;height:${s}px;border-radius:${r};overflow:hidden">${h}</div>`;
 await p.setContent(`<style>svg{display:block;width:100%}</style><body style="margin:16px;background:#ddd;display:flex;gap:20px">`+Object.keys(logos).map(k=>`<div style="display:flex;gap:12px;align-items:end">${c(370,'84px',icon(k))}<div style="display:grid;gap:10px">${c(76,'50%',icon(k))}${c(48,'11px',icon(k))}${c(24,'5px',icon(k))}</div></div>`).join(''));
