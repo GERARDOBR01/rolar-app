@@ -178,7 +178,8 @@ const THEMES = Object.fromEntries(PLACE_IDS.map((p) => [p, { light: build(p, 'li
 export const themeOf = (place: Place, scheme: Scheme): Theme => THEMES[place][scheme];
 
 // El lugar de hoy, para toda la app. Lo pone Hoy al saber qué toca (lib/place.ts); antes de eso, el sótano.
-let place: Place = 'sotano';
+export const DEFAULT_PLACE: Place = 'sotano';
+let place: Place = DEFAULT_PLACE;
 const watching = new Set<() => void>();
 export function setPlace(next: Place) {
   if (next === place) return;
@@ -191,7 +192,7 @@ const watchPlace = (f: () => void) => {
     watching.delete(f);
   };
 };
-const currentPlace = () => place;
+export const currentPlace = () => place;
 
 export function useTheme(): Theme {
   const at = useSyncExternalStore(watchPlace, currentPlace, currentPlace);

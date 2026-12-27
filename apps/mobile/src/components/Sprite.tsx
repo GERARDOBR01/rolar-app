@@ -115,14 +115,11 @@ interface SpriteProps {
   belt?: Belt;
   /** Cuánto mide un pixel del dibujo, en puntos (`pixelSize`). */
   px: number;
-  /** Para probarlo antes de guardarlo; si no, el tuyo. */
-  look?: Buddy;
   style?: StyleProp<ViewStyle>;
 }
 
-export const Sprite = memo(function Sprite({ pose, belt = 'white', px, look, style }: SpriteProps) {
-  const mine = useBuddy();
-  const buddy = look ?? mine;
+export const Sprite = memo(function Sprite({ pose, belt = 'white', px, style }: SpriteProps) {
+  const buddy = useBuddy();
   return (
     <View style={style} accessible accessibilityRole="image" accessibilityLabel={SPRITE_ALT[pose]}>
       <Shadow pose={pose} px={px} />
@@ -138,9 +135,8 @@ export const Sprite = memo(function Sprite({ pose, belt = 'white', px, look, sty
  * guardia. Los cuadros están todos puestos y solo cambia cuál se ve. Se queda quieto si el teléfono pide menos movimiento
  * o si la pantalla no está al frente.
  */
-export const MovingSprite = memo(function MovingSprite({ pose, belt = 'white', px, look, style }: SpriteProps) {
-  const mine = useBuddy();
-  const buddy = look ?? mine;
+export const MovingSprite = memo(function MovingSprite({ pose, belt = 'white', px, style }: SpriteProps) {
+  const buddy = useBuddy();
   const still = useReducedMotion();
   const [at, setAt] = useState(0);
   const count = SPRITES[pose].frames.length;

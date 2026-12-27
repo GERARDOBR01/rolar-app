@@ -27,8 +27,6 @@ import { PRIVACY_URL } from '@/lib/links';
 import { scheduleGymReminders } from '@/lib/notify';
 import { useOutbox } from '@/lib/outbox';
 import { useBuddy } from '@/lib/buddy';
-import { useKeepsakesFrom } from '@/lib/keepsakes';
-import { forgetPlace } from '@/lib/place';
 import { usePrefs, type Prefs } from '@/lib/prefs';
 import { BJJ_KINDS, EXPERIENCE_OPTIONS, GOAL_OPTIONS, LOOK_HELP, LOOK_OPTIONS, MINUTES, MODE_HELP, MODES, PLACE_OPTIONS, REMINDER_HOURS, REST_START_HELP, REST_STARTS } from '@/lib/profile-options';
 import { useSession } from '@/lib/session';
@@ -91,7 +89,6 @@ export default function Tu() {
     return base ? activitiesOf(historyWithPending(base, outbox.entries)) : null;
   }, [history.data, day.data, outbox.entries]);
   const stats = useMemo(() => (activities ? profileStats(activities, today) : null), [activities, today]);
-  useKeepsakesFrom(userId, activities, today);
   const buddy = useBuddy();
   const [dressing, setDressing] = useState(false);
 
@@ -128,17 +125,13 @@ export default function Tu() {
   }
 
   function signOut() {
-    const leave = () => {
-      forgetPlace();
-      return supabase.auth.signOut();
-    };
     const waiting = outbox.entries.length;
-    if (!waiting) return leave();
+    if (!waiting) return supabase.auth.signOut();
     ask(
       '¿Salir de la cuenta?',
       `${waiting === 1 ? 'Una cosa aún no sube' : `${waiting} cosas aún no suben`}. Se quedan en el teléfono y se mandan cuando vuelvas a entrar.`,
       'Salir',
-      leave,
+      () => supabase.auth.signOut(),
     );
   }
 

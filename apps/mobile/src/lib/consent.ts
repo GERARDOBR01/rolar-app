@@ -24,8 +24,8 @@ export const hasConsent = (user: Pick<User, 'user_metadata'> | null | undefined)
   typeof user?.user_metadata?.health_consent_at === 'string' && Number(user.user_metadata.health_consent_version ?? 1) >= CONSENT_VERSION;
 
 /** La política de privacidad de ahora (web/legal). Súbela si cambia: la app lo avisa una vez a quien ya tenía cuenta. */
-export const POLICY_VERSION = 2;
-export const POLICY_NEWS = 'Ahora pedimos el año en que naciste, y puedes llevarte tus datos en un archivo desde Tú > Cuenta.';
+export const POLICY_VERSION = 3;
+export const POLICY_NEWS = 'Dice cómo se guarda tu Atleta (piel, pelo y peinado), solo en tu teléfono; por qué pedimos el año en que naciste, y cómo llevarte tus datos.';
 
 /** Lo que se guarda de tu edad: el año y, si eres menor, cuándo dijiste que tu mamá, tu papá o tu tutor lo acepta. */
 export const ageData = (bornYear: number, minor: boolean, athlete = EMPTY_ATHLETE): Pick<Prefs, 'athlete' | 'guardianAt' | 'policy'> => ({

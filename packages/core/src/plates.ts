@@ -9,6 +9,9 @@ export type PlateUnit = 'kg' | 'lb';
 export const BAR: Record<PlateUnit, number> = { kg: 20, lb: 45 };
 export const PLATES: Record<PlateUnit, number[]> = { kg: [25, 20, 15, 10, 5, 2.5, 1.25], lb: [45, 35, 25, 10, 5, 2.5] };
 
+/** Qué color lleva un disco, del más pesado (0) al más ligero (4): los cuatro primeros, cada uno el suyo. */
+export const plateTone = (plate: number, unit: PlateUnit): number => Math.min(4, PLATES[unit].filter((p) => p > plate).length);
+
 export interface PlateLoad {
   /** Los discos de un lado, del más pesado al más ligero. */
   side: number[];

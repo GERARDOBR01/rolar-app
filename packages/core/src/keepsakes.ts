@@ -12,9 +12,11 @@ export const KEEPSAKES = [
 ] as const;
 export type Keepsake = (typeof KEEPSAKES)[number]['id'];
 
+/** Cuántas sesiones llevas, gym o jiu jitsu, hasta hoy. */
+export const sessionsUntil = (activities: Activity[], today: string): number => activities.filter((a) => dateOf(a) <= today).length;
+
 /** Los que ya tenías más los que alcanzan estas sesiones, en orden. Lo que no se conoce se ignora. */
-export function withKeepsakes(kept: readonly string[], activities: Activity[], today: string): Keepsake[] {
-  const sessions = activities.filter((a) => dateOf(a) <= today).length;
+export function withKeepsakes(kept: readonly string[], sessions: number): Keepsake[] {
   return KEEPSAKES.filter((k) => kept.includes(k.id) || sessions >= k.at).map((k) => k.id);
 }
 

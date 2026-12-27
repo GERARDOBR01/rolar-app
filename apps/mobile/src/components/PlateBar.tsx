@@ -1,6 +1,6 @@
 // Los discos de un lado de la barra, dibujados: para cargarla sin hacer la cuenta (decisión 0080). El texto de abajo dice
 // lo mismo (platesLine), así que el lector de pantalla se salta el dibujo.
-import { plateStacks, type PlateLoad, type PlateUnit } from '@rolar/core';
+import { plateStacks, plateTone, type PlateLoad, type PlateUnit } from '@rolar/core';
 import { Text, View } from 'react-native';
 
 import { makeStyles, plateColors, space, type } from '@/theme';
@@ -29,7 +29,7 @@ function PlateBar({ load, unit }: { load: PlateLoad; unit: PlateUnit }) {
       <View style={styles.collar} />
       {stacks.map(({ plate, n }, k) => {
         const size = Math.min(1, plate / HEAVIEST[unit]);
-        const color = plateColors[Math.min(plateColors.length - 1, Math.floor((1 - size) * plateColors.length))]!;
+        const color = plateColors[plateTone(plate, unit)];
         return (
           <View key={plate} style={styles.stack}>
             <View style={styles.discs}>

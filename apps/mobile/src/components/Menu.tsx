@@ -1,7 +1,7 @@
 // Un menú junto a lo que tocaste, como en iOS: lo demás se apaga y las opciones salen pegadas.
 // Si lo tocado está abajo, el menú sale arriba.
 import { useEffect, type ReactNode } from 'react';
-import { Modal, Pressable, Text, useWindowDimensions, View } from 'react-native';
+import { Modal, Pressable, Text, ScrollView, useWindowDimensions, View } from 'react-native';
 import Animated, { ReduceMotion, useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -63,7 +63,7 @@ export function Menu({
   const lifted = useAnimatedStyle(() => ({ transform: [{ scale: 1 + 0.025 * grow.value }] }));
 
   // Alto aproximado, para decidir si cabe abajo.
-  const tall = (note ? 56 : 0) + (top ? 110 : 0) + items.reduce((n, i) => n + (i.help ? 74 : 50), 0) + 14;
+  const tall = ((note ? 56 : 0) + (top ? 110 : 0) + items.reduce((n, i) => n + (i.help ? 74 : 50), 0)) * Math.max(1, win.fontScale) + 14;
   const below = anchor ? win.height - insets.bottom - (anchor.y + anchor.height) - GAP : 0;
   const up = !!anchor && below < tall && anchor.y - insets.top > below;
   const left = !anchor ? 0 : align === 'right' ? Math.max(space.lg, anchor.x + anchor.width - WIDTH) : Math.max(space.lg, (win.width - WIDTH) / 2);
@@ -73,10 +73,13 @@ export function Menu({
   const place = !anchor
     ? null
     : squeezed
-      ? { top: Math.max(insets.top + GAP, win.height - insets.bottom - tall - GAP) }
+      ? { bottom: insets.bottom + GAP }
       : up
         ? { bottom: win.height - anchor.y + GAP }
         : { top: anchor.y + anchor.height + GAP };
+
+  // Lo más que puede medir sin salirse; si no alcanza (letra grande), las opciones se deslizan.
+  const room = squeezed ? win.height - insets.top - insets.bottom - 2 * GAP : up ? above : below;
 
   return (
     <Modal visible={open} transparent animationType="fade" statusBarTranslucent navigationBarTranslucent onRequestClose={onClose}>
@@ -88,6 +91,7 @@ export function Menu({
       ) : null}
       {anchor ? (
         <Animated.View style={[styles.panel, { left, transformOrigin: up ? 'bottom' : 'top' }, place, panel]}>
+          <ScrollView style={[styles.list, { maxHeight: room - 14 }]} bounces={false}>
           {top ? <View style={styles.top}>{top}</View> : null}
           {note ? <Text style={styles.note}>{note}</Text> : null}
           {items.map((i) => {
@@ -102,6 +106,7 @@ export function Menu({
               </Pressable>
             );
           })}
+          </ScrollView>
         </Animated.View>
       ) : null}
     </Modal>
@@ -125,6 +130,7 @@ const useStyles = makeStyles(({ color, scheme }) => ({
     shadowOffset: { width: 0, height: 16 },
     elevation: 16,
   },
+  list: { borderRadius: 24 },
   top: { paddingTop: space.md, paddingBottom: space.sm, paddingHorizontal: space.lg },
   note: { ...type.small, color: color.muted, paddingHorizontal: space.xl, paddingTop: space.sm, paddingBottom: space.xs },
   row: { minHeight: 50, paddingHorizontal: space.xl, paddingVertical: space.sm, flexDirection: 'row', alignItems: 'center', gap: space.md + 2 },

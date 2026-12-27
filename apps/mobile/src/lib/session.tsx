@@ -3,6 +3,7 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from '
 
 import { clearExports } from './export';
 import { forgetNotifications, restoreGymReminders } from './notify';
+import { forgetPlace } from './place';
 import { readPrefs, syncPrefs } from './prefs';
 import { reminderOf } from './prefs-cloud';
 import { stopAlarm } from './rest-timer';
@@ -32,12 +33,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     let restored: string | undefined;
     supabase.auth.getSession().then(({ data }) => set(data.session));
     const { data } = supabase.auth.onAuthStateChange((event, session) => {
-      // Al salir, al vencer la sesión o al borrar la cuenta: sus avisos se van con ella.
+      // Al salir, al vencer la sesión o al borrar la cuenta: sus avisos y el color de su lugar se van con ella.
       if (event === 'SIGNED_OUT') {
         restored = undefined;
         clearExports();
         stopAlarm();
         forgetNotifications();
+        forgetPlace();
       }
       set(session);
       // Una vez por cuenta, entres como entres (con tu contraseña, con Google o por «Olvidé mi contraseña»).

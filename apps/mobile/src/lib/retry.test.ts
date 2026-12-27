@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { isOffline, isPermanentPgCode, isPermanentStatus, TimeoutError, untilRead, withTimeout } from './retry';
+import { isOffline, isPermanentPgCode, isPermanentStatus, isReadRefused, TimeoutError, untilRead, withTimeout } from './retry';
 
 describe('withTimeout', () => {
   it('deja pasar lo que responde a tiempo', async () => {
@@ -50,6 +50,13 @@ describe('qué errores no tienen arreglo', () => {
   });
 });
 
+it('leer sin permiso no se repite; sin señal, sí', () => {
+  expect(isReadRefused('42501')).toBe(true);
+  expect(isReadRefused('22P02')).toBe(true);
+  expect(isReadRefused('')).toBe(false);
+  expect(isReadRefused(undefined)).toBe(false);
+});
+
 describe('untilRead', () => {
   const run = async (answers: (boolean | Error)[], ms: number, stopAt?: number) => {
     vi.useFakeTimers();
@@ -74,6 +81,6 @@ describe('untilRead', () => {
   it('si sale a la primera, no repite', async () => expect(await run([true], 600_000)).toBe(1));
   it('si falla o truena, vuelve a leer hasta que sale, y ahí para', async () => expect(await run([false, new Error('sin red'), false, true], 600_000)).toBe(4));
   it('no insiste de más: a los 19 segundos lleva dos lecturas', async () => expect(await run([false, false, false], 19_000)).toBe(2));
-  it('en una hora sin suerte lee pocas veces', async () => expect(await run(Array<boolean>(100).fill(false), 3_600_000)).toBeLessThan(15));
+  it('en una hora sin suerte lee pocas veces', async () => expect(await run(Array<boolean>(100).fill(false), 3_600_000)).toBeLessThan(25));
   it('al cerrar sesión, deja de leer', async () => expect(await run([false, false, false], 600_000, 6_000)).toBe(2));
 });

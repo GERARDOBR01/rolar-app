@@ -1,7 +1,7 @@
 // Tu Atleta (decisión 0080): piel, pelo y peinado, con el monito enfrente para verlo antes de cerrar. Los tonos van con
 // número, no con nombre: nadie tiene que ponerse una etiqueta. Solo se guarda en este teléfono (lib/buddy.ts).
 import type { Belt } from '@rolar/core';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, Text, useWindowDimensions, View } from 'react-native';
 
 import type { HairStyle } from '@/figures/hair';
 import { HAIR_STYLES } from '@/figures/hair';
@@ -12,7 +12,7 @@ import { Sprite } from './Sprite';
 import { BottomSheet, Button, Choice, Muted } from './ui';
 
 const STYLE_NAME: Record<HairStyle, string> = { copete: 'Copete', corto: 'Corto', chino: 'Chino', chongo: 'Chongo' };
-const HAIR_NAME = { ciruela: 'Café', negro: 'Negro', rubio: 'Rubio' } as const;
+const HAIR_NAME = { ciruela: 'Ciruela', negro: 'Negro', rubio: 'Rubio' } as const;
 
 export const buddyLabel = (b: Buddy): string => `Pelo ${HAIR_NAME[b.hair].toLowerCase()}, ${STYLE_NAME[b.cut].toLowerCase()}`;
 
@@ -46,13 +46,15 @@ function Swatches<T extends string>({ title, options, value, onChange }: { title
 export function BuddySheet({ visible, onClose, userId, belt }: { visible: boolean; onClose: () => void; userId: string | undefined; belt: Belt }) {
   const styles = useStyles();
   const buddy = useBuddy();
+  // En una pantalla corta, más chico: así se sigue viendo al escoger.
+  const px = useWindowDimensions().height < 700 ? 1 : 1.5;
   const change = (patch: Partial<Buddy>) => userId && saveBuddy(userId, { ...buddy, ...patch });
   return (
     <BottomSheet visible={visible} title="Tu Atleta" onClose={onClose}>
       <View style={styles.sheet}>
         <View style={styles.stage}>
-          <Sprite pose="rest" px={1.5} />
-          <Sprite pose="bjj" belt={belt} px={1.5} />
+          <Sprite pose="rest" px={px} />
+          <Sprite pose="bjj" belt={belt} px={px} />
         </View>
         <Swatches title="Piel" value={buddy.skin} onChange={(skin) => change({ skin })} options={SKIN_TONES.map((t, k) => ({ value: t, color: skinSwatch(t), name: `Tono ${k + 1} de ${SKIN_TONES.length}` }))} />
         <Swatches title="Color de pelo" value={buddy.hair} onChange={(hair) => change({ hair })} options={HAIR_TONES.map((t) => ({ value: t, color: hairSwatch(t), name: HAIR_NAME[t] }))} />

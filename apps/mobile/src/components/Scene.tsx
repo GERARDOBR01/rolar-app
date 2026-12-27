@@ -50,7 +50,9 @@ function Backdrop({ scene, width, height, things = [] }: { scene: Scene; width: 
   const part = useDayPart();
   const tall = (SCENE_BOX.height * width) / SCENE_BOX.width;
   const spots = THING_SPOTS[scene.id];
-  const shown = things.filter((t) => spots[t]);
+  // Lo que el recorte de arriba se llevaría no se pinta ni se dice.
+  const cut = ((tall - height) / width) * THING_GRID;
+  const shown = things.filter((t) => spots[t] && spots[t][1] - THINGS[t].length >= cut);
   const colors = keepsakePalette(part);
   return (
     <>

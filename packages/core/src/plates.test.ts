@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { barPlates, plateLoad, platesFor, platesLine, plateStacks } from './plates';
+import { barPlates, plateTone, PLATES, plateLoad, platesFor, platesLine, plateStacks } from './plates';
 
 describe('discos', () => {
   it('arma el peso con los discos más grandes primero', () => {
@@ -66,4 +66,11 @@ describe('los discos de una serie', () => {
   it('con tu barra y tus discos', () => {
     expect(barPlates(set, 'bench_press', { kg: { bar: 15, plates: [2.5, 20, 5] } })?.load).toEqual({ side: [20, 5, 2.5], left: 0 });
   });
+});
+
+it('los cuatro discos más pesados llevan cada uno su color', () => {
+  for (const unit of ['kg', 'lb'] as const) {
+    expect(PLATES[unit].slice(0, 4).map((p) => plateTone(p, unit))).toEqual([0, 1, 2, 3]);
+    expect(PLATES[unit].slice(4).every((p) => plateTone(p, unit) === 4)).toBe(true);
+  }
 });

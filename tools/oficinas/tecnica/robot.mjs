@@ -288,17 +288,42 @@ const pruebas = {
     // Los recuerdos: se ganan al leer el historial y siguen ahí sin señal, en una sola etiqueta con el lugar.
     const lugar = () => page.getByAltText(/^Lugar: /).first().getAttribute('alt', { timeout: 15_000 });
     await page.goto(url);
-    await page.getByAltText(/^Lugar: .*una foto/).first().waitFor({ timeout: 15_000 }).catch(async () => mal.push(`con 60 días no sale la foto: «${await lugar()}»`));
+    await page.getByAltText(/^Lugar: .*una planta/).first().waitFor({ timeout: 15_000 }).catch(async () => mal.push(`con 60 días no sale la planta: «${await lugar()}»`));
     await context.addInitScript(() => { globalThis.__SIN_RED = true; });
     await page.reload();
-    if (!/una foto/.test(await lugar())) mal.push(`sin señal se fue la foto: «${await lugar()}»`);
+    if (!/una planta/.test(await lugar())) mal.push(`sin señal se fue la planta: «${await lugar()}»`);
     await foto('recuerdos-sin-senal');
+
+    // La copa pide más sesiones de las que Hoy lee: sale con solo abrir Hoy, sin pasar por Diario.
+    const viejo = await abrir(b, { mundo: { __DIAS: 200 } });
+    await viejo.page.getByAltText(/^Lugar: .*una copa/).first().waitFor({ timeout: 15_000 }).catch(() => mal.push('con más de 100 sesiones no sale la copa en Hoy'));
+    mal.push(...viejo.errores);
+    await viejo.context.close();
+    // Al salir, el color del lugar se va contigo.
+    const sale = await abrir(b, { hora: '2026-12-17T10:00:00' });
+    await sale.page.getByAltText(/^Lugar: (Academia|Tatami)/).first().waitFor({ timeout: 15_000 });
+    await toca(sale.page, 'Tú');
+    await espera(sale.page, 'Tu cinta');
+    await sale.page.waitForTimeout(600);
+    await toca(sale.page, 'Salir de la cuenta');
+    await espera(sale.page, 'Crear una cuenta');
+    await sale.page.waitForTimeout(600);
+    const tinta = await sale.page.evaluate(() => [...document.querySelectorAll('[role=button], button')].map((e) => getComputedStyle(e).backgroundColor));
+    if (tinta.includes('rgb(15, 95, 92)')) mal.push('al salir se queda el verde del tatami');
+    if (!tinta.includes('rgb(156, 48, 36)')) mal.push(`al salir no regresa el ladrillo (${[...new Set(tinta)]})`);
+    await sale.context.close();
 
     // Los discos: con la hoja, al tocar el ejercicio; guiado, junto al peso, sin que «Serie hecha» se salga de la pantalla.
     await page.goto(`${url}/entreno?focus=push&suave=0`);
     await toca(page, 'Press banca');
     await espera(page, /^Por lado: /).catch(() => mal.push('con la hoja no salen los discos'));
+    await page.waitForTimeout(700);
     await foto('discos-hoja');
+    // Con letra grande el menú no cabe entero: se desliza hasta la última opción.
+    const quitar = page.getByText('Quitar hoy', { exact: true }).last();
+    await quitar.scrollIntoViewIfNeeded();
+    const fin = await quitar.boundingBox();
+    if (!fin || fin.y + fin.height > 640) mal.push('en un teléfono chico «Quitar hoy» no se alcanza');
     await context.close();
     const otra = await abrir(b, { ruta: '/tu', mundo: { __LETRA: 1.3 }, pantalla: chico });
     await toca(otra.page, 'Con la hoja');

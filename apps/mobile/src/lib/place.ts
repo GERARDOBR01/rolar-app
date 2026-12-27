@@ -3,9 +3,9 @@
 import { partOfDay, untilNextPart, type DayPart } from '@rolar/core';
 import { useCallback, useEffect, useState } from 'react';
 
-import { useOnAwake } from '@/lib/awake';
-import { PLACE_IDS, setPlace } from '@/theme';
-import type { Place } from '@/figures/scenes';
+import { useOnAwake } from './awake';
+import { DEFAULT_PLACE, PLACE_IDS, setPlace } from '../theme';
+import type { Place } from '../figures/scenes';
 
 import { clearCache, readCache, writeCache } from './cache';
 
@@ -17,8 +17,9 @@ export function restorePlace() {
   if (last && PLACE_IDS.includes(last)) setPlace(last);
 }
 
-/** Al salir o borrar la cuenta: el último lugar dice qué te tocaba, y no debe quedarse para quien entre después. */
+/** Al salir, al vencer la sesión o al borrar la cuenta (session.tsx): el último lugar dice qué te tocaba, y no debe quedarse para quien entre después. */
 export function forgetPlace() {
+  setPlace(DEFAULT_PLACE);
   try {
     clearCache(KEY);
   } catch {
