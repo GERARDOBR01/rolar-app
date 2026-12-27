@@ -6,6 +6,7 @@
 import fs from 'node:fs';
 import http from 'node:http';
 import { createRequire } from 'node:module';
+import os from 'node:os';
 import path from 'node:path';
 
 const { chromium, devices } = createRequire(import.meta.url)('playwright');
@@ -637,7 +638,10 @@ const correr = async ([nombre, f]) => {
   if (r.length) { mal++; if (process.env.GITHUB_ACTIONS) console.log(`::error::${nombre}`); }
 };
 const mide = ([n]) => /rápida/.test(n);
-await Promise.all(lista.filter((x) => !mide(x)).map(correr));
+// De una en una por procesador: todas de golpe abrían unas veinte apps a la vez, y en una máquina justa ninguna alcanzaba a
+// pintar antes de que se acabara la espera (dos veces tumbó una entrega sana, cada vez con otra prueba).
+const fila = lista.filter((x) => !mide(x));
+await Promise.all(Array.from({ length: os.availableParallelism() }, async () => { while (fila.length) await correr(fila.shift()); }));
 for (const x of lista.filter(mide)) await correr(x);
 await browser.close();
 process.exit(mal ? 1 : 0);
