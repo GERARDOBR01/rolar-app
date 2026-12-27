@@ -295,10 +295,13 @@ const pruebas = {
     await foto('recuerdos-sin-senal');
 
     // La copa pide más sesiones de las que Hoy lee: sale con solo abrir Hoy, sin pasar por Diario.
-    const viejo = await abrir(b, { mundo: { __DIAS: 200 } });
-    await viejo.page.getByAltText(/^Lugar: .*una copa/).first().waitFor({ timeout: 15_000 }).catch(() => mal.push('con más de 100 sesiones no sale la copa en Hoy'));
-    mal.push(...viejo.errores);
-    await viejo.context.close();
+    // También a quien solo hace gym o solo jiu jitsu. Es lunes: toca un lugar cerrado, que enseña la copa.
+    await Promise.all([[undefined, 200], ['gym', 300], ['bjj', 400]].map(async ([solo, dias]) => {
+      const viejo = await abrir(b, { mundo: { __DIAS: dias, __SOLO: solo } });
+      await viejo.page.getByAltText(/^Lugar: .*una copa/).first().waitFor({ timeout: 15_000 }).catch(() => mal.push(`con más de 100 sesiones no sale la copa en Hoy (${solo ?? 'gym y jiu jitsu'})`));
+      mal.push(...viejo.errores);
+      await viejo.context.close();
+    }));
     // Al salir, el color del lugar se va contigo.
     const sale = await abrir(b, { hora: '2026-12-17T10:00:00' });
     await sale.page.getByAltText(/^Lugar: (Academia|Tatami)/).first().waitFor({ timeout: 15_000 });

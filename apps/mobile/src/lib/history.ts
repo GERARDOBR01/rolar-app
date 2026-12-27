@@ -47,12 +47,15 @@ export async function fetchPending(): Promise<PendingParse[]> {
   return (data as PendingParse[]).filter((r) => !seen.has(r.recording_id) && seen.add(r.recording_id));
 }
 
+/** Las sesiones que lee Hoy, a lo más. */
+export const DAY_LIMITS = { gym: 40, bjj: 30 };
+
 /** Lo que necesita Hoy: lo entrenado (para la fatiga y la rotación), tu próximo jiu jitsu, cómo llegas y qué te duele. */
 export async function fetchDay(): Promise<DayData> {
   const since = addDays(localDate(new Date()), -7);
   const [gym, bjj, toReview, profile, checkins, pains] = await Promise.all([
-    fetchSessions(40),
-    fetchBjj(30),
+    fetchSessions(DAY_LIMITS.gym),
+    fetchBjj(DAY_LIMITS.bjj),
     fetchPending(),
     supabase.from('profiles').select('next_bjj_on, next_bjj_kind, tournament_on').abortSignal(timeoutSignal()).maybeSingle(),
     supabase.from('checkins').select('day, energy').gte('day', since).abortSignal(timeoutSignal()),

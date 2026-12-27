@@ -3,6 +3,7 @@ import { KEEPSAKES, sessionsUntil, withKeepsakes, type Activity, type Keepsake }
 import { useEffect } from 'react';
 
 import { readCache, useSaved, writeCache } from './cache';
+import { DAY_LIMITS } from './history';
 import { isReadRefused, untilRead } from './retry';
 import { supabase, timeoutSignal } from './supabase';
 
@@ -22,10 +23,10 @@ function add(userId: string, sessions: number) {
 }
 
 /**
- * Guarda los recuerdos que alcanzan las sesiones que Hoy ya leyó. Hoy lee a lo más 70: con más de `FEW`, y si falta alguno,
- * le pregunta a la nube cuántas son en total, sin traerlas.
+ * Guarda los recuerdos que alcanzan las sesiones que Hoy ya leyó. Hoy lee pocas de cada una (`DAY_LIMITS`):
+ * si alguna pudo llegar a su tope y falta un recuerdo, le pregunta a la nube cuántas son en total, sin traerlas.
  */
-const FEW = 60;
+const FEW = Math.min(DAY_LIMITS.gym, DAY_LIMITS.bjj);
 export function useKeepsakesFrom(userId: string | undefined, activities: Activity[] | null | undefined, today: string) {
   const sessions = activities ? sessionsUntil(activities, today) : 0;
   useEffect(() => {

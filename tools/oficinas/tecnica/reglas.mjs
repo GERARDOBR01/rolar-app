@@ -12,7 +12,7 @@ const REPO = 'GERARDOBR01/rolar-app';
 
 /** Las pruebas de las que vive esta oficina: si alguien quita una, se sabe. */
 export const ATLETAS = ['ninguna parte del cuerpo se queda olvidada', 'el peso avanza', 'nunca más de seis días seguidos', 'la sesión cabe en el tiempo que dijiste', 'con un dolor largo', 'se recuerda como tal', 'también tiene su día fuerte'];
-export const ROBOT = ['cada pantalla abre', 'en la mañana es otro día', 'la red muy lenta', 'sin señal la primera vez', 'un entreno sin señal no se pierde', 'no tapa el día siguiente', 'sigue siendo rápida', 'toques al azar', 'salir sin guardar', 'cada cosa sube una sola vez', 'a medio pintar', 'en un teléfono chico', 'no pierde nada', 'un toque es una serie', 'tu año se pide una vez', 'te llevas tus datos'];
+export const ROBOT = ['tu Atleta se queda como lo escogiste', 'cada pantalla abre', 'en la mañana es otro día', 'la red muy lenta', 'sin señal la primera vez', 'un entreno sin señal no se pierde', 'no tapa el día siguiente', 'sigue siendo rápida', 'toques al azar', 'salir sin guardar', 'cada cosa sube una sola vez', 'a medio pintar', 'en un teléfono chico', 'no pierde nada', 'un toque es una serie', 'tu año se pide una vez', 'te llevas tus datos'];
 
 export const FECHAS = [
   { que: 'revisar si Expo ya va dos versiones adelante: subir de una en una es barato, de cuatro no', fecha: '2027-04-26', antes: 0 },
@@ -145,7 +145,7 @@ export const reglas = [
     revisar(c) {
       const [, gym, bjj] = /WINDOW = \{ gym: (\d+), bjj: (\d+) \}/.exec(c.leer('packages/core/src/people.ts')) ?? [];
       const h = c.leer('apps/mobile/src/lib/history.ts');
-      return h.includes(`fetchSessions(${gym})`) && h.includes(`fetchBjj(${bjj})`) ? [] : [falla('people.ts y fetchDay ya no leen lo mismo: las simulaciones probarían otra app')];
+      return h.includes(`DAY_LIMITS = { gym: ${gym}, bjj: ${bjj} }`) && h.includes('fetchSessions(DAY_LIMITS.gym)') && h.includes('fetchBjj(DAY_LIMITS.bjj)') ? [] : [falla('people.ts y fetchDay ya no leen lo mismo: las simulaciones probarían otra app')];
     },
   },
   {
