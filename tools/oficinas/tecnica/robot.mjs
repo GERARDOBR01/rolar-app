@@ -469,8 +469,11 @@ const pruebas = {
   },
   async 'una hoja que abriste y no hiciste no tapa el día siguiente'(b) {
     const { context, page, foto } = await abrir(b, { reloj: true });
+    // Primero lo que ve la persona y luego el reloj: adelantarlo a media carga gastaba las esperas de la app antes de tiempo.
+    await espera(page, 'Ver la hoja');
     await context.clock.runFor(8000);
     await toca(page, 'Ver la hoja');
+    await espera(page, 'Salió como en la hoja');
     await context.clock.runFor(3000);
     await page.goBack();
     await context.clock.setSystemTime(new Date('2026-12-15T09:00:00'));
