@@ -40,4 +40,4 @@ pudieron abrir desde aquí. Lo que sigue es en lo que coinciden, no una regla.
 **Medidas.** Android: capas de 108 dp, con el dibujo dentro de 66 dp, y una capa de un color. Google Play: PNG de 512 sin esquinas ni
 sombra. Apple: 1024 sin máscara. Sin texto y, en Rolar, sin pixeles (ESENCIA).
 
-**Las propuestas** salen de `tools/marca/barrio/logos2.cjs`. El ícono no cambia hasta que el dueño escoja, y cambiarlo pide APK nuevo.
+**Las propuestas** salen de `tools/marca/barrio/logos2.cjs` y, el puño rudo que pidió el dueño, de `puno.cjs`. El ícono no cambia hasta que el dueño escoja, y cambiarlo pide APK nuevo.

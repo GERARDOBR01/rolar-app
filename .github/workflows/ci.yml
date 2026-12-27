@@ -35,6 +35,7 @@ jobs:
       - run: node tools/oficinas/revisar.mjs seguridad --codigo
       - run: node tools/oficinas/revisar.mjs tecnica --codigo
       - run: node tools/oficinas/revisar.mjs diseno --codigo
+      - run: node tools/oficinas/revisar.mjs leyes --codigo
       # Edge Functions: el bundle del parser se arma y Deno revisa los tipos, como al desplegar.
       - run: npm run fn:build
       - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2

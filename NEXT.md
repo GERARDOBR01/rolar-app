@@ -46,6 +46,7 @@ cuidarse y cómo le ayuda al tapete. Se afina lo que ya hay antes de sumar panta
 
 - **El respaldo semanal** guarda, cifrados, datos de todas las cuentas en GitHub (decisión 0045). La política ya lo dice en
   `web/legal`; al mergear hay que copiarla a `GERARDOBR01/rolar`. Falta decidir si se vuelve a pedir el permiso (`CONSENT_VERSION`).
+- **Leyes:** abrió la [oficina](docs/oficinas/leyes.md). Seis cosas van antes de Google Play; la lista, en [`docs/research/leyes.md`](docs/research/leyes.md).
 - **El diseño:** Barrio ya está en la app ([decisión 0079](docs/decisions/0079-barrio.md)). Falta escoger el logo (pide APK nuevo) y pasar la página, los correos y la ficha a los colores nuevos.
 - **La voz:** el parser `gym-5` está sin medir en el Lab. No se despliega `parse-recording` sin medirlo.
 - Que un entrenador revise las variantes y los números de progresar sin peso (0064) y los límites con que se revisa tu plan (0065) y las seis semanas de la 0066.

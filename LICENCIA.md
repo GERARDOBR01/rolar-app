@@ -2,6 +2,8 @@
 
 Rolar (antes Palestra) es **código visible, no código libre**. La licencia es la [PolyForm Strict 1.0.0](LICENSE).
 
+Lo de abajo es un resumen. Si algo no coincide con el texto de la licencia, manda la [licencia](LICENSE).
+
 ## Lo que puedes hacer sin pedir permiso
 
 - Leer el código y estudiarlo.

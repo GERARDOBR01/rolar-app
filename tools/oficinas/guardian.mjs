@@ -29,7 +29,7 @@ export function dudas(cambios) {
   toca(/^(web\/legal\/|LICENCIA\.md$)/, 'cambia lo que se le promete a la gente');
   toca(/^apps\/mobile\/(app\.json|eas\.json|plugins\/)/, 'cambia la app nativa: los teléfonos de ahora necesitan un APK nuevo');
   nuevas(/(^|\/)package\.json$/, /^\s*"(@?[\w./-]+)":\s*"([~^]?\d|https?:|git|file:)/);
-  toca(/^tools\/oficinas\/seguridad\/aceptado\.mjs$/, 'se aceptó un riesgo, o cambió uno aceptado');
+  toca(/^tools\/oficinas\/(seguridad|leyes)\/aceptado\.mjs$/, 'se aceptó un riesgo, o cambió uno aceptado');
   nuevas(/^\.github\/workflows\//, /^\s*(contents|actions|packages|id-token|pull-requests|deployments|secrets):\s*(write|inherit)|pull_request_target|\$\{\{\s*secrets\./);
   toca(/(^|\/)CLAUDE\.md$/, 'cambian las reglas del proyecto');
 
@@ -94,7 +94,7 @@ async function principal() {
   const cambios = leerCambios(base, cabeza);
   const archivos = cambios.map((c) => c.archivo);
 
-  for (const nombre of ['seguridad', 'tecnica', 'diseno']) {
+  for (const nombre of ['seguridad', 'tecnica', 'diseno', 'leyes']) {
     const { reglas } = await import(`./${nombre}/reglas.mjs`);
     const r = await correr(reglas, contexto(), { codigo: true });
     const mal = r.filter((x) => x.estado === 'falla');
