@@ -1,10 +1,13 @@
 // La página de Rolar: una sola página, estática, para GitHub Pages. Con el cartel, los colores y los lugares de la app
-// (decisiones 0067 a 0069); las capturas son las de docs/capturas, con datos inventados.
+// (decisiones 0067, 0069, 0079 y 0081); las capturas son las de docs/capturas, con datos inventados (capturas.mjs).
 // Uso: node sitio.mjs <carpeta-de-salida>
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+
+import { icono } from './logo.mjs';
+import { cargarTema } from './tema.mjs';
 
 const AQUI = path.dirname(fileURLToPath(import.meta.url));
 const RAIZ = path.resolve(AQUI, '../..');
@@ -16,12 +19,18 @@ const CHROME = process.env.CHROME || 'C:/Program Files/Google/Chrome/Application
 /** La página para donar (Ko-fi, PayPal…). Vacía, la opción de donar no sale. */
 const DONAR = '';
 
-// Los mismos de apps/mobile/src/theme.ts.
-const C = { papel: '#F8F3EA', celda: '#FFFDF9', tinta: '#16130E', gris: '#5F594F', linea: 'rgba(60,45,90,.14)', noche: '#140F1E', gym: '#4E46EA', tapete: '#7A2FE0', crema: '#FFF8EC' };
+// Todo color sale de apps/mobile/src/theme.ts.
+const { themeOf, kindTone, cartelColors } = await cargarTema();
+const dia = themeOf('sotano', 'light').color;
+const C = { papel: dia.bg, celda: dia.cell, tinta: dia.text, gris: dia.muted, linea: dia.line, noche: themeOf('sotano', 'dark').color.bg, gym: themeOf('sotano', 'light').tone.solid, tapete: themeOf('tatami', 'light').tone.solid, gymTinta: kindTone('gym', 'light').text, tapeteTinta: kindTone('bjj', 'light').text, crema: cartelColors.paper };
 
 fs.mkdirSync(path.join(OUT, 'img'), { recursive: true });
 for (const f of ['hoy', 'gym', 'me-duele', 'hoja', 'hecho', 'mapa']) fs.copyFileSync(path.join(RAIZ, 'docs/capturas', `${f}.jpg`), path.join(OUT, 'img', `${f}.jpg`));
-fs.copyFileSync(path.join(RAIZ, 'apps/mobile/assets/escenas/tatami.webp'), path.join(OUT, 'img/tatami.webp'));
+fs.copyFileSync(path.join(RAIZ, 'apps/mobile/assets/escenas/tatami-dia.webp'), path.join(OUT, 'img/tatami.webp'));
+// La letra de los títulos va en la página, con su licencia; el ícono, el de la app.
+fs.mkdirSync(path.join(OUT, 'letra'), { recursive: true });
+for (const f of ['Archivo_900Black_Expanded.ttf', 'OFL.txt']) fs.copyFileSync(path.join(RAIZ, 'apps/mobile/assets/fonts', f), path.join(OUT, 'letra', f));
+fs.writeFileSync(path.join(OUT, 'favicon.svg'), icono);
 // Las páginas legales (privacidad, borrar cuenta, cuenta confirmada) salen de web/legal: la app y Supabase enlazan a /legal/.
 fs.cpSync(path.join(RAIZ, 'web/legal'), path.join(OUT, 'legal'), { recursive: true });
 
@@ -30,8 +39,8 @@ const probar = correo('Quiero probar Rolar', 'Mi correo de Google Play: \nEntren
 const revisar = correo('Puedo revisar algo de Rolar', 'Soy: fisioterapeuta / entrenador / profe de jiu jitsu / otra cosa\n');
 
 const dias = [
-  ['gym', 'gym', 'Lunes', 'Mañana ruedas', 'Hoy va pecho. La pierna y el agarre esperan, para que llegues al tapete con piernas y con manos.', 'Hoy: pecho, hombro y tríceps, porque mañana hay jiu jitsu'],
-  ['gym', 'me-duele', 'El mismo lunes', 'Te duele el hombro', 'Lo tocas en «Me duele» y el día cambia a espalda, sin nada que cargue el hombro.', 'Con el hombro marcado, hoy toca espalda y bíceps'],
+  ['gym', 'gym', 'Lunes', 'Mañana ruedas', 'Hoy va un poco de todo, suave y sin llegar al fallo, para que llegues entero al tapete.', 'Hoy: cuerpo completo, suave, porque mañana hay jiu jitsu'],
+  ['gym', 'me-duele', 'El mismo lunes', 'Te duele el hombro', 'Lo tocas en «Me duele» y lo que carga el hombro sale del día. Lo demás sigue.', 'Con el hombro marcado, el día queda sin ejercicios que lo carguen'],
   ['tapete', 'hoy', 'Martes', 'Hay jiu jitsu', 'No hay gym que te robe la clase. Te recuerda en qué ibas a trabajar y anotas cómo te fue.', 'Hoy: jiu jitsu, con tu intención para la clase'],
 ];
 
@@ -72,8 +81,9 @@ const html = `<!doctype html>
 <meta property="og:url" content="${URL_SITIO}">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;900&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
+@font-face{font-family:Archivo;src:url(letra/Archivo_900Black_Expanded.ttf);font-display:swap}
 *{box-sizing:border-box}
 html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
 body{margin:0;background:${C.papel};color:${C.tinta};font:400 18px/1.5 Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
@@ -83,30 +93,32 @@ a:focus-visible,button:focus-visible{outline:3px solid ${C.tinta};outline-offset
 .cartel a:focus-visible{outline-color:${C.crema}}
 .ancho{max-width:1120px;margin:0 auto;padding-inline:24px}
 .cartel{color:${C.crema};background-color:var(--tono);position:relative;overflow:hidden}
-.cartel::before{content:"";position:absolute;inset:0 0 auto;height:150px;background:radial-gradient(circle,rgba(20,15,30,.38) 2.2px,transparent 2.6px) 0 0/10px 10px;-webkit-mask:linear-gradient(#000,transparent);mask:linear-gradient(#000,transparent);pointer-events:none}
+.cartel::after{content:"";position:absolute;inset:auto 0 0;height:12px;background:repeating-conic-gradient(${C.papel} 0 25%,transparent 0 50%) 0 0/12px 12px;pointer-events:none}
 .cartel>*{position:relative}
-.gym{--tono:${C.gym}}.tapete{--tono:${C.tapete}}
-h1,h2,.dia h3{font-weight:900;text-transform:uppercase;letter-spacing:-.035em;line-height:1.02;margin:0;text-wrap:balance}
-h1{font-size:clamp(44px,6.6vw,88px)}
-h2{font-size:clamp(32px,4.4vw,56px)}
+.gym{--tono:${C.gym};--tinta:${C.gymTinta}}.tapete{--tono:${C.tapete};--tinta:${C.tapeteTinta}}
+h1,h2,.dia h3,.marca,.apoyos strong{font-family:Archivo,Inter,system-ui,sans-serif;font-weight:400;text-transform:uppercase;letter-spacing:-.02em}
+h1,h2,.dia h3{line-height:1.04;margin:0;text-wrap:balance}
+h1{font-size:clamp(34px,4.9vw,66px)}
+h2{font-size:clamp(27px,3.5vw,46px)}
 p{margin:0}
 .barra{display:flex;align-items:center;justify-content:space-between;gap:16px;padding-block:20px}
-.marca{font-weight:900;font-size:22px;letter-spacing:-.03em;text-transform:uppercase;text-decoration:none}
+.marca{display:flex;align-items:center;gap:12px;font-size:21px;text-decoration:none}
+.marca svg{width:44px;height:44px;border-radius:11px;box-shadow:0 0 0 2px ${C.crema}}
 .barra nav{display:flex;gap:22px;font-size:16px;font-weight:600}
 .barra nav a{text-decoration:none;padding-block:10px}
 .boton{display:inline-block;background:${C.crema};color:${C.gym};font-weight:700;font-size:18px;text-decoration:none;padding:16px 28px;border-radius:999px;border:0;cursor:pointer;font-family:inherit}
-.boton:hover{background:#fff}
+.boton:hover{background:${C.celda}}
 .heroe{display:grid;grid-template-columns:1.15fr .85fr;gap:48px;align-items:end;padding-top:56px}
 .heroe-texto{padding-bottom:88px}
 .heroe p{font-size:clamp(18px,1.8vw,21px);max-width:33em;margin:24px 0 32px}
 .heroe small{display:block;margin-top:16px;font-size:16px}
-.tel{border:7px solid ${C.noche};border-radius:38px;overflow:hidden;background:${C.noche};box-shadow:0 24px 50px rgba(20,15,30,.28)}
+.tel{border:7px solid ${C.noche};border-radius:38px;overflow:hidden;background:${C.noche};box-shadow:0 24px 50px ${C.linea}}
 .heroe .tel{width:min(100%,340px);justify-self:end;border-bottom:0;border-radius:38px 38px 0 0;height:600px;box-shadow:none}
 section{padding-block:96px}
 .intro{max-width:36em;margin-top:18px;color:${C.gris}}
 .dias{display:grid;grid-template-columns:repeat(3,1fr);gap:40px 32px;margin-top:56px}
-.dia .cuando{font-weight:700;color:var(--tono);margin-bottom:6px}
-.dia h3{font-size:clamp(24px,2.3vw,30px)}
+.dia .cuando{font-weight:700;color:var(--tinta);margin-bottom:6px}
+.dia h3{font-size:clamp(21px,2vw,26px)}
 .dia .que{margin:12px 0 24px;color:${C.gris}}
 .dias{grid-template-rows:auto auto}
 .dia{display:grid;grid-template-rows:subgrid;grid-row:span 2;gap:0}
@@ -122,12 +134,12 @@ dd{margin:6px 0 0;color:${C.gris}}
 .mas{padding-top:0}
 .apoya .ancho{padding-block:96px}
 .apoya .intro{color:inherit}
-.apoyos{list-style:none;padding:0;margin:48px 0 0;border-top:1px solid rgba(255,248,236,.35)}
-.apoyos li{display:grid;grid-template-columns:200px 1fr auto;gap:12px 32px;align-items:center;padding-block:26px;border-bottom:1px solid rgba(255,248,236,.35)}
-.apoyos strong{font-weight:900;font-size:26px;letter-spacing:-.03em;text-transform:uppercase}
+.apoyos{list-style:none;padding:0;margin:48px 0 0;border-top:1px solid ${C.crema}59}
+.apoyos li{display:grid;grid-template-columns:200px 1fr auto;gap:12px 32px;align-items:center;padding-block:26px;border-bottom:1px solid ${C.crema}59}
+.apoyos strong{font-size:22px}
 .apoyos .boton{color:${C.tapete};text-align:center;min-width:220px;font-size:17px}
 .nombre{display:grid;grid-template-columns:1fr 1fr;gap:64px;align-items:center}
-.nombre img{border-radius:24px;width:100%}
+.nombre img{border-radius:24px;width:100%;image-rendering:pixelated}
 .nombre p{margin-top:20px;color:${C.gris};font-size:19px}
 footer{border-top:1px solid ${C.linea};padding-block:36px 56px;color:${C.gris};font-size:16px}
 footer .ancho{display:grid;gap:14px}
@@ -156,7 +168,7 @@ footer a{margin-right:20px}
 <body>
 <div class="cartel gym">
   <header class="ancho barra">
-    <a class="marca" href="./">Rolar</a>
+    <a class="marca" href="./">${icono.replace('<svg ', '<svg aria-hidden="true" ')}Rolar</a>
     <nav><a href="#como">Cómo funciona</a><a href="#apoya">Apoyar</a></nav>
   </header>
   <div class="ancho heroe">
@@ -166,7 +178,7 @@ footer a{margin-right:20px}
       <a class="boton" href="#apoya">Quiero probarla</a>
       <small>Gratis, para Android. En pruebas antes de llegar a Google Play.</small>
     </div>
-    <div class="tel">${captura('gym', 'La pantalla Hoy: toca pecho, hombro y tríceps, porque mañana hay jiu jitsu', ' fetchpriority="high"')}</div>
+    <div class="tel">${captura('gym', 'La pantalla Hoy: cuerpo completo, suave, porque mañana hay jiu jitsu', ' fetchpriority="high"')}</div>
   </div>
 </div>
 <main>
@@ -216,7 +228,7 @@ ${apoyos.map(([t, d, b, href]) => `        <li><strong>${t}</strong><span>${d}</
 </main>
 <footer>
   <div class="ancho">
-    <span><a href="legal/">Privacidad</a><a href="${CODIGO}">Código</a><a href="mailto:${CORREO}">Contacto</a></span>
+    <span><a href="legal/">Privacidad</a><a href="legal/terminos.html">Términos</a><a href="${CODIGO}">Código</a><a href="mailto:${CORREO}">Contacto</a></span>
     <span>Rolar no diagnostica: si algo duele fuerte o dura más de una semana, que lo vea un profesional.</span>
     <span lang="en">Rolar is a strength app for BJJ and MMA that plans your lifting around your mat days. Spanish only for now. <a href="${CODIGO}#in-english">Read more in English</a></span>
     <span>© 2026 Gerardo Barrera</span>
@@ -241,15 +253,14 @@ document.getElementById('compartir').addEventListener('click', async (e) => {
 fs.writeFileSync(path.join(OUT, 'index.html'), html);
 
 // La imagen para cuando se comparte el enlace (1200 × 630).
-const letra = pathToFileURL(path.join(RAIZ, 'node_modules/@expo-google-fonts/inter/900Black/Inter_900Black.ttf')).href;
 const og = `<!doctype html><meta charset="utf-8"><style>
-@font-face{font-family:Inter;font-weight:900;src:url("${letra}")}
-html,body{margin:0;width:1200px;height:630px;overflow:hidden;font:900 84px/1.04 Inter;letter-spacing:-.04em;text-transform:uppercase;color:${C.crema};background:${C.gym}}
-body::before{content:"";position:absolute;inset:0 0 auto;height:200px;background:radial-gradient(circle,rgba(20,15,30,.38) 2.8px,transparent 3.2px) 0 0/13px 13px;-webkit-mask:linear-gradient(#000,transparent)}
-h1{position:absolute;left:64px;top:128px;width:700px;margin:0;font-size:inherit}
-b{position:absolute;left:66px;bottom:52px;font-size:34px}
+@font-face{font-family:Archivo;src:url("${pathToFileURL(path.join(OUT, 'letra/Archivo_900Black_Expanded.ttf')).href}")}
+html,body{margin:0;width:1200px;height:630px;overflow:hidden;font:400 66px/1.06 Archivo;letter-spacing:-.02em;text-transform:uppercase;color:${C.crema};background:${C.gym}}
+h1{position:absolute;left:64px;top:120px;width:720px;margin:0;font-size:inherit;font-weight:400}
+b{position:absolute;left:64px;bottom:56px;font-size:34px;font-weight:400;display:flex;align-items:center;gap:20px}
+b svg{width:84px;border-radius:20px;box-shadow:0 0 0 3px ${C.crema}}
 img{position:absolute;right:64px;top:64px;width:350px;border:8px solid ${C.noche};border-radius:42px}
-</style><h1>Tu gym no<br>sabe que<br>peleas.<br>Rolar sí.</h1><b>Rolar</b><img src="${pathToFileURL(path.join(OUT, 'img/gym.jpg')).href}">`;
+</style><h1>Tu gym no<br>sabe que<br>peleas.<br>Rolar sí.</h1><b>${icono}Rolar</b><img src="${pathToFileURL(path.join(OUT, 'img/gym.jpg')).href}">`;
 const ogHtml = path.join(AQUI, 'html', 'og.html');
 fs.mkdirSync(path.dirname(ogHtml), { recursive: true });
 fs.writeFileSync(ogHtml, og);

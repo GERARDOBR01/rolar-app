@@ -38,7 +38,7 @@ const LUNES = '2026-12-14T10:00:00';
 
 const PANTALLAS = [
   '/', '/diario', '/mapa', '/tu', '/atleta', '/comida', '/jiu-jitsu', '/rolas', '/entrenador', '/dolores', '/guia', '/guia/calentar', '/no-me-tocaba', '/rutinas', '/rutinas/libro',
-  '/rutinas/pegar', '/tu-ano', '/ejercicio/bench_press', '/entreno?focus=push&suave=0', '/bienvenida', '/grabar',
+  '/rutinas/pegar', '/tu-ano', '/ejercicio/bench_press', '/entreno?focus=push&suave=0', '/bienvenida', '/licencias', '/grabar',
 ];
 
 async function abrir(browser, { hora = LUNES, mundo = {}, ruta = '/', sitio = url, reloj = false, cpu = 1, pantalla = {} } = {}) {
@@ -210,6 +210,87 @@ const pruebas = {
     const t = await texto(page);
     await context.close();
     return [/No se pudo|error/i.test(antes) && 'asusta con un error', /Ver la hoja/.test(t) && 'al abrirla otra vez, no sabe que ya entrenaste', !/Sin conexión/.test(t) && 'no dice que está sin conexión'].filter(Boolean);
+  },
+  async 'antes de usar tu voz, dice a dónde va'(b) {
+    const mal = [];
+    const { context, page, foto } = await abrir(b, { ruta: '/' });
+    // Un micrófono de mentira que cuenta cuántas veces lo piden, y un dictado que cuenta cuántas veces arranca.
+    await context.addInitScript(() => {
+      globalThis.__MICRO = 0;
+      globalThis.__DICTA = 0;
+      Object.defineProperty(navigator, 'mediaDevices', { value: { getUserMedia: () => { globalThis.__MICRO++; return Promise.reject(new DOMException('no', 'NotAllowedError')); } } });
+      globalThis.webkitSpeechRecognition = class extends EventTarget { start() { globalThis.__DICTA++; } stop() {} abort() {} };
+      globalThis.webkitSpeechGrammarList = class { addFromString() {} };
+    });
+    const pedidos = () => page.evaluate(() => globalThis.__MICRO + globalThis.__DICTA);
+    // En el entreno se dicta marcando series: con la hoja puesta, primero «Cambió algo».
+    const entra = async (ruta) => {
+      await page.goto(url + ruta, { waitUntil: 'load' });
+      await espera(page, /Cuéntalo como a un amigo|Falta el permiso|Salió como en la hoja/);
+      if (ruta.startsWith('/entreno')) await toca(page, 'Cambió algo');
+      await page.waitForTimeout(1500);
+    };
+    const caso = async (ruta, boton, aviso, nombre) => {
+      await entra(ruta);
+      if (await pedidos()) mal.push(`${ruta}: pide el micrófono antes de avisar`);
+      const toco = () => page.getByLabel(boton, { exact: true }).or(page.getByText(boton, { exact: true })).filter({ visible: true }).last().click({ timeout: 5000 });
+      for (const vez of ['la primera vez', 'después de «Ahora no»']) {
+        await toco().catch(() => mal.push(`${ruta}: «${boton}» no se puede tocar ${vez}`));
+        await espera(page, aviso, 4000).catch(() => mal.push(`${ruta}: no avisa ${vez}`));
+        await foto(`aviso-${nombre}`);
+        if (await pedidos()) mal.push(`${ruta}: pide el micrófono con el aviso puesto`);
+        if (vez === 'la primera vez') await toca(page, 'Ahora no').catch(() => mal.push(`${ruta}: no hay «Ahora no»`));
+        await page.waitForTimeout(600);
+      }
+      await toca(page, 'Aceptar').catch(() => mal.push(`${ruta}: no hay «Aceptar»`));
+      await page.waitForTimeout(1500);
+      if (!(await pedidos())) mal.push(`${ruta}: aceptar no sigue con el micrófono`);
+      // Se recuerda: al volver ya no pregunta.
+      await entra(ruta);
+      if (ruta !== '/grabar') await toco().catch(() => {});
+      await page.waitForTimeout(800);
+      if ((await texto(page)).includes('Ahora no')) mal.push(`${ruta}: vuelve a preguntar a quien ya aceptó`);
+    };
+    await caso('/grabar', 'Empezar a grabar', /Cloudflare/, 'grabar');
+    await caso('/entreno?focus=push&suave=0', 'Dictar series', /dictado de tu teléfono/, 'dictado');
+    // Lo aceptado vale también para el entrenador: es el mismo dictado.
+    await page.goto(`${url}/entrenador`, { waitUntil: 'load' });
+    await toca(page, 'Dictar');
+    await page.waitForTimeout(800);
+    if ((await texto(page)).includes('Ahora no')) mal.push('/entrenador: pregunta otra vez por el mismo dictado');
+    await context.close();
+    return mal;
+  },
+  async 'en el guiado y con letra grande, lo de cada lado se lee sin deslizar'(b) {
+    const { context, page, foto } = await abrir(b, { ruta: '/tu', mundo: { __LETRA: 1.3 }, pantalla: { viewport: { width: 320, height: 640 } } });
+    await toca(page, 'Cómo entrenas');
+    await toca(page, 'Guiado');
+    // Hoy trae tu historial: de ahí sale el peso.
+    await page.goto(url, { waitUntil: 'load' });
+    await espera(page, 'Empezar entreno');
+    await page.goto(`${url}/entreno?focus=push&suave=0`, { waitUntil: 'load' });
+    await espera(page, /^Por lado:/);
+    await page.waitForTimeout(1000);
+    await foto('guiado-chico');
+    const debajo = await page.getByText(/^Por lado:/).filter({ visible: true }).first().evaluate((e) => {
+      let a = e.parentElement;
+      while (a && !/auto|scroll/.test(getComputedStyle(a).overflowY)) a = a.parentElement;
+      return Math.round(e.getBoundingClientRect().bottom - (a?.getBoundingClientRect().bottom ?? innerHeight));
+    });
+    await context.close();
+    return debajo > 0 ? [`«Por lado» queda ${debajo} puntos bajo la orilla`] : [];
+  },
+  async 'sin señal al abrir, tus rutinas llegan cuando vuelve'(b) {
+    const { context, page } = await abrir(b, { ruta: '/rutinas', mundo: { __SIN_RED: true } });
+    await espera(page, 'Un programa del libro');
+    await page.waitForTimeout(1500);
+    await page.evaluate(() => {
+      globalThis.__TABLAS.user_routines.push({ templates: [{ id: 'r-1', name: 'La de mi otro teléfono', focus: null, exercises: [{ exercise_id: 'bench_press', sets: [{ reps: 8, weight: 60, unit: 'kg' }] }], saved_at: '2026-12-01T10:00:00Z' }], updated_at: '2026-12-01T10:00:00Z' });
+      globalThis.__SIN_RED = false;
+    });
+    const llego = await espera(page, 'La de mi otro teléfono', 25_000).then(() => true, () => false);
+    await context.close();
+    return llego ? [] : ['no llegan hasta cerrar y abrir la app'];
   },
   async 'con prisa y sin señal, cada cosa sube una sola vez'(b) {
     const mal = [];

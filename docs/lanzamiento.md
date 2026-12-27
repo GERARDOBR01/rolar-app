@@ -83,17 +83,96 @@ La página: https://gerardobr01.github.io/rolar/
 >
 > Sin anuncios. Tus datos no se venden y puedes borrar tu cuenta desde la app.
 >
-> Rolar no diagnostica ni reemplaza a un profesional de la salud. Si algo duele fuerte o dura más de una semana, que lo vean.
+> IMPORTANTE
+> Rolar no es un dispositivo médico y no diagnostica, trata, cura ni previene ninguna enfermedad o condición. Para consejo, diagnóstico o
+> tratamiento, consulta a un profesional de la salud. Si algo duele fuerte o dura más de una semana, que lo vean.
 
 **Categoría:** Salud y bienestar. **Privacidad:** https://gerardobr01.github.io/rolar/legal/
 **Borrar la cuenta:** https://gerardobr01.github.io/rolar/legal/borrar-cuenta.html
 
-**Seguridad de los datos** (sale de la política): correo; información de salud y de ejercicio; grabaciones de voz, opcional; registros de
-fallos. Todo cifrado en camino, se puede borrar y nada es para publicidad.
+**Términos de uso:** https://gerardobr01.github.io/rolar/legal/terminos.html
+
+**Seguridad de los datos** (sale de la política): correo, id de la cuenta, año en que naciste y sexo; información de salud y de ejercicio;
+grabaciones de voz, opcional; notas; registros de fallas, y un número por instalación. Todo cifrado en camino, se puede borrar y nada es
+para publicidad. Las respuestas una por una están abajo.
+
+## Formularios de Google Play
+
+Sacadas del código el 27 de diciembre de 2026. **Los envía el dueño**, y él responde por ellas ante Google. Si cambia lo que la app guarda, se
+revisan otra vez. «Opinión» es que Google no lo dice claro.
+
+### Seguridad de los datos
+
+| Pregunta | Respuesta | De dónde sale |
+|---|---|---|
+| ¿Recopila o comparte datos? | Sí | |
+| ¿Van cifrados en tránsito? | Sí | Todo por HTTPS |
+| ¿Cómo se crea la cuenta? | Usuario y contraseña | `entrar.tsx` |
+| Enlace para borrar la cuenta | https://gerardobr01.github.io/rolar/legal/borrar-cuenta.html | `delete-account` |
+| ¿Se pueden borrar datos sin borrar la cuenta? | Sí: en la app, o por correo | Política, «Tus derechos» |
+| ¿Revisión de seguridad independiente? | No | No se ha pagado una |
+| ¿Comparte datos? | No, ninguno | Supabase, Cloudflare, Gmail, GitHub y Expo procesan por encargo, y Google no lo cuenta como compartir. El dictado lo inicia la persona |
+
+Para cada tipo marcado: **se recopila, no se comparte y no es efímero**.
+
+| Tipo de datos | ¿Obligatorio? | Propósito |
+|---|---|---|
+| Información personal: **correo** | Sí | Administración de la cuenta |
+| Información personal: **ID de usuario** (el de Supabase) | Sí | Funciones de la app, administración de la cuenta |
+| Información personal: **otra información** (año en que naciste, sexo) | Sí: el año se exige | Funciones de la app; seguridad y cumplimiento |
+| Salud y fitness: **información de salud** (dolores, enfermedad, cómo llegas, peso, medidas, comida) | Sí: el permiso se exige | Funciones de la app, personalización |
+| Salud y fitness: **estado físico** (gym y jiu jitsu) | Sí | Funciones de la app, personalización |
+| Audio: **grabaciones de voz** | Opcional | Funciones de la app |
+| Actividad en apps: **otro contenido generado por usuarios** (notas, rutinas, lo que le cuentas al entrenador) | Opcional | Funciones de la app, personalización |
+| Rendimiento: **registros de fallas** | Opcional en Rolar, pero Expo recibe el error si una actualización falla: marcar Sí | Análisis (ahí pone Google corregir fallas) |
+| **Dispositivo u otros ID** (el número al azar por instalación que manda `expo-updates`) | Sí | Funciones de la app |
+
+**No se marcan:** ubicación (la IP no se usa para saberla), nombre y foto (no salen del teléfono), sueño y pulso de Health Connect (se leen y
+se usan solo en el teléfono, y Google no lo cuenta como recopilar), contactos, mensajes, compras y navegación.
+
+### Aplicaciones de salud
+
+- **Actividad y forma física:** sí. **Nutrición y control del peso:** sí.
+- **Fisioterapia y rehabilitación:** sí (opinión). «Volver de un dolor» ofrece ejercicios para regresar a cargar una articulación.
+- **Gestión del sueño:** no. Rolar lee tu sueño para acomodar el día; no lo mejora ni lo vigila. **Lo demás de medicina:** no.
+- **¿Es un dispositivo médico?** No. **¿Es investigación con personas?** No.
+
+### Health Connect
+
+Uso aprobado que se declara: **actividad física, bienestar y coaching**. Solo lectura, sin segundo plano y sin historial de más de 30 días.
+
+| Permiso | Justificación para pegar |
+|---|---|
+| `READ_SLEEP` | Rolar propone el entreno de cada día. Si la persona lo activa, lee cuánto durmió anoche para proponer un día más suave cuando durmió menos de 6 horas. Se usa solo en el teléfono: no se guarda ni se sube. |
+| `READ_RESTING_HEART_RATE` | Rolar compara el pulso en reposo de hoy con el de los 15 días anteriores. Si está claramente arriba de lo normal de la persona, propone un día más suave. Se usa solo en el teléfono: no se guarda ni se sube. |
+
+**Falta para poder enviarlo:** que el enlace de privacidad de la ventana de Health Connect abra la política (pide APK nuevo).
+
+### Edades y contenido
+
+- **Público objetivo:** 13 a 15, 16 y 17, y 18 o más. Ninguno menor de 13. **¿Atrae a niños sin querer?** No (opinión: hay un gato y
+  pixeles, pero es un gym).
+- **Anuncios:** no. **Id de publicidad:** no. **Noticias, gobierno, funciones financieras:** no.
+- **Clasificación (IARC):** categoría de utilidad, no juego. Violencia, sexo, lenguaje, drogas, apuestas y compras: no. Las personas no se
+  hablan ni ven lo de otras. No comparte la ubicación.
+
+### Acceso para quien revisa
+
+Google pide que sirva siempre, desde cualquier país, sin códigos y **en inglés**. La cuenta la crea el dueño con un correo solo para esto, ya
+confirmado, y con datos inventados. **El correo y la contraseña van en Play Console, nunca en este repo.**
+
+> All features require an account. Use the email and password provided above; no verification code is needed.
+> 1. Open the app and tap "Ya tengo cuenta" (I already have an account). Enter the credentials and tap "Entrar".
+> 2. If "Antes de seguir" appears, enter the birth year 1995 if asked, tick the health data consent box and tap "Seguir".
+> 3. If the welcome questions appear, they can all be skipped.
+> 4. Health Connect is optional: "Tú" tab > "Usar Health Connect".
+> 5. Privacy policy, data export and account deletion: "Tú" tab > "Cuenta". Please do not delete this account.
+> The app is in Spanish only. There are no payments or ads.
 
 ## Antes de publicar
 
 - [ ] El cambio mergeado, y la página nueva en línea.
 - [ ] Los cuatro secretos `ROLAR_UPLOAD_*` y el paquete de `play.yml` arriba en la prueba cerrada.
 - [ ] Una cuenta nueva, creada con otro correo, llega hasta su primer entreno.
+- [ ] Los formularios de arriba, releídos contra la app de ese día.
 - [ ] Más de 12 personas apuntadas (unas 20): si alguien se sale, no te quedas corto.

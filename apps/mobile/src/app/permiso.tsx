@@ -8,10 +8,11 @@ import { Alert, ScrollView, Text } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AgeFields } from '@/components/Age';
-import { ask, Body, Button, Check, Title } from '@/components/ui';
+import { ask, Body, Button, Check, Muted, Title } from '@/components/ui';
 import { deleteAccount } from '@/lib/account';
 import { removeAvatar } from '@/lib/avatar';
-import { ageData, CONSENT_TEXT, consentData, hasAge, hasConsent, POLICY_NEWS } from '@/lib/consent';
+import { ageData, CONSENT_NOTE, CONSENT_TEXT, hasAge, hasConsent, POLICY_NEWS, POLICY_VERSION } from '@/lib/consent';
+import { giveConsent } from '@/lib/consent-pending';
 import { PRIVACY_URL } from '@/lib/links';
 import { usePrefs } from '@/lib/prefs';
 import { useSession } from '@/lib/session';
@@ -24,7 +25,7 @@ export default function Permiso() {
   const [prefs, change] = usePrefs();
   const today = localDate(new Date());
   // Lo que falta al abrir: se queda igual aunque una parte ya se haya guardado.
-  const [needs] = useState(() => ({ age: !hasAge(prefs, today), consent: !hasConsent(session?.user) }));
+  const [needs] = useState(() => ({ age: !hasAge(prefs, today), consent: !hasConsent(session?.user), news: prefs.policy < POLICY_VERSION }));
   const [born, setBorn] = useState(prefs.athlete.born_year ? String(prefs.athlete.born_year) : '');
   const [guardian, setGuardian] = useState(false);
   const [checked, setChecked] = useState(false);
@@ -37,8 +38,9 @@ export default function Permiso() {
     setBusy(true);
     setProblem(null);
     if (needs.age) change(ageData(Number(born), age === 'minor', prefs.athlete));
+    else if (needs.news) change({ policy: POLICY_VERSION });
     if (needs.consent) {
-      const { error } = await supabase.auth.updateUser({ data: consentData() });
+      const error = await giveConsent(session!.user.id);
       if (error) setProblem(await errorMessage(error));
     }
     setBusy(false);
@@ -64,27 +66,31 @@ export default function Permiso() {
           <>
             <Body>¿En qué año naciste? Rolar es para quien tiene 13 años o más. Antes de los 18, con permiso de tu mamá, tu papá o tu tutor.</Body>
             <AgeFields born={born} onBorn={setBorn} guardian={guardian} onGuardian={setGuardian} />
-            {/* Lo que cambió en la política se dice aquí: al seguir ya no sale el aviso (_layout.tsx). */}
-            <Text style={styles.consent}>
-              Cambió la política de privacidad. {POLICY_NEWS}{' '}
-              <Text style={styles.link} accessibilityRole="link" onPress={() => Linking.openURL(PRIVACY_URL)}>
-                Leerla
-              </Text>
-            </Text>
           </>
         )}
-        {needs.consent && <Body>
-          Rolar guarda lo que te duele, cómo llegas y tus entrenos para decirte qué toca hoy y, si los anotas, tu peso y lo
-          que comes para decirte cuánto comer. Son datos de salud, y para guardarlos necesitamos que lo aceptes.
-        </Body>}
-        {needs.consent && <Check checked={checked} onChange={setChecked}>
+        {needs.consent && (
+          <>
+            <Body>Rolar guarda datos de tu salud para decirte qué toca hoy y cuánto comer. Para seguir, necesita que lo aceptes.</Body>
+            <Check checked={checked} onChange={setChecked}>
+              <Text style={styles.consent}>
+                {CONSENT_TEXT}{' '}
+                <Text style={styles.link} accessibilityRole="link" onPress={() => Linking.openURL(PRIVACY_URL)}>
+                  Qué se guarda
+                </Text>
+              </Text>
+            </Check>
+            <Muted>{CONSENT_NOTE}</Muted>
+          </>
+        )}
+        {/* Lo que cambió en la política se dice aquí: al seguir ya no sale el aviso (_layout.tsx). */}
+        {(needs.age || needs.news) && (
           <Text style={styles.consent}>
-            {CONSENT_TEXT}{' '}
+            Cambió la política de privacidad. {POLICY_NEWS}{' '}
             <Text style={styles.link} accessibilityRole="link" onPress={() => Linking.openURL(PRIVACY_URL)}>
-              Qué se guarda
+              Leerla
             </Text>
           </Text>
-        </Check>}
+        )}
         {problem && <Text style={styles.error}>{problem}</Text>}
         <Button label="Seguir" onPress={accept} disabled={!ready} busy={busy} />
         {needs.age && age === 'young' && <Button variant="ghost" label="Borrar mi cuenta" onPress={removeAccount} disabled={busy} />}

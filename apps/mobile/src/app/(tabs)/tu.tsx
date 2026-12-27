@@ -24,6 +24,7 @@ import { dayKey, historyKey } from '@/lib/draft';
 import { useExercisePrefs } from '@/lib/exercise-prefs';
 import { activitiesOf, dayContext, fetchDay, fetchHistory, historyWithPending, withPending } from '@/lib/history';
 import { PRIVACY_URL } from '@/lib/links';
+import { useNotice } from '@/lib/notice';
 import { scheduleGymReminders } from '@/lib/notify';
 import { useOutbox } from '@/lib/outbox';
 import { useBuddy } from '@/lib/buddy';
@@ -104,9 +105,12 @@ export default function Tu() {
     change({ avatar: uri });
   }
   // Health Connect: solo leer tu sueño y tu pulso en reposo. Si no está, se ofrece instalarlo.
+  const healthNotice = useNotice('salud');
   async function setHealth(on: boolean) {
-    forgetBody();
-    if (!on) return change({ health: false });
+    if (!on) {
+      forgetBody();
+      return change({ health: false });
+    }
     const state = await healthState();
     if (state === 'unsupported') return Alert.alert('Health Connect no está disponible', 'Este teléfono no lo tiene.');
     if (state === 'not-installed')
@@ -114,7 +118,12 @@ export default function Tu() {
         { text: 'Ahora no', style: 'cancel' },
         { text: 'Abrir Google Play', onPress: () => Linking.openURL('market://details?id=com.google.android.apps.healthdata') },
       ]);
-    if (state === 'ready' || (await connectHealth())) return change({ health: true });
+    healthNotice.guard(() => void readHealth(state === 'ready'));
+  }
+  /** Ya aceptó: el permiso del teléfono, si falta, y a usarlo. */
+  async function readHealth(allowed: boolean) {
+    forgetBody();
+    if (allowed || (await connectHealth())) return change({ health: true });
     Alert.alert('Sin permiso', 'Para usarlo, permite que Rolar lea tu sueño y tu pulso en reposo en Health Connect.');
   }
 
@@ -345,6 +354,7 @@ export default function Tu() {
               help="Manda qué falló, en qué pantalla y en qué versión. Nada de lo que anotas, ni quién eres."
             />
             <LinkRow label="Privacidad" value="Qué se guarda" onPress={() => Linking.openURL(PRIVACY_URL)} />
+            <LinkRow label="Licencias" value="" onPress={() => router.push('/licencias')} />
             <LinkRow label="Llevarte tus datos" value={exporting === 'busy' ? 'Armando…' : 'Un archivo'} {...(exporting === 'busy' ? {} : { onPress: () => setExporting('ask') })} />
             <LinkRow label="Borrar tu cuenta" value={deleting ? 'Borrando…' : ''} danger {...(deleting ? {} : { onPress: removeAccount })} />
           </Group>
@@ -359,6 +369,8 @@ export default function Tu() {
       <StatusBand color={color.grouped} />
 
       <BuddySheet visible={dressing} onClose={() => setDressing(false)} userId={userId} belt={prefs.belt} />
+
+      {healthNotice.sheet}
 
       <BottomSheet visible={photoMenu} title="Tu foto" onClose={() => setPhotoMenu(false)}>
         <View style={styles.sheet}>

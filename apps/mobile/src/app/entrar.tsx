@@ -11,7 +11,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { AgeFields } from '@/components/Age';
 import { Persona } from '@/components/Persona';
 import { Body, Button, Check, Field, Muted, RoundButton, Title } from '@/components/ui';
-import { ageData, CONSENT_TEXT, consentData } from '@/lib/consent';
+import { ageData, CONSENT_NOTE, CONSENT_TEXT, consentData, TERMS_URL } from '@/lib/consent';
 import { CONFIRMED_URL, PRIVACY_URL } from '@/lib/links';
 import { errorMessage, supabase, supabaseConfigured } from '@/lib/supabase';
 import { makeStyles, space, type, useTheme } from '@/theme';
@@ -150,6 +150,15 @@ export default function Entrar() {
                 </Text>
               </Text>
             </Check>
+          )}
+          {mode === 'crear' && (
+            <Muted>
+              {CONSENT_NOTE} Al crear tu cuenta aceptas los{' '}
+              <Text style={styles.link} accessibilityRole="link" onPress={() => Linking.openURL(TERMS_URL)}>
+                términos de uso
+              </Text>
+              .
+            </Muted>
           )}
           {message && <Text style={message.error ? styles.error : styles.info}>{message.text}</Text>}
           <Button label={mode === 'entrar' ? 'Entrar' : 'Crear cuenta'} tone={tone} onPress={send} disabled={!canSend} busy={busy} />

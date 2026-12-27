@@ -17,7 +17,7 @@ Rolar no diagnostica. Si algo duele fuerte o dura más de una semana, que lo vea
 
 <p align="center">
   <img src="docs/capturas/hoy.jpg" width="200" alt="Hoy, día de jiu jitsu: tu monito de kimono, con tu cinta, en la academia">
-  <img src="docs/capturas/gym.jpg" width="200" alt="Hoy, día de gym: toca pecho, porque mañana hay jiu jitsu">
+  <img src="docs/capturas/gym.jpg" width="200" alt="Hoy, día de gym: cuerpo completo y suave, porque mañana hay jiu jitsu">
   <img src="docs/capturas/hoja.jpg" width="200" alt="La hoja del día">
   <img src="docs/capturas/hecho.jpg" width="200" alt="Hecho: tu sesión en una línea">
 </p>

@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { dudas, FLUJOS, flujosQueFaltan, responder } from './guardian.mjs';
+import { dudas, escuchar, FLUJOS, flujosQueFaltan, responder } from './guardian.mjs';
 
 const c = (archivo, mas = [], menos = [], estado = 'M') => ({ archivo, mas, menos, estado });
 const MIG = 'supabase/migrations/20270101000000_x.sql';
@@ -17,6 +17,10 @@ const DUDOSO = [
   ['un permiso nativo', c('apps/mobile/app.json', ['"CAMERA"'])],
   ['un paquete nuevo', c('apps/mobile/package.json', ['    "left-pad": "^1.0.0",'])],
   ['aceptar un riesgo', c('tools/oficinas/seguridad/aceptado.mjs', ['x'])],
+  ['aceptar un riesgo en cualquier oficina', c('tools/oficinas/diseno/aceptado.mjs', ['x'])],
+  ['quitar una regla', c('tools/oficinas/leyes/reglas.mjs', [], ["    id: 'terceros',"])],
+  ['cambiar una regla por otra', c('tools/oficinas/leyes/reglas.mjs', ["    id: 'otra',"], ["    id: 'terceros',"])],
+  ['cerrar una oficina', c('tools/oficinas/lista.mjs', ["export const OFICINAS = ['seguridad', 'tecnica'];"], ["export const OFICINAS = ['seguridad', 'tecnica', 'leyes'];"])],
   ['un flujo que puede escribir', c('.github/workflows/x.yml', ['  contents: write'])],
   ['un secreto en otro lado', c('.github/workflows/x.yml', ['          T: ${{ secrets.EXPO_TOKEN }}'])],
   ['quitar una prueba', c('packages/core/src/a.test.ts', [], ["  it('algo', () => {"])],
@@ -32,6 +36,8 @@ test('lo de todos los días no estorba', () => {
       c('packages/core/src/a.test.ts', ["  it('nueva', () => {", "  it('cambiada', () => {"], ["  it('vieja', () => {"]),
       c(MIG, ['create table if not exists cosas (id uuid);', 'alter table cosas enable row level security;'], [], 'A'),
       c('packages/catalog/src/exercises.ts', ["  { id: 'bench_press', name: 'Press de banca' },"], ["  { id: 'bench_press', name: 'Press banca' },"]),
+      c('tools/oficinas/leyes/reglas.mjs', ["    id: 'terceros',", "    id: 'nueva',"], ["    id: 'terceros',"]),
+      c('tools/oficinas/lista.mjs', ["export const OFICINAS = ['seguridad', 'nueva'];"], ["export const OFICINAS = ['seguridad'];"]),
       c('package.json', ['    "guardian": "node tools/oficinas/guardian.mjs"']),
     ]),
     [],
@@ -53,4 +59,13 @@ test('una falla pesa más que una duda', () => {
   assert.equal(responder([], []), 'mergea');
   assert.equal(responder([], ['x']), 'dudoso');
   assert.equal(responder(['x'], ['x']), 'no');
+});
+
+test('una oficina que no pudo ver algo del repo es «no», y lo que mira la red se nombra', () => {
+  const r = (id, estado, donde = 'repo') => ({ regla: { id, que: id, donde }, estado, hallazgos: [{ texto: 'porque sí' }] });
+  assert.equal(escuchar('x', [r('a', 'bien'), r('b', 'sin revisar')]).fallas.length, 1);
+  assert.equal(escuchar('x', [r('a', 'falla'), r('b', 'aviso')]).fallas.length, 1);
+  const { fallas, bien } = escuchar('x', [r('a', 'bien'), r('de-la-nube', 'sin revisar', 'nube')]);
+  assert.deepEqual(fallas, []);
+  assert.match(bien[0], /1 reglas sin fallas; aquí no se miran: de-la-nube/);
 });

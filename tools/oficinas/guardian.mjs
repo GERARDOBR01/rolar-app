@@ -7,7 +7,8 @@
 import { execFileSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 
-import { contexto, correr, git } from './oficina.mjs';
+import { cargar, OFICINAS } from './lista.mjs';
+import { contexto, correrOficina, git } from './oficina.mjs';
 
 const REPO = 'GERARDOBR01/rolar-app';
 /** Lo que tiene que haber pasado en GitHub, y con qué archivos hace falta. El recorrido es el emulador de Android. */
@@ -29,7 +30,7 @@ export function dudas(cambios) {
   toca(/^(web\/legal\/|LICENCIA\.md$)/, 'cambia lo que se le promete a la gente');
   toca(/^apps\/mobile\/(app\.json|eas\.json|plugins\/)/, 'cambia la app nativa: los teléfonos de ahora necesitan un APK nuevo');
   nuevas(/(^|\/)package\.json$/, /^\s*"(@?[\w./-]+)":\s*"([~^]?\d|https?:|git|file:)/);
-  toca(/^tools\/oficinas\/(seguridad|leyes)\/aceptado\.mjs$/, 'se aceptó un riesgo, o cambió uno aceptado');
+  toca(/^tools\/oficinas\/[^/]+\/aceptado\.mjs$/, 'se aceptó un riesgo, o cambió uno aceptado');
   nuevas(/^\.github\/workflows\//, /^\s*(contents|actions|packages|id-token|pull-requests|deployments|secrets):\s*(write|inherit)|pull_request_target|\$\{\{\s*secrets\./);
   toca(/(^|\/)CLAUDE\.md$/, 'cambian las reglas del proyecto');
 
@@ -41,11 +42,32 @@ export function dudas(cambios) {
   for (const c of cambios.filter((x) => x.estado === 'D' && /\.test\./.test(x.archivo))) d.push(`${c.archivo}: se borró un archivo de pruebas`);
   nuevas(/\.(test\.(ts|tsx|mjs)|test-d\.ts)$/, /^\s*(it|test|describe)\.(skip|only|todo)\(/);
 
+  // Las reglas y las oficinas: el guardián corre las de la rama, así que una que se quita no reclama. Lo dice él.
+  const reglasDe = (k) => new Set(cambios.filter((c) => /^tools\/oficinas\/.*(?<!\.test)\.mjs$/.test(c.archivo)).flatMap((c) => {
+    const o = c.archivo.split('/')[2];
+    return c[k].flatMap((l) => (o === 'lista.mjs' ? (/OFICINAS = \[(.*)\]/.exec(l)?.[1].match(/\w+/g) ?? []).map((x) => `la oficina «${x}»`) : [...l.matchAll(/^\s*(?:\{\s*)?id: '([a-z0-9-]+)'/g)].map((m) => `la regla «${m[1]}» de ${o}`)));
+  }));
+  const siguen = reglasDe('mas');
+  for (const x of reglasDe('menos')) if (!siguen.has(x)) d.push(`desaparece ${x}`);
+
   // Los ids del catálogo son permanentes: los registros de la gente los guardan.
   const ids = (k) => new Set(cambios.filter((c) => /^packages\/catalog\/src\//.test(c.archivo) && !/\.test\./.test(c.archivo)).flatMap((c) => c[k].flatMap((l) => [...l.matchAll(/\bid:\s*'([a-z0-9_]+)'/g)].map((m) => m[1]))));
   const quedan = ids('mas');
   for (const x of ids('menos')) if (!quedan.has(x)) d.push(`catálogo: desaparece el id «${x}», que puede estar en lo que ya anotó alguien`);
   return [...new Set(d)];
+}
+
+/** Lo que dice una oficina: { fallas, bien }. Una regla del repo que no se pudo revisar aquí es «no»; las que miran la red se nombran. */
+export function escuchar(nombre, resultados) {
+  const de = (e) => resultados.filter((x) => x.estado === e);
+  const ciegas = de('sin revisar').filter((x) => x.regla.donde === 'repo');
+  const fallas = [
+    ...de('falla').map((x) => `oficina de ${nombre}, ${x.regla.id}: ${x.hallazgos[0]?.texto ?? x.regla.que}`),
+    ...ciegas.map((x) => `oficina de ${nombre}, ${x.regla.id}: no se pudo revisar (${x.hallazgos[0]?.texto})`),
+  ];
+  const otras = de('sin revisar').filter((x) => !ciegas.includes(x)).map((x) => x.regla.id);
+  const bien = `oficina de ${nombre}: ${resultados.length - de('sin revisar').length} reglas sin fallas${otras.length ? `; aquí no se miran: ${otras.join(', ')}` : ''}`;
+  return { fallas, bien: fallas.length ? [] : [bien] };
 }
 
 /** De los resultados a una respuesta. `pruebas` son textos de lo que falta o falla. */
@@ -94,12 +116,10 @@ async function principal() {
   const cambios = leerCambios(base, cabeza);
   const archivos = cambios.map((c) => c.archivo);
 
-  for (const nombre of ['seguridad', 'tecnica', 'diseno', 'leyes']) {
-    const { reglas } = await import(`./${nombre}/reglas.mjs`);
-    const r = await correr(reglas, contexto(), { codigo: true });
-    const mal = r.filter((x) => x.estado === 'falla');
-    for (const x of mal) fallas.push(`oficina de ${nombre}, ${x.regla.id}: ${x.hallazgos[0]?.texto ?? x.regla.que}`);
-    if (!mal.length) bien.push(`oficina de ${nombre}: ${r.filter((x) => x.estado !== 'sin revisar').length} reglas sin fallas`);
+  for (const nombre of OFICINAS) {
+    const r = escuchar(nombre, await correrOficina(() => cargar(nombre), contexto(), { codigo: true }));
+    fallas.push(...r.fallas);
+    bien.push(...r.bien);
   }
 
   try {

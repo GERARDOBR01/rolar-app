@@ -17,6 +17,8 @@ export async function deleteAccount(userId: string): Promise<string | null> {
   }
   forgetLocal(userId);
   await supabase.auth.signOut().catch(() => undefined);
+  // Otra vez: una lectura que venía en camino pudo guardar algo entre una cosa y la otra.
+  forgetLocal(userId);
   return null;
 }
 

@@ -11,11 +11,33 @@ const cambiar = (f, de, a) => {
   assert.ok(s.includes(de), `${f} ya no dice «${de}»: la prueba no prueba nada`);
   return { [f]: s.replace(de, a) };
 };
-const POLITICA = 'web/legal/index.html', PERMISO = 'apps/mobile/src/lib/consent.ts';
+const POLITICA = 'web/legal/index.html', PERMISO = 'apps/mobile/src/lib/consent.ts', TERMINOS = 'web/legal/terminos.html', FICHA = 'docs/lanzamiento.md';
 const ROTO = [
-  ['politica-al-dia', 'cambia la política y nadie lo anota', cambiar(POLITICA, 'No se venden', 'Casi no se venden')],
+  ['voz-se-borra', 'el buzón ya no borra el audio', cambiar('apps/mobile/src/lib/outbox.tsx', 'deleteVoiceSession(d.parse_id', 'olvidar(d.parse_id')],
+  ['voz-se-borra', 'el archivo se queda', cambiar('apps/mobile/src/lib/outbox.tsx', "storage.from('recordings').remove(", "storage.from('recordings').list(")],
+  ['voz-se-borra', 'la política deja de decirlo', cambiar(POLITICA, 'también se van', 'no se van')],
+  ['politica-al-dia', 'cambia la política y nadie lo anota', cambiar(POLITICA, 'Tus datos no se venden', 'Tus datos casi no se venden')],
   ['politica-al-dia', 'la app no sube la versión', cambiar(PERMISO, 'POLICY_VERSION = 3', 'POLICY_VERSION = 2')],
   ['permiso-al-dia', 'cambia lo que se acepta', cambiar(PERMISO, 'Acepto que Rolar guarde', 'Acepto que Rolar guarde y comparta')],
+  ['politica-completa', 'sin uno de los derechos', cambiar(POLITICA, '<strong>Oposición:</strong>', '')],
+  ['politica-completa', 'sin los plazos', cambiar(POLITICA, '20 días hábiles', 'poco tiempo')],
+  ['politica-completa', 'cobrar por pedirlo', cambiar(POLITICA, 'pedir, gratis', 'pedir')],
+  ['politica-completa', 'sin a dónde escribir', cambiar(POLITICA, 'Cómo pedirlo:</strong> escribe a', 'Cómo pedirlo:</strong> ve a')],
+  ['politica-completa', 'la voz deja de ser sensible', cambiar(POLITICA, 'Tu voz, si la usas</strong> <span class="sensible">(sensible)</span>', 'Tu voz, si la usas</strong>')],
+  ['politica-completa', 'sin cómo retirar el permiso', cambiar(POLITICA, 'Tu permiso y cómo retirarlo', 'Tu permiso')],
+  ['politica-completa', 'sin cuánto se guardan', cambiar(POLITICA, 'mientras tengas cuenta', 'un tiempo')],
+  ['politica-completa', 'sin decir que salen de México', cambiar(POLITICA, 'fuera de México', 'confianza')],
+  ['politica-completa', 'sin avisar una filtración', cambiar(POLITICA, 'te escribimos de\n    inmediato', 'te escribimos')],
+  ['politica-completa', 'sin cómo se avisan los cambios', cambiar(POLITICA, 'la app te lo avisa', 'cambia')],
+  ['terminos', 'cambian y nadie lo anota', cambiar(TERMINOS, 'Rolar no cobra', 'Rolar casi no cobra')],
+  ['terminos', 'la política no los enlaza', cambiar(POLITICA, 'href="terminos.html"', 'href="./"')],
+  ['terminos', 'el alta no los enlaza', cambiar('apps/mobile/src/app/entrar.tsx', 'openURL(TERMS_URL)', 'openURL(PRIVACY_URL)')],
+  ['descargo', 'la ficha sin «no es un dispositivo médico»', cambiar(FICHA, 'no es un dispositivo médico', 'es una app')],
+  ['descargo', 'la ficha sin mandar a un profesional', cambiar(FICHA, 'consulta a un profesional de la salud', 'usa Rolar')],
+  ['misma-edad', 'la app cambia y las páginas no', cambiar('packages/core/src/athlete.ts', 'MIN_AGE = 13', 'MIN_AGE = 14')],
+  ['misma-edad', 'los términos dicen otra', cambiar(TERMINOS, '13 años o más', '12 años o más')],
+  ['misma-edad', 'la política deja de decirla', { [POLITICA]: base.leer(POLITICA).replaceAll('13', '') }],
+  ['color', 'vuelve el morado', cambiar('web/legal/estilo.css', '#94291B', '#4A3DEB')],
   ['terceros', 'un paquete con licencia que obliga a abrir el código', cambiar('package-lock.json', '"license": "MIT"', '"license": "GPL-3.0"')],
   ['terceros', 'una letra sin su licencia', { 'apps/mobile/assets/fonts/OFL.txt': null }],
   ['terceros', 'una letra de la que nadie dice el dueño', { 'apps/mobile/assets/fonts/Ajena-Bold.ttf': '' }],

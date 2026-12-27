@@ -1,4 +1,4 @@
-// Los discos de un lado de la barra, dibujados: para cargarla sin hacer la cuenta (decisión 0080). El texto de abajo dice
+// Los discos de un lado de la barra, dibujados: para cargarla sin hacer la cuenta (decisión 0080). El texto de arriba dice
 // lo mismo (platesLine), así que el lector de pantalla se salta el dibujo.
 import { plateStacks, plateTone, type PlateLoad, type PlateUnit } from '@rolar/core';
 import { Text, View } from 'react-native';
@@ -8,13 +8,13 @@ import { makeStyles, plateColors, space, type } from '@/theme';
 const HEAVIEST: Record<PlateUnit, number> = { kg: 25, lb: 45 };
 const TALL = 52;
 
-/** El dibujo con su texto. Sin discos que poner, solo el texto. */
+/** El texto y su dibujo. El texto va arriba: en un teléfono chico, lo que quede bajo la orilla es el dibujo. Sin discos, solo el texto. */
 export function Plates({ load, unit, line }: { load: PlateLoad; unit: PlateUnit; line: string }) {
   const styles = useStyles();
   return (
     <View style={styles.both}>
-      <PlateBar load={load} unit={unit} />
       <Text style={styles.line}>{line}</Text>
+      <PlateBar load={load} unit={unit} />
     </View>
   );
 }

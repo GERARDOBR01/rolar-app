@@ -9,9 +9,10 @@ import { reportError } from './errors';
 import { createQueue, type OutboxStore } from './outbox-queue';
 import type { OutboxDeps, OutboxItem, OutboxKind } from './outbox-steps';
 import { useQueueRunner } from './queue-runner';
-import { isPermanentPgCode, PermanentError } from './retry';
+import { isPermanentPgCode, PermanentError, withTimeout } from './retry';
 import { settleDelivered, settleHistory, type DayData, type HistoryData, type OutboxEntry, type OutboxPayloads } from './rows';
 import { supabase } from './supabase';
+import { deleteVoiceSession } from './voice-delete';
 
 const itemsFor = (userId: string) => db.getAllSync<OutboxItem>('select * from outbox where user_id = ? order by created_at', [userId]);
 
@@ -85,10 +86,17 @@ function depsFor(userId: string): OutboxDeps {
           const d = p as OutboxPayloads['delete'];
           if (d.type === 'bjj') return check((await supabase.from('bjj_sessions').delete().eq('id', d.id).abortSignal(signal)).error);
           if (d.id) check((await supabase.from('gym_sessions').delete().eq('id', d.id).abortSignal(signal)).error);
-          if (d.parse_id) {
-            check((await supabase.from('gym_sessions').delete().eq('parse_id', d.parse_id).abortSignal(signal)).error);
-            check((await supabase.from('parses').update({ status: 'rejected' }).eq('id', d.parse_id).abortSignal(signal)).error);
-          }
+          if (d.parse_id)
+            await deleteVoiceSession(d.parse_id, {
+              async recordingOf(id) {
+                const { data, error } = await supabase.from('parses').select('recording:recordings(id, storage_path)').eq('id', id).abortSignal(signal).maybeSingle();
+                check(error);
+                return (data?.recording ?? null) as unknown as { id: string; storage_path: string } | null;
+              },
+              deleteSession: async (id) => check((await supabase.from('gym_sessions').delete().eq('parse_id', id).abortSignal(signal)).error),
+              removeAudio: async (path) => check((await withTimeout(supabase.storage.from('recordings').remove([path]), 12_000, 'borrar el audio')).error),
+              deleteRecording: async (id) => check((await supabase.from('recordings').delete().eq('id', id).abortSignal(signal)).error),
+            });
           return;
         }
       }

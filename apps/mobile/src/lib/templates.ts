@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef } from 'react';
 
 import { readCache, useSaved, writeCache } from './cache';
 import { useOutbox } from './outbox';
+import { isReadRefused, untilRead } from './retry';
 import { useSession } from './session';
 import { supabase, timeoutSignal } from './supabase';
 
@@ -38,8 +39,8 @@ export function markTemplateUsed(userId: string, id: string, at: string) {
 }
 
 /**
- * Lee tus rutinas de la nube una vez por sesión y deja que cada cambio de aquí suba por el buzón. Va una sola vez,
- * dentro del buzón (_layout.tsx). Sin señal o sin la tabla, no pasa nada: se intenta la próxima vez que abras la app.
+ * Lee tus rutinas de la nube una vez por sesión (si falla, insiste hasta lograrlo) y deja que cada cambio de aquí suba por
+ * el buzón. Va una sola vez, dentro del buzón (_layout.tsx).
  */
 export function useRoutinesSync() {
   const userId = useSession().session?.user.id;
@@ -55,9 +56,11 @@ export function useRoutinesSync() {
       if (uid === userId) outboxRef.current.put('routines', OUTBOX_KEY, { templates, updated_at: at });
     };
     let cancelled = false;
-    (async () => {
+    const stop = untilRead(async () => {
       const { data, error } = await supabase.from('user_routines').select('templates, updated_at').abortSignal(timeoutSignal()).maybeSingle();
-      if (cancelled || error) return;
+      if (cancelled) return true;
+      // Sin señal se vuelve a leer: antes, en un teléfono nuevo, tus rutinas no llegaban hasta cerrar y abrir la app.
+      if (error) return isReadRefused(error.code);
       const waiting = outboxRef.current.entries.some((e) => e.kind === 'routines');
       const phone = { templates: readTemplates(userId), updated_at: readStamp(userId) };
       const cloud = data ? { templates: data.templates as Template[], updated_at: data.updated_at as string } : null;
@@ -72,9 +75,11 @@ export function useRoutinesSync() {
         writeCache(key(userId), step.templates);
         if (step.push) outboxRef.current.put('routines', OUTBOX_KEY, { templates: step.templates, updated_at: at });
       }
-    })();
+      return true;
+    });
     return () => {
       cancelled = true;
+      stop();
       upload = null;
     };
   }, [userId]);

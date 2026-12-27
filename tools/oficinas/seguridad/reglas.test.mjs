@@ -2,13 +2,15 @@
 // Una regla que nunca se ha visto en rojo no se sabe si mira. Aquí se rompe el repo de mentira, una cosa a la vez, y la regla
 // tiene que decirlo. (Las llaves falsas van partidas para que la regla «secretos» no encuentre este archivo.)
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import test from 'node:test';
 
 import { as, newBase } from '../../../packages/nube/src/base.ts';
-import { calificar, contexto, correr, falla, reporte, sinRevisar } from '../oficina.mjs';
+import { OFICINAS } from '../lista.mjs';
+import { calificar, contexto, correr, correrOficina, falla, junta, RAIZ, reporte, sinRevisar } from '../oficina.mjs';
 import { CONTAR, DATOS, ESPACIO, evaluarAuth, evaluarBase, evaluarDatos, evaluarEspacio, LIMITES, PERMISOS } from './nube.mjs';
-import { evaluarAudit, reglas, reglasDelRepo } from './reglas.mjs';
+import { evaluarAudit, evaluarAutores, reglas } from './reglas.mjs';
 
 const HOY = new Date('2026-12-26T12:00:00Z');
 const regla = (id) => reglas.find((r) => r.id === id);
@@ -78,9 +80,52 @@ for (const [id, que, cambios] of ROTOS)
     if (id === 'secretos' || id === 'personal') for (const v of Object.values(cambios)) if (v.length > 12) assert.ok(!JSON.stringify(h).includes(v));
   });
 
-test('cada regla del repo tiene su prueba de que se da cuenta', () => {
-  const probadas = new Set([...ROTOS.map((r) => r[0]), 'autores', 'vulnerabilidades', 'fechas']);
-  assert.deepEqual(reglasDelRepo.map((r) => r.id).filter((id) => !probadas.has(id)), []);
+test('autores: un correo personal en la historia se ve; los que esconde GitHub, no', () => {
+  assert.deepEqual(evaluarAutores([`1+ana${'@'}users.noreply.github.com`, `noreply${'@'}github.com`, '']), []);
+  assert.deepEqual(nivel(evaluarAutores([`ana${'@'}correo.com`])), ['aviso']);
+});
+
+// La nube de mentira: contesta lo que diga cada fila, y la regla tiene que darse cuenta. Cada fila lleva también lo que sí está bien.
+const json = (x, status = 200) => new Response(JSON.stringify(x), { status });
+const VERSIONES = real.archivos(/^supabase\/migrations\//).map((f) => ({ version: f.split('/').at(-1).split('_')[0] }));
+const corrida = (created_at) => json({ workflow_runs: created_at ? [{ created_at }] : [] });
+const CUENTAS = { password_min_length: 8, jwt_exp: 3600, uri_allow_list: 'rolar://**', security_captcha_enabled: true };
+const NUBE_ROTA = [
+  ['nube-extrano', 'una tabla se lee sin sesión', (u) => json(u.includes('/rest/v1/pains') ? [{ id: 1 }] : []), () => json([])],
+  ['nube-extrano', 'la lista de audios se ve', (u) => json(u.includes('/storage/') ? [{ name: 'x' }] : []), () => json({}, 401)],
+  ['nube-funciones', 'una función contesta sin sesión', (u) => json({}, u.endsWith('/coach') ? 200 : 401), () => json({}, 401)],
+  ['nube-permisos', 'una tabla sin RLS', () => json([{ sin_rls: 1, politicas_abiertas: 0, dueno_anon: 0, anon_escribe: 0, truncate: 0, bucket_mal: 0 }]), () => json([{ sin_rls: 0, politicas_abiertas: 0, dueno_anon: 0, anon_escribe: 0, truncate: 0, bucket_mal: 0 }])],
+  ['nube-topes', 'no se pueden contar los audios', () => json([{ salta_rls: true, ve_audios: false, ve_cuentas: true }]), () => json([{ salta_rls: true, ve_audios: true, ve_cuentas: true }])],
+  ['nube-datos', 'audios de quien ya se fue', () => json([{ ruta_ajena: 0, huerfanos: 2, colgado: 0, admins: 1 }]), () => json([{ ruta_ajena: 0, huerfanos: 0, colgado: 0, admins: 1 }])],
+  ['nube-espacio', 'se llena', () => json([{ base: LIMITES.base, audios: 0 }]), () => json([{ base: 1, audios: 0 }])],
+  ['nube-migraciones', 'falta una', () => json(VERSIONES.slice(1)), () => json(VERSIONES)],
+  ['nube-cuentas', 'contraseñas cortas', () => json({ ...CUENTAS, password_min_length: 6 }), () => json(CUENTAS)],
+  ['nube-respaldo', 'el último es viejo', () => corrida('2026-12-01T00:00:00Z'), () => corrida('2026-12-25T00:00:00Z')],
+  ['nube-respaldo', 'nunca ha corrido', () => corrida(null), () => corrida('2026-12-25T00:00:00Z')],
+];
+const conRed = async (red, f) => {
+  const antes = [globalThis.fetch, process.env.SUPABASE_ACCESS_TOKEN];
+  globalThis.fetch = async (u) => red(String(u));
+  process.env.SUPABASE_ACCESS_TOKEN = 'x';
+  try {
+    return await f();
+  } finally {
+    globalThis.fetch = antes[0];
+    if (antes[1] === undefined) delete process.env.SUPABASE_ACCESS_TOKEN;
+    else process.env.SUPABASE_ACCESS_TOKEN = antes[1];
+  }
+};
+for (const [id, que, mal, bien] of NUBE_ROTA)
+  test(`${id}: se da cuenta de «${que}», y sin red no dice que está bien`, async () => {
+    assert.deepEqual([...new Set(nivel(await conRed(mal, () => mirar(id))))], ['falla']);
+    assert.deepEqual(await conRed(bien, () => mirar(id)), []);
+    await assert.rejects(conRed(() => { throw new TypeError('fetch failed'); }, () => mirar(id)));
+  });
+
+test('personal: los avisos de las licencias traen correos de sus autores; en otro archivo igual, no pasan', async () => {
+  const aviso = `{"aviso":"Copyright Ana <ana${'@'}hotmail.com>"}`;
+  assert.deepEqual(await mirar('personal', { 'apps/mobile/src/lib/licencias.json': aviso }), await mirar('personal'));
+  assert.equal((await mirar('personal', { 'apps/mobile/src/lib/otras.json': aviso })).length, (await mirar('personal')).length + 1);
 });
 
 test('una llave pública de respaldo buena pasa', async () => assert.deepEqual(await mirar('respaldo-llave', LLAVE), []));
@@ -133,6 +178,31 @@ test('nube: la configuración de las cuentas', () => {
   assert.deepEqual(evaluarAuth(bien), []);
   for (const mal of [{ password_min_length: 6 }, { mailer_autoconfirm: true }, { external_anonymous_users_enabled: true }, { refresh_token_rotation_enabled: false }, { jwt_exp: 86400 }, { uri_allow_list: 'https://**' }]) assert.deepEqual(nivel(evaluarAuth({ ...bien, ...mal })), ['falla'], JSON.stringify(mal));
   assert.deepEqual(nivel(evaluarAuth({ ...bien, security_captcha_enabled: false })), ['aviso']);
+});
+
+test('la junta: un renglón por oficina, y al final qué no se vio y por qué', async () => {
+  const r = (id, f, mas = {}) => ({ id, que: id, donde: 'repo', revisar: f, ...mas });
+  const una = await correr([r('a', () => []), r('b', () => { throw sinRevisar('sin red'); })], real);
+  const otra = await correr([r('c', () => [falla('secreto interno')], { reservado: true }), r('sin-donde', () => [], { donde: undefined })], real);
+  const rota = await correrOficina(() => import('./no-existe.mjs'), real);
+  const j = junta([{ nombre: 'una', resultados: una }, { nombre: 'otra', resultados: otra }, { nombre: 'rota', resultados: rota }], { publico: true });
+  assert.match(j.texto, /^· una: 10\/10 en 1 de 2 reglas: 0 fallas, 0 avisos, 1 sin revisar\.$/m);
+  assert.match(j.texto, /^✗ otra: 0\/10 en 2 de 2/m);
+  assert.match(j.texto, /^✗ rota: .*\n[\s\S]*no se pudo abrir/m);
+  assert.match(j.texto, /Sin revisar\n· sin red: una\/b$/);
+  assert.ok(!j.texto.includes('secreto interno'));
+  assert.deepEqual([j.fallas, j.completa], [3, false]);
+  assert.match(junta([{ nombre: 'x', resultados: [una[0]] }]).texto, /No quedó nada sin revisar\.$/);
+});
+
+test('revisar.mjs: sale con 0, 1 o 2, con una y con todas', () => {
+  const sale = (...a) => spawnSync(process.execPath, ['tools/oficinas/revisar.mjs', ...a], { cwd: RAIZ, encoding: 'utf8', env: { ...process.env, NODE_TEST_CONTEXT: undefined, GITHUB_ACTIONS: '', GITHUB_STEP_SUMMARY: '' } });
+  assert.equal(sale('ninguna').status, 2);
+  assert.equal(sale().status, 2);
+  const t = sale('todas', '--codigo');
+  assert.equal(t.status, /: [1-9]\d* fallas/.test(t.stdout) ? 1 : 0);
+  for (const o of OFICINAS) assert.match(t.stdout, new RegExp(`^. ${o}: .*/10 en `, 'm'));
+  assert.match(t.stdout, /seguridad\/nube-extrano/);
 });
 
 test('la nota: una falla la baja, lo que no se miró no la sube, y una regla que truena es falla', async () => {

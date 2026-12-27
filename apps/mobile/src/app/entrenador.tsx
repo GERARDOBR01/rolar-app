@@ -200,6 +200,7 @@ export default function Entrenador() {
           onPress={dictation.listening ? dictation.stop : dictation.start}
         />
       )}
+      {dictation.notice}
       {!!(dictation.error || dictation.partial) && <Muted>{dictation.error ?? dictation.partial}</Muted>}
       {!result && <Button label="Listo" onPress={text.trim() ? listen : () => router.back()} disabled={!data || (!text.trim() && !energy && !minutes)} busy={busy} />}
       {!result && proposed && (

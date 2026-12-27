@@ -6,30 +6,16 @@ import { execFile } from 'node:child_process';
 import { createPublicKey } from 'node:crypto';
 
 import { aviso, diasPara, falla, git, RAIZ, sinRevisar } from '../oficina.mjs';
-import { BLOQUEADOS, CON_SCRIPT, CORREOS, DESTINOS, FECHAS, PAQUETES, PERMISOS } from './aceptado.mjs';
+import { BLOQUEADOS, CON_SCRIPT, CORREOS, CORREOS_AJENOS, DESTINOS, FECHAS, PAQUETES, PERMISOS } from './aceptado.mjs';
+import { pasos } from './flujos.mjs';
 import { reglasDeLaNube } from './nube.mjs';
+import { reglasDeOficinas } from './oficinas.mjs';
 
 const TEXTO = /\.(tsx?|[cm]?jsx?|json|ya?ml|sql|md|html|css|sh|toml|txt|svg|example|py|pem)$|^[^.]+$/;
 const CODIGO_APP = /^apps\/mobile\/src\/.*\.tsx?$/;
 const esPrueba = (f) => /\.test\.\w+$/.test(f);
 const FLUJOS = /^\.github\/workflows\/.*\.ya?ml$/;
 const linea = (s, i) => s.slice(0, i).split('\n').length;
-
-/** Los pasos de un flujo, como texto: desde un «- » al siguiente de la misma sangría. */
-function pasos(yml) {
-  const out = [];
-  let steps = -1;
-  for (const l of yml.split('\n')) {
-    const s = l.search(/\S/);
-    if (/^\s*steps:\s*$/.test(l)) steps = s;
-    else if (steps >= 0 && s > steps && /^\s*- /.test(l) && (out.at(-1)?.s === s || !out.at(-1)?.abierto)) out.push({ s, abierto: true, texto: l });
-    else if (steps >= 0 && s >= 0 && s <= steps) {
-      steps = -1;
-      if (out.length) out.at(-1).abierto = false;
-    } else if (out.at(-1)?.abierto) out.at(-1).texto += `\n${l}`;
-  }
-  return out.map((p) => p.texto);
-}
 
 const SECRETOS = {
   'llave privada': /-----BEGIN (?:[A-Z]+ )?PRIVATE KEY-----/,
@@ -72,7 +58,7 @@ export const reglasDelRepo = [
       for (const f of ctx.archivos(TEXTO)) {
         if (f === 'package-lock.json') continue;
         const s = ctx.leer(f);
-        for (const m of s.matchAll(/[\w.%+-]+@[a-z\d-]+(?:\.[a-z\d-]+)*\.[a-z]{2,}\b/gi)) if (!CORREOS.test(m[0])) h.push(falla(`un correo en ${f}:${linea(s, m.index)}`));
+        if (!Object.hasOwn(CORREOS_AJENOS, f)) for (const m of s.matchAll(/[\w.%+-]+@[a-z\d-]+(?:\.[a-z\d-]+)*\.[a-z]{2,}\b/gi)) if (!CORREOS.test(m[0])) h.push(falla(`un correo en ${f}:${linea(s, m.index)}`));
         for (const m of s.matchAll(/(?<![\d.,-])(?:\+?52[ -]?)?\(?\d{2,3}\)?[ -]\d{3,4}[ -]\d{4}(?![\d.,-])/g)) if (!/\.(svg|json)$/.test(f)) h.push(falla(`algo que parece un teléfono en ${f}:${linea(s, m.index)}`));
       }
       return h;
@@ -82,10 +68,7 @@ export const reglasDelRepo = [
     id: 'autores',
     que: 'los commits no enseñan el correo personal de quien los hizo',
     donde: 'repo',
-    revisar() {
-      const malos = git('log', '--format=%ae%n%ce').split('\n').filter((c) => c && !/@users\.noreply\.github\.com$|^noreply@/.test(c));
-      return malos.length ? [aviso(`${malos.length} veces aparece un correo personal en la historia. En GitHub > Settings > Emails: «Keep my email addresses private» y «Block command line pushes that expose my email».`)] : [];
-    },
+    revisar: () => evaluarAutores(git('log', '--format=%ae%n%ce').split('\n')),
   },
   {
     id: 'flujos',
@@ -138,7 +121,7 @@ export const reglasDelRepo = [
         if (v.link || !k.includes('node_modules/')) continue;
         if (!v.resolved?.startsWith('https://registry.npmjs.org/')) h.push(falla(`${nombre} no viene de npm`));
         if (!v.integrity?.startsWith('sha512-')) h.push(falla(`${nombre} no trae sello sha512`));
-        if (v.hasInstallScript && !CON_SCRIPT.includes(nombre)) h.push(falla(`${nombre} corre código al instalarse: míralo y, si está bien, va en aceptado.mjs`));
+        if (v.hasInstallScript && !(nombre in CON_SCRIPT)) h.push(falla(`${nombre} corre código al instalarse: míralo y, si está bien, va en aceptado.mjs`));
       }
       return h;
     },
@@ -317,6 +300,11 @@ export const reglasDelRepo = [
   },
 ];
 
+export function evaluarAutores(correos) {
+  const malos = correos.filter((c) => c && !/@users\.noreply\.github\.com$|^noreply@/.test(c));
+  return malos.length ? [aviso(`${malos.length} veces aparece un correo personal en la historia. En GitHub > Settings > Emails: «Keep my email addresses private» y «Block command line pushes that expose my email».`)] : [];
+}
+
 export function evaluarAudit({ vulnerabilities }, ctx) {
   const vistos = new Map();
   for (const v of Object.values(vulnerabilities)) for (const via of v.via) if (typeof via === 'object') vistos.set(via.url.split('/').at(-1), via);
@@ -332,4 +320,4 @@ export function evaluarAudit({ vulnerabilities }, ctx) {
   return h;
 }
 
-export const reglas = [...reglasDelRepo, ...reglasDeLaNube];
+export const reglas = [...reglasDelRepo, ...reglasDeOficinas, ...reglasDeLaNube];

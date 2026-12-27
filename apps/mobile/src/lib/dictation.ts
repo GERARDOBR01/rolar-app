@@ -4,7 +4,11 @@
 //
 // Android corta la escucha con cada silencio: mientras esté encendido, se vuelve a abrir solo. Si el teléfono no tiene
 // el servicio (o es Expo Go, que no trae el módulo), `available` es false y el botón no aparece.
-import { useCallback, useEffect, useRef, useState } from 'react';
+//
+// La primera vez, antes del permiso del micrófono, dice quién oye tu voz (lib/notices.ts): quien use esto pinta `notice`.
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+
+import { useNotice } from './notice';
 
 type Module = typeof import('expo-speech-recognition').ExpoSpeechRecognitionModule;
 
@@ -35,6 +39,8 @@ export interface Dictation {
   error: string | null;
   start(): void;
   stop(): void;
+  /** La hoja de «Antes de dictar»: va en algún lugar de la pantalla. */
+  notice: ReactNode;
 }
 
 export interface DictationOptions {
@@ -112,7 +118,8 @@ export function useDictation(onHeard: (text: string) => void, { hints, keepOpen 
     };
   }, [keepOpen, open]);
 
-  const start = useCallback(() => {
+  const { guard, sheet } = useNotice('dictado');
+  const listen = useCallback(() => {
     const m = speech();
     if (!m) return;
     setError(null);
@@ -127,5 +134,7 @@ export function useDictation(onHeard: (text: string) => void, { hints, keepOpen 
       .catch(() => setError('El dictado no está disponible ahora.'));
   }, [open]);
 
-  return { available, listening, partial, error, start, stop };
+  const start = useCallback(() => guard(listen), [guard, listen]);
+
+  return { available, listening, partial, error, start, stop, notice: sheet };
 }

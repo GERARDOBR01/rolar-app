@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { isOffline, isPermanentPgCode, isPermanentStatus, isReadRefused, TimeoutError, untilRead, withTimeout } from './retry';
+import { isOffline, isPermanentPgCode, isPermanentStatus, isReadRefused, TimeoutError, untilRead, wakeReads, withTimeout } from './retry';
 
 describe('withTimeout', () => {
   it('deja pasar lo que responde a tiempo', async () => {
@@ -83,4 +83,67 @@ describe('untilRead', () => {
   it('no insiste de más: a los 19 segundos lleva dos lecturas', async () => expect(await run([false, false, false], 19_000)).toBe(2));
   it('en una hora sin suerte lee pocas veces', async () => expect(await run(Array<boolean>(100).fill(false), 3_600_000)).toBeLessThan(25));
   it('al cerrar sesión, deja de leer', async () => expect(await run([false, false, false], 600_000, 6_000)).toBe(2));
+
+  describe('al volver a la app', () => {
+    const after = async (f: (reads: { n: number; ok: boolean }) => Promise<void>) => {
+      vi.useFakeTimers();
+      const reads = { n: 0, ok: false };
+      const stop = untilRead(async () => {
+        reads.n++;
+        return reads.ok;
+      });
+      try {
+        // Lleva rato sin señal: ya lee cada diez minutos.
+        await vi.advanceTimersByTimeAsync(60 * 60_000);
+        await f(reads);
+      } finally {
+        stop();
+        vi.useRealTimers();
+      }
+    };
+    it('lee de una vez, sin esperar los diez minutos', () =>
+      after(async (reads) => {
+        const before = reads.n;
+        reads.ok = true;
+        wakeReads();
+        await vi.advanceTimersByTimeAsync(1);
+        expect(reads.n).toBe(before + 1);
+      }));
+    it('si todavía no hay señal, insiste pronto otra vez, y con un solo reloj', () =>
+      after(async (reads) => {
+        const before = reads.n;
+        wakeReads();
+        await vi.advanceTimersByTimeAsync(6_000);
+        expect(reads.n).toBe(before + 2);
+      }));
+    it('lo que ya salió no se vuelve a leer', () =>
+      after(async (reads) => {
+        reads.ok = true;
+        wakeReads();
+        await vi.advanceTimersByTimeAsync(1);
+        const done = reads.n;
+        wakeReads();
+        await vi.advanceTimersByTimeAsync(3_600_000);
+        expect(reads.n).toBe(done);
+      }));
+    it('a media lectura no hace dos a la vez: la siguiente va enseguida', async () => {
+      vi.useFakeTimers();
+      try {
+        let n = 0;
+        let end: (v: boolean) => void = () => {};
+        const stop = untilRead(() => {
+          n++;
+          return new Promise((r) => (end = r));
+        });
+        wakeReads();
+        expect(n).toBe(1);
+        end(false);
+        await vi.advanceTimersByTimeAsync(1);
+        expect(n).toBe(2);
+        stop();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+  });
 });

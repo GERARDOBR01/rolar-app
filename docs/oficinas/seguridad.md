@@ -29,6 +29,20 @@ Las reglas viven en `tools/oficinas/seguridad`; los ataques a la base, en `packa
 
 El registro de Actions es público: ahí, una falla de la nube dice qué regla fue y no su detalle.
 
+## A las otras oficinas
+
+Una oficina que no mira es peor que no tenerla, porque se le cree. Estas reglas revisan a las cuatro, también a esta:
+
+| Regla | Qué revisa |
+|---|---|
+| `oficinas` | Cada una de `tools/oficinas/lista.mjs` corre en CI, va a la junta de los lunes, la pregunta el guardián y tiene su documento. La que mira la red, además, en la Vigilancia |
+| `reglas-con-prueba` | Cada regla tiene una prueba que la rompe, y ninguna prueba de oficinas está apagada |
+| `aceptados` | Todo riesgo aceptado dice por qué y hasta cuándo. Una huella (Leyes) no es un riesgo: no vence, falla sola si cambia el texto |
+| `sin-ocultar` | Cada regla dice de qué depende, y si no pudo mirar no se da por buena |
+
+`mutantes.test.mjs` lo comprueba de verdad: apaga una regla a la vez y corre las pruebas de su oficina, que tienen que fallar. No
+puede ver si una regla mira lo correcto, ni un riesgo que se acepte dentro de `reglas.mjs`: eso lo lee el alfil.
+
 ## Lo que queda fuera, y por qué
 
 Ninguna app es impenetrable. Esto se sabe y se acepta:

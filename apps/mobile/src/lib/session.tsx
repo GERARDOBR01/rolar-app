@@ -44,6 +44,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       set(session);
       // Una vez por cuenta, entres como entres (con tu contraseña, con Google o por «Olvidé mi contraseña»).
       if (session && session.user.id !== restored) {
+        // Otra cuenta sin haber salido de la anterior (el enlace de «Olvidé mi contraseña»): su lugar no es el de esta.
+        if (restored) forgetPlace();
         restored = session.user.id;
         restoreGymReminders(reminderOf(readPrefs(restored)));
       }

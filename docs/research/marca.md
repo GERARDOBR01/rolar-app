@@ -40,4 +40,8 @@ pudieron abrir desde aquí. Lo que sigue es en lo que coinciden, no una regla.
 **Medidas.** Android: capas de 108 dp, con el dibujo dentro de 66 dp, y una capa de un color. Google Play: PNG de 512 sin esquinas ni
 sombra. Apple: 1024 sin máscara. Sin texto y, en Rolar, sin pixeles (ESENCIA).
 
-**Las propuestas** salen de `tools/marca/barrio/logos2.cjs` y, el puño rudo que pidió el dueño, de `puno.cjs`; con pesas, para que se entienda que es de entrenamiento, de `pesas.cjs`; los simples, de `simples.cjs`. El ícono no cambia hasta que el dueño escoja, y cambiarlo pide APK nuevo.
+**Las propuestas** salen de `tools/marca/barrio/logos2.cjs` y, el puño rudo que pidió el dueño, de `puno.cjs`; con pesas, para que se entienda que es de entrenamiento, de `pesas.cjs`; los simples, de `simples.cjs`. 
+
+**La escogida (27 de diciembre de 2026):** el puño con mancuerna, de `pesas.cjs` ([decisión 0081](../decisions/0081-el-logo.md)). El dueño la usa una semana y
+quizá la edite. La mancuerna y el brazo son de lo más visto en este ramo (arriba): lo suyo es el puño vendado y rudo. En un solo color y a
+24 px se distinguen los discos y el puño, no los dedos.

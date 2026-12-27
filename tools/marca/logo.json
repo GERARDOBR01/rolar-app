@@ -1,0 +1,14 @@
+{
+  "logo": "pesas/mancuerna",
+  "dibujo": "b4d891d247288f22e8b4a695e3fb3382a5568b2f72a7ada126407fd2229d8ca1",
+  "archivos": {
+    "apps/mobile/assets/images/icon.png": "72a0f1fec0a4b57cb10c8d2b1e06f2cdd25bcd0cd32ffce817272103fb982133",
+    "apps/mobile/assets/images/android-icon-foreground.png": "49a616da20bc078ff7ef24f752d53c50cf0eb560f310b9e0484e17c8d3df407d",
+    "apps/mobile/assets/images/android-icon-background.png": "d77aff6809e9d85aeaf77bc04b28be3b35bb449bf753ecffc199ff83052df497",
+    "apps/mobile/assets/images/android-icon-monochrome.png": "876d1929c636c757532bac0e57549db10a6110ee1b1a4923d9801234c49ccc43",
+    "apps/mobile/assets/images/splash-icon.png": "6546b24237ad7f3320d5a10bc8616036493bd10d8d3b06aa9fe2598a126a3faf",
+    "apps/mobile/assets/images/favicon.png": "4703d141ac5c3e710b2595df5d0f48df15c1975708f7d5873336eb8197c68b9a",
+    "tools/marca/play/icono-512.png": "20ac9e46723e60f51f4df9f354d4a28e3b1b589cb6beb69176c6a47229364837",
+    "tools/marca/play/grafico-1024x500.png": "fd0bec03d1e4015808385aa52ceeca5a84377cb7ffd7c80be39ff18fc81e1ae6"
+  }
+}

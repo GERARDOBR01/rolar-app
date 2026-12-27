@@ -11,11 +11,13 @@ import { Alert, AppState, Linking, Platform } from 'react-native';
 import { ErrorScreen } from '@/components/ErrorScreen';
 import { useToday } from '@/lib/awake';
 import { hasAge, hasConsent, POLICY_NEWS, POLICY_VERSION } from '@/lib/consent';
+import { usePendingConsent } from '@/lib/consent-pending';
 import { useErrorReports } from '@/lib/errors';
 import { clearExports } from '@/lib/export';
 import { PRIVACY_URL } from '@/lib/links';
 import { OutboxProvider } from '@/lib/outbox';
 import { usePrefs } from '@/lib/prefs';
+import { wakeReads } from '@/lib/retry';
 import { useRoutinesSync } from '@/lib/templates';
 import { useAthleteSync } from '@/lib/athlete';
 import { restorePlace } from '@/lib/place';
@@ -71,11 +73,19 @@ function Gate() {
   }, [session]);
   const [prefs, change] = usePrefs();
   const today = useToday();
-  const consented = hasConsent(session?.user) && hasAge(prefs, today);
+  const synced = hasConsent(session?.user);
+  // Aceptado sin señal también cuenta: se sube al volver (lib/consent-pending.ts).
+  const waiting = usePendingConsent(session?.user.id ?? null, synced);
+  const consented = (synced || waiting) && hasAge(prefs, today);
   // El archivo de tus datos no se queda en el teléfono de una vez a otra.
   useEffect(() => {
     clearExports('old');
     const sub = AppState.addEventListener('change', (s) => s === 'active' && clearExports('old'));
+    return () => sub.remove();
+  }, []);
+  // Al volver a la app, lo que no se pudo leer se lee otra vez, sin esperar su turno (lib/retry.ts).
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (s) => s === 'active' && wakeReads());
     return () => sub.remove();
   }, []);
   // La política cambió desde la última vez: se dice una vez, y qué cambió.
@@ -121,6 +131,7 @@ function Gate() {
             <Stack.Screen name="guia/[tema]" options={{ title: '' }} />
             <Stack.Screen name="guia/paso" options={{ title: '', presentation: 'modal', ...white }} />
             <Stack.Screen name="no-me-tocaba" options={{ title: 'Lo que no te tocaba' }} />
+            <Stack.Screen name="licencias" options={{ title: 'Licencias' }} />
             <Stack.Screen name="ejercicio/[id]" options={{ title: '' }} />
             <Stack.Screen name="bienvenida" options={{ title: '', headerShown: false }} />
             <Stack.Screen name="rutinas/index" options={{ title: 'Tus rutinas' }} />

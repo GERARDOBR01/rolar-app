@@ -32,7 +32,8 @@ const rusa=()=>{const A='M330,440 C250,300 262,130 400,110 L624,110 C762,130 774
  ${linea([[430,858],[512,836],[594,858]],'#FFF0D6',24)}</g>`;};
 const rojo='<rect width="1024" height="1024" fill="#A33122"/>',verde='<rect width="1024" height="1024" fill="#0F6158"/>';
 const logos={
- mancuerna:{name:'Puño con mancuerna',fondo:rojo,dibujo:puno({c:CREMA,venda:['#0F6158','#0A3F3C'],g:28,giro:-16,escala:.71,en:[512,535],pesa:mancuerna(ACERO,AMBAR,VERDE)})},
+ // `seguro`: el círculo que ningún teléfono debe cortar (las puntas de la mancuerna). `sangra`: hacia dónde sale el brazo, en grados.
+ mancuerna:{name:'Puño con mancuerna',fondo:rojo,seguro:{x:485,y:441,r:464},sangra:{hacia:74,ancho:25},dibujo:puno({c:CREMA,venda:['#0F6158','#0A3F3C'],g:28,giro:-16,escala:.71,en:[512,535],pesa:mancuerna(ACERO,AMBAR,VERDE)})},
  brazo:{name:'Brazo con mancuerna',fondo:`<rect width="1024" height="1024" fill="#F0B23C"/>${rayos('#FFD071')}`,dibujo:'<g transform="translate(-60 84) scale(.92)">'+brazo(PIEL,VERDE)+puno({c:PIEL,venda:['#D8402B','#8E1F1C'],g:36,giro:-6,escala:.52,en:[712,366],brazo:false,pesa:mancuerna(ACERO,NEGRO,TEJA)})+'</g>'},
  rusa:{name:'Pesa rusa con cinta',fondo:verde,dibujo:rusa()},
 };

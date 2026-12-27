@@ -40,6 +40,6 @@ ${f(400, '400Regular/Inter_400Regular.ttf')}${f(600, '600SemiBold/Inter_600SemiB
 
 const archivo = path.join(AQUI, 'html', 'vista-perfil.html');
 fs.writeFileSync(archivo, html);
-execFileSync(CHROME, ['--headless=new', '--disable-gpu', '--hide-scrollbars', '--force-device-scale-factor=1', '--allow-file-access-from-files',
+execFileSync(CHROME, ['--headless=new', '--no-sandbox', '--disable-gpu', '--hide-scrollbars', '--force-device-scale-factor=1', '--allow-file-access-from-files',
   '--window-size=1080,2560', '--virtual-time-budget=3000', `--screenshot=${path.join(AQUI, 'png', 'vista-perfil.png')}`, pathToFileURL(archivo).href], { stdio: 'ignore' });
 console.log('ok vista-perfil');

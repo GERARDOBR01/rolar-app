@@ -720,6 +720,7 @@ export default function Entreno() {
         )}
       </View>
 
+      {dictation.notice}
       <ExercisePicker
         visible={picking !== null}
         title={picking?.kind === 'replace' ? 'Cambiar ejercicio' : 'Elige el ejercicio'}

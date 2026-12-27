@@ -99,7 +99,9 @@ del Atleta; los botones, los íconos y la letra van limpios.
   la hamaca. La cercanía al tapete se dice con palabras y con los aros de la semana.
 - **Lo que anotas tiene color fijo** (`kindTone`): gym ladrillo, jiu jitsu verde. La figura también lo dice: nadie depende de ver
   bien el color.
-- **El disco.** El disco de pesas, el botón que marca la serie, el aro del descanso, el sello del día y el ícono.
+- **El ícono.** Un puño vendado que levanta una mancuerna, sobre ladrillo, rudo y por planos ([decisión 0081](decisions/0081-el-logo.md)). Sale de
+  `tools/marca/logo.mjs`; los PNG no se editan a mano. Dentro de la app no se repite: ahí la cara es tu Atleta.
+- **El disco.** El disco de pesas, el botón que marca la serie, el aro del descanso y el sello del día.
 - **Tu Atleta es tuyo:** piel, pelo y peinado se escogen en Tú, si quieres. En tus lugares se quedan una foto, una planta y una copa, y a
   veces anda un gato: detalles sin aviso ni contador (decisión [0080](decisions/0080-atleta-discos-recuerdos.md)).
 - **Los sellos** (`components/DayStamp.tsx`). Cada día entrenado queda como un disco con el busto de tu monito, en la semana y en el mes. Hoy es un aro;

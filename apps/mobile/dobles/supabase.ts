@@ -7,7 +7,7 @@
 // Responde lo que la app usa: auth, consultas con filtros simples, upsert/insert/update/delete, rpc, storage y funciones.
 import { addDays, localDate } from '@rolar/core';
 
-import { POLICY_VERSION } from '../src/lib/consent';
+import { CONSENT_VERSION, POLICY_VERSION } from '../src/lib/consent';
 import { plainError } from '../src/lib/plain-error';
 
 /**
@@ -116,7 +116,7 @@ let user = {
   created_at: at(addDays(today, -60), 12),
   user_metadata: {
     health_consent_at: at(addDays(today, -60), 12),
-    health_consent_version: 2,
+    health_consent_version: CONSENT_VERSION,
     // Con la política anterior: así se ve que la app avisa el cambio (tools/prueba/recorrido.sh).
     prefs: {
       // De antes: con la hora de ahora, al recargar la «nube» siempre era más nueva y borraba lo que acababas de elegir.

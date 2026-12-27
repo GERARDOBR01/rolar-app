@@ -33,10 +33,14 @@ export function contexto({ cambios = {}, hoy = new Date() } = {}) {
 
 export const diasPara = (fecha, hoy) => Math.ceil((Date.parse(fecha) - hoy.getTime()) / 86_400_000);
 
+/** De qué depende una regla. Una que no lo dice no se sabe si se miró: es una falla, no un «sin revisar». */
+export const DONDE = ['repo', 'internet', 'dueño', 'nube'];
+
 /** Corre las reglas que tocan. Una regla que truena no está bien: es una falla. */
 export async function correr(reglas, ctx, { nube = false, codigo = false } = {}) {
   return Promise.all(
     reglas.map(async (r) => {
+      if (!DONDE.includes(r.donde)) return { regla: r, estado: 'falla', hallazgos: [falla(`no dice de qué depende (donde: ${r.donde})`)] };
       if (codigo && r.donde !== 'repo') return { regla: r, estado: 'sin revisar', hallazgos: [{ texto: 'no depende del código: se revisa en la Vigilancia' }] };
       if (r.donde === 'nube' && !nube) return { regla: r, estado: 'sin revisar', hallazgos: [{ texto: 'se revisa con --nube, en la Vigilancia' }] };
       try {
@@ -51,6 +55,18 @@ export async function correr(reglas, ctx, { nube = false, codigo = false } = {})
   );
 }
 
+/** Una oficina entera. Si sus reglas no abren (un error al escribirlas), es una falla de esa oficina y las demás siguen. */
+export async function correrOficina(cargar, ctx, modo) {
+  let reglas;
+  try {
+    reglas = await cargar();
+    if (!reglas?.length) throw new Error('no tiene reglas');
+  } catch (e) {
+    return [{ regla: { id: 'abrir', que: 'la oficina abre', donde: 'repo' }, estado: 'falla', hallazgos: [falla(`no se pudo abrir: ${e.message}`)] }];
+  }
+  return correr(reglas, ctx, modo);
+}
+
 /** Los avisos no bajan la nota. Lo que no se revisó no la sube: no hay 10 con algo sin mirar. */
 export function calificar(resultados) {
   const cuantos = (e) => resultados.filter((r) => r.estado === e).length;
@@ -61,16 +77,39 @@ export function calificar(resultados) {
 
 const SIGNO = { bien: '✓', falla: '✗', aviso: '!', 'sin revisar': '·' };
 
+/** Lo que encontró una regla, en renglones. El registro de Actions es público: ahí no se cuenta el detalle de una falla de la nube. */
+function detalle({ regla, estado, hallazgos }, publico) {
+  if (publico && regla.reservado && estado !== 'sin revisar') return hallazgos.length ? [`    ${estado}: el detalle no se escribe en público. Córrela en tu computadora.`] : [];
+  return hallazgos.map((h) => `    ${h.nivel ? `${h.nivel}: ` : ''}${h.texto}`);
+}
+const cuenta = (c) => `${c.nota}/10 en ${c.revisadas} de ${c.total} reglas: ${c.fallas} fallas, ${c.avisos} avisos${c.completa ? '' : `, ${c.total - c.revisadas} sin revisar`}.`;
+
 export function reporte(nombre, resultados, { publico = false } = {}) {
   const c = calificar(resultados);
   const lineas = [`Oficina de ${nombre}`, ''];
-  for (const { regla, estado, hallazgos } of resultados) {
-    lineas.push(`${SIGNO[estado]} ${regla.id}: ${regla.que}`);
-    // El registro de Actions es público: ahí no se cuenta el detalle de una falla de la nube, solo qué regla fue.
-    if (publico && regla.reservado && estado !== 'sin revisar') {
-      if (hallazgos.length) lineas.push(`    ${estado}: el detalle no se escribe en público. Córrela en tu computadora.`);
-    } else for (const h of hallazgos) lineas.push(`    ${h.nivel ? `${h.nivel}: ` : ''}${h.texto}`);
-  }
-  lineas.push('', `${c.nota}/10 en ${c.revisadas} de ${c.total} reglas: ${c.fallas} fallas, ${c.avisos} avisos${c.completa ? '' : `, ${c.total - c.revisadas} sin revisar`}.`);
+  for (const r of resultados) lineas.push(`${SIGNO[r.estado]} ${r.regla.id}: ${r.regla.que}`, ...detalle(r, publico));
+  lineas.push('', cuenta(c));
   return { texto: lineas.join('\n'), ...c };
+}
+
+/** La junta: un renglón por oficina, lo que hay que arreglar, y al final qué quedó sin revisar y por qué. */
+export function junta(oficinas, { publico = false } = {}) {
+  const lineas = ['La junta de las oficinas', ''];
+  const mal = [];
+  const porque = new Map();
+  for (const { nombre, resultados } of oficinas) {
+    const c = calificar(resultados);
+    lineas.push(`${SIGNO[c.fallas ? 'falla' : c.avisos ? 'aviso' : c.completa ? 'bien' : 'sin revisar']} ${nombre}: ${cuenta(c)}`);
+    for (const r of resultados) {
+      if (r.estado === 'falla' || r.estado === 'aviso') mal.push(`${SIGNO[r.estado]} ${nombre}, ${r.regla.id}: ${r.regla.que}`, ...detalle(r, publico));
+      if (r.estado === 'sin revisar') {
+        const p = r.hallazgos[0]?.texto || 'no dijo por qué';
+        porque.set(p, [...(porque.get(p) ?? []), `${nombre}/${r.regla.id}`]);
+      }
+    }
+  }
+  if (mal.length) lineas.push('', 'Por arreglar', ...mal);
+  lineas.push('', porque.size ? 'Sin revisar' : 'No quedó nada sin revisar.');
+  for (const [p, ids] of porque) lineas.push(`· ${p}: ${ids.join(', ')}`);
+  return { texto: lineas.join('\n'), ...calificar(oficinas.flatMap((o) => o.resultados)) };
 }
