@@ -7,6 +7,7 @@
 // Responde lo que la app usa: auth, consultas con filtros simples, upsert/insert/update/delete, rpc, storage y funciones.
 import { addDays, localDate } from '@rolar/core';
 
+import { POLICY_VERSION } from '../src/lib/consent';
 import { plainError } from '../src/lib/plain-error';
 
 /**
@@ -116,10 +117,11 @@ let user = {
   user_metadata: {
     health_consent_at: at(addDays(today, -60), 12),
     health_consent_version: 2,
+    // Con la política anterior: así se ve que la app avisa el cambio (tools/prueba/recorrido.sh).
     prefs: {
       // De antes: con la hora de ahora, al recargar la «nube» siempre era más nueva y borraba lo que acababas de elegir.
       at: Date.parse(at(addDays(today, -60), 12)),
-      prefs: { onboarded: true, welcome: 2, belt: mundo.__CINTA ?? 'blue', policy: 2, athlete: { height_cm: null, born_year: mundo.__NACIO === undefined ? 1995 : mundo.__NACIO, sex: null, division: null, custom_limit_kg: null, custom_ruleset: null, weight_goal: 'keep' }, mode: 'sheet', gymDays: [1, 3, 5], bjj: { days: [2, 4], kind: 'mixed' } },
+      prefs: { onboarded: true, welcome: 2, belt: mundo.__CINTA ?? 'blue', policy: POLICY_VERSION - 1, athlete: { height_cm: null, born_year: mundo.__NACIO === undefined ? 1995 : mundo.__NACIO, sex: null, division: null, custom_limit_kg: null, custom_ruleset: null, weight_goal: 'keep' }, mode: 'sheet', gymDays: [1, 3, 5], bjj: { days: [2, 4], kind: 'mixed' } },
     },
   } as Row,
 };

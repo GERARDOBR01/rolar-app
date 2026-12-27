@@ -102,6 +102,10 @@ adb install -r "$APK" > /dev/null
 adb shell pm grant $PKG android.permission.POST_NOTIFICATIONS
 adb logcat -c
 
+# La política de privacidad cambió: la app lo dice al abrir, una sola vez.
+dia 2026-12-01; hay "Cambió la política de privacidad"; foto politica; toca "Entendido"
+abrir; nohay "Cambió la política"
+
 # PARTE=grande corre solo la letra grande, al final (Run workflow > parte): para no esperar todo al ajustar pantallas.
 if [ "${PARTE:-todo}" != grande ]; then
 # ── Los días: jiu jitsu (martes y jueves), gym (lunes, miércoles, viernes) y descanso, cada uno con su lugar ──

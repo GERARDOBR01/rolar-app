@@ -11,6 +11,17 @@ const cat=(a,b,f,banda)=>`<g transform="translate(512 512) scale(1.1) translate(
   <path d="M370 548a42 42 0 0 0 84 0zM596 548a42 42 0 0 0 84 0z" fill="${f}"/>
   <path d="M480 632H570C584 632 590 648 580 658L540 694C531 702 519 702 510 694L470 658C460 648 466 632 480 632Z" fill="${banda?f:b}"/>
   <path d="M525 700V716M525 716C508 750 466 750 446 726M525 716C542 750 584 750 604 726" fill="none" stroke="${f}" stroke-width="26" stroke-linecap="round" stroke-linejoin="round"/></g></g>`;
+/** Un puño sobre la barra: cuatro dedos gruesos, el pulgar en una sola línea y la muñeca. `t`, la cinta en dos dedos. */
+const mano=(k,bar,f,t)=>{
+ const dedos=[[274,322,604],[400,292,616],[526,296,616],[652,330,600]];
+ return `<g transform="rotate(-14 512 512) translate(0 -30)">
+  <path d="M120 446H904" stroke="${bar}" stroke-width="112" stroke-linecap="round"/>
+  <rect x="248" y="300" width="530" height="330" rx="60" fill="${f}"/>
+  ${dedos.map(([x,y,z])=>`<rect x="${x}" y="${y}" width="100" height="${z-y}" rx="50" fill="${k}"/>`).join('')}
+  ${t?`<path d="M400 394H500M526 394H626" stroke="${t}" stroke-width="56"/>`:''}
+  <path d="M328 640H700A52 52 0 0 1 752 692V716C752 800 712 850 668 878V1200H358V878C306 846 274 800 274 716V694A54 54 0 0 1 328 640Z" fill="${k}"/>
+  <path d="M372 772H560A79 79 0 0 0 612 626" fill="none" stroke="${f}" stroke-width="28" stroke-linecap="round"/></g>`;
+};
 const logos={
  gato:{name:'Gato luchador',bg:L,mark:(a,b,f)=>cat(a,b,f)},
  banda:{name:'Gato con banda',bg:V,mark:(a,b,f)=>cat(a,b,f,true)},
@@ -18,12 +29,9 @@ const logos={
   <path d="M396 330V726" stroke="${a}" stroke-width="168" stroke-linecap="round"/>
   <path d="M396 520C410 420 480 372 566 366" fill="none" stroke="${a}" stroke-width="150" stroke-linecap="round"/>
   <circle cx="692" cy="420" r="104" fill="${b}"/>`},
- agarre:{name:'El agarre',bg:M,mark:(a,b,f,mono)=>{const k=mono?a:L;return `
-  <g transform="rotate(-14 512 512)"><path d="M130 446H894" stroke="${mono?a:C}" stroke-width="96" stroke-linecap="round"/>
-  <path d="M352 560H672V800C672 836 648 856 612 856H412C376 856 352 836 352 800Z" fill="${k}"/>
-  <g fill="${k}" stroke="${f}" stroke-width="22"><rect x="284" y="336" width="124" height="306" rx="62"/><rect x="396" y="314" width="124" height="328" rx="62"/><rect x="508" y="314" width="124" height="328" rx="62"/><rect x="620" y="336" width="120" height="306" rx="60"/>
-  <path d="M300 590H596A62 62 0 0 1 596 714H420C350 714 300 670 300 590Z"/></g>
-  <path d="M407 424H509M519 424H621" stroke="${mono?f:P}" stroke-width="54"/></g>`}},
+ agarre:{name:'El agarre',bg:L,mark:(a,b,f)=>mano(a,b,f)},
+ cinta:{name:'El agarre con cinta',bg:L,mark:(a,b,f,mono)=>mano(a,b,f,mono?f:V)},
+ mostaza:{name:'El agarre, mostaza',bg:M,mark:(a,b,f,mono)=>mano(mono?a:L,mono?a:C,f,mono?f:P)},
  atleta:{name:'El Atleta',bg:'#FFD98A',mark:(a,b,f,mono)=>{const pelo=mono?a:C,piel=mono?f:S,banda=mono?f:'#B83418',ropa=mono?a:V,l=mono?a:C;return `<g transform="translate(512 540) scale(1.32) translate(-540 -500)">
   <path d="M236 900C236 780 330 724 430 712H594C694 724 788 780 788 900V1024H236Z" fill="${ropa}"/>
   <path d="M430 640H594V724C594 780 430 780 430 724Z" fill="${piel}"/>
@@ -35,7 +43,7 @@ const logos={
 };
 const icon=(k,mono)=>{const g=logos[k],f=mono?mono[0]:g.bg;return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-label="${g.name}"><rect width="1024" height="1024" fill="${f}"/>${g.mark(mono?mono[1]:P,mono?mono[1]:M,f,!!mono)}</svg>`};
 module.exports={logos,icon};
-if(require.main===module)(async()=>{const {chromium}=require('playwright');const b=await chromium.launch();const p=await b.newPage({viewport:{width:1300,height:700}});
+if(require.main===module)(async()=>{const {chromium}=require('playwright');const b=await chromium.launch();const p=await b.newPage({viewport:{width:1300,height:1000}});
 const c=(s,r,h)=>`<div style="width:${s}px;height:${s}px;border-radius:${r};overflow:hidden">${h}</div>`;
 await p.setContent(`<style>svg{display:block;width:100%}</style><body style="margin:16px;background:#ddd;display:grid;grid-template-columns:repeat(3,1fr);gap:20px">`+Object.keys(logos).map(k=>`<div style="display:flex;gap:12px;align-items:end">${c(280,'62px',icon(k))}<div style="display:grid;gap:10px">${c(76,'50%',icon(k))}${c(48,'11px',icon(k))}${c(24,'5px',icon(k))}${c(64,'50%',icon(k,['#2b2b2f','#f2f2f2']))}</div></div>`).join(''));
 await p.screenshot({path:process.argv[2]??__dirname+'/logos2.png'});await b.close()})();
