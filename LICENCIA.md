@@ -21,6 +21,11 @@ Gerardo Barrera es el único dueño del código, el nombre y el arte, y el únic
 o dar licencias. Si quieres hacer algo que la licencia no permite, escribe a
 [palestra.dev@gmail.com](mailto:palestra.dev@gmail.com).
 
+## Lo que es de otros
+
+La letra de los títulos es [Archivo](https://github.com/Omnibus-Type/Archivo), de The Archivo Project Authors, con la SIL Open Font
+License 1.1: su licencia va junto al archivo, en [`OFL.txt`](apps/mobile/assets/fonts/OFL.txt). Las dependencias conservan la suya.
+
 ## Contribuciones
 
 Este repo no acepta contribuciones de código. Los reportes de errores sí son bienvenidos como issues.

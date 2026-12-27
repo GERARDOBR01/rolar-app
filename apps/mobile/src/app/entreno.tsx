@@ -6,6 +6,7 @@
 //   /entreno?sesion=<id>          corregir una ya guardada
 //   /entreno                      seguir la que está en curso
 import {
+  barPlates,
   hintOf,
   draftTitle,
   applySpoken,
@@ -86,6 +87,7 @@ import { ExercisePicker } from '@/components/ExercisePicker';
 import { FocusSet } from '@/components/FocusSet';
 import type { Anchor } from '@/components/Menu';
 import { Persona } from '@/components/Persona';
+import { Plates } from '@/components/PlateBar';
 import { Sheet, SheetRow } from '@/components/Sheet';
 import { ExerciseLine, SessionFields } from '@/components/LogEditor';
 import { ask, askDelete, Button, Group, LinkRow, Muted, RoundButton, Rule, SectionTitle } from '@/components/ui';
@@ -225,7 +227,6 @@ export default function Entreno() {
   const [savedAs, setSavedAs] = useState<string | null>(null);
   // Tocar un ejercicio de la rutina de hoy: cuál, y dónde está su fila en la hoja (components/ExerciseActions.tsx).
   const [acting, setActing] = useState<{ i: number; anchor: Anchor | null } | null>(null);
-  // El color del día: qué tan cerca está el tapete.
   const exercisePrefs = useExercisePrefs();
   // La hoja lleva el cartel hasta arriba: ahí la hora va clara. Al salir, como siempre.
   const onCartel = onSheet && !!draft && marksSets(draft);
@@ -511,6 +512,8 @@ export default function Entreno() {
       },
     });
   const touched = acting ? draft.log.exercises[acting.i] : undefined;
+  // Los de la serie que sigue; con la hoja, que no marca series, los de la primera.
+  const touchedPlates = touched && marks ? barPlates(touched.sets.find((_, j) => !draft.done[acting!.i]?.[j]) ?? touched.sets[0], touched.exercise_id, prefs.gear) : null;
 
   return (
     <View style={styles.screen}>
@@ -729,6 +732,7 @@ export default function Entreno() {
       <ExerciseActions
         exerciseId={touched?.exercise_id ?? null}
         anchor={acting?.anchor ?? null}
+        plates={touchedPlates ? <Plates {...touchedPlates} /> : null}
         preview={touched ? <SheetRow ex={touched} light={!!draft.light} note={notes[touched.exercise_id]} /> : null}
         {...(touched && marks && canFeel(touched) ? { feel: feelOf(touched.sets), onFeel: (feel) => edit(draftSetFeel(draft, acting!.i, feel)) } : {})}
         onAction={onExerciseAction}

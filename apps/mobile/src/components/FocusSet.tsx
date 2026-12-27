@@ -5,7 +5,6 @@ import type { GymSet } from '@rolar/catalog';
 import {
   hintOf,
   canSplitLoad,
-  catalogItem,
   clock,
   exerciseName,
   FEEL_NAME,
@@ -15,7 +14,7 @@ import {
   nextSetKind,
   nudge,
   partnersOf,
-  platesLine,
+  barPlates,
   progressionVerb,
   SET_KIND_NAME,
   setKind,
@@ -38,6 +37,7 @@ import { makeStyles, radius, space, type, useTheme, type Tone } from '@/theme';
 
 import { Disc } from './Disc';
 import { FEELS } from './ExerciseActions';
+import { Plates } from './PlateBar';
 import { BottomSheet, Button, Choice, Group, GroupBox, LinkRow, Muted, RoundButton } from './ui';
 
 type SetPatch = Partial<GymSet>;
@@ -136,7 +136,7 @@ export function FocusSet({
   const partners = partnersOf(draft.log.exercises, i).map((k) => exerciseName(draft.log.exercises[k]!.exercise_id));
   // Con lo de un lado, el total; si no, los discos, solo para lo que va en barra.
   const total = timed ? '' : totalLine(set, ex.exercise_id);
-  const plates = total || (!timed && catalogItem(ex.exercise_id)?.equipment === 'barbell' ? platesLine(set.weight ?? undefined, unit, prefs.gear[unit]) : '');
+  const plates = total ? null : barPlates(set, ex.exercise_id, prefs.gear);
   const load = loadLabel(set, ex.exercise_id);
   const canSide = !timed && onPerSide && canSplitLoad(ex.exercise_id);
   // El número grande: el peso; sin peso, las reps; y en lo de aguantar, los segundos.
@@ -201,7 +201,7 @@ export function FocusSet({
               <View style={styles.lines}>
                 {partners.length > 0 && <Text style={[styles.line, { color: tone.text }]}>En superserie con {partners.join(' y ')}</Text>}
                 {notes[ex.exercise_id] ? <Text style={[styles.line, { color: tone.text }]}>{notes[ex.exercise_id]}</Text> : null}
-                {plates ? <Text style={styles.line}>{plates}</Text> : null}
+                {total ? <Text style={styles.line}>{total}</Text> : plates ? <Plates {...plates} /> : null}
                 {last ? <Text style={[styles.line, styles.lineMuted]}>La última vez: {last}</Text> : null}
               </View>
               {hint ? (

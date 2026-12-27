@@ -5,6 +5,7 @@
 // Las reglas deciden (packages/core): aquí solo se pintan. Funciona sin señal con lo último guardado y lo del buzón.
 import type { Joint } from '@rolar/catalog';
 import {
+  catDay,
   draftTitle,
   activityTitle,
   bjjDefaults,
@@ -92,6 +93,7 @@ import { useTimeToday } from '@/lib/time-today';
 import { useDayPart, usePlaceOfToday } from '@/lib/place';
 import { useOutbox } from '@/lib/outbox';
 import { outboxName, type OutboxKind } from '@/lib/outbox-steps';
+import { useKeepsakes, useKeepsakesFrom } from '@/lib/keepsakes';
 import { readPrefs, useLook, usePrefs, WELCOME_VERSION } from '@/lib/prefs';
 import { sceneFor } from '@/lib/scenes';
 import { useSession } from '@/lib/session';
@@ -324,6 +326,8 @@ export default function Hoy() {
   const firstPose = heroPoses[0];
   // Cuando ya se sabe qué toca: pedirla hace avanzar la vuelta de ese tipo de lugar.
   const place = firstPose ? sceneFor(sceneKind({ mat: finishedToday ? !gymDone : mat, gym: firstPose !== 'rest' && firstPose !== 'bjj' }), today) : null;
+  const keepsakes = useKeepsakes(userId);
+  useKeepsakesFrom(userId, ctx?.activities, today);
   const part = useDayPart();
   usePlaceOfToday(place?.id ?? null);
   const scene = lugares ? place : null;
@@ -359,6 +363,8 @@ export default function Hoy() {
         {lugares ? (
           <SceneHero
             scene={scene}
+            keepsakes={keepsakes}
+            cat={catDay(today)}
             poses={heroPoses}
             at={heroAt}
             onAt={setPick}

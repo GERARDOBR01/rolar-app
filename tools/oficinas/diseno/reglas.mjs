@@ -49,7 +49,8 @@ export const reglas = [
         // De «<Pressable» al «>» que cierra la etiqueta: los «=>» de adentro no cuentan.
         return [...s.matchAll(/<(Pressable|Button)\b((?:=>|[^>])*)>/g)].flatMap(([, , t]) => {
           const x = [...t.matchAll(/styles\.(\w+)/g)].map((m) => m[1]).find((n) => chicos.has(n));
-          return x && !/\bhitSlop=/.test(t) ? [falla(`${f}: «${x}» mide menos de 44 y no tiene hitSlop`)] : [];
+          const margen = t.match(/\bhitSlop=(?:\{([\d.]+)\})?/);
+          return x && (!margen || (margen[1] !== undefined && +margen[1] < 2)) ? [falla(`${f}: «${x}» mide menos de 44 y no tiene hitSlop`)] : [];
         });
       }),
   },

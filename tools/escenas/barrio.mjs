@@ -132,8 +132,9 @@ for (const l of LUGARES) {
     fs.writeFileSync(path.join(ASSETS, archivo), img);
     peso += img.length;
     ver.push(archivo);
-    // La franja de la hora mide unos 24 puntos: 14 pixeles.
-    horas.push(`      ${parte}: { top: '${hex(promedio(d, W, W, 1))}', dark: ${oscuro(promedio(d, W, W, 14))}, image: require('../../assets/escenas/${archivo}') },`);
+    // La franja de la hora se pinta de `top`: si la hora va clara u oscura sale de ese mismo color.
+    const top = promedio(d, W, W, 1);
+    horas.push(`      ${parte}: { top: '${hex(top)}', dark: ${oscuro(top)}, image: require('../../assets/escenas/${archivo}') },`);
   }
   filas.push(`  {\n    id: '${l.id}', kind: '${l.kind}', name: '${l.name}', ground: ${SUELO.ground}, x: ${SUELO.x},\n    at: {\n${horas.join('\n')}\n    },\n  },`);
 }

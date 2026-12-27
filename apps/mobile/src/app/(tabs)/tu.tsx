@@ -8,6 +8,7 @@ import { startTransition, useEffect, useMemo, useState } from 'react';
 import { Alert, Linking, Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { BuddySheet, buddyLabel } from '@/components/BuddySheet';
 import { BeltBand } from '@/components/BeltBand';
 import { ProfileCard } from '@/components/Profile';
 import { useTabRoom } from '@/components/TabBar';
@@ -25,6 +26,9 @@ import { activitiesOf, dayContext, fetchDay, fetchHistory, historyWithPending, w
 import { PRIVACY_URL } from '@/lib/links';
 import { scheduleGymReminders } from '@/lib/notify';
 import { useOutbox } from '@/lib/outbox';
+import { useBuddy } from '@/lib/buddy';
+import { useKeepsakesFrom } from '@/lib/keepsakes';
+import { forgetPlace } from '@/lib/place';
 import { usePrefs, type Prefs } from '@/lib/prefs';
 import { BJJ_KINDS, EXPERIENCE_OPTIONS, GOAL_OPTIONS, LOOK_HELP, LOOK_OPTIONS, MINUTES, MODE_HELP, MODES, PLACE_OPTIONS, REMINDER_HOURS, REST_START_HELP, REST_STARTS } from '@/lib/profile-options';
 import { useSession } from '@/lib/session';
@@ -43,7 +47,6 @@ const ON_OFF: { value: 'si' | 'no'; label: string }[] = [
 const yes = (on: boolean) => (on ? 'si' : 'no');
 
 const BARS = { kg: [20, 15, 10], lb: [45, 35, 25] } as const;
-const num = (n: number) => String(n).replace('.', ',');
 
 const RESTS: { value: Prefs['rest']; label: string }[] = [
   { value: 'auto', label: 'Según el ejercicio' },
@@ -83,10 +86,14 @@ export default function Tu() {
 
   // Tus números (core/stats.ts): del historial de Diario si ya está, si no de lo de Hoy mientras llega.
   const history = useCached(userId ? historyKey(userId) : null, fetchHistory);
-  const stats = useMemo(() => {
+  const activities = useMemo(() => {
     const base = history.data ?? (day.data ? { gym: day.data.gym, bjj: day.data.bjj, pains: day.data.pains } : null);
-    return base ? profileStats(activitiesOf(historyWithPending(base, outbox.entries)), today) : null;
-  }, [history.data, day.data, outbox.entries, today]);
+    return base ? activitiesOf(historyWithPending(base, outbox.entries)) : null;
+  }, [history.data, day.data, outbox.entries]);
+  const stats = useMemo(() => (activities ? profileStats(activities, today) : null), [activities, today]);
+  useKeepsakesFrom(userId, activities, today);
+  const buddy = useBuddy();
+  const [dressing, setDressing] = useState(false);
 
   // La foto y el nombre se quedan en este teléfono (lib/avatar.ts, prefs).
   const [photoMenu, setPhotoMenu] = useState(false);
@@ -121,13 +128,17 @@ export default function Tu() {
   }
 
   function signOut() {
+    const leave = () => {
+      forgetPlace();
+      return supabase.auth.signOut();
+    };
     const waiting = outbox.entries.length;
-    if (!waiting) return supabase.auth.signOut();
+    if (!waiting) return leave();
     ask(
       '¿Salir de la cuenta?',
       `${waiting === 1 ? 'Una cosa aún no sube' : `${waiting} cosas aún no suben`}. Se quedan en el teléfono y se mandan cuando vuelvas a entrar.`,
       'Salir',
-      () => supabase.auth.signOut(),
+      leave,
     );
   }
 
@@ -208,6 +219,7 @@ export default function Tu() {
                 })}
               </View>
             </GroupBox>
+            <LinkRow label="Tu Atleta" value={buddyLabel(buddy)} onPress={() => setDressing(true)} />
           </Group>
 
           {/* Tu cuerpo de atleta y lo que comes (decisión 0030). */}
@@ -305,7 +317,7 @@ export default function Tu() {
             <SelectRow label="Peso nuevo en" options={UNITS} value={prefs.unit} onChange={(unit) => change({ unit })} />
             <SelectRow
               label="Tu barra"
-              options={BARS[prefs.unit].map((b) => ({ value: b as number, label: `${num(b)} ${prefs.unit}` }))}
+              options={BARS[prefs.unit].map((b) => ({ value: b as number, label: `${String(b)} ${prefs.unit}` }))}
               value={gear?.bar ?? BAR[prefs.unit]}
               onChange={(bar) => change({ gear: { ...prefs.gear, [prefs.unit]: { ...gear, bar } } })}
             />
@@ -313,7 +325,7 @@ export default function Tu() {
               <Text style={styles.name}>Los discos de tu gym ({prefs.unit})</Text>
               <Toggles
                 label="Discos que hay en tu gym"
-                options={PLATES[prefs.unit].map((p) => ({ value: p, label: num(p) }))}
+                options={PLATES[prefs.unit].map((p) => ({ value: p, label: String(p) }))}
                 value={gear?.plates ?? PLATES[prefs.unit]}
                 onChange={(plates) => change({ gear: { ...prefs.gear, [prefs.unit]: { ...gear, plates } } })}
               />
@@ -352,6 +364,8 @@ export default function Tu() {
         </View>
       </ScrollView>
       <StatusBand color={color.grouped} />
+
+      <BuddySheet visible={dressing} onClose={() => setDressing(false)} userId={userId} belt={prefs.belt} />
 
       <BottomSheet visible={photoMenu} title="Tu foto" onClose={() => setPhotoMenu(false)}>
         <View style={styles.sheet}>

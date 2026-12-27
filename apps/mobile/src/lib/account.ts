@@ -5,6 +5,7 @@ import { File } from 'expo-file-system';
 
 import { forgetCache } from './cache';
 import { db } from './db';
+import { forgetPlace } from './place';
 import { errorMessage, supabase, timeoutSignal } from './supabase';
 
 /** Borra la cuenta. Devuelve null si salió bien, o por qué no. */
@@ -32,4 +33,5 @@ export function forgetLocal(userId: string) {
   db.runSync('delete from uploads where user_id = ?', [userId]);
   db.runSync('delete from outbox where user_id = ?', [userId]);
   forgetCache(userId);
+  forgetPlace();
 }

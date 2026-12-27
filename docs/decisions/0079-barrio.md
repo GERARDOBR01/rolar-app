@@ -23,5 +23,6 @@ Cambia los colores (0015, 0067), la letra (0029), los monitos y los lugares (006
 - Cada lugar tiene su paleta clara y oscura, y `theme.test.ts` revisa el contraste de las doce.
 - **El ícono no va aquí.** Cambiarlo cambia la huella de la versión (`runtimeVersion`): los teléfonos con el APK de antes dejarían de
   recibir actualizaciones hasta instalar el nuevo. Va en su propio cambio, cuando el dueño escoja el logo.
-- Quedan fuera hasta que el dueño los pida: caminar entre rincones, saludar al Atleta, armarlo, los discos de la barra y los recuerdos.
+- El mismo día el dueño pidió tres cosas de la maqueta: armar el Atleta, los discos de la barra y los recuerdos ([0080](0080-atleta-discos-recuerdos.md)).
+  Caminar entre rincones y saludar al Atleta quedan fuera.
 - La página, los correos y las piezas de la campaña siguen con los colores de antes.

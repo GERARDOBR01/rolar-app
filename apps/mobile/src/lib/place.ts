@@ -7,7 +7,7 @@ import { useOnAwake } from '@/lib/awake';
 import { PLACE_IDS, setPlace } from '@/theme';
 import type { Place } from '@/figures/scenes';
 
-import { readCache, writeCache } from './cache';
+import { clearCache, readCache, writeCache } from './cache';
 
 const KEY = 'lugar';
 
@@ -15,6 +15,15 @@ const KEY = 'lugar';
 export function restorePlace() {
   const last = readCache<Place>(KEY)?.value;
   if (last && PLACE_IDS.includes(last)) setPlace(last);
+}
+
+/** Al salir o borrar la cuenta: el último lugar dice qué te tocaba, y no debe quedarse para quien entre después. */
+export function forgetPlace() {
+  try {
+    clearCache(KEY);
+  } catch {
+    // Salir no puede fallar por esto.
+  }
 }
 
 /** Pinta la app con los colores de este lugar. Null: todavía no se sabe, y se queda el que estaba. */

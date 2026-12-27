@@ -32,7 +32,7 @@ export const SCENES: readonly Scene[] = [
     at: {
       noche: { top: '#25102E', dark: true, image: require('../../assets/escenas/academia-noche.webp') },
       amanecer: { top: '#431A30', dark: true, image: require('../../assets/escenas/academia-amanecer.webp') },
-      dia: { top: '#431E3E', dark: false, image: require('../../assets/escenas/academia-dia.webp') },
+      dia: { top: '#431E3E', dark: true, image: require('../../assets/escenas/academia-dia.webp') },
       tarde: { top: '#431826', dark: true, image: require('../../assets/escenas/academia-tarde.webp') },
     },
   },

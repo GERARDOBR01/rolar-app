@@ -100,6 +100,8 @@ del Atleta; los botones, los íconos y la letra van limpios.
 - **Lo que anotas tiene color fijo** (`kindTone`): gym ladrillo, jiu jitsu verde. La figura también lo dice: nadie depende de ver
   bien el color.
 - **El disco.** El disco de pesas, el botón que marca la serie, el aro del descanso, el sello del día y el ícono.
+- **Tu Atleta es tuyo:** piel, pelo y peinado se escogen en Tú, si quieres. En tus lugares se quedan una foto, una planta y una copa, y a
+  veces anda un gato: detalles sin aviso ni contador (decisión [0080](decisions/0080-atleta-discos-recuerdos.md)).
 - **Los sellos** (`components/DayStamp.tsx`). Cada día entrenado queda como un disco con el busto de tu monito, en la semana y en el mes. Hoy es un aro;
   el jiu jitsu que viene, un aro suave. Los sellos no se pierden; la racha cuenta semanas (ver «Lo que te da gusto»).
 - **Cómo estás** (`components/BodyPanel.tsx`, [decisión 0043](decisions/0043-como-estas.md)). Una barra por parte del cuerpo, de

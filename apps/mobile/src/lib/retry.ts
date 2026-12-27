@@ -44,8 +44,8 @@ export function isPermanentPgCode(code: string | undefined): boolean {
   return !!code && (code.startsWith('22') || code.startsWith('23'));
 }
 
-/** Cuánto se espera antes de volver a leer: pronto las primeras veces, y luego cada minuto. */
-const READ_AGAIN_MS = [5_000, 15_000, OFFLINE_RETRY_MS];
+/** Cuánto se espera antes de volver a leer: pronto las primeras veces, luego cada minuto y, si sigue sin salir, cada diez. */
+const READ_AGAIN_MS = [5_000, 15_000, ...Array<number>(5).fill(OFFLINE_RETRY_MS), 10 * OFFLINE_RETRY_MS];
 
 /**
  * Repite una lectura hasta que salga. `read` dice si ya no hace falta repetirla. Devuelve cómo parar. Para lo que se lee una

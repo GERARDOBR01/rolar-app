@@ -1,7 +1,7 @@
 // El tema de Rolar (Barrio, decisión 0079): claro u oscuro según el teléfono, la escala de letra de iOS y los colores del lugar
 // de hoy. En el sótano la app es ladrillo; en el tatami, verde.
 // Todo color, fuente y espacio de la app sale de aquí: cambiar la paleta es cambiar este archivo. Ver docs/ESENCIA.md.
-import type { Belt } from '@rolar/core';
+import type { Belt, DayPart } from '@rolar/core';
 import { useSyncExternalStore } from 'react';
 import { StyleSheet, useColorScheme, type TextStyle } from 'react-native';
 
@@ -228,6 +228,26 @@ const SPRITE_RAMPS: Record<Exclude<keyof typeof SPRITE_LETTERS, 'belt'>, readonl
 };
 const SPRITE_OUTLINE = '#1B1026';
 
+/** Tu Atleta (decisión 0080): los tonos de piel y de pelo que se escogen en Tú. El primero de cada uno es el de siempre. */
+export const SKIN_TONES = ['uno', 'dos', 'tres', 'cuatro'] as const;
+export type SkinTone = (typeof SKIN_TONES)[number];
+export const HAIR_TONES = ['ciruela', 'negro', 'rubio'] as const;
+export type HairTone = (typeof HAIR_TONES)[number];
+const SKIN: Record<SkinTone, readonly string[]> = {
+  uno: SPRITE_RAMPS.skin,
+  dos: ['#6E2D30', '#964A3A', '#BA6B4A', '#DA8F62', '#F0B081', '#F9D1A8'],
+  tres: ['#5E2C28', '#83442F', '#A8613E', '#C98253', '#E0A271', '#F3C497'],
+  cuatro: ['#2E1618', '#452320', '#62352A', '#804A36', '#A06547', '#C48A64'],
+};
+const HAIR_RAMP: Record<HairTone, readonly string[]> = {
+  ciruela: SPRITE_RAMPS.hair,
+  negro: ['#0C0912', '#15111E', '#201A2C', '#2E263D', '#443A57', '#655A7C'],
+  rubio: ['#6B3A1E', '#8F5426', '#B87634', '#DB9C48', '#F2C46C', '#FFE3A0'],
+};
+/** El color con que se enseña cada tono al escogerlo. */
+export const skinSwatch = (t: SkinTone): string => SKIN[t][3]!;
+export const hairSwatch = (t: HairTone): string => HAIR_RAMP[t][3]!;
+
 /** La cinta del de kimono, en los mismos seis tonos. La blanca lleva sombra lila para verse sobre el kimono. */
 const SPRITE_BELT: Record<Belt, readonly string[]> = {
   white: ['#6E6A78', '#A39C9C', '#CFC7BC', '#F1EADB', '#FFF9EE', '#FFFFFF'],
@@ -242,12 +262,32 @@ const SPRITE_BASE: Readonly<Record<string, string>> = {
   o: SPRITE_OUTLINE,
   ...Object.fromEntries((Object.keys(SPRITE_RAMPS) as (keyof typeof SPRITE_RAMPS)[]).flatMap((m) => rampLetters(m, SPRITE_RAMPS[m]))),
 };
-const beltPalettes: Partial<Record<Belt, Readonly<Record<string, string>>>> = {};
+const palettes = new Map<string, Readonly<Record<string, string>>>();
 
-/** Los colores de un monito: lo de siempre y tu cinta en las letras de `belt`. */
-export function spritePalette(belt: Belt): Readonly<Record<string, string>> {
-  return (beltPalettes[belt] ??= { ...SPRITE_BASE, ...Object.fromEntries(rampLetters('belt', SPRITE_BELT[belt])) });
+/** Los colores de un monito: lo de siempre, tu cinta, y tu piel y tu pelo si los escogiste. */
+export function spritePalette(belt: Belt, skin: SkinTone = 'uno', hair: HairTone = 'ciruela'): Readonly<Record<string, string>> {
+  const key = `${belt}/${skin}/${hair}`;
+  const known = palettes.get(key);
+  if (known) return known;
+  const made = {
+    ...SPRITE_BASE,
+    ...Object.fromEntries([...rampLetters('belt', SPRITE_BELT[belt]), ...rampLetters('skin', SKIN[skin]), ...rampLetters('hair', HAIR_RAMP[hair])]),
+  };
+  palettes.set(key, made);
+  return made;
 }
+
+/** Los discos de la barra (components/PlateBar.tsx), del más pesado al más ligero: el número dice cuál es, no el color. */
+export const plateColors = ['#A8372A', '#1F5FD0', '#E0A53A', '#0F6A64', '#B9A68E'] as const;
+
+// Los recuerdos y el gato (figures/keepsakes.ts), y la luz que les toca a cada hora para que no parezcan pegados encima.
+const THING_COLORS: Readonly<Record<string, string>> = {
+  l: '#2E6A4A', G: '#3CB49C', p: '#C24A40', P: '#97384A', w: '#FFF1D8', c: '#FFC674', h: '#40203A', s: '#CB996A', k: '#FFFAEE',
+  b: '#1F5FD0', r: '#1B1026', g: '#3CB49C', y: '#FFD98A', o: '#B98258', d: '#5C4038', n: '#2E1836', q: '#CC7355',
+};
+const THING_LIGHT: Record<DayPart, readonly [string, number]> = { amanecer: ['#D98A5A', 0.14], dia: ['#FFE9BE', 0.04], tarde: ['#C8602E', 0.2], noche: ['#33204A', 0.38] };
+export const keepsakePalette = (part: DayPart): Readonly<Record<string, string>> =>
+  Object.fromEntries(Object.entries(THING_COLORS).map(([k, c]) => [k, k === 'y' ? c : mix(c, ...THING_LIGHT[part])]));
 
 /** La sombra de contacto bajo el apoyo del monito (MONITOS.md, regla del suelo): el morado del contorno, translúcido. */
 export const spriteShadow = { color: SPRITE_OUTLINE, opacity: 0.34 };

@@ -1,3 +1,4 @@
+export * from './keepsakes';
 export * from './load';
 export * from './confirm';
 export * from './dates';

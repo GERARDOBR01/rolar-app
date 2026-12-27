@@ -19,6 +19,9 @@ const una = async (id, cambios = {}) => (await correr(reglas.filter((r) => r.id 
 
 for (const r of reglas) test(`${r.id} pasa hoy`, async () => assert.deepEqual((await una(r.id)).hallazgos, []));
 for (const [id, que, texto] of ROTO) test(`${id} se da cuenta: ${que}`, async () => assert.equal((await una(id, { [X]: texto })).estado, 'falla'));
+test('un margen de adorno no cuenta', async () => {
+  assert.equal((await una('tacto', { [X]: '<Pressable hitSlop={0} onPress={() => go()} style={styles.b}>\n  b: { width: 36, height: 36 },' })).estado, 'falla');
+});
 test('un botón chico con margen para el dedo sí pasa', async () => {
   assert.deepEqual((await una('tacto', { [X]: '<Pressable hitSlop={4} onPress={() => go()} style={styles.b}>\n  b: { width: 36, height: 36 },' })).hallazgos, []);
 });

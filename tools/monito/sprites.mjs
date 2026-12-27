@@ -286,7 +286,7 @@ function hanging(g, dy) {
 
 const only = process.argv.find((a) => a.startsWith('--solo='))?.slice(7).split(',');
 const still = process.argv.includes('--quietos');
-const drawFrame = (p, i) => { const s = still ? 0 : i / (p.frames - 1), b = athlete(p.build(s * s * (3 - 2 * s)), p.view); return render(b.groups, b.view, b.marks); };
+const drawFrame = (p, i, hair) => { const s = still ? 0 : i / (p.frames - 1), b = athlete(p.build(s * s * (3 - 2 * s)), p.view, hair); return render(b.groups, b.view, b.marks); };
 
 // ── El Atleta (decisión 0079) ───────────────────────────────────────────────
 /** Las proporciones sobre el cuerpo de arriba: la cabeza (`head`), lo alto y lo ancho del cuerpo, y lo que engorda (`grow`). */
@@ -296,8 +296,11 @@ const HEAD = ['head', 'ears', 'hair', 'headband'];
 const THING = /^(db|bar|disco|post|bottle|knot)/;
 /** Lo que se agranda la vista: el Atleta es más alto que el cuerpo de arriba. */
 const AIR = { x: 12, y: 16 };
+/** Los peinados que se escogen en Tú. El primero es el de siempre y va completo; de los demás se guarda solo lo que cambia. */
+export const HAIRS = ['copete', 'corto', 'chino', 'chongo'];
+const CURLS = [[-8, 6, 3], [-5, 10, 4], [0, 12, 4], [5, 11, 3], [8.6, 7, 2], [-3, 13, -1], [4, 13.4, -2], [-9, 9, -1], [9.6, 10, -3], [1, 8.8, 8], [-5, 7.6, 7.4], [6, 8, 6.6]];
 /** Cabeza chica y piernas largas: el mismo cuerpo y las mismas poses, estirados. */
-function athlete(b, view) {
+function athlete(b, view, hair = HAIRS[0]) {
   const { head: hy, tall: by, wide: bx, grow } = ATHLETE, c = b.headC;
   // La cabeza se encoge desde el cuello, que sí se movió con el cuerpo.
   const nape = [c[0], c[1] - 10, c[2]], base = [nape[0] * bx, nape[1] * by, nape[2]];
@@ -309,13 +312,17 @@ function athlete(b, view) {
   });
   // La cara, otra vez: en una cabeza chica caben menos pixeles.
   const at = (x, y, z) => onHead([c[0] + x, c[1] + y, c[2] + z]), W = LETTERS.gi[5], B = LETTERS.hair[1], D = LETTERS.skin[0];
+  const mane = groups.find((g) => g.name === 'hair'), base0 = mane.shapes[0];
+  if (hair === 'corto') mane.shapes = [(x, y, z) => base0(x, y, z) + 0.7];
+  if (hair === 'chongo') mane.shapes = [base0, ball(at(2, 13.6, -3), 4.6 * hy), limb(at(0, 10, 2), at(2, 12, -2), 3 * hy, 3 * hy)];
+  if (hair === 'chino') mane.shapes = [base0, ...CURLS.map((q) => ball(at(...q), 3.5 * hy))];
   const marks = [[at(-5.8, 2.2, 8), 'head', [`${B}${B}${B}`, ` ${W}o`, '  o']], [at(2.4, 2.2, 8.6), 'head', [`${B}${B}${B}`, `o${W} `, 'o  ']], [at(-2, -6, 8.6), 'head', [`${D}${D}${D}`]]];
   return { groups, marks, view: { ...view, w: view.w + AIR.x, cx: view.cx + AIR.x / 2, h: view.h + AIR.y, floor: view.floor + AIR.y } };
 }
 
 /** Cada pose y sus cuadros, en letras: { push: [filas, …], … }. Se reparten entre los núcleos de la computadora. */
-export async function frames() {
-  const jobs = Object.entries(POSES).filter(([k]) => !only || only.includes(k)).flatMap(([k, p]) => Array.from({ length: still ? 1 : p.frames }, (_, i) => [k, i]));
+export async function frames(hair = HAIRS[0]) {
+  const jobs = Object.entries(POSES).filter(([k]) => !only || only.includes(k)).flatMap(([k, p]) => Array.from({ length: still ? 1 : p.frames }, (_, i) => [k, i, hair]));
   const out = {};
   let next = 0;
   await Promise.all(Array.from({ length: Math.min(jobs.length, os.availableParallelism()) }, () => new Promise((done, fail) => {
@@ -327,7 +334,7 @@ export async function frames() {
   })));
   return Object.fromEntries(Object.keys(POSES).filter((k) => out[k]).map((k) => [k, out[k]]));
 }
-if (!isMainThread && workerData?.monito) parentPort.on('message', ([k, i]) => parentPort.postMessage([k, i, drawFrame(POSES[k], i)]));
+if (!isMainThread && workerData?.monito) parentPort.on('message', ([k, i, hair]) => parentPort.postMessage([k, i, drawFrame(POSES[k], i, hair)]));
 
 /** Los colores para revisar fuera de la app (la app usa los de theme.ts, con los mismos valores). */
 export const RAMPS = {
@@ -389,9 +396,49 @@ ${body}
   console.log('sprites.ts', Math.round(fs.statSync(SALIDA).size / 1024), 'KB');
 }
 
+/**
+ * Un peinado, como lo que cambia sobre el de siempre: por fila, `renglón:columna:letras`, y las filas separadas por «/».
+ * Casi todo el cuerpo es igual: guardarlo completo otra vez pesaría tres veces más.
+ */
+function patch(was, now) {
+  const out = [];
+  now.forEach((row, y) => {
+    const old = was[y];
+    if (row === old) return;
+    let a = 0, z = row.length;
+    while (row[a] === old[a]) a++;
+    while (row[z - 1] === old[z - 1]) z--;
+    out.push(`${y}:${a}:${pack(row.slice(a, z))}`);
+  });
+  return out.join('/');
+}
+function writeHair(all, styles) {
+  const file = path.join(path.dirname(SALIDA), 'hair.ts');
+  fs.writeFileSync(
+    file,
+    `// Generado por tools/monito/sprites.mjs: no se edita a mano (decisión 0080).
+// Los peinados del Atleta: solo los pixeles que cambian sobre SPRITES, por cuadro, como «renglón:columna:letras».
+import type { Pose } from './index';
+
+export const HAIR_STYLES = [${HAIRS.map((h) => `'${h}'`).join(', ')}] as const;
+export type HairStyle = (typeof HAIR_STYLES)[number];
+
+export const HAIR: Record<Exclude<HairStyle, '${HAIRS[0]}'>, Record<Pose, readonly string[]>> = {
+${Object.entries(styles).map(([h, poses]) => `  ${h}: {\n${Object.entries(poses).map(([p, fs_]) => `    ${p}: [\n${fs_.map((rows, i) => `      '${patch(all[p][i], rows)}',`).join('\n')}\n    ],`).join('\n')}\n  },`).join('\n')}
+};
+`,
+  );
+  console.log('hair.ts', Math.round(fs.statSync(file).size / 1024), 'KB');
+}
+
 if (main) {
   const all = await frames();
-  if (!only && !still) write(all);
+  if (!only && !still) {
+    write(all);
+    const styles = {};
+    for (const h of HAIRS.slice(1)) styles[h] = await frames(h);
+    writeHair(all, styles);
+  }
   if (process.argv.includes('--ver')) {
     const svg = (rows, s) => `<svg width="${rows[0].length * s}" height="${rows.length * s}">${spriteSvg(rows, 0, 0, s)}</svg>`;
     fs.writeFileSync(path.join(AQUI, 'sprites.html'), `<!doctype html><body style="margin:0;padding:24px;background:#F2EADB">${Object.values(all).map((fs_) => `<div style="display:flex;gap:16px;align-items:flex-end;margin-bottom:16px">${fs_.map((r) => svg(r, 5)).join('')}</div>`).join('')}</body>`);

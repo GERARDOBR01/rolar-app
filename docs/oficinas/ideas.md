@@ -60,8 +60,11 @@ Tres peones buscaron referencias. Lo que encontraron y las tres direcciones, en 
 
 | Idea | De quién | Auditoría | Estado | Prueba o qué falta | Desde |
 |---|---|---|---|---|---|
-| Los botones con medida escrita llegan a 44 puntos | Oficina de diseño | pasa con condiciones | elegida | `tools/oficinas/diseno/reglas.test.mjs` y `apps/mobile/src/lib/touch.test.ts`. Los tres vetos, corregidos; falta la segunda revisión del auditor. En las filas de series, ± llega a 44 de alto pero no de ancho: no cabe | 2026-12-27 |
-| Nueva identidad: Barrio, con el Atleta | Oficina de diseño | pendiente | en espera | La eligió el dueño ([decisión 0079](../decisions/0079-barrio.md)). Falta su auditoría y que él vea el antes y después | 2026-12-27 |
+| Los botones con medida escrita llegan a 44 puntos | Oficina de diseño | pasa con condiciones | hecha | `tools/oficinas/diseno/reglas.test.mjs` y `apps/mobile/src/lib/touch.test.ts`. Los tres vetos, corregidos y revisados otra vez. En las filas de series, ± llega a 44 de alto pero no de ancho: no cabe | 2026-12-27 |
+| Nueva identidad: Barrio, con el Atleta | Oficina de diseño | pasa con condiciones | hecha | `apps/mobile/src/theme.test.ts` y `apps/mobile/src/figures/sprites.test.ts` ([decisión 0079](../decisions/0079-barrio.md)). El primer veto (la hora no se leía en la Academia de día) se corrigió | 2026-12-27 |
+| Los discos de un lado de la barra, dibujados | El dueño | pasa con condiciones | hecha | `packages/core/src/plates.test.ts` ([decisión 0080](../decisions/0080-atleta-discos-recuerdos.md)) | 2026-12-27 |
+| Armar tu Atleta: piel, pelo y peinado, solo en el teléfono | El dueño | pasa con condiciones | hecha | `apps/mobile/src/lib/buddy.test.ts` | 2026-12-27 |
+| Recuerdos en tus lugares, y el gato | El dueño | pasa con condiciones | hecha | `packages/core/src/keepsakes.test.ts` | 2026-12-27 |
 | Quitar «OSS» del estandarte de la academia | Peón de diseño | pendiente | en espera | Salió al vestir los lugares (`tools/escenas/barrio.mjs`) | 2026-12-27 |
 | La gráfica «Sesión a sesión» no deja ver si avanzas | Oficina de diseño | pendiente | en espera | Enseñar antes y después | 2026-12-27 |
 | Comida parece una tabla; Rutinas y Pegar se ven vacías | Oficina de diseño | pendiente | en espera | Enseñar antes y después | 2026-12-27 |

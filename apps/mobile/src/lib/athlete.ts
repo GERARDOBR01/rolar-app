@@ -66,7 +66,8 @@ export function useAthleteSync() {
         .abortSignal(timeoutSignal());
       if (cancelled) return true;
       // Sin señal se vuelve a leer: antes, si fallaba al abrir, tu peso no llegaba hasta la próxima vez.
-      if (error) return isPermanentPgCode(error.code);
+      // Sin permiso (42501) no se arregla leyendo otra vez.
+      if (error) return error.code === '42501' || isPermanentPgCode(error.code);
       const waiting = new Set(outboxRef.current.entries.filter((e) => e.kind === 'athlete_day').map((e) => (e.payload as AthleteDay).day));
       const { days, push } = mergeAthleteDays(readAthleteDays(userId), (data ?? []) as AthleteDay[], waiting, since);
       write(userId, days);

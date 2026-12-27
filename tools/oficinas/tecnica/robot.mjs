@@ -267,6 +267,58 @@ const pruebas = {
     await context.close();
     return [...mal, ...errores];
   },
+  async 'tu Atleta se queda como lo escogiste, los recuerdos salen sin señal y los discos se ven'(b) {
+    const mal = [];
+    const chico = { viewport: { width: 360, height: 640 } };
+    const { context, page, errores, foto } = await abrir(b, { ruta: '/tu', mundo: { __DIAS: 60, __LETRA: 1.3 }, pantalla: chico });
+    const marcado = (que) => page.getByLabel(que, { exact: true }).filter({ visible: true }).last().getAttribute('aria-checked');
+    await toca(page, 'Tu Atleta');
+    for (const que of ['Tono 4 de 4', 'Rubio', 'Chongo']) await toca(page, que);
+    await page.waitForTimeout(400);
+    await foto('atleta-hoja');
+    // La hoja va encima de la pantalla: lo que tapa no cuenta como encimado.
+    for (const x of (await page.evaluate(revisarCabe)).filter((q) => !q.startsWith('se enciman'))) mal.push(`la hoja de tu Atleta: ${x}`);
+    await toca(page, 'Listo');
+    await espera(page, 'Pelo rubio, chongo').catch(() => mal.push('la fila no dice lo que escogiste'));
+    await page.reload();
+    await espera(page, 'Pelo rubio, chongo').catch(() => mal.push('al abrir otra vez se perdió tu Atleta'));
+    await toca(page, 'Tu Atleta');
+    if ((await marcado('Tono 4 de 4')) !== 'true') mal.push('al abrir otra vez se perdió el tono');
+
+    // Los recuerdos: se ganan al leer el historial y siguen ahí sin señal, en una sola etiqueta con el lugar.
+    const lugar = () => page.getByAltText(/^Lugar: /).first().getAttribute('alt', { timeout: 15_000 });
+    await page.goto(url);
+    await page.getByAltText(/^Lugar: .*una foto/).first().waitFor({ timeout: 15_000 }).catch(async () => mal.push(`con 60 días no sale la foto: «${await lugar()}»`));
+    await context.addInitScript(() => { globalThis.__SIN_RED = true; });
+    await page.reload();
+    if (!/una foto/.test(await lugar())) mal.push(`sin señal se fue la foto: «${await lugar()}»`);
+    await foto('recuerdos-sin-senal');
+
+    // Los discos: con la hoja, al tocar el ejercicio; guiado, junto al peso, sin que «Serie hecha» se salga de la pantalla.
+    await page.goto(`${url}/entreno?focus=push&suave=0`);
+    await toca(page, 'Press banca');
+    await espera(page, /^Por lado: /).catch(() => mal.push('con la hoja no salen los discos'));
+    await foto('discos-hoja');
+    await context.close();
+    const otra = await abrir(b, { ruta: '/tu', mundo: { __LETRA: 1.3 }, pantalla: chico });
+    await toca(otra.page, 'Con la hoja');
+    await toca(otra.page, 'Guiado');
+    await otra.page.waitForTimeout(500);
+    // Hoy lee el historial, y de ahí sale el peso.
+    await otra.page.goto(url);
+    await espera(otra.page, 'Me duele');
+    await otra.page.waitForTimeout(1000);
+    await otra.page.goto(`${url}/entreno?focus=push&suave=0`);
+    const hecha = otra.page.getByLabel('Serie hecha').filter({ visible: true }).last();
+    await hecha.waitFor({ timeout: 15_000 });
+    await espera(otra.page, /^Por lado: /).catch(() => mal.push('en guiado no salen los discos'));
+    const q = await hecha.boundingBox();
+    if (!q || q.y + q.height > 640) mal.push(`en un teléfono chico «Serie hecha» queda fuera de la pantalla (${JSON.stringify(q)})`);
+    await otra.foto('discos-guiado');
+    mal.push(...otra.errores);
+    await otra.context.close();
+    return [...mal, ...errores];
+  },
   async 'serie por serie: un toque es una serie, se puede deshacer y el descanso sigue si sales'(b) {
     const mal = [];
     const { context, page, errores, foto } = await abrir(b, { ruta: '/tu' });

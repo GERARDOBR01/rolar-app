@@ -2,12 +2,13 @@
 // escrito a mano). Cada ejercicio es una línea; al tocarla se abre con sus series, que se ajustan con ±.
 // En la rutina guiada, el número de cada serie es también su marca de hecha.
 import type { GymExerciseEntry, GymSet } from '@rolar/catalog';
-import { canSplitLoad, exerciseName, LOAD_NAME, loadMode, nextSetKind, SET_KIND_MARK, SET_KIND_NAME, setKind, setKindPatch, stepFor, summarizeSets, totalLine } from '@rolar/core';
+import { barPlates, canSplitLoad, exerciseName, LOAD_NAME, loadMode, nextSetKind, SET_KIND_MARK, SET_KIND_NAME, setKind, setKindPatch, stepFor, summarizeSets, totalLine } from '@rolar/core';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, Text, useWindowDimensions, View } from 'react-native';
 
 import { NumField } from './NumField';
+import { Plates } from './PlateBar';
 import { Button, Choice, Field, Muted } from './ui';
 import { font, makeStyles, space, type } from '@/theme';
 import { usePrefs } from '@/lib/prefs';
@@ -114,6 +115,9 @@ export function ExerciseLine({
     if (patch.weight === undefined && 'weight' in patch) patch = { ...patch, unit: undefined };
     onChangeSet(j, patch);
   };
+
+  // Los discos de la serie que sigue: solo lo que va en barra, y con el peso total.
+  const plates = !planning && done ? barPlates(ex.sets.find((_, j) => !done[j]), ex.exercise_id, prefs.gear) : null;
 
   return (
     <View style={[doubtful && styles.doubtful]}>
@@ -271,6 +275,7 @@ export function ExerciseLine({
               )}
             </View>
           ))}
+          {plates && <Plates {...plates} />}
           <View style={styles.row}>
             <Button variant="ghost" repeat label="+ Serie" onPress={onAddSet} style={styles.small} />
             {ex.sets.length > 0 && !planning && (
@@ -312,6 +317,7 @@ export function SessionFields({
       <NumField label="minutos" gap={space.xl} int width={56} step={5} max={600} value={duration} onChange={(v) => onChange({ duration_min: v, session_rpe: rpe })} />
       <NumField
         label="esfuerzo 1-10"
+        gap={space.xl}
         width={48}
         step={1}
         max={10}
