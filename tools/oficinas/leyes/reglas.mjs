@@ -135,7 +135,7 @@ export const reglas = [
     donde: 'repo',
     revisar(c) {
       const h = [];
-      const buzon = c.leer('apps/mobile/src/lib/outbox.tsx').replace(/^\s*\/\/.*$|\/\*[\s\S]*?\*\//gm, '');
+      const buzon = c.leer('apps/mobile/src/lib/outbox.tsx').replace(/(^|\s)\/\/.*$|\/\*[\s\S]*?\*\//gm, '');
       if (!/deleteVoiceSession\(d\.parse_id/.test(buzon)) h.push(falla('el buzón borra la sesión y deja el audio'));
       if (!/storage\.from\('recordings'\)\.remove\(/.test(buzon)) h.push(falla('nadie quita el archivo de audio'));
       if (!/también se van\s+el audio/.test(c.leer(POLITICA))) h.push(falla('la política no dice que el audio se va con la sesión'));

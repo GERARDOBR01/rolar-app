@@ -50,7 +50,14 @@ export default function Permiso() {
     setBusy(false);
   }
 
-  async function takeData() {
+  function takeData() {
+    Alert.alert('Llevarte tus datos', 'Un archivo con todo lo que has anotado. Trae datos de salud: compártelo solo con quien confíes.', [
+      { text: 'Cancelar', style: 'cancel' },
+      { text: 'Armar archivo', onPress: () => void share() },
+    ]);
+  }
+
+  async function share() {
     setBusy(true);
     const why = await shareMine(prefs);
     setBusy(false);

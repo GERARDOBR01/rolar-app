@@ -35,7 +35,12 @@ export function dudas(cambios) {
   toca(/(^|\/)CLAUDE\.md$/, 'cambian las reglas del proyecto');
   // Con qué se decide: si cambia quien revisa, no basta con que él mismo diga que está bien.
   toca(/^tools\/oficinas\/((guardian|oficina|revisar)\.mjs|seguridad\/(oficinas|flujos)\.mjs)$/, 'cambia con qué se revisa todo lo demás');
-  nuevas(/^tools\/oficinas\/.*(?<!\.test)\.mjs$/, /\bdonde: *(?!'repo')\S/);
+  nuevas(/^tools\/oficinas\/.*(?<!\.test)\.mjs$/, /\bdonde: *(?!'repo')\S|\bdonde['"]?\]?\s*=/);
+  // La lista: agregar una oficina es de todos los días; cualquier otra cosa puede esconder una regla.
+  nuevas(/^tools\/oficinas\/lista\.mjs$/, /^(?!\s*(\/\/|\/\*\*|export const OFICINAS = \[[^\]]*\];\s*$)).*\S/);
+  // Con qué corren las pruebas de la app: un `"test": "true"` las apaga en verde.
+  nuevas(/(^|\/)package\.json$/, /^\s*"(pre|post)?(test|typecheck|lint)":/);
+  toca(/(^|\/)(vitest|vite|eslint)\.config\.\w+$|(^|\/)tsconfig[\w.]*\.json$/, 'cambia cómo se revisa el código');
   nuevas(/^\.github\/workflows\//, /continue-on-error|^\s*(- )?(if|shell|paths-ignore|branches-ignore):|\|\|\s*true|\bset \+e\b|\bexit 0\b/);
   nuevas(/^tools\/prueba\//, /\|\|\s*(true|:)|\bset \+e\b|\bexit 0\b|\bmal=0\b/);
   const quitados = (re, sin) => cambios.filter((c) => re.test(c.archivo)).forEach((c) => {
@@ -43,7 +48,8 @@ export function dudas(cambios) {
     if (n) d.push(`${c.archivo}: se quitan o cambian ${n} líneas de lo que se prueba`);
   });
   quitados(/^\.github\/workflows\//, /^\s*(- )?uses:/);
-  quitados(/^tools\/prueba\/.*\.(sh|py)$/, /^$/);
+  quitados(/^tools\/prueba\/.*\.(sh|py|mjs)$/, /^$/);
+  quitados(/^tools\/oficinas\/(seguridad\/mutantes\.test|tecnica\/robot)\.mjs$/, /^\s*(await page\.waitForTimeout|async ')/);
 
   // Pruebas: que no desaparezcan sin que alguien lo diga. Un archivo que se mueve sale como quitado y agregado: se compensa.
   const PRUEBA = /\b(it|test|describe)(\.each)?\(/;

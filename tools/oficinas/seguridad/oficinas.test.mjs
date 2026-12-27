@@ -30,6 +30,7 @@ const ROTOS = [
   ['oficinas', 'CI ya no corre las pruebas de la app', cambiar(CI, '      - run: npm test\n', ''), /no corre «npm test»/],
   ['oficinas', 'CI ya no revisa los tipos', cambiar(CI, 'npm run typecheck', 'npm run typecheck || true'), /no corre «npm run typecheck»/],
   ['oficinas', 'los tipos pueden fallar', cambiar(CI, '- run: npm run typecheck', '- run: npm run typecheck\n        continue-on-error: true'), /no corre «npm run typecheck»/],
+  ['oficinas', 'otra consola para todo el flujo', cambiar(CI, 'jobs:\n', 'defaults:\n  run:\n    shell: bash {0}\n\njobs:\n'), /no corre «npm test»/],
   ['oficinas', 'el trabajo entero no corre', cambiar(CI, '  check:\n', '  check:\n    if: false\n'), /leyes no corre en/],
   ['oficinas', 'CI no corre en los pull requests', cambiar(CI, '  pull_request:\n', ''), /no corre en cada cambio/],
   ['oficinas', 'CI deja una oficina sin probar', cambiar(CI, 'tools/oficinas/*/*.test.mjs', 'tools/oficinas/seguridad/*.test.mjs'), /no corre las pruebas/],

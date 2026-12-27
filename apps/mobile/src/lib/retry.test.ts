@@ -28,6 +28,7 @@ describe('withTimeout', () => {
 
 describe('sin señal', () => {
   it('reconoce la red caída y el tiempo agotado, no los demás errores', () => {
+    expect(isOffline(new Error('Failed to send a request to the Edge Function'))).toBe(true);
     expect(isOffline(new Error('TypeError: Network request failed'))).toBe(true);
     expect(isOffline(new Error('Failed to fetch'))).toBe(true);
     expect(isOffline(new TimeoutError('Mandar a la nube: no respondió en 20 s'))).toBe(true);

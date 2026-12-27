@@ -22,7 +22,7 @@ const FLOJO = /continue-on-error:\s*(?!false)\S|\bset \+e\b|\bexit 0\b|^\s*(?:- 
 /** Las oficinas que corre un flujo: { oficina, op: sus opciones, firme: si falla, el flujo sale en rojo }. */
 export function oficinasDe(yml) {
   const s = yml.replace(/^\s*#.*$/gm, '');
-  const trabajo = /^ {4}(if|continue-on-error):/m.test(s);
+  const trabajo = /^ {4}(if|continue-on-error):|^\s*defaults:/m.test(s);
   return pasos(s).flatMap((p) =>
     [...p.matchAll(/^(.*)\bnode tools\/oficinas\/revisar\.mjs (\w+)(.*)$/gm)].map(([, antes, oficina, despues]) => ({
       oficina,
@@ -35,5 +35,5 @@ export function oficinasDe(yml) {
 /** ¿El flujo corre esta orden, sola en su paso, y sale en rojo si falla? */
 export function corridoFirme(yml, orden) {
   const s = yml.replace(/^\s*#.*$/gm, '');
-  return !/^ {4}(if|continue-on-error):/m.test(s) && pasos(s).some((p) => !FLOJO.test(p) && p.split('\n').some((l) => l.trim().replace(/^- /, '') === `run: ${orden}`));
+  return !/^ {4}(if|continue-on-error):|^\s*defaults:/m.test(s) && pasos(s).some((p) => !FLOJO.test(p) && p.split('\n').some((l) => l.trim().replace(/^- /, '') === `run: ${orden}`));
 }

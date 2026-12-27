@@ -25,7 +25,7 @@ export function withTimeout<T>(p: Promise<T>, ms: number, what: string): Promise
 export function isOffline(e: unknown): boolean {
   if (e instanceof TimeoutError) return true;
   const m = e instanceof Error ? e.message : String(e);
-  return /network request failed|failed to fetch|fetch failed|network ?error|load failed|ENOTFOUND|ECONN|ETIMEDOUT|EAI_AGAIN/i.test(m);
+  return /network request failed|failed to send a request to the edge function|failed to fetch|fetch failed|network ?error|load failed|ENOTFOUND|ECONN|ETIMEDOUT|EAI_AGAIN/i.test(m);
 }
 
 /** Sin señal se vuelve a probar a lo más cada minuto: en cuanto regresa la red, sube. */

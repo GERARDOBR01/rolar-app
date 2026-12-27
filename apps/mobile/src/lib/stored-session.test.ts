@@ -12,7 +12,7 @@ const token = (exp: number) => `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub
 const seconds = () => Math.floor(Date.now() / 1000);
 const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 
-function phone(cloud: 'sin red' | 'caída' | 'bien' | 'ya no vale', expiresIn: number) {
+function phone(cloud: 'sin red' | 'caída' | 'bien' | 'ya no vale' | Response, expiresIn: number) {
   const store = new Map<string, string>([[sessionKey(URL_), JSON.stringify({ access_token: token(seconds() + expiresIn), refresh_token: 'r', token_type: 'bearer', expires_in: 3600, expires_at: seconds() + expiresIn, user: ana })]]);
   const storage = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v), removeItem: (k: string) => void store.delete(k) };
   const stored = () => readStored(storage.getItem(sessionKey(URL_)));
@@ -22,6 +22,7 @@ function phone(cloud: 'sin red' | 'caída' | 'bien' | 'ya no vale', expiresIn: n
     calls.push(url);
     if (cloud === 'sin red') throw new TypeError('Network request failed');
     if (cloud === 'caída') return reply({}, 503);
+    if (cloud instanceof Response) return cloud.clone();
     if (url.includes('/token')) return cloud === 'bien' ? reply({ access_token: token(seconds() + 3600), refresh_token: 'r2', token_type: 'bearer', expires_in: 3600, user: ana }) : reply({ code: 'refresh_token_not_found', message: 'x' }, 400);
     return reply([]);
   }) as typeof fetch;
@@ -72,6 +73,18 @@ it('si la nube dice que ya no vale, sí cierra', async () => {
   expect(seen.at(-1)).toBeNull();
 });
 
+it.each([
+  ['muchas llamadas', reply({ error_code: 'over_request_rate_limit', message: 'x' }, 429)],
+  ['el proyecto en pausa', new Response('paused', { status: 540 })],
+  ['el portal de un wifi', new Response('<html>', { status: 403, headers: { 'content-type': 'text/html' } })],
+])('una respuesta que no habla de tu sesión no la cierra: %s', async (_, r) => {
+  const { client, stored } = phone(r, -60);
+  const seen: (Session | null)[] = [];
+  await run(openSession(client.auth, stored, (s) => seen.push(s)));
+  expect(seen.at(-1)?.user.id).toBe('ana');
+  expect(stored()?.user.id).toBe('ana');
+});
+
 it('sin poder renovar, una lectura cuenta como sin señal: nunca sale sin tu nombre ni contesta vacío', async () => {
   const { client, calls } = phone('caída', -60);
   const { data, error } = await run(client.from('gym_sessions').select());
@@ -90,7 +103,9 @@ it('salir funciona sin señal y con el pase vencido', async () => {
   const { client, stored, forget } = phone('sin red', -60);
   const events: string[] = [];
   client.auth.onAuthStateChange((e) => void events.push(e));
-  await run(leave(client.auth, forget));
+  const start = Date.now();
+  await run(leave(client.auth, stored, forget));
+  expect(Date.now() - start).toBeLessThan(2000); // Antes: 25 segundos.
   expect(stored()).toBeNull();
   expect(events).toContain('SIGNED_OUT');
 });

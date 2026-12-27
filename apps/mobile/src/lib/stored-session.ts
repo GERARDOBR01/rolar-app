@@ -33,23 +33,39 @@ export async function openSession(auth: Auth, stored: () => Session | null, set:
   else if (!saved) set(stored());
 }
 
-/** Salir, también sin señal: con el pase vencido y sin red, supabase-js no cierra nada y el botón no hacía nada. */
-export async function leave(auth: Auth, forget: () => void): Promise<void> {
+/**
+ * Salir, también sin señal. Con el pase vencido, supabase-js primero intenta renovarlo: sin red tarda unos 25 segundos y no cierra
+ * nada. Por eso ahí se olvida antes de avisar.
+ */
+export async function leave(auth: Auth, stored: () => Session | null, forget: () => void): Promise<void> {
+  if ((stored()?.expires_at ?? Infinity) * 1000 <= Date.now()) forget();
   const { error } = await auth.signOut();
   if (!error) return;
   forget();
   await auth.signOut();
 }
 
+/** ¿Es la nube diciendo que esta sesión ya no vale? Un 429, un proyecto en pausa o el portal de un wifi no lo dicen. */
+async function refused(r: Response): Promise<boolean> {
+  if (![400, 401, 403, 404, 422].includes(r.status)) return false;
+  const body = (await r.clone().json().catch(() => null)) as { code?: unknown; error_code?: unknown; error?: unknown } | null;
+  return !!(body?.error_code || body?.code || body?.error);
+}
+
 /**
  * Si el pase venció y no se pudo renovar, supabase-js manda la llamada sin tu nombre: la nube contesta vacío, y parecería que
  * se borró tu historial. Con una sesión guardada, esa llamada cuenta como sin señal y se intenta después.
+ * Y al renovar, supabase-js borra la sesión con casi cualquier respuesta rara: aquí solo le llega el rechazo de verdad.
  */
 export function signedOnly(real: typeof fetch, key: string, hasSession: () => boolean): typeof fetch {
   return ((input, init) => {
     const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
     const who = new Headers(init?.headers).get('Authorization');
     if (!url.includes('/auth/v1/') && (!who || who === `Bearer ${key}`) && hasSession()) return Promise.reject(new TypeError('Network request failed'));
-    return real(input, init);
+    if (!url.includes('grant_type=refresh_token')) return real(input, init);
+    return real(input, init).then(async (r) => {
+      if (r.ok || (await refused(r))) return r;
+      throw new TypeError('Network request failed');
+    });
   }) as typeof fetch;
 }
