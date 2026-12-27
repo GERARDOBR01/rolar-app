@@ -27,6 +27,9 @@ const ROTOS = [
   ['oficinas', 'CI las corre sin que importe', cambiar(CI, TODAS, `${TODAS} || true`), /leyes no corre en/],
   ['oficinas', 'CI las corre en un comentario', cambiar(CI, `- run: node tools/oficinas/${TODAS}`, `# - run: node tools/oficinas/${TODAS}`), /leyes no corre en/],
   ['oficinas', 'CI sigue aunque fallen', cambiar(CI, TODAS, `${TODAS}\n        continue-on-error: true`), /leyes no corre en/],
+  ['oficinas', 'CI ya no corre las pruebas de la app', cambiar(CI, '      - run: npm test\n', ''), /no corre «npm test»/],
+  ['oficinas', 'CI ya no revisa los tipos', cambiar(CI, 'npm run typecheck', 'npm run typecheck || true'), /no corre «npm run typecheck»/],
+  ['oficinas', 'los tipos pueden fallar', cambiar(CI, '- run: npm run typecheck', '- run: npm run typecheck\n        continue-on-error: true'), /no corre «npm run typecheck»/],
   ['oficinas', 'el trabajo entero no corre', cambiar(CI, '  check:\n', '  check:\n    if: false\n'), /leyes no corre en/],
   ['oficinas', 'CI no corre en los pull requests', cambiar(CI, '  pull_request:\n', ''), /no corre en cada cambio/],
   ['oficinas', 'CI deja una oficina sin probar', cambiar(CI, 'tools/oficinas/*/*.test.mjs', 'tools/oficinas/seguridad/*.test.mjs'), /no corre las pruebas/],
@@ -76,7 +79,7 @@ test('un paso que no corre siempre, o que no puede salir en rojo, no cuenta', ()
   const firme = (paso) => oficinasDe(`jobs:\n  a:\n    steps:\n${paso}`).map((x) => x.firme);
   assert.deepEqual(firme('      - run: node tools/oficinas/revisar.mjs leyes'), [true]);
   assert.deepEqual(firme('      - if: always()\n        run: node tools/oficinas/revisar.mjs leyes'), [true]);
-  for (const x of ["      - if: github.ref == 'x'\n        run: node tools/oficinas/revisar.mjs leyes", '      - run: node tools/oficinas/revisar.mjs leyes | cat', '      - run: node tools/oficinas/revisar.mjs leyes; true', '      - run: echo node tools/oficinas/revisar.mjs leyes', '      - run: |\n          set +e\n          node tools/oficinas/revisar.mjs leyes']) assert.deepEqual(firme(x), [false], x);
+  for (const x of ["      - if: github.ref == 'x'\n        run: node tools/oficinas/revisar.mjs leyes", '      - run: node tools/oficinas/revisar.mjs leyes | cat', '      - run: node tools/oficinas/revisar.mjs leyes; true', '      - run: echo node tools/oficinas/revisar.mjs leyes', '      - run: |\n          set +e\n          node tools/oficinas/revisar.mjs leyes', '      - run: |\n          exit 0\n          node tools/oficinas/revisar.mjs leyes', '      - shell: bash {0}\n        run: |\n          node tools/oficinas/revisar.mjs leyes\n          echo listo']) assert.deepEqual(firme(x), [false], x);
 });
 
 test('una regla se da por probada con su fila, su llamada o su función', () => {
@@ -96,15 +99,20 @@ test('una regla mal declarada no se esconde', () => {
 });
 
 test('un riesgo vence; una huella y una fecha no son riesgos, pero tienen que servir', () => {
-  const ver = (v, hoy = HOY) => evaluarAceptado('x', { L: v }, hoy).map((h) => h.nivel);
+  const ver = (v, hoy = HOY, oficina = 'x', lista = 'L') => evaluarAceptado(oficina, { [lista]: v }, hoy).map((h) => h.nivel);
+  const huella = (v) => ver(v, HOY, 'leyes', 'ACEPTADO');
+  const fecha = (v) => ver(v, HOY, 'x', 'FECHAS');
   const riesgo = { hasta: '2027-03-26', porque: 'no se puede alcanzar desde la app' };
   assert.deepEqual(ver({ a: riesgo }), []);
   assert.deepEqual(ver({ a: riesgo }, new Date('2027-04-01')), ['aviso']);
   assert.deepEqual(ver({ a: { ...riesgo, hasta: '2027-02-30' } }), ['falla']);
-  assert.deepEqual(ver({ a: { version: 3, huella: '854b684556b695a2' } }), []);
-  assert.deepEqual(ver({ a: { huella: 'x' } }), ['falla']);
-  assert.deepEqual(ver({ a: { huella: '854b684556b695a2', porque: 'riesgo disfrazado de huella' } }), ['falla']);
-  assert.deepEqual(ver([{ que: 'algo', fecha: '2027-03-26', antes: 0 }]), []);
-  assert.deepEqual(ver([{ que: 'algo', fecha: 'pronto', antes: 0 }]), ['falla']);
+  assert.deepEqual(huella({ a: { version: 3, huella: '854b684556b695a2' } }), []);
+  assert.deepEqual(huella({ a: { huella: 'x' } }), ['falla']);
+  // Fuera de su lista, una huella o una fecha es un riesgo sin razón.
+  assert.ok(ver({ a: { huella: '0000000000000000' } }).includes('falla'));
+  assert.ok(ver({ malo: { que: 'x', fecha: '2099-01-01', antes: 0 } }).includes('falla'));
+  assert.deepEqual(huella({ a: { huella: '854b684556b695a2', porque: 'riesgo disfrazado de huella' } }), ['falla']);
+  assert.deepEqual(fecha([{ que: 'algo', fecha: '2027-03-26', antes: 0 }]), []);
+  assert.deepEqual(fecha([{ que: 'algo', fecha: 'pronto', antes: 0 }]), ['falla']);
   assert.equal(falla('x').nivel, 'falla');
 });

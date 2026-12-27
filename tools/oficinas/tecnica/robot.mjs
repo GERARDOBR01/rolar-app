@@ -544,6 +544,40 @@ const pruebas = {
     await context.close();
     return mal;
   },
+  async 'el permiso nuevo se acepta sin señal, y quien no lo acepta se lleva lo suyo o lo borra'(b) {
+    const mal = [];
+    const seguir = (p) => p.getByRole('button', { name: 'Seguir', exact: true });
+    const cerrado = (p) => seguir(p).evaluate((x) => x.getAttribute('aria-disabled') === 'true' || x.disabled);
+    // Sin red y con el pase vencido: ni «Entrar» ni encierro. Al volver la señal, el permiso sube solo.
+    const { context, page, foto } = await abrir(b, { mundo: { __PERMISO: 2, __SIN_RED: true, __VENCIDA: true } });
+    await espera(page, 'Antes de seguir');
+    for (const boton of ['Llevarte tus datos', 'Borrar mi cuenta']) if (!(await page.getByRole('button', { name: boton }).count())) mal.push(`quien no acepta no tiene «${boton}»`);
+    await foto('permiso-nuevo');
+    if (!(await cerrado(page))) mal.push('deja seguir sin aceptar');
+    await page.getByRole('checkbox').click();
+    await seguir(page).click();
+    // Sin nada guardado y sin red, Hoy abre y lo dice.
+    if (!(await espera(page, 'Técnica de la semana').then(() => true, () => false))) mal.push('sin señal no deja entrar aunque ya aceptó');
+    const falta = () => page.evaluate(() => globalThis.__CUENTA().user_metadata.health_consent_version < 3);
+    if (!(await falta())) mal.push('la prueba no quedó sin red');
+    await page.evaluate(() => { globalThis.__SIN_RED = false; });
+    for (let i = 0; i < 25 && (await falta()); i++) await page.waitForTimeout(1000);
+    if (await falta()) mal.push('vuelve la señal y el permiso no sube');
+    await context.close();
+    // Un menor: también quien lo cuida.
+    const menor = await abrir(b, { mundo: { __PERMISO: 2, __NACIO: 2011, __TUTOR: '2026-12-01T12:00:00Z' } });
+    await espera(menor.page, 'Antes de seguir');
+    const casillas = menor.page.getByRole('checkbox');
+    if ((await casillas.count()) !== 2) mal.push('a un menor no le pide otra vez el permiso de quien lo cuida');
+    else {
+      await casillas.first().click();
+      if (!(await cerrado(menor.page))) mal.push('un menor sigue sin el permiso de quien lo cuida');
+      await casillas.last().click();
+      if (await cerrado(menor.page)) mal.push('con los dos permisos no deja seguir');
+    }
+    await menor.context.close();
+    return mal;
+  },
   async 'te llevas tus datos en un archivo que trae lo que anotaste'(b) {
     const mal = [];
     const { context, page, errores, foto } = await abrir(b, { ruta: '/tu' });

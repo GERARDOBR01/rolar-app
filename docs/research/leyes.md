@@ -41,16 +41,14 @@ La autoridad es la Secretaría Anticorrupción y Buen Gobierno (2-XV).
 
 1. **Quién es el responsable.** Falta el nombre y el domicilio, en la política y en el aviso junto a la casilla. El dueño decide cuáles: no
    conviene que sea el de su casa sin preguntarle a un abogado. Google también pide el nombre del desarrollador.
-2. **El enlace de privacidad de Health Connect** debe abrir la política. Hoy el plugin lo manda a la pantalla normal de la app (leído en el
-   código, sin probar en teléfono). Pide APK nuevo. [Fuente](https://developer.android.com/health-and-fitness/health-connect/get-started)
-3. **La voz.** Antes de pedir el micrófono, decir que el audio va a Cloudflare, con «Aceptar» y «Ahora no». Hoy la pantalla de grabar pide el
-   permiso al abrir. [Fuente](https://support.google.com/googleplay/android-developer/answer/10144311)
+2. **Hecho el 27-dic-2026:** el enlace de privacidad de Health Connect abre la política (`plugins/with-privacy-policy.js`; falta verlo en un teléfono).
+3. **Hecho el 27-dic-2026:** antes del micrófono se dice a dónde va la voz, con «Aceptar» y «Ahora no» (`lib/notices.ts`).
 4. **Publicar las páginas** en `GERARDOBR01/rolar` y enviar los formularios: las respuestas están en [`lanzamiento.md`](../lanzamiento.md).
 
 **Pronto**
 
 5. **Licencias en Tú.** La OFL pide que el aviso y el texto de la licencia vayan con la app (FAQ 1.20, [openfontlicense.org](https://openfontlicense.org));
-   enseñarlos en una pantalla es buena práctica. La hace la oficina Técnica.
+   enseñarlos en una pantalla es buena práctica. **Hecho:** Tú > Licencias.
 6. **Una cuenta que nadie usa:** decidir en cuánto tiempo se avisa y se borra (artículos 10 y 12).
 
 **Con un abogado**

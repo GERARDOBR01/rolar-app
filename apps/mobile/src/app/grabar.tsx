@@ -9,6 +9,7 @@ import {
   useAudioRecorder,
   useAudioRecorderState,
 } from 'expo-audio';
+import { File } from 'expo-file-system';
 import { router, usePreventRemove } from 'expo-router';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { Alert, Pressable, Text, View } from 'react-native';
@@ -33,6 +34,16 @@ type Phase =
   | { kind: 'quiet'; uri: string; durationS: number; reason: string }
   /** Ya está en la cola: se cierra la pantalla. */
   | { kind: 'sent' };
+
+/** Lo que no se mandó no se queda en el teléfono. */
+function drop(uri: string | null) {
+  if (!uri) return;
+  try {
+    new File(uri).delete();
+  } catch {
+    // Ya no estaba.
+  }
+}
 
 async function askMicrophone(): Promise<boolean> {
   const { granted } = await requestRecordingPermissionsAsync();
@@ -68,6 +79,10 @@ export default function Grabar() {
   useEffect(() => {
     if (phase.kind === 'sent') router.back();
   }, [phase.kind]);
+
+  // Casi no se oyó y no lo mandaste («Grabar otra vez», o saliste). Si lo mandaste, ya está en la cola y aquí no queda nada.
+  const quiet = phase.kind === 'quiet' ? phase.uri : null;
+  useEffect(() => () => drop(quiet), [quiet]);
 
   async function askPermission(): Promise<boolean> {
     const granted = await askMicrophone();
@@ -145,6 +160,7 @@ export default function Grabar() {
     } catch {
       // Se iba a descartar de todos modos.
     } finally {
+      drop(recorder.uri);
       stopping.current = false;
       setPhase({ kind: 'idle' });
     }

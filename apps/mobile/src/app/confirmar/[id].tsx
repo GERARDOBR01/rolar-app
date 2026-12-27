@@ -152,7 +152,7 @@ export default function Revisar() {
         {failed && (
           <View style={styles.notice}>
             <Text style={styles.noticeTitle}>No te entendí esta vez.</Text>
-            <Muted>Captúrala a mano abajo; el audio quedó guardado para que la voz aprenda.</Muted>
+            <Muted>Captúrala a mano abajo. El audio sigue guardado en tu cuenta.</Muted>
           </View>
         )}
 
@@ -223,7 +223,7 @@ export default function Revisar() {
               askDelete(() => {
                 outbox.put('delete', `delete:${row.id}`, { type: 'gym', id: null, parse_id: row.id });
                 router.back();
-              })
+              }, true)
             }
           />
         )}

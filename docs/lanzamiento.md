@@ -146,7 +146,7 @@ Uso aprobado que se declara: **actividad física, bienestar y coaching**. Solo l
 | `READ_SLEEP` | Rolar propone el entreno de cada día. Si la persona lo activa, lee cuánto durmió anoche para proponer un día más suave cuando durmió menos de 6 horas. Se usa solo en el teléfono: no se guarda ni se sube. |
 | `READ_RESTING_HEART_RATE` | Rolar compara el pulso en reposo de hoy con el de los 15 días anteriores. Si está claramente arriba de lo normal de la persona, propone un día más suave. Se usa solo en el teléfono: no se guarda ni se sube. |
 
-**Falta para poder enviarlo:** que el enlace de privacidad de la ventana de Health Connect abra la política (pide APK nuevo).
+El enlace de privacidad de la ventana de Health Connect abre la política desde el APK del 27-dic-2026; antes de enviarlo, verlo en un teléfono.
 
 ### Edades y contenido
 

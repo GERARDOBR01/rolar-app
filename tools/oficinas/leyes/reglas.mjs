@@ -135,10 +135,22 @@ export const reglas = [
     donde: 'repo',
     revisar(c) {
       const h = [];
-      if (!/deleteVoiceSession\(d\.parse_id/.test(c.leer('apps/mobile/src/lib/outbox.tsx'))) h.push(falla('el buzón borra la sesión y deja el audio'));
-      if (!/storage\.from\('recordings'\)\.remove\(/.test(c.leer('apps/mobile/src/lib/outbox.tsx'))) h.push(falla('nadie quita el archivo de audio'));
+      const buzon = c.leer('apps/mobile/src/lib/outbox.tsx').replace(/^\s*\/\/.*$|\/\*[\s\S]*?\*\//gm, '');
+      if (!/deleteVoiceSession\(d\.parse_id/.test(buzon)) h.push(falla('el buzón borra la sesión y deja el audio'));
+      if (!/storage\.from\('recordings'\)\.remove\(/.test(buzon)) h.push(falla('nadie quita el archivo de audio'));
       if (!/también se van\s+el audio/.test(c.leer(POLITICA))) h.push(falla('la política no dice que el audio se va con la sesión'));
       return h;
+    },
+  },
+  {
+    id: 'sin-otros-usos',
+    que: 'la app no dice que use tu voz o tus datos para algo que la política no dice',
+    donde: 'repo',
+    revisar(c) {
+      return c
+        .archivos(/^apps\/mobile\/src\/.*\.tsx?$/)
+        .filter((f) => /(voz|audio|datos)[^'"<\n]*\b(aprenda|aprendamos|mejorar la voz|mejorar Rolar|entrenar (a )?la (voz|IA))/i.test(c.leer(f)))
+        .map((f) => falla(`${f} habla de otro uso: cambia el texto, o primero la política y el permiso`));
     },
   },
   {

@@ -3,7 +3,7 @@
 // Los ataques contra la base (leer lo ajeno, llenar lo de todos) no están aquí: son pruebas de verdad contra un Postgres, en
 // packages/nube/src/ataques.test.ts, y la regla «ataques» cuida que nadie las quite.
 import { execFile } from 'node:child_process';
-import { createPublicKey } from 'node:crypto';
+import { createHash, createPublicKey } from 'node:crypto';
 
 import { aviso, diasPara, falla, git, RAIZ, sinRevisar } from '../oficina.mjs';
 import { BLOQUEADOS, CON_SCRIPT, CORREOS, CORREOS_AJENOS, DESTINOS, FECHAS, PAQUETES, PERMISOS } from './aceptado.mjs';
@@ -58,7 +58,8 @@ export const reglasDelRepo = [
       for (const f of ctx.archivos(TEXTO)) {
         if (f === 'package-lock.json') continue;
         const s = ctx.leer(f);
-        if (!Object.hasOwn(CORREOS_AJENOS, f)) for (const m of s.matchAll(/[\w.%+-]+@[a-z\d-]+(?:\.[a-z\d-]+)*\.[a-z]{2,}\b/gi)) if (!CORREOS.test(m[0])) h.push(falla(`un correo en ${f}:${linea(s, m.index)}`));
+        const ajenos = Object.hasOwn(CORREOS_AJENOS, f) ? CORREOS_AJENOS[f].correos : [];
+        for (const m of s.matchAll(/[\w.%+-]+@[a-z\d-]+(?:\.[a-z\d-]+)*\.[a-z]{2,}\b/gi)) if (!CORREOS.test(m[0]) && !ajenos.includes(createHash('sha256').update(m[0].toLowerCase()).digest('hex').slice(0, 16))) h.push(falla(`un correo en ${f}:${linea(s, m.index)}`));
         for (const m of s.matchAll(/(?<![\d.,-])(?:\+?52[ -]?)?\(?\d{2,3}\)?[ -]\d{3,4}[ -]\d{4}(?![\d.,-])/g)) if (!/\.(svg|json)$/.test(f)) h.push(falla(`algo que parece un teléfono en ${f}:${linea(s, m.index)}`));
       }
       return h;

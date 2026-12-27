@@ -27,14 +27,14 @@ export const NOTICES: Record<NoticeId, Notice> = {
     lines: [
       'Tu voz la pasa a texto el dictado de tu teléfono, casi siempre el de Google. Puede mandarla a sus servidores.',
       'A Rolar solo le llega el texto: tu voz no se guarda.',
-      'Lo que le dictas al entrenador se manda a Cloudflare para entenderlo.',
+      'Lo que le dictas al entrenador se manda a Cloudflare para entenderlo, y se guarda en tu cuenta.',
     ],
   },
   salud: {
     version: 1,
     title: 'Antes de conectar',
     lines: [
-      'Rolar va a leer de Health Connect tu sueño de anoche y tu pulso en reposo de las últimas dos semanas, para saber cómo llegas.',
+      'Rolar va a leer de Health Connect tu sueño de anoche y tu pulso en reposo de hoy y los 15 días de antes, para saber cómo llegas.',
       'Solo los lee y los usa en este teléfono: no suben a la nube ni se comparten.',
       'Lo apagas aquí mismo cuando quieras.',
     ],

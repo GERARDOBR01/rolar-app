@@ -454,9 +454,9 @@ export function ask(title: string, message: string, yes: string, onYes: () => vo
   ]);
 }
 
-/** Pregunta antes de borrar una sesión. No se deshace: por eso siempre se pregunta. */
-export function askDelete(onYes: () => void) {
-  ask('¿Borrar esta sesión?', 'Deja de contar en tu historial y en lo que Rolar te recomienda. No se puede deshacer.', 'Borrar', onYes);
+/** Pregunta antes de borrar una sesión (`voice`: la contaste con la voz). No se deshace: por eso siempre se pregunta. */
+export function askDelete(onYes: () => void, voice = false) {
+  ask('¿Borrar esta sesión?', `Deja de contar en tu historial y en lo que Rolar te recomienda.${voice ? ' También se borra su audio.' : ''} No se puede deshacer.`, 'Borrar', onYes);
 }
 
 /** Texto de un número para un campo; vacío si no hay número. */

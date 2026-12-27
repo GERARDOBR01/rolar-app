@@ -3,7 +3,7 @@
 import { cargar, OFICINAS } from '../lista.mjs';
 import { aviso, diasPara, DONDE, falla } from '../oficina.mjs';
 import { NO_SON_RIESGO } from './aceptado.mjs';
-import { oficinasDe } from './flujos.mjs';
+import { corridoFirme, oficinasDe } from './flujos.mjs';
 
 const CI = '.github/workflows/ci.yml';
 const LUNES = '.github/workflows/oficinas.yml';
@@ -67,8 +67,8 @@ const esFecha = (f) => DIA.test(f ?? '') && !Number.isNaN(Date.parse(f)) && new 
 const MAX_DIAS = 366;
 
 /**
- * Lo que acepta una oficina. Hay tres cosas: un riesgo (`porque` y `hasta`), una huella de lo ya leído (`huella`: no vence, falla sola si
- * cambia el texto) y una fecha del calendario (`que`, `fecha`, `antes`). Lo demás no se sabe qué es y no pasa.
+ * Lo que acepta una oficina. Hay tres cosas: un riesgo (`porque` y `hasta`), una huella de lo ya leído (solo en leyes/ACEPTADO: no vence, falla sola si
+ * cambia el texto) y una fecha del calendario (solo en FECHAS: `que`, `fecha`, `antes`). Lo demás no se sabe qué es y no pasa.
  */
 export function evaluarAceptado(oficina, exportado, hoy) {
   const h = [];
@@ -82,9 +82,9 @@ export function evaluarAceptado(oficina, exportado, hoy) {
     for (const [k, e] of Object.entries(v)) {
       const cual = `${donde}, ${Array.isArray(v) ? (e?.que ?? e) : k}`;
       const esObjeto = !!e && typeof e === 'object';
-      if (esObjeto && 'huella' in e && !('porque' in e) && !('hasta' in e)) {
+      if (esObjeto && donde === 'leyes/ACEPTADO' && 'huella' in e && !('porque' in e) && !('hasta' in e)) {
         if (!/^[0-9a-f]{16,64}$/.test(e.huella)) h.push(falla(`${cual}: la huella no es una huella`));
-      } else if (esObjeto && 'fecha' in e && 'antes' in e) {
+      } else if (esObjeto && lista === 'FECHAS' && 'fecha' in e && 'antes' in e) {
         if (!e.que || !esFecha(e.fecha)) h.push(falla(`${cual}: falta qué es, o la fecha no existe`));
       } else {
         if (!esObjeto || typeof e.porque !== 'string' || e.porque.trim().length < 15) h.push(falla(`${cual}: falta su razón (porque)`));
@@ -113,6 +113,7 @@ export const reglasDeOficinas = [
       }
       const ci = leer(ctx, CI).replace(/^\s*#.*$/gm, '');
       if (!/^\s*- run: node --test tools\/oficinas\/\*\.test\.mjs tools\/oficinas\/\*\/\*\.test\.mjs$/m.test(ci)) h.push(falla(`${CI} no corre las pruebas de todas las oficinas`));
+      for (const x of ['npm run typecheck', 'npm test', 'npm run lint -w @rolar/mobile']) if (!corridoFirme(ci, x)) h.push(falla(`${CI} no corre «${x}», o puede fallar sin que se note`));
       if (!/^ {2}pull_request:/m.test(ci) || !/^ {4}branches: \[main, 'claude\/\*\*'\]/m.test(ci)) h.push(falla(`${CI} no corre en cada cambio`));
       for (const f of [LUNES, VIGILANCIA]) if (!/^\s*- cron:/m.test(leer(ctx, f))) h.push(falla(`${f} ya no tiene horario`));
       return h;

@@ -14,8 +14,10 @@ const cambiar = (f, de, a) => {
 const POLITICA = 'web/legal/index.html', PERMISO = 'apps/mobile/src/lib/consent.ts', TERMINOS = 'web/legal/terminos.html', FICHA = 'docs/lanzamiento.md';
 const ROTO = [
   ['voz-se-borra', 'el buzón ya no borra el audio', cambiar('apps/mobile/src/lib/outbox.tsx', 'deleteVoiceSession(d.parse_id', 'olvidar(d.parse_id')],
+  ['voz-se-borra', 'el borrado queda en un comentario', cambiar('apps/mobile/src/lib/outbox.tsx', '            await deleteVoiceSession(d.parse_id, {', '// await deleteVoiceSession(d.parse_id, {')],
   ['voz-se-borra', 'el archivo se queda', cambiar('apps/mobile/src/lib/outbox.tsx', "storage.from('recordings').remove(", "storage.from('recordings').list(")],
   ['voz-se-borra', 'la política deja de decirlo', cambiar(POLITICA, 'también se van', 'no se van')],
+  ['sin-otros-usos', 'el audio para enseñarle a la voz', cambiar('apps/mobile/src/app/confirmar/[id].tsx', 'El audio sigue guardado en tu cuenta.', 'El audio quedó guardado para que la voz aprenda.')],
   ['politica-al-dia', 'cambia la política y nadie lo anota', cambiar(POLITICA, 'Tus datos no se venden', 'Tus datos casi no se venden')],
   ['politica-al-dia', 'la app no sube la versión', cambiar(PERMISO, 'POLICY_VERSION = 3', 'POLICY_VERSION = 2')],
   ['permiso-al-dia', 'cambia lo que se acepta', cambiar(PERMISO, 'Acepto que Rolar guarde', 'Acepto que Rolar guarde y comparta')],

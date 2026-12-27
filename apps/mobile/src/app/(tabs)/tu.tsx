@@ -31,7 +31,7 @@ import { useBuddy } from '@/lib/buddy';
 import { usePrefs, type Prefs } from '@/lib/prefs';
 import { BJJ_KINDS, EXPERIENCE_OPTIONS, GOAL_OPTIONS, LOOK_HELP, LOOK_OPTIONS, MINUTES, MODE_HELP, MODES, PLACE_OPTIONS, REMINDER_HOURS, REST_START_HELP, REST_STARTS } from '@/lib/profile-options';
 import { useSession } from '@/lib/session';
-import { supabase } from '@/lib/supabase';
+import { signOut } from '@/lib/sign-out';
 import { beltColors, makeStyles, space, type, useTheme } from '@/theme';
 
 const UNITS: { value: Prefs['unit']; label: string }[] = [
@@ -133,14 +133,14 @@ export default function Tu() {
     change({ avatar: null });
   }
 
-  function signOut() {
+  function leaveAccount() {
     const waiting = outbox.entries.length;
-    if (!waiting) return supabase.auth.signOut();
+    if (!waiting) return signOut();
     ask(
       '¿Salir de la cuenta?',
       `${waiting === 1 ? 'Una cosa aún no sube' : `${waiting} cosas aún no suben`}. Se quedan en el teléfono y se mandan cuando vuelvas a entrar.`,
       'Salir',
-      () => supabase.auth.signOut(),
+      () => signOut(),
     );
   }
 
@@ -345,7 +345,7 @@ export default function Tu() {
           <Group title="Cuenta">
             <LinkRow label="Correo" value={session?.user.email ?? ''} />
             <LinkRow label="Contraseña" value="Cambiar" onPress={() => router.push('/nueva-clave')} />
-            <LinkRow label="Salir de la cuenta" value="" danger onPress={signOut} />
+            <LinkRow label="Salir de la cuenta" value="" danger onPress={leaveAccount} />
             <SelectRow
               label="Avisar si algo falla"
               options={ON_OFF}

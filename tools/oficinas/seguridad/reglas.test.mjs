@@ -122,9 +122,12 @@ for (const [id, que, mal, bien] of NUBE_ROTA)
     await assert.rejects(conRed(() => { throw new TypeError('fetch failed'); }, () => mirar(id)));
   });
 
-test('personal: los avisos de las licencias traen correos de sus autores; en otro archivo igual, no pasan', async () => {
+test('personal: pasan los correos de autores ya vistos en las licencias; otro correo ahí, o esos en otro archivo, no', async () => {
   const aviso = `{"aviso":"Copyright Ana <ana${'@'}hotmail.com>"}`;
-  assert.deepEqual(await mirar('personal', { 'apps/mobile/src/lib/licencias.json': aviso }), await mirar('personal'));
+  assert.deepEqual(await mirar('personal'), []);
+  assert.equal((await mirar('personal', { 'apps/mobile/src/lib/licencias.json': aviso })).length, 1);
+  const vistos = contexto().leer('apps/mobile/src/lib/licencias.json');
+  assert.ok((await mirar('personal', { 'apps/mobile/src/lib/otras.json': vistos })).length > 0);
   assert.equal((await mirar('personal', { 'apps/mobile/src/lib/otras.json': aviso })).length, (await mirar('personal')).length + 1);
 });
 

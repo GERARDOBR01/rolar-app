@@ -7,16 +7,18 @@ import { useState } from 'react';
 import { Alert, ScrollView, Text } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { AgeFields } from '@/components/Age';
+import { AgeFields, GuardianCheck } from '@/components/Age';
 import { ask, Body, Button, Check, Muted, Title } from '@/components/ui';
 import { deleteAccount } from '@/lib/account';
 import { removeAvatar } from '@/lib/avatar';
 import { ageData, CONSENT_NOTE, CONSENT_TEXT, hasAge, hasConsent, POLICY_NEWS, POLICY_VERSION } from '@/lib/consent';
 import { giveConsent } from '@/lib/consent-pending';
+import { shareMine } from '@/lib/export';
 import { PRIVACY_URL } from '@/lib/links';
 import { usePrefs } from '@/lib/prefs';
 import { useSession } from '@/lib/session';
-import { errorMessage, supabase } from '@/lib/supabase';
+import { signOut } from '@/lib/sign-out';
+import { errorMessage } from '@/lib/supabase';
 import { makeStyles, space, type } from '@/theme';
 
 export default function Permiso() {
@@ -30,20 +32,29 @@ export default function Permiso() {
   const [guardian, setGuardian] = useState(false);
   const [checked, setChecked] = useState(false);
   const age = readBornYear(born, today);
-  const ready = (!needs.age || age === 'adult' || (age === 'minor' && guardian)) && (!needs.consent || checked);
+  // Quien lo cuida aceptó la lista de antes: si cambia lo que se guarda, también se le pide otra vez.
+  const minor = age === 'minor';
+  const ready = (!needs.age || age === 'adult' || minor) && (!minor || guardian) && (!needs.consent || checked);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
 
   async function accept() {
     setBusy(true);
     setProblem(null);
-    if (needs.age) change(ageData(Number(born), age === 'minor', prefs.athlete));
-    else if (needs.news) change({ policy: POLICY_VERSION });
+    if (needs.age) change(ageData(Number(born), minor, prefs.athlete));
+    else change({ policy: POLICY_VERSION, ...(minor ? { guardianAt: new Date().toISOString() } : {}) });
     if (needs.consent) {
       const error = await giveConsent(session!.user.id);
       if (error) setProblem(await errorMessage(error));
     }
     setBusy(false);
+  }
+
+  async function takeData() {
+    setBusy(true);
+    const why = await shareMine(prefs);
+    setBusy(false);
+    if (why) Alert.alert('No se pudo armar el archivo', why);
   }
 
   function removeAccount() {
@@ -79,6 +90,7 @@ export default function Permiso() {
                 </Text>
               </Text>
             </Check>
+            {!needs.age && minor && <GuardianCheck checked={guardian} onChange={setGuardian} />}
             <Muted>{CONSENT_NOTE}</Muted>
           </>
         )}
@@ -93,8 +105,10 @@ export default function Permiso() {
         )}
         {problem && <Text style={styles.error}>{problem}</Text>}
         <Button label="Seguir" onPress={accept} disabled={!ready} busy={busy} />
-        {needs.age && age === 'young' && <Button variant="ghost" label="Borrar mi cuenta" onPress={removeAccount} disabled={busy} />}
-        <Button variant="ghost" label="Salir" onPress={() => supabase.auth.signOut()} disabled={busy} />
+        {/* Quien no acepta también se puede llevar lo suyo y borrarlo, sin entrar. */}
+        {needs.consent && <Button variant="ghost" label="Llevarte tus datos" onPress={takeData} disabled={busy} />}
+        {(needs.consent || age === 'young') && <Button variant="ghost" label="Borrar mi cuenta" onPress={removeAccount} disabled={busy} />}
+        <Button variant="ghost" label="Salir" onPress={() => void signOut()} disabled={busy} />
       </ScrollView>
     </SafeAreaView>
   );

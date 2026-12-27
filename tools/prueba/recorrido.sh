@@ -237,6 +237,8 @@ sube() { adb shell input swipe 540 1300 540 500 500; sleep 2; }
 mal=0
 # Lo empezado se descarta: la app se abre limpia.
 adb shell pm clear $PKG > /dev/null; adb shell pm grant $PKG android.permission.POST_NOTIFICATIONS
+# Limpia otra vez dice que cambió la política: se cierra aquí, para que no tape la primera pantalla.
+( n=49; dia 2026-12-02; hay "Cambió la política de privacidad"; toca "Entendido" ) || mal=1
 DESDE=1450; TAPA=1560; adb shell wm size 1080x1920; adb shell wm density 480; adb shell settings put system font_scale 1.3
 ( n=50; dia 2026-12-02; hay "Hoy"; grande hoy-gym; busca "Tus rutinas"; grande hoy-abajo ) || mal=1
 ( n=55; dia 2026-12-02; busca "Ver la hoja"; toca "Ver la hoja"; hay "Salió como en la hoja"; grande hoja; sube; grande hoja-abajo

@@ -17,7 +17,7 @@ export function pasos(yml) {
 }
 
 /** Con esto un paso puede fallar sin que el flujo salga en rojo, o no correr. `if: always()` sí corre siempre. */
-const FLOJO = /continue-on-error:\s*(?!false)\S|\bset \+e\b|^\s*(?:- )?if:(?!\s*always\(\)\s*$)/m;
+const FLOJO = /continue-on-error:\s*(?!false)\S|\bset \+e\b|\bexit 0\b|^\s*(?:- )?shell:|^\s*(?:- )?if:(?!\s*always\(\)\s*$)/m;
 
 /** Las oficinas que corre un flujo: { oficina, op: sus opciones, firme: si falla, el flujo sale en rojo }. */
 export function oficinasDe(yml) {
@@ -30,4 +30,10 @@ export function oficinasDe(yml) {
       firme: !trabajo && !FLOJO.test(p) && !/[|;&]/.test(despues) && /^\s*(- )?(run:\s*)?$/.test(antes),
     })),
   );
+}
+
+/** ¿El flujo corre esta orden, sola en su paso, y sale en rojo si falla? */
+export function corridoFirme(yml, orden) {
+  const s = yml.replace(/^\s*#.*$/gm, '');
+  return !/^ {4}(if|continue-on-error):/m.test(s) && pasos(s).some((p) => !FLOJO.test(p) && p.split('\n').some((l) => l.trim().replace(/^- /, '') === `run: ${orden}`));
 }

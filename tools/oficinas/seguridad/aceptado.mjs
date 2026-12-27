@@ -33,9 +33,9 @@ export const DESTINOS = {
 /** Correos que sí pueden estar en el repo: el de contacto del proyecto y los inventados de las pruebas. */
 export const CORREOS = /^(palestra\.dev@gmail\.com|.*@(ejemplo|email|correo|b)\.com|noreply@anthropic\.com|git@github\.com)$/;
 
-/** Archivos con correos de otros que no se pueden quitar. */
+/** Correos de otros que no se pueden quitar, uno por uno y por su huella (sha256): otro correo en el mismo archivo no pasa. */
 export const CORREOS_AJENOS = {
-  'apps/mobile/src/lib/licencias.json': { hasta: '2027-12-26', porque: 'son los avisos de autor de los paquetes, ya públicos; su licencia pide copiarlos tal cual.' },
+  'apps/mobile/src/lib/licencias.json': { correos: ['a0d4602853a0c952', '4bafcb8c075f0e3a'], hasta: '2027-12-26', porque: 'son los avisos de autor de los paquetes, ya públicos; su licencia pide copiarlos tal cual.' },
 };
 
 /** Fechas que ya se saben. Se avisa `antes` días antes. */

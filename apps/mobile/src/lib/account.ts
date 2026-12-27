@@ -5,6 +5,7 @@ import { File } from 'expo-file-system';
 
 import { forgetCache } from './cache';
 import { db } from './db';
+import { signOut } from './sign-out';
 import { errorMessage, supabase, timeoutSignal } from './supabase';
 
 /** Borra la cuenta. Devuelve null si salió bien, o por qué no. */
@@ -16,7 +17,7 @@ export async function deleteAccount(userId: string): Promise<string | null> {
     return await errorMessage(e);
   }
   forgetLocal(userId);
-  await supabase.auth.signOut().catch(() => undefined);
+  await signOut().catch(() => undefined);
   // Otra vez: una lectura que venía en camino pudo guardar algo entre una cosa y la otra.
   forgetLocal(userId);
   return null;

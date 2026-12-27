@@ -33,6 +33,9 @@ it('sin señal, el permiso se guarda con su hora y deja entrar; con un «no» de
   expect(await sendConsent(async () => new Error('Network request failed'), guardar)).toBeNull();
   expect(await sendConsent(() => Promise.reject(new TypeError('Failed to fetch')), guardar)).toBeNull();
   expect(guardados).toHaveLength(2);
+  // La nube caída tampoco es un «no».
+  expect(await sendConsent(async () => Object.assign(new Error('Service Unavailable'), { status: 503 }), guardar)).toBeNull();
+  expect(guardados.splice(2)).toHaveLength(1);
   expect(countsNow(guardados[0])).toBe(true);
   expect(hasConsent({ user_metadata: guardados[0]! })).toBe(true);
 

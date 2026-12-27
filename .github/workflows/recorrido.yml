@@ -3,6 +3,8 @@
 # Corre en cada pull request que toque la app, a mano (Run workflow) o con un commit que diga [recorrido] en una rama
 # de trabajo. Tarda unos 35 minutos. El APK de prueba no se sube: solo las fotos.
 name: Recorrido
+# El guardián lee el título: con una sola parte no cuenta como recorrido.
+run-name: Recorrido${{ inputs.parte == 'grande' && ' (solo letra grande)' || '' }}
 
 on:
   # Lo llama ota.yml antes de publicar algo que no se había recorrido.

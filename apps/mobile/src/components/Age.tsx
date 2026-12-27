@@ -7,6 +7,16 @@ import { Check, Field, Muted } from '@/components/ui';
 import { useToday } from '@/lib/awake';
 import { makeStyles, type } from '@/theme';
 
+/** El permiso de quien cuida a un menor. También se pide otra vez cuando cambia el de datos de salud (app/permiso.tsx). */
+export function GuardianCheck({ checked, onChange }: { checked: boolean; onChange: (v: boolean) => void }) {
+  const styles = useStyles();
+  return (
+    <Check checked={checked} onChange={onChange}>
+      <Text style={styles.text}>Mi mamá, mi papá o mi tutor sabe que uso Rolar y acepta que guarde estos datos.</Text>
+    </Check>
+  );
+}
+
 export function AgeFields({ born, onBorn, guardian, onGuardian }: { born: string; onBorn: (v: string) => void; guardian: boolean; onGuardian: (v: boolean) => void }) {
   const styles = useStyles();
   const age = readBornYear(born, useToday());
@@ -17,9 +27,7 @@ export function AgeFields({ born, onBorn, guardian, onGuardian }: { born: string
       {age === 'young' ? <Text style={styles.error}>Por tu año, todavía no puedes usar Rolar.</Text> : null}
       {born.length < 4 ? <Muted>Solo el año. Con él sé si puedes usar Rolar y qué decirte de tu peso.</Muted> : null}
       {age === 'minor' ? (
-        <Check checked={guardian} onChange={onGuardian}>
-          <Text style={styles.text}>Mi mamá, mi papá o mi tutor sabe que uso Rolar y acepta que guarde estos datos.</Text>
-        </Check>
+        <GuardianCheck checked={guardian} onChange={onGuardian} />
       ) : null}
     </>
   );

@@ -2,12 +2,19 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { dudas, escuchar, FLUJOS, flujosQueFaltan, responder } from './guardian.mjs';
+import { dudas, escuchar, FLUJOS, flujosQueFaltan, recorridoEntero, responder } from './guardian.mjs';
 
 const c = (archivo, mas = [], menos = [], estado = 'M') => ({ archivo, mas, menos, estado });
 const MIG = 'supabase/migrations/20270101000000_x.sql';
 
 const DUDOSO = [
+  ['que el guardián diga siempre que sí', c('tools/oficinas/guardian.mjs', ["export const responder = () => 'mergea';"])],
+  ['otra forma de correr las reglas', c('tools/oficinas/oficina.mjs', ['return [];'])],
+  ['una regla que deja de mirarse aquí', c('tools/oficinas/seguridad/reglas.mjs', ["    donde: 'internet',"], ["    donde: 'repo',"])],
+  ['pasos quitados del recorrido', c('tools/prueba/recorrido.sh', [], ['toca "Mapa"; hay "Del suelo al final"'])],
+  ['un recorrido que nunca falla', c('tools/prueba/recorrido.sh', ['mal=0'])],
+  ['un flujo que puede fallar', c('.github/workflows/recorrido.yml', ['    continue-on-error: true'])],
+  ['CI sin pruebas', c('.github/workflows/ci.yml', [], ['      - run: npm test'])],
   ['editar una migración aplicada', c(MIG, ['select 1;'])],
   ['borrar una tabla', c(MIG, ['drop table gym_sessions;'], [], 'A')],
   ['borrar datos', c(MIG, ['DELETE FROM parses where true;'], [], 'A')],
@@ -38,6 +45,8 @@ test('lo de todos los días no estorba', () => {
       c('packages/catalog/src/exercises.ts', ["  { id: 'bench_press', name: 'Press de banca' },"], ["  { id: 'bench_press', name: 'Press banca' },"]),
       c('tools/oficinas/leyes/reglas.mjs', ["    id: 'terceros',", "    id: 'nueva',"], ["    id: 'terceros',"]),
       c('tools/oficinas/lista.mjs', ["export const OFICINAS = ['seguridad', 'nueva'];"], ["export const OFICINAS = ['seguridad'];"]),
+      c('.github/workflows/ci.yml', ['      - uses: actions/checkout@b # v5'], ['      - uses: actions/checkout@a # v4']),
+      c('tools/prueba/recorrido.sh', ['toca "Licencias"; hay "Las letras"']),
       c('package.json', ['    "guardian": "node tools/oficinas/guardian.mjs"']),
     ]),
     [],
@@ -53,6 +62,12 @@ test('sin prueba sobre este commit no se mergea; si solo cambian documentos, bas
   assert.equal(flujosQueFaltan(FLUJOS, { ...todo, 'robot.yml': [{ status: 'completed', conclusion: 'failure' }, ...ok] }, app).length, 1);
   assert.equal(flujosQueFaltan(FLUJOS, { ...todo, 'recorrido.yml': [{ status: 'in_progress', conclusion: null }] }, app).length, 1);
   assert.deepEqual(flujosQueFaltan(FLUJOS, { 'ci.yml': ok }, ['docs/x.md']), []);
+});
+
+test('el recorrido de una sola parte no cuenta', () => {
+  assert.equal(recorridoEntero({ conclusion: 'success', display_title: 'Recorrido' }), true);
+  assert.equal(recorridoEntero({ conclusion: 'success', display_title: 'Recorrido (solo letra grande)' }), false);
+  assert.equal(recorridoEntero({ conclusion: 'skipped' }), false);
 });
 
 test('una falla pesa más que una duda', () => {

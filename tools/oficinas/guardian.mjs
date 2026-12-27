@@ -33,6 +33,17 @@ export function dudas(cambios) {
   toca(/^tools\/oficinas\/[^/]+\/aceptado\.mjs$/, 'se aceptó un riesgo, o cambió uno aceptado');
   nuevas(/^\.github\/workflows\//, /^\s*(contents|actions|packages|id-token|pull-requests|deployments|secrets):\s*(write|inherit)|pull_request_target|\$\{\{\s*secrets\./);
   toca(/(^|\/)CLAUDE\.md$/, 'cambian las reglas del proyecto');
+  // Con qué se decide: si cambia quien revisa, no basta con que él mismo diga que está bien.
+  toca(/^tools\/oficinas\/((guardian|oficina|revisar)\.mjs|seguridad\/(oficinas|flujos)\.mjs)$/, 'cambia con qué se revisa todo lo demás');
+  nuevas(/^tools\/oficinas\/.*(?<!\.test)\.mjs$/, /\bdonde: *(?!'repo')\S/);
+  nuevas(/^\.github\/workflows\//, /continue-on-error|^\s*(- )?(if|shell|paths-ignore|branches-ignore):|\|\|\s*true|\bset \+e\b|\bexit 0\b/);
+  nuevas(/^tools\/prueba\//, /\|\|\s*(true|:)|\bset \+e\b|\bexit 0\b|\bmal=0\b/);
+  const quitados = (re, sin) => cambios.filter((c) => re.test(c.archivo)).forEach((c) => {
+    const n = c.menos.filter((l) => l.trim() && !/^\s*(#|\/\/)/.test(l) && !sin.test(l) && !c.mas.includes(l)).length;
+    if (n) d.push(`${c.archivo}: se quitan o cambian ${n} líneas de lo que se prueba`);
+  });
+  quitados(/^\.github\/workflows\//, /^\s*(- )?uses:/);
+  quitados(/^tools\/prueba\/.*\.(sh|py)$/, /^$/);
 
   // Pruebas: que no desaparezcan sin que alguien lo diga. Un archivo que se mueve sale como quitado y agregado: se compensa.
   const PRUEBA = /\b(it|test|describe)(\.each)?\(/;
@@ -101,6 +112,9 @@ export function flujosQueFaltan(flujos, corridas, archivos) {
   });
 }
 
+/** Cuenta como recorrido el que pasó por todo: ni saltado, ni a mano con una sola parte (lo dice su título: run-name). */
+export const recorridoEntero = (c) => c.conclusion !== 'skipped' && !/solo letra grande/.test(c.display_title ?? '');
+
 async function principal() {
   const fallas = [];
   const bien = [];
@@ -126,7 +140,8 @@ async function principal() {
     const corridas = {};
     for (const f of FLUJOS) corridas[f.archivo] = (await api(`repos/${REPO}/actions/workflows/${f.archivo}/runs?head_sha=${cabeza}&per_page=5`)).workflow_runs;
     // Un push sin la palabra [recorrido] deja una corrida con todo saltado: no probó nada, así que no cuenta.
-    corridas['recorrido.yml'] = corridas['recorrido.yml'].filter((c) => c.conclusion !== 'skipped');
+    // Tampoco la que solo pasó por la letra grande.
+    corridas['recorrido.yml'] = corridas['recorrido.yml'].filter(recorridoEntero);
     const faltan = flujosQueFaltan(FLUJOS, corridas, archivos);
     fallas.push(...faltan);
     if (!faltan.length) bien.push('en GitHub, todo en verde sobre este commit');

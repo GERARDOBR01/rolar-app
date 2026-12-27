@@ -11,6 +11,7 @@ import { AppState } from 'react-native';
 import { CLOUD_TEXT, plainError } from './plain-error';
 
 import { cleanKey, cleanUrl } from './env';
+import { readStored, sessionKey, signedOnly } from './stored-session';
 
 // Se limpian: una variable mal pegada (con saltos de línea, o la llave en el lugar de la URL) hacía que
 // createClient lanzara al cargar y la app se cerrara al abrir. Si no sirven, la app abre y lo dice en «entrar».
@@ -20,15 +21,25 @@ const key = cleanKey(process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY);
 /** Falso si faltan las variables de apps/mobile/.env.local: la pantalla de entrar lo dice. */
 export const supabaseConfigured = Boolean(url && key);
 
-export const supabase = createClient(url ?? 'https://falta-configurar.supabase.co', key ?? 'falta-configurar', {
+const cloud = url ?? 'https://falta-configurar.supabase.co';
+const publicKey = key ?? 'falta-configurar';
+const storageKey = sessionKey(cloud);
+
+/** La sesión guardada en el teléfono, aunque no se haya podido renovar (lib/stored-session.ts). */
+export const storedSession = () => readStored(localStorage.getItem(storageKey));
+export const forgetStoredSession = () => localStorage.removeItem(storageKey);
+
+export const supabase = createClient(cloud, publicKey, {
   auth: {
     storage: localStorage,
+    storageKey,
     autoRefreshToken: true,
     persistSession: true,
     detectSessionInUrl: false,
     // Los enlaces de los correos traen un código que solo sirve en el teléfono que lo pidió (recovery-link.ts).
     flowType: 'pkce',
   },
+  global: { fetch: signedOnly((input, init) => fetch(input, init), publicKey, () => !!storedSession()) },
 });
 
 AppState.addEventListener('change', (state) => {

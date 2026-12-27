@@ -31,12 +31,15 @@ export type ConsentData = ReturnType<typeof consentData>;
 /** Un permiso guardado en el teléfono vale si es del texto de ahora. */
 export const countsNow = (c: ConsentData | null | undefined): boolean => !!c && c.health_consent_version >= CONSENT_VERSION;
 
-/** Manda el permiso. Sin señal lo guarda para después (consent-pending.ts); un «no» del servidor sí es un error. */
+/** Aún no hay respuesta: sin señal, o la nube caída (5xx). No es un «no». */
+export const noAnswerYet = (e: unknown): boolean => isOffline(e) || Number((e as { status?: unknown } | null)?.status) >= 500;
+
+/** Manda el permiso. Sin respuesta lo guarda para después (consent-pending.ts); un «no» del servidor sí es un error. */
 export async function sendConsent(update: (c: ConsentData) => Promise<unknown>, keep: (c: ConsentData) => void): Promise<unknown> {
   const data = consentData();
   const error = await update(data).catch((e: unknown) => e ?? new Error('sin detalle'));
   if (!error) return null;
-  if (!isOffline(error)) return error;
+  if (!noAnswerYet(error)) return error;
   keep(data);
   return null;
 }
