@@ -93,7 +93,7 @@ export function TabBar({ state, emitter, navigateToTab, insets, draft }: BottomT
                 style={styles.tab}
               >
                 <Icon name={t.icon} color={ink} size={25} />
-                <Text style={[styles.label, { color: ink }]}>{t.label}</Text>
+                <Text maxFontSizeMultiplier={1.3} style={[styles.label, { color: ink }]}>{t.label}</Text>
               </Pressable>
             );
           })}

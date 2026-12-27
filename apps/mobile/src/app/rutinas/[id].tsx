@@ -180,7 +180,7 @@ export default function Rutina() {
               hitSlop={12}
               onPress={saveFromHeader}
             >
-              <Text style={styles.headerSave}>Guardar</Text>
+              <Text maxFontSizeMultiplier={1.15} style={styles.headerSave}>Guardar</Text>
             </Pressable>
           ),
         }}

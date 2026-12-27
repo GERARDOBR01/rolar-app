@@ -54,7 +54,7 @@ export function ProfileCard({
           )}
         </Pressable>
         <Pressable accessibilityRole="button" accessibilityLabel={name ? `Tu nombre: ${name}. Cambiarlo` : 'Poner tu nombre'} onPress={onName} style={styles.who}>
-          <Text style={[styles.name, !name && { color: color.muted }]} numberOfLines={2}>
+          <Text maxFontSizeMultiplier={1.5} style={[styles.name, !name && { color: color.muted }]} numberOfLines={2}>
             {name || 'Tu nombre'}
           </Text>
           <Text style={styles.meta} numberOfLines={2}>

@@ -52,7 +52,7 @@ export default function TuAno() {
           <View style={styles.grid} accessible accessibilityLabel={big.map((b) => `${b.value} ${b.label}`).join(', ')}>
             {big.map((b) => (
               <View key={b.label} style={styles.cell}>
-                <Text style={styles.value} numberOfLines={1} adjustsFontSizeToFit>
+                <Text maxFontSizeMultiplier={1.15} style={styles.value} numberOfLines={1} adjustsFontSizeToFit>
                   {b.value}
                 </Text>
                 <Text style={styles.label}>{b.label}</Text>

@@ -147,9 +147,10 @@ export function Rule({ style }: { style?: StyleProp<ViewStyle> }) {
 }
 
 /** El título grande de una pantalla. */
-export function Title({ children, style }: { children: ReactNode; style?: StyleProp<TextStyle> }) {
+/** `fixed`: ya es muy grande; con la letra del teléfono al doble se partía a media palabra. */
+export function Title({ children, style, fixed }: { children: ReactNode; style?: StyleProp<TextStyle>; fixed?: boolean }) {
   return (
-    <Text accessibilityRole="header" style={[useStyles().title, style]}>
+    <Text accessibilityRole="header" {...(fixed ? { maxFontSizeMultiplier: 1 } : {})} style={[useStyles().title, style]}>
       {children}
     </Text>
   );

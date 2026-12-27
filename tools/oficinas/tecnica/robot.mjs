@@ -140,6 +140,8 @@ const pruebas = {
       ...todas.map((ruta) => [ruta, 'blue', 320, 1]), ['/mapa', 'white', 320, 1], ['/mapa', 'purple', 320, 1], ['/mapa', 'black', 320, 1],
       // Con la letra grande del teléfono, en uno angosto de los comunes.
       ...todas.map((ruta) => [ruta, 'black', 360, 1.3]),
+      // Al doble: lo que piden las guías de accesibilidad (WCAG 1.4.4).
+      ...todas.map((ruta) => [ruta, 'blue', 360, 2]),
     ];
     const lote = async (l) => {
       for (const [ruta, cinta, width, letra] of l) {

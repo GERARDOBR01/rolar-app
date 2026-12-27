@@ -100,15 +100,18 @@ export default function Entrar() {
     const wide = Math.min(win.width, Math.max(230, (win.height - 400) * 1.17));
     return (
       <SafeAreaView style={styles.screen}>
-        <View style={styles.hero}>
-          <Persona pose="bjj" tone={tone} moving width={wide} />
-        </View>
-        <View style={styles.intro}>
-          <Title style={styles.slogan}>Tu gym, acomodado a tu tapete.</Title>
-          <Body style={styles.lead}>Rolar sabe cuándo ruedas, cómo llegas y qué te duele, y te dice qué toca hoy en el gym.</Body>
-          <Button label="Crear una cuenta" tone={tone} onPress={() => setMode('crear')} />
-          <Button variant="ghost" label="Ya tengo cuenta" onPress={() => setMode('entrar')} />
-        </View>
+        {/* Con la letra grande no cabe todo: se desliza, en vez de encimarse en el dibujo. */}
+        <ScrollView contentContainerStyle={styles.welcome}>
+          <View style={styles.hero}>
+            <Persona pose="bjj" tone={tone} moving width={wide} />
+          </View>
+          <View style={styles.intro}>
+            <Title fixed style={styles.slogan}>Tu gym, acomodado a tu tapete.</Title>
+            <Body style={styles.lead}>Rolar sabe cuándo ruedas, cómo llegas y qué te duele, y te dice qué toca hoy en el gym.</Body>
+            <Button label="Crear una cuenta" tone={tone} onPress={() => setMode('crear')} />
+            <Button variant="ghost" label="Ya tengo cuenta" onPress={() => setMode('entrar')} />
+          </View>
+        </ScrollView>
       </SafeAreaView>
     );
   }
@@ -185,8 +188,9 @@ export default function Entrar() {
 const useStyles = makeStyles(({ color }) => ({
   screen: { flex: 1, backgroundColor: color.bg },
   grow: { flex: 1 },
-  hero: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  intro: { paddingHorizontal: space.xl, paddingBottom: space.lg, gap: space.sm },
+  welcome: { flexGrow: 1 },
+  hero: { flexGrow: 1, alignItems: 'center', justifyContent: 'center' },
+  intro: { paddingTop: space.sm, paddingHorizontal: space.xl, paddingBottom: space.lg, gap: space.sm },
   slogan: { fontSize: 36, lineHeight: 41 },
   lead: { color: color.muted, marginBottom: space.md },
   form: { flexGrow: 1, paddingHorizontal: space.xl, paddingTop: space.sm, paddingBottom: space.xl, gap: space.md },
