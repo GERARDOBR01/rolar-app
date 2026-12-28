@@ -2,7 +2,7 @@
 import { BELTS } from '@rolar/core';
 import { describe, expect, it, vi } from 'vitest';
 
-import { cartelColors, loadColors, kindTone, PLACE_IDS, spritePalette, themeOf, type Scheme } from './theme';
+import { cartelColors, loadColors, kindTone, PLACE_IDS, posterSize, spritePalette, themeOf, type Scheme } from './theme';
 
 vi.mock('react-native', () => ({ StyleSheet: { create: (s: unknown) => s, hairlineWidth: 1 }, useColorScheme: () => 'light' }));
 
@@ -48,4 +48,19 @@ describe.each(EACH)('contraste en $place, $scheme', ({ place, scheme }) => {
 
 it('cada cinta tiene los colores de su monito', () => {
   for (const b of BELTS) expect(spritePalette(b).e).toMatch(/^#/);
+});
+
+describe('el título del día no se parte', () => {
+  // Medidas de la fuente (Archivo expandida, en centésimas): DESCANSO, COMPLETO y ESPALDA con sus letras.
+  it.each([['Descanso', 7.11], ['Cuerpo completo', 7.16], ['Jiu jitsu', 4.04], ['Pierna', 4.81], ['Espalda y bíceps', 5.95]])('«%s» cabe en 320, 360 y 390', (title, em) => {
+    for (const width of [320, 360, 390]) {
+      const { fontSize, letterSpacing } = posterSize(title, width - 40);
+      expect(em * fontSize + letterSpacing * 8, `${title} en ${width}`).toBeLessThanOrEqual(width - 40);
+      expect(fontSize).toBeGreaterThan(24);
+    }
+  });
+  it('donde ya cabía sigue igual de grande', () => {
+    expect(posterSize('Pierna', 350).fontSize).toBe(46);
+    expect(posterSize('Descanso', 350).fontSize).toBe(46);
+  });
 });

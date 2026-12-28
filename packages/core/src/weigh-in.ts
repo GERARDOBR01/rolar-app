@@ -5,10 +5,13 @@
 // - Nada de cortes de agua. En jiu jitsu te pesan con el kimono justo antes de tu primera lucha: lo que quites de agua
 //   lo peleas deshidratado. En MMA el pesaje es un día antes, pero un corte de agua se hace con un profesional, no con una app.
 // - A un menor de edad no se le arma plan para bajar, le falte lo que le falte: compite donde da el peso hoy. Si no se sabe la edad, primero se pregunta (decisión 0075).
+// - A quien ya está bajo de peso, o su categoría lo dejaría ahí (IMC menor de 18.5), tampoco: compite con su peso de hoy. Sin altura no
+//   se sabe, así que primero se pregunta (decisión 0084).
+// - Lo que se quita de comida nunca pasa el piso (nutrition.ts); si con eso no alcanza, no se promete.
 // - Si no llegas sin riesgo, Rolar te dice la categoría de arriba en vez de apretarte más.
-import { bodyLimitOf, currentTrend, divisionById, divisionsFor, kgIn, mayLose, round1, weeklyRate, type AthleteProfile, type Division, type TrendPoint } from './athlete';
+import { bodyLimitOf, currentTrend, divisionById, divisionsFor, kgIn, loseCheck, LOW_BMI, lowestNow, round1, weeklyRate, type AthleteProfile, type Division, type LoseCheck, type TrendPoint } from './athlete';
 import { daysBetween, longDate } from './dates';
-import { dayEnergy, dayTargets, KCAL_PER_KG, type DayTraining, type Macros } from './nutrition';
+import { dayEnergy, dayTargets, energyFloor, KCAL_PER_KG, MAX_KCAL, roomToCut, type DayTraining, type Macros } from './nutrition';
 
 /** Lo más rápido que se baja por semana, como parte de tu peso. */
 export const MAX_WEEKLY_LOSS = 0.01;
@@ -19,7 +22,9 @@ export const MAX_DEFICIT = 0.25;
 /** La última semana ya no se baja: se llega. */
 export const HOLD_DAYS = 7;
 
-export type WeighInStatus = 'made' | 'easy' | 'tight' | 'unsafe' | 'late' | 'minor' | 'age';
+export type WeighInStatus = 'made' | 'easy' | 'tight' | 'unsafe' | 'late' | 'minor' | 'age' | 'height' | 'low';
+/** Aquí no hay plan para bajar: se come para mantener. */
+const HELD: WeighInStatus[] = ['minor', 'age', 'height', 'low'];
 
 export interface WeighInPlan {
   status: WeighInStatus;
@@ -37,7 +42,9 @@ export interface WeighInPlan {
   projected: number | null;
   /** Cuánto quitarle a tu energía del día (kcal), o 0. */
   deficit: number;
-  /** Si no llegas sin riesgo, o eres menor: la categoría de arriba. */
+  /** Tu peso de hoy ya es bajo para tu altura. */
+  low: boolean;
+  /** Si no llegas sin riesgo, eres menor o ese peso es bajo para ti: la categoría de arriba. */
   above: Division | null;
 }
 
@@ -57,19 +64,28 @@ export function weighInPlan(args: { profile: AthleteProfile; trend: TrendPoint[]
   const projected = weeklyNow === null ? null : round1(trend + (weeklyNow * daysLeft) / 7);
   const weeksToLose = Math.max(0, daysLeft - HOLD_DAYS) / 7;
   const weeklyNeeded = toLose === 0 ? 0 : weeksToLose > 0 ? round1(toLose / weeksToLose) : toLose;
-  const may = mayLose(profile.born_year, today);
+  const nowKg = lowestNow(args.trend);
+  const low = loseCheck(profile, today, nowKg) === 'low';
+  const may = loseCheck(profile, today, nowKg, target);
+  // Lo que de verdad se puede bajar por semana: 1 % de tu peso, o menos si la comida ya no da para más sin pasar el piso.
+  const weekFromFood = (roomToCut(trend, profile, today) * 7) / KCAL_PER_KG;
+  const weekMax = Math.min(trend * MAX_WEEKLY_LOSS, weekFromFood);
   let status: WeighInStatus;
   if (toLose === 0) status = 'made';
-  else if (may !== 'yes') status = may === 'minor' ? 'minor' : 'age';
+  // A días del torneo ya no se baja, con altura o sin ella.
+  else if (may === 'height' && weeksToLose === 0) status = 'late';
+  else if (may !== 'yes') status = may === 'unknown' ? 'age' : may;
   else if (weeksToLose === 0) status = 'late';
+  else if (weekFromFood < weeklyNeeded * 0.7) status = 'unsafe';
   else if (weeklyNeeded <= trend * EASY_WEEKLY_LOSS) status = 'easy';
   else if (weeklyNeeded <= trend * MAX_WEEKLY_LOSS) status = 'tight';
   else status = 'unsafe';
   const deficit = status === 'easy' || status === 'tight' ? Math.round(Math.min((weeklyNeeded * KCAL_PER_KG) / 7, args.energy * MAX_DEFICIT) / 10) * 10 : 0;
-  // Adonde sí llega: un menor o quien ya no tiene tiempo, con el peso de hoy; los demás, con lo que sí se baja sin riesgo.
-  const reach = status === 'unsafe' ? trend - trend * MAX_WEEKLY_LOSS * weeksToLose : trend;
-  const above = status === 'unsafe' || status === 'late' || status === 'minor' ? divisionAbove(profile, reach) : null;
-  return { status, target, trend, toLose, daysLeft, weeklyNeeded, weeklyNow, projected, deficit, above };
+  // Adonde sí llega: un menor, quien está bajo de peso o quien ya no tiene tiempo, con el peso de hoy; los demás, con lo que sí se baja sin riesgo.
+  const healthy = profile.height_cm ? LOW_BMI * (profile.height_cm / 100) ** 2 : 0;
+  const reach = status === 'unsafe' ? Math.max(trend - weekMax * weeksToLose, healthy) : trend;
+  const above = ['unsafe', 'late', 'minor', 'low'].includes(status) ? divisionAbove(profile, reach) : null;
+  return { status, low, target, trend, toLose, daysLeft, weeklyNeeded, weeklyNow, projected, deficit, above };
 }
 
 /**
@@ -96,6 +112,7 @@ export function weighInLines(plan: WeighInPlan, args: { unit: 'kg' | 'lb'; tourn
   switch (plan.status) {
     case 'made':
       out.push(`Ya das el peso: ${fmt(plan.trend, unit)} para ${fmt(plan.target, unit)}. Come para entrenar, no para bajar.`);
+      if (plan.low) out.push('Tu peso está bajo para tu altura. Vale la pena verlo con un médico o un nutriólogo.');
       break;
     case 'easy':
       out.push(`Te faltan ${fmt(plan.toLose, unit)} para el ${when}: ${fmt(plan.weeklyNeeded, unit)} por semana. Va tranquilo.`);
@@ -114,17 +131,26 @@ export function weighInLines(plan: WeighInPlan, args: { unit: 'kg' | 'lb'; tourn
     case 'age':
       out.push('Para armarte un plan de peso falta el año en que naciste. Mientras, tu comida va para mantener.');
       break;
+    case 'height':
+      out.push('Para armarte un plan de peso falta tu altura. Mientras, tu comida va para mantener.');
+      break;
+    case 'low': {
+      const go = plan.above ? ` Ve en ${plan.above.name.toLowerCase()}, con lo que pesas hoy.` : ' Compite con lo que pesas hoy.';
+      out.push(`${plan.low ? 'Tu peso ya está bajo para tu altura: no te conviene bajar.' : 'Esa categoría te dejaría con un peso bajo para tu altura.'}${go}`);
+      out.push('Si te piden bajar, háblalo antes con un médico o un nutriólogo.');
+      break;
+    }
     case 'late':
       out.push(`Faltan ${plan.daysLeft} días y te sobran ${fmt(plan.toLose, unit)}. A estas alturas no se baja: se llega.`);
       if (plan.above) out.push(`Si se puede, cámbiate a ${plan.above.name.toLowerCase()}.`);
       break;
   }
-  if (plan.weeklyNow !== null && !['unsafe', 'late', 'minor', 'age'].includes(plan.status)) {
+  if (plan.weeklyNow !== null && !['unsafe', 'late', ...HELD].includes(plan.status)) {
     const pace = plan.weeklyNow;
     if (plan.status === 'made') {
       if (pace < -0.2) out.push(`Vas bajando ${fmt(-pace, unit)} por semana: ya no hace falta, sube un poco la comida.`);
     } else if (-pace >= plan.weeklyNeeded * 0.8) out.push(`Vas bajando ${fmt(-pace, unit)} por semana: así llegas.`);
-    else if (plan.projected !== null) out.push(`Al ritmo de ahora llegas con ${fmt(plan.projected, unit)}: hay que bajar un poco más la comida.`);
+    else if (plan.projected !== null) out.push(`Al ritmo de ahora llegas con ${fmt(plan.projected, unit)}: sigue lo que toca en Comida, sin comer menos que eso.`);
   }
   if (plan.daysLeft <= HOLD_DAYS && args.ruleset === 'gi') out.push('Te pesan con el kimono antes de tu primera lucha: no recortes agua.');
   return out.slice(0, 3);
@@ -134,7 +160,17 @@ export function weighInLines(plan: WeighInPlan, args: { unit: 'kg' | 'lb'; tourn
 export interface FoodPlan {
   targets: Macros;
   camp: WeighInPlan | null;
+  /** Lo que hay que saber de esa meta, si algo la cambió: no se baja y por qué, el piso o el tope. */
+  notes: string[];
 }
+
+/** Por qué «Bajar» no baja, según a quién (decisiones 0075 y 0084). Lo dicen Atleta y Comida. */
+export const HOLD_WHY: Record<Exclude<LoseCheck, 'yes'>, string> = {
+  minor: 'Estás creciendo: aunque digas bajar, tu comida va para mantener. Es un aproximado.',
+  unknown: 'Para bajar hace falta el año en que naciste. Mientras, tu comida va para mantener.',
+  height: 'Para bajar hace falta tu altura: con ella se ve si te conviene. Mientras, tu comida va para mantener.',
+  low: 'Tu peso está bajo para tu altura, así que tu comida va para mantener. Si quieres cambiarlo, háblalo con un médico o un nutriólogo.',
+};
 
 /**
  * Lo que toca comer un día, lo mismo en Hoy que en Comida. Null si nunca te has pesado: sin peso no hay cuenta.
@@ -146,8 +182,20 @@ export function foodPlan(args: { profile: AthleteProfile; trend: TrendPoint[]; t
   if (kg === null) return null;
   const { profile, today, training } = args;
   const energy = dayEnergy(kg, profile, today, training);
+  const lowKg = lowestNow(args.trend) ?? kg;
   const camp = args.tournamentOn ? weighInPlan({ profile, trend: args.trend, tournamentOn: args.tournamentOn, today, energy }) : null;
-  if (camp && !['made', 'minor', 'age'].includes(camp.status)) return { targets: dayTargets({ kg, profile, today, training, goal: 'lose', kcal: energy - camp.deficit }), camp };
-  if (camp) return { targets: dayTargets({ kg, profile, today, training, goal: 'keep' }), camp };
-  return { targets: dayTargets({ kg, profile, today, training }), camp: null };
+  const cutting = !!camp && camp.status !== 'made' && !HELD.includes(camp.status);
+  const goal = cutting ? 'lose' : camp ? 'keep' : profile.weight_goal;
+  const targets = dayTargets({ kg, lowKg, profile, today, training, goal, ...(cutting ? { kcal: energy - camp.deficit } : {}) });
+
+  const notes: string[] = [];
+  const check = loseCheck(profile, today, lowKg);
+  if (camp && HELD.includes(camp.status)) notes.push(weighInLines(camp, { unit: 'kg', tournamentOn: args.tournamentOn!, today, ruleset: null })[0]!);
+  else if (goal === 'lose' && check !== 'yes') notes.push(HOLD_WHY[check]);
+  // El piso se comió casi todo lo que se iba a quitar: se dice, en vez de dejar esperando un cambio que no llega.
+  const wanted = cutting ? camp.deficit > 0 : goal === 'lose' && check === 'yes';
+  if (wanted && targets.kcal === energyFloor(kg, profile, today, training) && energy - targets.kcal < energy * 0.1)
+    notes.push('Casi no hay de dónde quitar: esto es lo menos que te conviene comer. Tu peso bajaría muy despacio, y está bien.');
+  if (targets.kcal === MAX_KCAL) notes.push('Hasta aquí llega la cuenta. Si necesitas comer más, que un nutriólogo te la ajuste.');
+  return { targets, camp, notes };
 }

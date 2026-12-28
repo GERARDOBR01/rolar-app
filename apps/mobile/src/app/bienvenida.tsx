@@ -4,7 +4,7 @@
 // 0030) es opcional: con tu peso Rolar calcula lo que toca comer; sin él, nada cambia.
 // Sale una vez, la primera vez que abres Hoy.
 import type { Joint } from '@rolar/catalog';
-import { capitalize, JOINT, LIMITS, localDate, planSummary, toKg, validWeight, type Sex } from '@rolar/core';
+import { capitalize, JOINT, LIMITS, localDate, planSummary, toKg, trainsYoung, validWeight, type Sex } from '@rolar/core';
 import { router } from 'expo-router';
 import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { ScrollView, Text, useWindowDimensions, View } from 'react-native';
@@ -90,6 +90,7 @@ export default function Bienvenida() {
     place: prefs.place,
     minutes: prefs.minutes,
     pains: hurt,
+    young: trainsYoung(prefs.athlete.born_year, today),
   });
 
   const steps: { title: string; help?: string; hero?: boolean; body: ReactNode }[] = [

@@ -2,9 +2,10 @@
 // y tus días fijos de jiu jitsu. Las reglas lo usan para armar el día; nada de esto se adivina.
 import type { Equipment, Joint, Level } from '@rolar/catalog';
 
-import type { Activity, BjjKind } from './activity';
+import type { Activity, BjjKind, GymActivity } from './activity';
 import { dateOf } from './activity';
-import { JOINT } from './body';
+import { mayLose } from './athlete';
+import { catalogItem, JOINT } from './body';
 import { addDays, capitalize, dayName, mondayIndex, weekday } from './dates';
 import { goesWhole, type NextBjj } from './recommend';
 
@@ -147,6 +148,10 @@ export const PLACE_NAME: Record<Place, string> = {
 export interface Fit {
   level?: Level;
   equipment?: readonly Equipment[];
+  /** Menor de edad (decisión 0085): de 10 a 15 reps, nunca al fallo, sin peso en el cuello y subiendo más despacio. */
+  young?: true;
+  /** Primeras hojas de quien no dijo su experiencia: nada de cuello todavía. */
+  first?: true;
 }
 
 const LEVEL_CAP: Record<Experience, Level | undefined> = { new: 'beginner', some: 'intermediate', years: undefined };
@@ -162,6 +167,45 @@ export function fitFor(experience: Experience | null | undefined, place: Place |
   return { ...(level ? { level } : {}), ...(equipment ? { equipment } : {}) };
 }
 
+/** Con tantas sesiones ya hay costumbre: a partir de ahí, lo de siempre aunque no digas tu experiencia. */
+const FIRST_SHEETS = 8;
+
+/** Lo que se sabe de ti para armar la hoja. */
+export interface TrainingAnswers {
+  goal: TrainingGoal | null;
+  /** El de antes de la bienvenida nueva. Si hay meta, manda la meta. */
+  style: TrainingStyle | null;
+  experience: Experience | null;
+  place: Place | null;
+  gymDays: number[] | null;
+  bornYear: number | null;
+}
+
+/** Si se entrena como menor de edad: de 13 a 17, y el año en que cumple 18, porque solo se sabe el año. */
+export const trainsYoung = (bornYear: number | null, today: string): boolean => mayLose(bornYear, today) === 'minor';
+
+/** Con quién entrenar siendo menor: el consenso internacional pide a alguien que sepa enseñar y mirar la técnica (Lloyd y otros, 2014). */
+export const YOUNG_LINE = 'Entrena con alguien que sepa y te vea la técnica.';
+
+/**
+ * Tu estilo, tu meta y lo que cabe en tu hoja (decisión 0085). Quien no dijo su experiencia y no tiene historia empieza con ejercicios fáciles
+ * de aprender: antes, saltarse la bienvenida daba dominadas y sentadilla con barra. Si en tu historia ya hay algo más técnico, nada cambia.
+ * Un menor de edad nunca va al fallo ni recibe lo más técnico del libro.
+ */
+export function trainingFit(p: TrainingAnswers, gym: GymActivity[], today: string): { style?: TrainingStyle; goal?: TrainingGoal; fit: Fit } {
+  const young = trainsYoung(p.bornYear, today);
+  const known = gym.length >= FIRST_SHEETS || gym.some((s) => s.exercises.some((e) => (catalogItem(e.exercise_id)?.level ?? 'beginner') !== 'beginner'));
+  const first = !p.experience && !known;
+  const chosen = p.goal ? styleFor(p.goal, p.gymDays?.length ?? 0) : p.style;
+  const style = young && chosen !== 'bjj_only' ? 'athlete' : chosen;
+  const fit = fitFor(p.experience ?? (first ? 'new' : null), p.place);
+  return {
+    ...(style ? { style } : {}),
+    ...(p.goal ? { goal: p.goal } : {}),
+    fit: { ...fit, ...(young && !fit.level ? { level: 'intermediate' as const } : {}), ...(young ? { young: true as const } : {}), ...(first ? { first: true as const } : {}) },
+  };
+}
+
 /** Lo contestado, para armar «Tu plan». */
 export interface PlanAnswers {
   goal: TrainingGoal | null;
@@ -173,6 +217,8 @@ export interface PlanAnswers {
   minutes: number | null;
   /** Lo que duele (y la rutina aparta). */
   pains: Joint[];
+  /** Menor de edad: sin llegar al fallo y con alguien que sepa. */
+  young?: boolean;
 }
 
 const byWeek = (days: number[]) => [...new Set(days)].sort((a, b) => mondayIndex(a) - mondayIndex(b));
@@ -220,7 +266,8 @@ export function planSummary(p: PlanAnswers): { title: string; lines: string[] } 
       ? 'Cada día de gym te digo qué toca: empuje, jalón o pierna, según cómo vienes. El día antes de rolar, nada pesado de pierna ni de agarre.'
       : 'Cada día de gym te digo qué toca: empuje, jalón o pierna, según cómo vienes.',
   );
-  if (p.goal) lines.push(GOAL_PLAN[p.goal]);
+  if (p.young) lines.push(`De 10 a 15 repeticiones, sin llegar al fallo y subiendo poco a poco. ${YOUNG_LINE}`);
+  else if (p.goal) lines.push(GOAL_PLAN[p.goal]);
 
   const size = sizeForMinutes(p.minutes);
   const fit: string[] = [];

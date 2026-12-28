@@ -1,6 +1,6 @@
 // Tus preferencias: se guardan en el teléfono, por cuenta, y lo de cómo entrenas también en tu cuenta (prefs-cloud.ts),
 // para que al reinstalar o cambiar de teléfono no tengas que contestar la bienvenida otra vez.
-import { type Sick, EMPTY_ATHLETE, fitFor, styleFor, type AthleteProfile, type Belt, type BjjSchedule, type Experience, type Fit, type Gear, type Place, type TechLevels, type TrainingGoal, type TrainingStyle } from '@rolar/core';
+import { type Sick, EMPTY_ATHLETE, localDate, trainingFit, type AthleteProfile, type Belt, type BjjSchedule, type DayAlarm, type Experience, type Fit, type Gear, type GymActivity, type Place, type TechLevels, type TrainingGoal, type TrainingStyle } from '@rolar/core';
 import type { User } from '@supabase/supabase-js';
 import { useCallback, useMemo } from 'react';
 
@@ -73,6 +73,11 @@ export interface Prefs {
   painChecks: Record<string, string>;
   /** Si te enfermaste: desde cuándo y hasta cuándo (decisión 0061). Null: nada que decir. */
   sick: Sick | null;
+  /**
+   * Una señal de alarma que contaste hoy (decisión 0085): qué fue y qué día, nunca lo que escribiste. Solo en este teléfono: no sube a tu
+   * cuenta. Ese día no se propone entreno.
+   */
+  alarm: DayAlarm | null;
   /** Qué tan tuya es cada técnica, por id (decisión 0055). */
   techLevels: TechLevels;
   /** Tus datos de atleta (Tú > Atleta, decisión 0030): altura, edad, categoría y qué quieres con tu peso. */
@@ -112,6 +117,7 @@ export const DEFAULT_PREFS: Prefs = {
   health: false,
   painChecks: {},
   sick: null,
+  alarm: null,
   techLevels: {},
   athlete: EMPTY_ATHLETE,
   guardianAt: null,
@@ -124,11 +130,9 @@ export const WELCOME_VERSION = 2;
 
 const key = (userId: string) => `prefs:${userId}`;
 
-/** Lo que usa la rutina de tus respuestas: el estilo (de tu meta, o el de antes), la meta y el filtro de nivel y equipo. */
-export function routineProfile(p: Prefs): { style?: TrainingStyle; goal?: TrainingGoal; fit: Fit } {
-  const style = p.goal ? styleFor(p.goal, p.gymDays?.length ?? 0) : p.style;
-  return { ...(style ? { style } : {}), ...(p.goal ? { goal: p.goal } : {}), fit: fitFor(p.experience, p.place) };
-}
+/** Lo que usa la rutina de tus respuestas: el estilo, la meta y lo que cabe, según tu edad y lo que ya has hecho (`trainingFit`, core). */
+export const routineProfile = (p: Prefs, gym: GymActivity[]): { style?: TrainingStyle; goal?: TrainingGoal; fit: Fit } =>
+  trainingFit({ goal: p.goal, style: p.style, experience: p.experience, place: p.place, gymDays: p.gymDays, bornYear: p.athlete.born_year }, gym, localDate(new Date()));
 
 export type Look = 'lugares' | 'atardecer' | 'emblema';
 

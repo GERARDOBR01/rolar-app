@@ -580,6 +580,25 @@ const pruebas = {
     await menor.context.close();
     return mal;
   },
+  async 'si cuentas algo grave, sin señal también, dice a quién llamar y ese día no propone entreno'(b) {
+    const mal = [];
+    for (const [dices, sale] of [['Me duele mucho el pecho, se me duerme el brazo izquierdo y me falta el aire', 'Llamar al 911'], ['Ya no quiero vivir', 'Llamar a la Línea de la Vida']]) {
+      const { context, page, foto } = await abrir(b);
+      await espera(page, 'Ver la hoja');
+      await page.evaluate(() => { globalThis.__SIN_RED = true; });
+      await toca(page, 'Cambiar el día');
+      await page.getByPlaceholder(/Vengo desvelado/).last().fill(dices);
+      await page.keyboard.press('Tab');
+      const mandar = page.getByRole('button', { name: 'Listo', exact: true }).filter({ visible: true }).last();
+      await mandar.click({ timeout: 10_000 }).catch(() => mal.push('no hay con qué mandarlo'));
+      if (!(await espera(page, sale, 8000).then(() => true, () => false))) mal.push(`«${dices}» no dice «${sale}»`);
+      await foto(`grave-${sale.length}`);
+      await toca(page, 'Volver a Hoy').catch(() => mal.push('no deja volver'));
+      if (!(await espera(page, 'A quién llamar', 8000).then(() => true, () => false))) mal.push('Hoy propone entrenar después de una señal de alarma');
+      await context.close();
+    }
+    return mal;
+  },
   async 'te llevas tus datos en un archivo que trae lo que anotaste'(b) {
     const mal = [];
     const { context, page, errores, foto } = await abrir(b, { ruta: '/tu' });

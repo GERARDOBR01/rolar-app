@@ -43,6 +43,8 @@ export const reglas = [
     revisar: (c) =>
       c.archivos(/^(apps\/mobile\/src\/(app|components)\/.*\.tsx|packages\/core\/src\/.*\.ts)$/).filter((f) => !esPrueba(f)).flatMap((f) =>
         textos(sinComentarios(c.leer(f)))
+          // Un patrón para leer lo que escribe la gente («[.!¡?¿]|\\b…») no lo dice Rolar.
+          .map((t) => (t.includes('\\\\b') ? t.replace(/\[[^\]\s]*\]/g, '') : t))
           .filter((t) => /¡|[a-záéíóúñ]!(\s|$)|\p{Extended_Pictographic}|\b(usted|ustedes)\b/iu.test(t.replace(/\$\{[^}]*\}/g, '')))
           .map((t) => falla(`${f}: «${t.trim().slice(0, 60)}»`)),
       ),

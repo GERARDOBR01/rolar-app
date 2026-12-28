@@ -38,6 +38,8 @@ test('un botón chico con margen para el dedo sí pasa', async () => {
 });
 test('lo que no es texto para leer no cuenta', async () => {
   assert.deepEqual((await una('voz', { [X]: 'const a = b !== c && !d; // ¡Ojo! 💪' })).hallazgos, []);
+  assert.deepEqual((await una('voz', { [X]: "const cortes = '[.!¡?¿]|\\\\b(?:pero)\\\\b';" })).hallazgos, []);
+  assert.equal((await una('voz', { [X]: "const mal = '¡Bien! [a]|\\\\b';" })).hallazgos.length, 1);
 });
 
 const APP = 'apps/mobile/app.json';

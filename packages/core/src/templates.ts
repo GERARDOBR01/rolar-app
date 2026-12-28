@@ -10,7 +10,7 @@ import { exerciseName } from './confirm';
 import { avoidedJoints, type Pain } from './health';
 import type { Fit } from './profile';
 import type { DayOption } from './recommend';
-import { planWith, similarExercises, withoutTwins, type Routine } from './routine';
+import { planWith, similarExercises, tooYoungFor, withoutTwins, type Routine } from './routine';
 import { isCompound } from './training';
 
 export interface Template {
@@ -161,6 +161,12 @@ export function templateShare(t: Template, avoid: Set<Joint>): number {
   return t.exercises.filter((e) => !loads(e.exercise_id, avoid)).length / t.exercises.length;
 }
 
+/** Si queda algo que hacer de esa rutina con lo que duele: lo que no lo carga o un parecido. Si no, abriría una hoja vacía. */
+const leavesSomething = (t: Template, pains: Pain[]): boolean => {
+  const avoid = avoidedJoints(pains);
+  return t.exercises.some((e) => !loads(e.exercise_id, avoid) || similarExercises(e.exercise_id, avoid, 1).length > 0);
+};
+
 /**
  * La rutina de tu plan que sigue: la que va después de la última que empezaste (en el orden de la lista), o la primera.
  * Si lo que duele deja menos de la mitad de esa, se salta a la siguiente que sí se pueda; si ninguna, la que toca.
@@ -259,7 +265,7 @@ export function routineFromTemplate(input: {
   const exercises = template.exercises.flatMap((e) => {
     let id = e.exercise_id;
     // Lo que no te gusta o lo que carga algo que duele se cambia por un parecido que sí se pueda; si no hay, sale hoy.
-    if (exclude?.has(id) || loads(id, avoid)) {
+    if (exclude?.has(id) || loads(id, avoid) || tooYoungFor(catalogItem(id), fit)) {
       const other = similarExercises(id, avoid, 20, exclude ?? new Set(), fit).find((x) => !inRoutine.includes(x.id));
       if (!other) return [];
       id = other.id;
@@ -282,7 +288,7 @@ export function routineFromTemplate(input: {
  */
 export function withPlan(options: DayOption[], next: Template | null, pains: Pain[]): DayOption[] {
   const gym = options.find((o) => o.focus);
-  if (!next || !gym) return options;
+  if (!next || !gym || !leavesSomething(next, pains)) return options;
   const focus = next.focus ?? sessionFocus(next.exercises) ?? gym.focus;
   // Una tuya de cuerpo completo va con la intensidad y las razones de ese día, si lo hay (0063).
   const same = (isWhole(next.exercises) && options.find((o) => o.whole)) || (options.find((o) => o.focus === focus && !o.whole) ?? gym);

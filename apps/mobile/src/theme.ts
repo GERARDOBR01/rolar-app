@@ -299,12 +299,27 @@ export const spriteShadow = { color: SPRITE_OUTLINE, opacity: 0.34 };
  */
 export const sceneColors = { grain: '#FFFFFF', sunHalo: '#FF9F55', paper: '#FFF1D8', ink: '#2A1B20' };
 
-/** El tamaño del póster de Hoy según el largo del título: los cortos, enormes; los largos, que quepan sin cortarse. */
-export function posterSize(title: string): { fontSize: number; lineHeight: number; letterSpacing: number } {
+/** Lo que mide cada letra del póster (Archivo expandida, en mayúsculas), en centésimas de su tamaño. Sale del archivo de la fuente. */
+const POSTER_WIDE: Record<string, number> = { I: 39, J: 74, L: 75, F: 77, E: 82, P: 83, T: 83, Z: 83, S: 84, B: 89, C: 89, D: 89, V: 89, R: 90, A: 91, X: 91, Y: 91, K: 95, U: 95, M: 112, W: 117 };
+const wide = (word: string) => [...word.toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')].reduce((n, c) => n + (POSTER_WIDE[c] ?? (/[A-Z]/.test(c) ? 96 : 78)) / 100, 0);
+/** Más chico ya no se lee como título: ahí una palabra larguísima de una rutina tuya sí se parte. */
+const POSTER_LEAST = 16;
+/** Entre letra y letra, junto un poco. */
+const POSTER_TIGHT = -0.02;
+/** Un poco de aire: cada teléfono redondea a su modo. */
+const POSTER_AIR = 0.98;
+
+/**
+ * El tamaño del póster de Hoy según el título: los cortos, enormes; los largos, más chicos. Y nunca más de lo que deja la palabra más larga en el
+ * ancho que hay (`room`): con 320 puntos «DESCANSO» se partía en dos.
+ */
+export function posterSize(title: string, room: number): { fontSize: number; lineHeight: number; letterSpacing: number } {
   // Lo que manda es la palabra más larga: no se puede partir, y esta letra es ancha.
   const word = Math.max(...title.split(' ').map((w) => w.length));
-  const fontSize = title.length <= 10 && word <= 8 ? 46 : word <= 9 ? 38 : word <= 11 ? 32 : 27;
-  return { fontSize, lineHeight: Math.round(fontSize * 1.04), letterSpacing: Math.round(fontSize * -0.2) / 10 };
+  const usual = title.length <= 10 && word <= 8 ? 46 : word <= 9 ? 38 : word <= 11 ? 32 : 27;
+  const longest = Math.max(...title.split(/\s+/).map((w) => wide(w) + w.length * POSTER_TIGHT));
+  const fontSize = Math.max(POSTER_LEAST, Math.min(usual, Math.floor((room * POSTER_AIR) / longest)));
+  return { fontSize, lineHeight: Math.round(fontSize * 1.04), letterSpacing: Math.round(fontSize * POSTER_TIGHT * 100) / 100 };
 }
 
 /** Luz y sombra de la cinta de Tú (components/BeltBand.tsx). */

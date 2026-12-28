@@ -33,6 +33,9 @@ export const DESTINOS = {
 /** Correos que sí pueden estar en el repo: el de contacto del proyecto y los inventados de las pruebas. */
 export const CORREOS = /^(palestra\.dev@gmail\.com|.*@(ejemplo|email|correo|b)\.com|noreply@anthropic\.com|git@github\.com)$/;
 
+/** Teléfonos públicos de ayuda que la app sí da: la Línea de la Vida (decisión 0085). */
+export const TELEFONOS = /^\(?800\)? 911 2000$/;
+
 /** Correos de otros que no se pueden quitar, uno por uno y por su huella (sha256): otro correo en el mismo archivo no pasa. */
 export const CORREOS_AJENOS = {
   'apps/mobile/src/lib/licencias.json': { correos: ['a0d4602853a0c952', '4bafcb8c075f0e3a'], hasta: '2027-12-26', porque: 'son los avisos de autor de los paquetes, ya públicos; su licencia pide copiarlos tal cual.' },
@@ -55,5 +58,6 @@ export const NO_SON_RIESGO = {
   'seguridad/BLOQUEADOS': 'son permisos prohibidos',
   'seguridad/DESTINOS': 'es lo que la política tiene que nombrar',
   'seguridad/CORREOS': 'es cómo se ven los correos que no son de una persona',
+  'seguridad/TELEFONOS': 'es la línea de ayuda que enseña la app, de todos',
   'seguridad/NO_SON_RIESGO': 'es esta lista',
 };

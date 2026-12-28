@@ -4,9 +4,10 @@
 import { BJJ_KIND_NAME, dateOf, newestFirst, streakDays, type Activity, type BjjKind } from './activity';
 import { campFor, campLine, campRules } from './camp';
 import { FOCI, FOCUS, isWhole, JOINT, sessionFocus, sessionTitle, WHOLE_TITLE, type Focus } from './body';
-import { capitalize, dayName, daysBetween, futureDay, mondayIndex, relativeDay, weekday, weekStart } from './dates';
+import { addDays, capitalize, dayName, daysBetween, futureDay, mondayIndex, relativeDay, weekday, weekStart } from './dates';
 import { fatigueAt, LOADED, RECOVERING, type ZoneLoad } from './fatigue';
 import { avoidedJoints, hardInARow, loadSpike, type Pain } from './health';
+import { alarmDay, type DayAlarm } from './alarm';
 import { remainingShare } from './routine';
 import { sickLines, sickPhase, type Sick } from './sick';
 import { deloadDue, easyWeekDue } from './week';
@@ -42,17 +43,22 @@ export interface DayContext {
   tournamentOn?: string | null;
   /** Si te enfermaste (sick.ts): mientras dure, nada más descanso; al volver, suave. */
   sick?: Sick | null;
+  /** Desde cuándo tienes cuenta (YYYY-MM-DD): los días de gym de antes no quedan pendientes. */
+  startedOn?: string | null;
+  /** Una señal de alarma que contaste (alarm.ts): ese día no se propone entreno. */
+  alarm?: DayAlarm | null;
 }
 
 /**
  * Cómo va tu semana de gym contra tus días: los que ya hiciste (días distintos, de lunes a hoy), los que tocaban
- * antes de hoy y si hoy es de gym.
+ * antes de hoy y si hoy es de gym. Con cuenta nueva solo cuentan los días desde que llegaste (`startedOn`): a quien se registra en
+ * domingo no le quedó nada pendiente (decisión 0085).
  */
-export function gymWeek(activities: Activity[], today: string, gymDays: number[]) {
+export function gymWeek(activities: Activity[], today: string, gymDays: number[], startedOn?: string | null) {
   const from = weekStart(today);
   const done = new Set(activities.filter((a) => a.type === 'gym' && dateOf(a) >= from && dateOf(a) <= today).map(dateOf)).size;
   const todayIndex = mondayIndex(weekday(today));
-  const due = gymDays.filter((d) => mondayIndex(d) < todayIndex).length;
+  const due = gymDays.filter((d) => mondayIndex(d) < todayIndex && (!startedOn || addDays(from, mondayIndex(d)) >= startedOn)).length;
   return { done, planned: gymDays.length, due, isGymDay: gymDays.includes(weekday(today)) };
 }
 
@@ -90,8 +96,29 @@ export interface DayOption {
   matwork?: true;
   /** Si es una rutina de tu plan (`withPlan`), su id: se empieza esa. */
   template?: string;
+  /** Hoy ni gym ni tapete: una señal de alarma o dolor en demasiadas zonas. Va sola, sin otra opción. */
+  stop?: true;
   /** Cuántos ejercicios caben, si dijiste cuánto tiempo tienes hoy (`withTime`). */
   size?: number;
+}
+
+/** Desde cuántas zonas con dolor (o con dolor fuerte) ya no se busca qué entrenar. Cuatro son comunes en quien rueda. Es criterio nuestro. */
+const TOO_MANY_PAINS = 5;
+const TOO_MANY_STRONG = 3;
+
+/** Descanso porque no queda qué entrenar sin cargar lo que duele, y cuándo ver a alguien. */
+export function painRest(pains: Pain[]): DayOption {
+  const hurt = avoidedJoints(pains).size;
+  return {
+    kind: 'rest',
+    focus: null,
+    title: 'Descanso',
+    stop: true,
+    reasons: [
+      hurt > 1 ? `Te duelen ${hurt} zonas: hoy, ni gym ni tapete.` : 'Con lo que te duele no queda qué entrenar hoy.',
+      'Si no mejora en dos días, tienes fiebre o la orina sale oscura, que te vea un médico.',
+    ],
+  };
 }
 
 const HARD_BJJ: BjjKind[] = ['sparring', 'competition'];
@@ -152,10 +179,14 @@ function joinNames(names: string[]): string {
 export function recommend(ctx: DayContext): DayOption[] {
   const { now, today, activities, nextBjj, energy, pains } = ctx;
   const newest = newestFirst(activities.filter((a) => Date.parse(a.at) <= now));
+  if (ctx.alarm?.day === today) return [{ kind: 'rest', focus: null, stop: true, ...alarmDay(ctx.alarm) }];
   const ill = sickPhase(ctx.sick, newest, today);
   if (ill?.phase === 'sick') return [{ kind: 'rest', focus: null, title: 'Recupérate', reasons: sickLines(ill.days) }];
   const fatigue = fatigueAt(newest, now);
   const avoid = avoidedJoints(pains);
+  // Un día del que no queda ningún ejercicio no se ofrece: abría una hoja vacía (decisión 0085).
+  const foci = FOCI.filter((f) => remainingShare(f, avoid) > 0);
+  if (!foci.length || avoid.size >= TOO_MANY_PAINS || pains.filter((p) => p.level === 3).length >= TOO_MANY_STRONG) return [painRest(pains)];
   const until = nextBjj ? daysBetween(today, nextBjj.date) : null;
   const bjjKind = nextBjj?.kind ?? null;
   const streak = streakDays(newest, today);
@@ -264,7 +295,7 @@ export function recommend(ctx: DayContext): DayOption[] {
     return out.slice(0, 2);
   }
 
-  const gym = [...FOCI]
+  const gym = [...foci]
     .sort((a, b) => score(b) - score(a))
     .map((f): DayOption => {
       const kind = intensity(f);
@@ -319,7 +350,7 @@ export function recommend(ctx: DayContext): DayOption[] {
   if (energy === 'low' && streak >= 2) restWhy.push(`Llegas con poca energía después de ${streak} días seguidos.`);
 
   // Tu semana: si ya hiciste tus días de gym, descanso; si hoy no es de gym, también, salvo que te haya quedado uno pendiente.
-  const week = ctx.gymDays?.length && !doneToday ? gymWeek(newest, today, ctx.gymDays) : null;
+  const week = ctx.gymDays?.length && !doneToday ? gymWeek(newest, today, ctx.gymDays, ctx.startedOn) : null;
   // En la semana ligera sobra un día de gym: sus sesiones ya son cortas, y quitarles más series no descansaría a nadie.
   const enough = week && easyWeek && week.planned >= 3 ? week.planned - 1 : week?.planned;
   if (week && week.done >= enough!) restWhy.push(enough! < week.planned ? `Semana ligera: con ${enough} de gym basta.` : `Ya hiciste tus ${week.planned} de gym de la semana.`);

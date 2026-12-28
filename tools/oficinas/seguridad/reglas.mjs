@@ -6,7 +6,7 @@ import { execFile } from 'node:child_process';
 import { createHash, createPublicKey } from 'node:crypto';
 
 import { aviso, diasPara, falla, git, RAIZ, sinRevisar } from '../oficina.mjs';
-import { BLOQUEADOS, CON_SCRIPT, CORREOS, CORREOS_AJENOS, DESTINOS, FECHAS, PAQUETES, PERMISOS } from './aceptado.mjs';
+import { BLOQUEADOS, CON_SCRIPT, CORREOS, CORREOS_AJENOS, DESTINOS, FECHAS, PAQUETES, PERMISOS, TELEFONOS } from './aceptado.mjs';
 import { pasos } from './flujos.mjs';
 import { reglasDeLaNube } from './nube.mjs';
 import { reglasDeOficinas } from './oficinas.mjs';
@@ -60,7 +60,7 @@ export const reglasDelRepo = [
         const s = ctx.leer(f);
         const ajenos = Object.hasOwn(CORREOS_AJENOS, f) ? CORREOS_AJENOS[f].correos : [];
         for (const m of s.matchAll(/[\w.%+-]+@[a-z\d-]+(?:\.[a-z\d-]+)*\.[a-z]{2,}\b/gi)) if (!CORREOS.test(m[0]) && !ajenos.includes(createHash('sha256').update(m[0].toLowerCase()).digest('hex').slice(0, 16))) h.push(falla(`un correo en ${f}:${linea(s, m.index)}`));
-        for (const m of s.matchAll(/(?<![\d.,-])(?:\+?52[ -]?)?\(?\d{2,3}\)?[ -]\d{3,4}[ -]\d{4}(?![\d.,-])/g)) if (!/\.(svg|json)$/.test(f)) h.push(falla(`algo que parece un teléfono en ${f}:${linea(s, m.index)}`));
+        for (const m of s.matchAll(/(?<![\d.,-])(?:\+?52[ -]?)?\(?\d{2,3}\)?[ -]\d{3,4}[ -]\d{4}(?![\d.,-])/g)) if (!/\.(svg|json)$/.test(f) && !TELEFONOS.test(m[0])) h.push(falla(`algo que parece un teléfono en ${f}:${linea(s, m.index)}`));
       }
       return h;
     },

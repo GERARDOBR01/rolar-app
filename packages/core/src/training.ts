@@ -188,9 +188,10 @@ const oneRep = (weight: number, reps: number) => weight * (1 + reps / 30);
  * Si toca subir el peso, a partir de las series de la última vez. Null si no: falta llegar a lo alto del rango en
  * todas, las series no tienen el mismo peso, o no llevan peso.
  * Cómo se sintió lo afina (decisión 0036): fácil sube antes, o dos saltos; al límite espera una vez más con el mismo peso
+ * `slow` es para menores de edad (decisión 0085): un solo salto, el más chico, y nunca antes de llegar a lo alto aunque se sienta fácil.
  * (`before`, las series de la vez anterior, dice si ya esperó). `range` es el rango que vienes siguiendo (`rangeOf`). Una serie planeada al fallo no espera: ahí es lo normal.
  */
-export function progressionFor(last: GymSet[], exerciseId?: string, before?: GymSet[], range?: [number, number] | null): Progression | null {
+export function progressionFor(last: GymSet[], exerciseId?: string, before?: GymSet[], range?: [number, number] | null, slow = false): Progression | null {
   const work = last.filter((s) => s.set_type !== 'warmup');
   if (!work.length) return null;
   const first = work[0]!;
@@ -201,8 +202,10 @@ export function progressionFor(last: GymSet[], exerciseId?: string, before?: Gym
   const [low, high] = range ?? repRange(first.reps);
   const full = (x: GymSet[]) => x.length > 0 && x.every((s) => (s.reps ?? 0) >= high);
   const top = full(work);
-  const feel = feelOf(last);
-  const step = exerciseId ? weightStep(exerciseId, first.unit) : stepFor('weight', first.unit);
+  const said = feelOf(last);
+  const feel = slow && said === 'easy' ? 'right' : said;
+  const usual = exerciseId ? weightStep(exerciseId, first.unit) : stepFor('weight', first.unit);
+  const step = slow ? Math.min(usual, stepFor('weight', first.unit)) : usual;
 
   let steps = top ? 1 : 0;
   if (feel === 'easy') {

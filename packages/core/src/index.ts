@@ -15,6 +15,8 @@ export * from './training';
 export * from './records';
 export * from './own';
 export * from './coach';
+export * from './alarm';
+export * from './today';
 export * from './week';
 export * from './weekfit';
 export * from './spoken';

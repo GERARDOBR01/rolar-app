@@ -4,7 +4,6 @@
 //
 // Sin señal o sin cuota, `readByRules` lee lo más común con palabras clave: sirve menos, pero sirve.
 import type { CoachRead, GymSet, Joint } from '@rolar/catalog';
-import { Joint as JointEnum } from '@rolar/catalog';
 
 import { BJJ_KIND_NAME, dateOf, type Activity, type BjjKind, type GymActivity } from './activity';
 import { FOCUS, JOINT, sessionFocus } from './body';
@@ -12,11 +11,13 @@ import { exerciseName, summarizeSets } from './confirm';
 import { addDays, capitalize, daysBetween, futureDay, relativeDay } from './dates';
 import { bjjDefaults } from './fatigue';
 import { PAIN_LEVEL_NAME, type Pain, type PainLevel } from './health';
-import { withMisses, type Miss } from './misses';
+import { readPains } from './painwords';
 import { exerciseHistory, markOf, recordsOf } from './records';
 import { sizeForMinutes } from './profile';
-import { recommend, type DayContext, type DayOption, type Energy } from './recommend';
-import { nextInPlan, shortCut, withPlan, type Template } from './templates';
+import type { DayContext, DayOption, Energy } from './recommend';
+import { plain } from './said';
+import { nextInPlan, shortCut, type Template } from './templates';
+import { dayOptions, type TodayInput } from './today';
 import { setKg } from './weight';
 
 /** Lo que hay que guardar después de escuchar. La app lo manda por el buzón. */
@@ -45,12 +46,7 @@ export interface CoachPlan {
 const WEEKDAYS = ['domingo', 'lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'sabado'];
 const weekdayOf = (date: string) => new Date(`${date}T00:00:00Z`).getUTCDay();
 
-/** Minúsculas y sin acentos, para comparar. */
-export const plain = (s: string) =>
-  s
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '');
+export { plain };
 
 const ENERGY_LINE: Record<Energy, string> = {
   low: 'Llegas con poca energía.',
@@ -107,7 +103,7 @@ function doneAt(date: string, now: number): string {
  * De lo que se entendió al plan del día. Todo pasa por guardas: fechas fuera de rango, dolores que no existen o un
  * jiu jitsu ya anotado se ignoran en vez de guardarse.
  */
-export function coachPlan(base: DayContext, read: CoachRead, mine: { templates?: Template[]; misses?: Miss[] } = {}): CoachPlan {
+export function coachPlan(base: DayContext, read: CoachRead, mine: Pick<TodayInput, 'templates' | 'misses' | 'sheet'> = {}): CoachPlan {
   const { today, now } = base;
   const understood: string[] = [];
   const ops: CoachOp[] = [];
@@ -172,8 +168,7 @@ export function coachPlan(base: DayContext, read: CoachRead, mine: { templates?:
   const routine = nextInPlan(mine.templates ?? [], ctx.pains);
   const routineFocus = routine && (routine.focus ?? sessionFocus(routine.exercises));
   const other = read.wants && read.wants !== 'rest' && read.wants !== routineFocus;
-  let options = withMisses(withPlan(recommend(ctx), other ? null : routine, ctx.pains), mine.misses ?? [], today);
-  options = withTime(options, read.minutes, routine);
+  let options = dayOptions({ ctx, ...mine, templates: other ? [] : (mine.templates ?? []), minutes: read.minutes ?? null });
   if (read.wants) {
     const wanted = options.find((o) => (read.wants === 'rest' ? o.kind === 'rest' : o.focus === read.wants && !o.whole));
     if (wanted) {
@@ -215,22 +210,8 @@ export function answerQuestion(q: NonNullable<CoachRead['question']>, gym: GymAc
 
 // ---- Leer sin IA ----
 
-const JOINT_WORDS: Record<Joint, RegExp> = {
-  neck: /\bcuello\b/,
-  shoulder: /\bhombros?\b/,
-  elbow: /\bcodos?\b/,
-  wrist: /\bmunecas?\b/,
-  hand: /\b(manos?|dedos?)\b/,
-  lower_back: /\b(espalda baja|lumbar(es)?|cintura)\b/,
-  hip: /\bcaderas?\b/,
-  knee: /\brodillas?\b/,
-  ankle: /\btobillos?\b/,
-};
-
-const GONE = /\bya no\b.*\b(duele|molesta)|\bya esta bien\b|\bse me quito\b|\bya quedo\b/;
-const STRONG = /\b(fuerte|muchisimo|mucho|no puedo|punzada|trono)\b/;
-const HURTS = /\b(duele|dolor|lastim\w*|adolorid\w*)\b/;
-const BOTHERS = /\b(molest\w*|resentid\w*|sentid\w*|cargad\w*|rar[oa])\b/;
+/** Una zona que duele no es lo que quieres entrenar. */
+const HURTS = /\b(duele|dolor|lastim\w*|adolorid\w*|molest\w*|resentid\w*|sentid\w*|cargad\w*|rar[oa])\b/;
 
 const LOW = /\b(cansad\w*|agotad\w*|desvelad\w*|molid\w*|muert\w*|reventad\w*|fundid\w*|sin energia|poca energia|sin pila|dormi (muy )?(mal|poco)|no dormi)\b/;
 const HIGH = /\b(con (mucha )?energia|descansad\w*|fresc\w*|dormi (muy )?bien|al cien|con todo)\b/;
@@ -263,19 +244,15 @@ function dayOffset(clause: string, today: string): number | null {
 /** Lo más común, leído con palabras clave. No entiende todo: lo que no reconoce, lo deja pasar. */
 export function readByRules(text: string, today: string): CoachRead {
   const all = plain(text);
-  const read: CoachRead = { kind: /\?|^\s*(cuando|cuanto|cual|que dia)\b/.test(all) ? 'question' : 'checkin' };
+  // Primero lo que duele: «¿puedo entrenar si me duele la rodilla?» es una pregunta, pero el dolor se anota.
+  const pains = readPains(text);
+  const read: CoachRead = { kind: !pains.length && /\?|^\s*(cuando|cuanto|cual|que dia)\b/.test(all) ? 'question' : 'checkin' };
   if (read.kind === 'question') return read;
   const clauses = all.split(/[.,;\n]| pero | aunque | y /).map((c) => c.trim()).filter(Boolean);
 
   if (LOW.test(all)) read.energy = 'low';
   else if (HIGH.test(all)) read.energy = 'high';
 
-  const pains: NonNullable<CoachRead['pains']> = [];
-  for (const c of clauses) {
-    const level = GONE.test(c) ? 0 : HURTS.test(c) ? (STRONG.test(c) ? 3 : 2) : BOTHERS.test(c) ? 1 : null;
-    if (level === null) continue;
-    for (const j of JointEnum.options) if (JOINT_WORDS[j].test(c)) pains.push({ joint: j, level });
-  }
   if (pains.length) read.pains = pains;
 
   for (const c of clauses) {
@@ -295,7 +272,7 @@ export function readByRules(text: string, today: string): CoachRead {
   else if (/\b(poco tiempo|prisa|rapido|algo corto)\b/.test(all)) read.minutes = 30;
 
   for (const c of clauses) {
-    if (!/\b(quiero|ganas de|prefiero|me toca|hacer)\b/.test(c) || HURTS.test(c) || BOTHERS.test(c)) continue;
+    if (!/\b(quiero|ganas de|prefiero|me toca|hacer)\b/.test(c) || HURTS.test(c)) continue;
     if (/\b(descans\w+|no entrenar)\b/.test(c)) read.wants = 'rest';
     else if (/\b(pierna|piernas|sentadilla)\b/.test(c)) read.wants = 'legs';
     else if (/\b(pecho|empuje|press|triceps)\b/.test(c)) read.wants = 'push';
@@ -307,5 +284,5 @@ export function readByRules(text: string, today: string): CoachRead {
 
 /** ¿Se entendió algo? Si no, mejor decirlo que aplicar nada. */
 export const isEmptyRead = (r: CoachRead) =>
-  !r.energy && !r.pains?.length && !r.next_bjj && !r.bjj_done && r.minutes === undefined && !r.wants && !r.question;
+  !r.alarm && !r.energy && !r.pains?.length && !r.next_bjj && !r.bjj_done && r.minutes === undefined && !r.wants && !r.question;
 

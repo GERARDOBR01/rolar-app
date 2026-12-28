@@ -8,6 +8,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { addOwn, readOwn } from '@/lib/own-exercises';
 import { useOutbox } from '@/lib/outbox';
+import { gymOnPhone } from '@/lib/day-plan';
 import { readPrefs, routineProfile } from '@/lib/prefs';
 import { useSession } from '@/lib/session';
 import { font, hairline, makeStyles, space, type } from '@/theme';
@@ -58,7 +59,7 @@ export function ExercisePicker({
     own.map((r) => ({ id: r.id, name: r.names.es, regions: r.regions })),
   );
   // Los parecidos que puedes hacer donde entrenas y con tu experiencia; buscando, sale todo.
-  const fit = routineProfile(readPrefs(userId)).fit;
+  const fit = routineProfile(readPrefs(userId), userId ? gymOnPhone(userId, outbox.entries) : []).fit;
   const similar = !query.trim() && similarTo ? similarExercises(similarTo, new Set(), 6, exclude, fit).map((e) => ({ id: e.id, name: exerciseName(e.id) })) : [];
   const lately = !query.trim() && !similar.length ? recent : [];
   const shown = new Set(lately.map((e) => e.id));

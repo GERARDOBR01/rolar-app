@@ -89,6 +89,7 @@ La app sale con la voz en beta ([decisión 0008](decisions/0008-beta-con-mejora-
 | La hoja: el día de un vistazo y «Salió como en la hoja» | `apps/mobile/src/components/Sheet.tsx`, `packages/core/src/sheet.ts` | ✅ Con tests |
 | El peso en la cuenta de cada ejercicio (total, por mano, por lado) | `packages/catalog/data/exercises.json` (`load`), `packages/core/src/weight.ts` | ✅ Con tests |
 | El entrenador: de lo que cuentas al plan del día, lectura sin IA, respuestas del historial | `packages/catalog/src/coach-read.ts`, `packages/core/src/coach.ts` | ✅ Con tests ([decisión 0012](decisions/0012-el-entrenador.md)) |
+| Señales de alarma y lectura de dolores; lo que toca hoy en un solo lugar (Hoy y el entrenador) | `packages/core/src/alarm.ts`, `painwords.ts`, `today.ts` | ✅ Con tests ([decisión 0085](decisions/0085-senales-de-alarma-y-edad.md)) |
 | Edge Function `coach` y su HTTP | `packages/parser/src/coach.ts`, `supabase/functions/coach/`, `supabase/migrations/*_entrenador.sql` | ⏳ Escrita y probada; falta desplegar (flujo «Nube») |
 | Semana de descarga y la carta de la semana | `packages/core/src/week.ts` | ✅ Con tests |
 | Dictar series (gramática) y el oído del teléfono | `packages/core/src/spoken.ts`, `apps/mobile/src/lib/dictation.ts` | ✅ Gramática con tests; falta probar en un teléfono |

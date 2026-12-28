@@ -103,7 +103,7 @@ export default function Hecho() {
               {mat ? 'Clase' : 'Entreno'} {number}
             </Text>
           ) : null}
-          <Text accessibilityRole="header" maxFontSizeMultiplier={1} style={[styles.poster, posterSize(headline)]}>
+          <Text accessibilityRole="header" maxFontSizeMultiplier={1} style={[styles.poster, posterSize(headline, width - space.xl * 2)]}>
             {headline}
           </Text>
           <Text style={styles.what}>{activityTitle(session)}</Text>

@@ -2,20 +2,24 @@
 // Y el entrenador: le cuentas cómo llegas con tus palabras («vengo desvelado, me molesta la rodilla y mañana rolo») y
 // ajusta el día. También contesta preguntas de tu historial («¿cuándo hice 100 en banca?»).
 // La IA solo lee lo que dijiste; qué entrenar lo deciden las reglas (packages/core/src/coach.ts, decisión 0012).
+// Antes que nada busca señales de alarma (core/alarm.ts, decisión 0085): con una, el texto no sale del teléfono y dice a quién llamar.
 // Sin señal o sin cuota, lee con las reglas del teléfono: entiende menos, pero no te deja sin respuesta.
 import { parseCoachRead, type CoachRead } from '@rolar/catalog';
-import { coachPlan, isEmptyRead, localDate, MISS_NAME, missesFor, missOf, readByRules, saysSick, type CoachPlan, type DayOption } from '@rolar/core';
+import { afterNo, alarmIn, coachPlan, isEmptyRead, localDate, MISS_NAME, missesFor, missOf, readByRules, saysSick, type Alarm, type AlarmKind, type CoachPlan, type DayOption } from '@rolar/core';
 import { randomUUID } from 'expo-crypto';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 
+import { AlarmHelp } from '@/components/AlarmHelp';
 import { Body, Button, Card, Choice, Field, Group, LinkRow, Muted, Rule, Title } from '@/components/ui';
+import { useOnAwake, useToday } from '@/lib/awake';
 import { useCached } from '@/lib/cache';
 import { useComebacks } from '@/lib/comebacks';
+import { contextOf, sheetOf } from '@/lib/day-plan';
 import { useDictation } from '@/lib/dictation';
 import { dayKey } from '@/lib/draft';
-import { dayContext, fetchDay, withPending, type PainRow } from '@/lib/history';
+import { fetchDay, withPending, type PainRow } from '@/lib/history';
 import { readMisses, useMisses } from '@/lib/misses';
 import { useOutbox } from '@/lib/outbox';
 import { endDay, withCheck } from '@/lib/pains';
@@ -53,20 +57,33 @@ function optionFrom(json: string | undefined): DayOption | null {
   }
 }
 
+/** De donde viniste o, si se abrió directo, a Hoy. */
+const home = () => (router.canGoBack() ? router.back() : router.replace('/'));
+
 export default function Entrenador() {
   const styles = useStyles();
-  const userId = useSession().session!.user.id;
+  const { id: userId, created_at: since } = useSession().session!.user;
+  const today = useToday();
   const outbox = useOutbox();
   const day = useCached(dayKey(userId), fetchDay);
+  // Si se abrió directo (un enlace, un aviso) nadie más trae el día: antes se quedaba en «Cargando tu día».
+  const load = day.reload;
+  useOnAwake(useCallback(() => void load(), [load]));
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<{ plan: CoachPlan; byRules: boolean; at: number; minutes: number | null } | null>(null);
   const [pick, setPick] = useState(0);
-  const [, changePrefs] = usePrefs();
+  const [prefs, changePrefs] = usePrefs();
+  /** Lo que se pregunta, o la señal que se acaba de contar (`local`: la leyó el teléfono). La del día se queda aunque salgas y vuelvas. */
+  const [asked, setAsked] = useState<(Alarm & { local?: true }) | null>(null);
+  /** Contestó que era solo el músculo: ya se entendió, aunque no haya nada más que leer. */
+  const [muscle, setMuscle] = useState(false);
+  const saved = prefs.alarm?.day === today && prefs.alarm.level === 'now' ? prefs.alarm : null;
+  const alarm: (Alarm & { local?: true }) | null = asked ?? (saved && { kind: saved.kind, level: 'now' });
   const { lowered } = useComebacks();
   const { misses, add: addMiss, undo: undoMiss } = useMisses();
   const proposed = optionFrom(useLocalSearchParams<{ propuso?: string }>().propuso);
-  const { minutes, setMinutes } = useTimeToday(localDate(new Date()));
+  const { minutes, setMinutes } = useTimeToday(today);
 
   // Una frase dictada se suma a lo escrito; se apaga sola al terminar.
   const dictation = useDictation(
@@ -82,8 +99,21 @@ export default function Entrenador() {
   // Ya se guardó al tocarlo: si solo dijiste esto, «Listo» regresa a Hoy, que ya se acomodó.
   const energy = data?.energy[localDate(new Date())] ?? null;
 
-  async function listen() {
-    if (!data || !text.trim()) return;
+  /** Con una señal de alarma, ese día no se propone entreno. Se guarda qué fue, nunca lo que escribiste. */
+  function raise(kind: AlarmKind, local: boolean) {
+    changePrefs({ alarm: { day: today, kind, level: 'now' } });
+    setAsked({ kind, level: 'now', ...(local ? { local: true as const } : {}) });
+  }
+
+  /** `calm`: ya dijo que no era una señal de alarma. */
+  async function listen(calm = false) {
+    if (!text.trim()) return;
+    // Primero, con o sin señal y antes de mandar nada: lo que no espera a un entrenador.
+    if (!calm) setMuscle(false);
+    const sign = calm ? null : alarmIn(text);
+    if (sign?.level === 'now') return raise(sign.kind, true);
+    if (sign) return setAsked(sign);
+    if (!data) return;
     setBusy(true);
     const now = new Date();
     const today = localDate(now);
@@ -92,18 +122,23 @@ export default function Entrenador() {
       changePrefs({ sick: { since: today, until: null } });
       scheduleGymReminders(null, null);
       setBusy(false);
-      router.back();
+      home();
       return;
     }
     const cloud = await askCloud(text.trim(), today);
+    // Las palabras del teléfono no la vieron, pero la IA sí.
+    if (cloud?.alarm && !calm) {
+      setBusy(false);
+      return raise(cloud.alarm, false);
+    }
     const heard = cloud ?? readByRules(text, today);
     // Si no dijiste el tiempo, vale el del botón. Una pregunta de tu historial no lo lleva.
     const time = heard.minutes ?? (heard.kind === 'question' ? null : minutes);
     const read = time === null ? heard : { ...heard, minutes: time };
-    const prefs = readPrefs(userId);
+    const mine = readPrefs(userId);
     // Con lo mismo que Hoy (tus días de gym, tu plan, «No me tocaba»): si no, las dos pantallas dirían cosas distintas.
-    const ctx = { ...dayContext(data, now, { schedule: prefs.bjj, answered: prefs.bjjAnswered }, prefs.painChecks), gymDays: prefs.gymDays, sick: prefs.sick };
-    setResult({ plan: coachPlan(ctx, read, { templates: readTemplates(userId), misses: readMisses(userId) }), byRules: !cloud, at: now.getTime(), minutes: time });
+    const ctx = contextOf(data, now, mine, since);
+    setResult({ plan: coachPlan(ctx, read, { templates: readTemplates(userId), misses: readMisses(userId), sheet: sheetOf(userId, mine, ctx) }), byRules: !cloud, at: now.getTime(), minutes: time });
     setPick(0);
     setBusy(false);
   }
@@ -150,8 +185,23 @@ export default function Entrenador() {
 
   function onlySave() {
     if (plan) save(plan);
-    router.back();
+    home();
   }
+
+  /** «Es solo el músculo», «Me entendiste mal»: se quita y, si había algo escrito, se lee como siempre. */
+  function calmDown(a: Alarm) {
+    setAsked(null);
+    changePrefs({ alarm: a.level === 'ask' ? afterNo(a.kind, today) : null });
+    setMuscle(a.level === 'ask');
+    void listen(true);
+  }
+
+  if (alarm)
+    return (
+      <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
+        <AlarmHelp alarm={alarm} local={!!alarm.local} onYes={() => raise(alarm.kind, true)} onNo={() => calmDown(alarm)} onDone={home} />
+      </ScrollView>
+    );
 
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
@@ -202,7 +252,7 @@ export default function Entrenador() {
       )}
       {dictation.notice}
       {!!(dictation.error || dictation.partial) && <Muted>{dictation.error ?? dictation.partial}</Muted>}
-      {!result && <Button label="Listo" onPress={text.trim() ? listen : () => router.back()} disabled={!data || (!text.trim() && !energy && !minutes)} busy={busy} />}
+      {!result && <Button label="Listo" onPress={text.trim() ? () => void listen() : home} disabled={!text.trim() && (!data || (!energy && !minutes))} busy={busy} />}
       {!result && proposed && (
         <Group title="Lo que propuse no va" note={`Propuse: ${proposed.title}. Se acomoda ahora mismo y queda anotado en este teléfono.`} style={styles.wrong}>
           {missesFor(proposed).map((kind) => (
@@ -212,7 +262,7 @@ export default function Entrenador() {
               value=""
               onPress={() => {
                 addMiss(missOf(proposed, kind, localDate(new Date())));
-                router.back();
+                home();
               }}
             />
           ))}
@@ -222,17 +272,27 @@ export default function Entrenador() {
               value=""
               onPress={() => {
                 undoMiss(localDate(new Date()));
-                router.back();
+                home();
               }}
             />
           )}
         </Group>
       )}
       {!data && !day.error && <Muted>Cargando tu día.</Muted>}
+      {!data && day.error && (
+        <Card>
+          <Body>No pude traer tu día. {day.error}</Body>
+          <Button variant="secondary" label="Reintentar" onPress={() => void load()} />
+        </Card>
+      )}
 
       {plan?.answer && <Text style={styles.answer}>{plan.answer}</Text>}
 
-      {nothing && <Body>No saqué nada en claro. Dilo de otra forma, o toca arriba cómo llegas y cuánto tiempo tienes.</Body>}
+      {nothing && (
+        <Body>
+          {muscle ? 'Bien. Hoy no cargues lo que está adolorido. Si cambia o aparece algo más, cuéntamelo.' : 'No saqué nada en claro. Dilo de otra forma, o toca arriba cómo llegas y cuánto tiempo tienes.'}
+        </Body>
+      )}
 
       {plan && plan.understood.length > 0 && (
         <Card style={styles.block}>

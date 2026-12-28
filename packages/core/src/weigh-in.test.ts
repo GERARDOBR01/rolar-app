@@ -6,7 +6,7 @@ import { divisionAbove, foodPlan, weighInLines, weighInPlan } from './weigh-in';
 
 const TODAY = '2026-12-06';
 const flat = (kg: number, n = 21) => weightTrend(Array.from({ length: n }, (_, i) => ({ day: addDays(TODAY, i - n + 1), kg })), TODAY);
-const ME: AthleteProfile = { ...EMPTY_ATHLETE, born_year: 1996, sex: 'male', division: 'gi_m_ligero' };
+const ME: AthleteProfile = { ...EMPTY_ATHLETE, height_cm: 178, born_year: 1996, sex: 'male', division: 'gi_m_ligero' };
 const plan = (trendKg: number, daysAhead: number, profile = ME) =>
   weighInPlan({ profile, trend: flat(trendKg), tournamentOn: addDays(TODAY, daysAhead), today: TODAY, energy: 2800 });
 
