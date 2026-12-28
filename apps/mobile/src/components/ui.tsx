@@ -515,7 +515,7 @@ const useStyles = makeStyles(({ color, scheme }) => ({
   choiceText: { ...type.sub, fontFamily: font.medium, color: color.text },
   choiceTextOn: { fontFamily: font.bold, color: color.accent },
   segments: { flexDirection: 'row', backgroundColor: color.fill, borderRadius: radius.pill, padding: 4 },
-  segment: { flex: 1, minHeight: 40, borderRadius: radius.pill, paddingHorizontal: space.xs, alignItems: 'center', justifyContent: 'center' },
+  segment: { flex: 1, minHeight: 40, borderRadius: radius.pill, paddingHorizontal: 0, alignItems: 'center', justifyContent: 'center' },
   segmentOn: { backgroundColor: color.thumb, shadowColor: color.shadow, shadowOpacity: 0.12, shadowRadius: 5, shadowOffset: { width: 0, height: 2 }, elevation: 2 },
   segmentText: { ...type.label, color: color.text },
   linkRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 52, paddingVertical: space.sm, paddingLeft: space.lg + 2, paddingRight: space.lg },
