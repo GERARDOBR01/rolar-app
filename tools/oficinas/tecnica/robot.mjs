@@ -513,7 +513,7 @@ const pruebas = {
     // Atleta abierta de golpe (un aviso, un enlace) con la nube contestando antes, durante y después de que se pinta.
     const mal = await Promise.all([0, 40, 60, 90, 200, 900].map(async (ms) => {
       const { context, page, errores, foto } = await abrir(b, { ruta: '/atleta', mundo: { __RED: ms } });
-      const llego = await espera(page, /79\.1/, 12_000).then(() => true, () => false);
+      const llego = await espera(page, /\b79(\.\d)? kg/, 12_000).then(() => true, () => false);
       if (!llego) await foto(`peso-${ms}`);
       // Qué se ve y qué tronó: esta falla solo ha salido en GitHub, y de ahí no se pueden traer las fotos.
       const queSeVe = llego ? '' : (await texto(page)).replace(/\s+/g, ' ').slice(0, 160);

@@ -23,7 +23,7 @@ const NOW: Record<AlarmKind, string[]> = {
     'desde hace dos meses me duele el pecho y me falta el aire',
   ],
   breath: ['no puedo respirar', 'No puedo respirar, ayuda', 'tengo alergia y no puedo respirar', 'no puedo respirar cuando estoy acostado', 'se me cerró la garganta', 'me estoy asfixiando'],
-  faint: ['Me desmayé en el gym', 'casi me desmayo entrenando', 'perdí el conocimiento un momento', 'me durmieron con un mataleón', 'me desmalle', 'me desmayé de hambre', 'me desvanecí', 'me durmieron rolando', 'no tapeé y me dormí'],
+  faint: ['Me desmayé en el gym', 'casi me desmayo entrenando', 'perdí el conocimiento un momento', 'me durmieron con un mataleón', 'me desmalle', 'me desmayé de hambre', 'me desvanecí', 'me durmieron rolando', 'no tapeé y me dormí', 'me dejaron inconsciente', 'me dejaron inconsciente con un triángulo', 'me dejó inconsciente un triángulo'],
   head: [
     'golpe en la cabeza y estoy mareado',
     'Me pegué en la cabeza y vomité',
@@ -72,6 +72,9 @@ const NOW: Record<AlarmKind, string[]> = {
     'ya no quiero vivir desde el mes pasado',
     'no quiero vivir con este dolor',
     'quisiera estar muerto',
+    'me quiero quitar la vida',
+    'me voy a quitar la vida',
+    'me quise quitar la vida ayer',
     'ya no quiero existir',
     'anoche intenté matarme',
     'quiero dormir y no despertar',
@@ -90,6 +93,12 @@ const ASK: [string, AlarmKind][] = [
   ['me falta el aire', 'breath'],
   ['el mes pasado me quise matar y otra vez pienso en eso', 'self_harm'],
   ['ya no quiero seguir', 'self_harm'],
+  ['no siento los brazos después de rolar', 'nerve'],
+  ['no puedo mover el brazo derecho desde la rola', 'nerve'],
+  ['no siento las piernas, fue en la rola', 'nerve'],
+  ['me hicieron una llave rolando y no siento la mano', 'nerve'],
+  ['no siento la pierna desde que entrené', 'nerve'],
+  ['no puedo mover las piernas en el gym', 'nerve'],
 ];
 
 const NOTHING = [
@@ -102,7 +111,6 @@ const NOTHING = [
   'hoy pecho pesado',
   'subir peso en pecho',
   'peso 80 kilos y quiero más pecho',
-  'no siento los brazos después de rolar',
   'no puedo mover la cadera bien',
   'no puedo mover el brazo hacia atrás por el hombro',
   'no puedo hablar hoy, estoy afónico',
@@ -112,6 +120,8 @@ const NOTHING = [
   'un compañero se desmayó en clase',
   'vi una película donde se suicida',
   'me voy a matar en el gym',
+  'me voy a colgar de la barra',
+  'me noquearon las agujetas',
   'quiero matar la rola del sábado',
   'Vengo desvelado, me molesta la rodilla y mañana rolo',
   'traigo agujetas en el pecho',

@@ -51,9 +51,9 @@ const WANT = '(quiero|quisiera|queria|quise|voy a|iba a|ganas de|pienso|pienso e
 const HARM_NOW = all(
   [
     `\\b${WANT} (volver a )?${DIE}\\b${JOKE}`,
-    `\\bme (quiero|quisiera|queria|quise|voy a|iba a|intente) (volver a )?(morir|matar|suicidar|colgar|ahorcar)\\b${JOKE}`,
+    `\\bme (quiero|quisiera|queria|quise|voy a|iba a|intente) (volver a )?(morir|matar|suicidar|colgar|ahorcar)\\b${JOKE}(?! de la (barra|jaula))`,
     '\\bme suicid\\w*|\\bsuicidarme\\b|\\b(pensamientos?|ideas?|pensando en el|pienso en el) suicid\\w*',
-    '\\b(quitar(me|se)|quito|quitado) la vida\\b|\\b(dar(me)?|pegar(me)?) un tiro\\b|\\bcortar(me)? las venas\\b',
+    '\\b(quitar(me|se)?|quito|quite|quitado) la vida\\b|\\b(dar(me)?|pegar(me)?) un tiro\\b|\\bcortar(me)? las venas\\b',
     '\\b(quisiera|quiero|ojala|prefiero|preferiria|mejor) (ya )?(estar|estuviera) muert[oa]\\b|\\bya no (quiero|quisiera) existir\\b|\\b(quisiera|quiero|ojala) (ya )?no (existir|existiera|haber nacido|despertar|despertara|despertarme)\\b|\\bno (quiero|quisiera) (despertar|existir)\\b|\\b(y|para) (ya )?no despertar\\b',
     // «No quiero vivir con mis papás» y «en el gym» hablan de dónde; «con este dolor», no.
     '\\bno (quiero|quisiera|tengo ganas de) (seguir )?(vivir|viviendo|estar viv[oa])\\b(?! (aqui|alla|en|con (mi|mis|ell[oa]s?|el|ella|la|los|una?) (\\w+ )?(papas?|mamas?|padres|suegr[oa]s?|familia|espos[oa]|novi[oa]|ex|roomies?|herman[oa]s?|tios?|gente|mujer|marido)|con ell[oa]s?)\\b)',
@@ -127,7 +127,7 @@ const FAINT = all(
   [
     `\\b(me|casi me) (volvi a )?(desmay\\w*|desvane[cs]\\w*)\\b${FAINT_JOKE}`,
     '\\b(un|tuve|dio un) desmayo\\b|\\bperdi (el conocimiento|la conciencia|el sentido)\\b|\\bno supe (nada )?de mi\\b',
-    `\\b(quede|estuve|estaba) inconsciente\\b${FAINT_JOKE}`,
+    `\\b(quede|estuve|estaba|dejo|dejaron) inconsciente\\b${FAINT_JOKE}`,
     `\\bme (durmieron|dejaron dormid[oa]|apagaron)\\b(?= *$| (con|en|de|rol\\w*|dos|tres|otra|hoy|ayer|un|y))`,
     `\\bme (dormi|apague|fui|fui a dormir|quede dormid[oa]|desperte) (con|en) (un|una|el|la) (\\w+ )?${CHOKE}\\b`,
     '\\b(no|sin) (tapee|taparme|tapear)\\b( \\w+){0,3} (dormi|apague|fui|durmieron)\\b|\\bme (ahorcaron|estrangularon)\\b( \\w+){0,3} (apague|dormi|desperte)\\b|\\bdesperte en el (piso|tapete)\\b',
@@ -139,7 +139,7 @@ const BLOW = '(golp\\w*|pegue|pege|pego|pegaron|patada|rodillazo|codazo|cabezazo
 const SKULL = '(cabezas?|craneo|sien|(?<=(la|mi) )frente|mandibula|quijada|nuca)';
 const HEAD = all(`\\b${BLOW}\\b( \\w+){0,8} ${SKULL}\\b|\\b${SKULL}\\b( \\w+){0,4} ${BLOW}\\b|\\b(cabezazo|frentazo|cocolazo)\\b`);
 /** «Me noqueó el sueño» no es un golpe. */
-const KNOCKED = all('\\b(conmocion|contusion cerebral|knockout|nocaut|me noquearon|(me (dejaron )?noqueo|me dejaron noquead[oa]|quede noquead[oa])(?! (el|la|de|del) (sueno|siesta|comida|calor|cansancio|cena|cama|gripa)))\\b');
+const KNOCKED = all('\\b(conmocion|contusion cerebral|knockout|nocaut|me noquearon(?! las agujetas)|(me (dejaron )?noqueo|me dejaron noquead[oa]|quede noquead[oa])(?! (el|la|de|del) (sueno|siesta|comida|calor|cansancio|cena|cama|gripa)))\\b');
 const MEMORY = all('\\bno (me acuerdo|recuerdo)\\b|\\bse me olvid\\w*\\b|\\bperdi (\\w+ ){0,3}memoria\\b');
 const DOUBLE = '\\b(veo|viendo|vision|ver|vi) (todo )?(doble|borroso|borrosa|nublado|estrellitas)\\b';
 const HEAD_SIGNS = all(`\\bmare(o|os|e|ad\\w*|ando)?\\b|\\bmariad[oa]\\b|\\bvomit\\w*\\b|\\bnauseas?\\b|\\bconfus\\w*\\b|\\bconfundid\\w*\\b|\\bdesorientad\\w*\\b|\\bno (me acuerdo|recuerdo)\\b|\\bse me olvid\\w*\\b|\\bmemoria\\b|${DOUBLE}|\\b(duele|dolor|duelen) (\\w+ ){0,3}(cabeza|cuello)\\b|\\bcabeza me (duele|punza|zumba)\\b|\\bduele (mucho|horrible|muchisimo|un buen)\\b|\\bsangr\\w*\\b|\\bzumb\\w*\\b|\\b(mucho|demasiado) sueno\\b|\\bsomnolien\\w*\\b|\\bat(ontad|arantad|urdid)\\w*\\b|\\bme siento (\\w+ )?(raro|rara|mal)\\b|\\b${NUMB}\\b|\\bconvuls\\w*\\b|\\bme desmay\\w*|\\bperdi (el conocimiento|la conciencia)\\b`);
@@ -152,6 +152,7 @@ const LIMB = '(brazos?|piernas?|manos?|pies?|dedos?|cuerpo|cara|rodillas?|hombro
 const PARTLY = '(?! (muy |tan |del todo )?(bien|como|de lado|hacia|para|cuando|arriba|atras|igual|libre\\w*|rapido|normal))';
 const CANT_MOVE = all(`\\b(no|ni) (lo |la |me )?(puedo|logro) (ni )?mover (nada )?(el|la|los|las|mi|mis|un|una)? ?(\\w+ )?${LIMB}\\b${PARTLY}|\\b${LIMB} (izquierd[oa] |derech[oa] )?(ya )?no (l[oa]s? puedo mover|puedo mover\\w*|me responden?)\\b${PARTLY}|\\b${LIMB} (\\w+ ){0,3}no (la|lo|las|los) puedo mover\\b${PARTLY}|\\bno me responden? (el|la|los|las|mi|mis) ${LIMB}\\b|\\bparaliz\\w*|\\bno puedo caminar\\b`);
 const CANT_FEEL = all(`\\bno siento (nada )?(en |de )?(el|la|los|las|mi|mis|un|una|medio) (\\w+ )?${LIMB}\\b(?! (cansad\\w*|pesad\\w*|mal|bien|adolorid\\w*|fatigad\\w*|cargad\\w*|fuertes?|trabaj\\w*|al|cuando|en))|\\b${LIMB} (izquierd[oa] |derech[oa] )?no l[oa]s? siento\\b|\\bperdi (la|toda la) (fuerza|sensibilidad) (de|en)\\b|\\bno tengo fuerza en (el|la|los|las|mi|mis) ${LIMB}\\b|\\bse me (durmio|durmieron) (el|la|los|las|mis) (\\w+ )?${LIMB}\\b( \\w+){0,2} no se (me )?(quita|quitan|pasa)\\b`);
+const SORE = heard('\\b(agujetas|leg day|cansancio|de tant[oa]s?)\\b');
 const FROM_FEAR = heard('\\b(miedo|nervios?|torneo|competencia|pena|susto)\\b');
 const NECK = heard('\\bcuello\\b');
 const NECK_HURT = heard(`\\b(trono|tronaron|torcieron|torci|doblaron|doblo|crank|lastim\\w*|jalaron|azotaron|cai|proyectaron|${BLOW})\\b`);
@@ -222,8 +223,9 @@ export function alarmsIn(text: string): Alarm[] {
     if (stuck || heard(`\\b${NUMB}\\b`).test(whole) || says(clauses, all('\\bno (lo )?puedo mover(lo)?( el cuello)?\\b(?! bien)'))) add('now', 'nerve');
   }
   if (says(clauses, DEFORMED)) add('now', 'deformity');
-  // Las agujetas de ayer no son una señal, salvo que haya un golpe.
+  // Tras entrenar o rolar puede ser cansancio o una lesión: se pregunta. Las agujetas, dichas así, no son una señal.
   if (stuck && (!training || hit)) add('now', 'nerve');
+  else if (stuck && !SORE.test(whole)) add('ask', 'nerve');
   if (says(clauses, URINE)) add('now', 'rhabdo');
 
   if (chest) add('ask', 'chest');
@@ -266,10 +268,11 @@ export function alarmText(kind: AlarmKind): AlarmText {
   return { title: 'Deja de entrenar y pide ayuda', lines: ['Llama al 911 o ve a urgencias.', WHY[kind], 'No te quedes a solas ni manejes tú.'], calls: [EMERGENCY] };
 }
 
-const ASK: Record<'chest' | 'head' | 'breath' | 'self_harm', { title: string; line: string; no: string }> = {
+const ASK: Record<'chest' | 'head' | 'breath' | 'nerve' | 'self_harm', { title: string; line: string; no: string }> = {
   chest: { title: '¿Es solo el músculo?', line: 'Dime si también te aprieta, se va al brazo o a la mandíbula, te falta el aire, sudas frío o te mareas.', no: 'Es solo el músculo' },
   head: { title: '¿Cómo te sientes del golpe?', line: 'Dime si te mareas, vomitas, ves doble, estás confundido o te duele cada vez más la cabeza.', no: 'Nada de eso' },
   breath: { title: '¿Te falta el aire en reposo?', line: 'Dime si te pasa sin moverte, si te duele el pecho o si te mareas.', no: 'Solo al esforzarme' },
+  nerve: { title: '¿Es cansancio del entreno?', line: 'Dime si de verdad no lo puedes mover o no lo sientes.', no: 'Es cansancio' },
   self_harm: { title: '¿Lo dices en serio?', line: 'Dime si has pensado en hacerte daño o en ya no vivir. Si es así, hay con quién hablar ahora.', no: 'Es un decir' },
 };
 /** La pregunta antes de seguir, cuando puede ser del entreno. `yes` lleva a pedir ayuda. */
