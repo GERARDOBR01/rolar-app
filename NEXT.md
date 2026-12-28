@@ -28,6 +28,9 @@ cuidarse y cómo le ayuda al tapete. Se afina lo que ya hay antes de sumar panta
 
 - [ ] Decidir la idea de los golpes en la cabeza ([`ideas.md`](docs/oficinas/ideas.md)): es un dato de salud nuevo y sus textos los tiene que leer alguien de salud.
 - [ ] Que un entrenador lea las dos ideas en espera para avanzados: un día fuerte para quien rueda diario y dar prioridad a un músculo.
+- [ ] Probar el APK 140 (28 de diciembre) una semana, también el logo del puño con mancuerna.
+- [ ] Llamar a la Línea de la Vida (800 911 2000) y confirmar que es gratis y a toda hora: la app lo dice (decisión 0085).
+- [ ] Decidir quién aparece como responsable en la política, y qué hacer con cuentas sin uso y audios descartados.
 - [ ] **Antes de mergear lo de Barrio:** publicar `web/legal` y la página en `GERARDOBR01/rolar`; después, instalar el APK nuevo.
 - [ ] Pegar las dos plantillas de correo (`supabase/templates`) en Supabase > Authentication > Email Templates.
 - [ ] Abrir la cuenta para donaciones y poner su enlace en `DONAR` (`tools/marca/sitio.mjs`) y en `.github/FUNDING.yml`.
