@@ -1,9 +1,9 @@
 // Peso y comida seguros (decisión 0084). Los números van escritos aquí, no leídos del código: si alguien los afloja allá, esto truena.
 import { describe, expect, it } from 'vitest';
 
-import { asksBornYear, bmiOf, divisionById, EMPTY_ATHLETE, loseCheck, lowestNow, oddWeight, splitWeighIns, weighInsOf, weightTrend, type AthleteProfile, type Sex, type WeighIn } from './athlete';
+import { asksBornYear, bmiOf, currentTrend, cutCheck, divisionById, EMPTY_ATHLETE, loseCheck, lowestNow, oddWeight, splitWeighIns, weeklyRate, weighInsOf, weightTrend, type AthleteProfile, type Sex, type WeighIn } from './athlete';
 import { addDays } from './dates';
-import { dayEnergy, dayTargets, learnedLine, macrosOf, portionsFor, restingEnergy, waterGlasses, type DayTraining } from './nutrition';
+import { dayEnergy, dayTargets, learnedEnergy, learnedLine, macrosOf, portionsFor, restingEnergy, waterGlasses, type DayTraining } from './nutrition';
 import { foodPlan, weighInLines, weighInPlan } from './weigh-in';
 
 const TODAY = '2026-12-27';
@@ -225,3 +225,119 @@ describe('lo aprendido y la meta no se contradicen', () => {
 });
 
 it('la categoría existe', () => expect(divisionById('nogi_f_gallo')?.limit_kg).toBe(46.5));
+
+/** Pesajes por cuántos días hace: [días, kg, confirmado]. */
+const weighed = (...l: [number, number, boolean?][]) => weightTrend(l.map(([ago, kg, sure]) => ({ day: addDays(TODAY, -ago), kg, ...(sure ? { sure } : {}) })), TODAY);
+
+describe('sin un peso reciente no se quita comida', () => {
+  const bajar = who({ sex: 'female', height_cm: 165, weight_goal: 'lose' });
+  const food = (p: AthleteProfile, trend: ReturnType<typeof weighed>, tournamentOn: string | null = null) => foodPlan({ profile: p, trend, today: TODAY, training: [], tournamentOn })!;
+
+  it.each([15, 30, 60, 300, 380])('último pesaje hace %i días: come lo que gasta y se le pide pesarse', (ago) => {
+    for (const kg of [56, 70, 95]) {
+      const f = food(bajar, weighed([ago, kg]));
+      expect(f.targets.kcal).toBeGreaterThanOrEqual(dayEnergy(kg, bajar, TODAY, []) - 5);
+      expect(f.notes[0]).toMatch(/dos semanas que no te pesas/);
+    }
+  });
+
+  it('con torneo tampoco, ni se le dice que ya da el peso', () => {
+    for (const kg of [70, 80]) {
+      const p = who({ sex: 'male', height_cm: 175, division: 'nogi_m_ligero' });
+      const f = food(p, weighed([30, kg]), addDays(TODAY, 90));
+      expect(f.camp).toMatchObject({ status: 'stale', deficit: 0 });
+      expect(f.targets.kcal).toBeGreaterThanOrEqual(dayEnergy(kg, p, TODAY, []) - 5);
+      expect(weighInLines(f.camp!, { unit: 'kg', tournamentOn: addDays(TODAY, 90), today: TODAY, ruleset: 'nogi' }).join(' ')).not.toMatch(/Ya das|tranquilo|te faltan/i);
+    }
+  });
+
+  it('a los 14 días todavía cuenta', () => {
+    expect(food(bajar, weighed([14, 70])).targets.kcal).toBeLessThan(dayEnergy(70, bajar, TODAY, []) * 0.85);
+  });
+
+  it('come justo la meta y se pesa solo cada dos semanas: nunca cruza a bajo peso', () => {
+    for (const [sex, cm, from] of [['female', 165, 52], ['female', 165, 51], ['male', 175, 58], ['female', 150, 44], [null, 190, 72]] as const) {
+      const p = who({ sex, height_cm: cm, weight_goal: 'lose' });
+      let kg = from;
+      let at = from;
+      for (let day = 0; day < 365; day++) {
+        if (day % 14 === 0) at = kg;
+        kg += (food(p, weighed([day % 14, at])).targets.kcal - dayEnergy(kg, p, TODAY, [])) / 7700;
+        expect(bmiOf(kg, cm), `${sex} ${cm} cm desde ${from} kg, día ${day}`).toBeGreaterThanOrEqual(18.5);
+      }
+    }
+  });
+
+  it('cerca del bajo peso ya no baja, y se le dice sin decirle que está bajo', () => {
+    const f = food(bajar, weighed([0, 51.3]));
+    expect(f.targets.kcal).toBeGreaterThanOrEqual(dayEnergy(51.3, bajar, TODAY, []) - 5);
+    expect(f.notes[0]).toMatch(/cerca de lo menos que conviene/);
+    expect(cutCheck(bajar, TODAY, weighed([0, 53]))).toBe('yes');
+  });
+
+  it('quien no quiere bajar también se entera de que su peso es viejo', () => {
+    expect(food({ ...bajar, weight_goal: 'keep' }, weighed([46, 60])).notes[0]).toMatch(/último peso ya tiene tiempo/);
+    expect(food({ ...bajar, weight_goal: 'keep' }, weighed([10, 60])).notes).toEqual([]);
+  });
+});
+
+describe('un cambio confirmado es tu peso', () => {
+  it('un menor que creció come para lo que pesa hoy', () => {
+    const p = who({ sex: 'male', height_cm: 168, born_year: 2011 });
+    const training: DayTraining[] = [{ kind: 'bjj', minutes: 90 }];
+    for (const trend of [weighed([365, 45], [0, 60, true]), weighed([365, 30], [0, 60, true]), weighed([365, 45], [1, 60], [0, 60.2])]) {
+      expect(currentTrend(trend)!).toBeCloseTo(60, 0);
+      expect(foodPlan({ profile: p, trend, today: TODAY, training, tournamentOn: null })!.targets.kcal).toBeGreaterThanOrEqual(dayEnergy(60, p, TODAY, training) - 5);
+    }
+  });
+
+  it('subió o bajó mucho: el plan del torneo habla del peso de hoy', () => {
+    const p = who({ sex: 'male', height_cm: 180, division: 'nogi_m_ligero' });
+    const plan = (trend: ReturnType<typeof weighed>) => weighInPlan({ profile: p, trend, tournamentOn: addDays(TODAY, 60), today: TODAY, energy: 2600 })!;
+    expect(plan(weighed([365, 60], [0, 85, true]))).toMatchObject({ toLose: 11.5, status: 'unsafe' });
+    expect(plan(weighed([365, 95], [0, 70, true]))).toMatchObject({ toLose: 0, status: 'made' });
+  });
+
+  it('un salto no es un ritmo, ni enseña cuánto gastas', () => {
+    const trend = weighed([10, 60], [9, 60], [8, 60], [7, 60], [2, 85, true], [1, 85], [0, 85]);
+    expect(weeklyRate(trend)).toBeNull();
+    const days = Array.from({ length: 21 }, (_, i) => ({ day: addDays(TODAY, -i), food: { portions: { proteina: 8, cereales: 8, frutas: 3 } } }));
+    expect(learnedEnergy(days, trend, TODAY)).toBeNull();
+  });
+
+  it('quien se pesa cada semana no va kilos atrás', () => {
+    const trend = weighed(...Array.from({ length: 17 }, (_, i): [number, number] => [(16 - i) * 7, 76.5 - i * 0.3]));
+    expect(Math.abs(currentTrend(trend)! - 71.7)).toBeLessThan(0.4);
+  });
+
+  it('diario, un día alto sigue sin mover la tendencia', () => {
+    expect(currentTrend(weighed([3, 80], [2, 80], [1, 80], [0, 82.5]))).toBe(80.25);
+  });
+});
+
+describe('el plan del torneo promete lo que da', () => {
+  it('poco que bajar en mucho tiempo: algo se quita, y no dice «0 kg por semana»', () => {
+    const p = who({ sex: 'male', height_cm: 178, division: 'nogi_m_ligero' });
+    const f = foodPlan({ profile: p, trend: flat(74.5), today: TODAY, training: [], tournamentOn: addDays(TODAY, 170) })!;
+    expect(f.camp!.deficit).toBeGreaterThan(0);
+    for (const unit of ['kg', 'lb'] as const) expect(weighInLines(f.camp!, { unit, tournamentOn: addDays(TODAY, 170), today: TODAY, ruleset: 'nogi' })[0]).not.toMatch(/: 0 /);
+  });
+
+  it('si dice que se puede, comiendo lo que pide se llega (a lo más, medio kilo)', () => {
+    let seen = 0;
+    for (const sex of SEXES)
+      for (const height_cm of range(150, 190, 10))
+        for (const kg of range(45, 125, 5))
+          for (const lose of [1, 2, 3, 5, 8])
+            for (const days of [21, 35, 60, 90, 150]) {
+              const p = who({ sex, height_cm, division: 'custom', custom_limit_kg: kg - lose, custom_ruleset: 'nogi' });
+              const f = foodPlan({ profile: p, trend: flat(kg, 1), today: TODAY, training: [], tournamentOn: addDays(TODAY, days) })!;
+              if (!['easy', 'tight'].includes(f.camp!.status)) continue;
+              seen++;
+              const lost = ((dayEnergy(kg, p, TODAY, []) - f.targets.kcal) * (days - 7)) / 7700;
+              // 5 kcal de redondeo al día.
+              expect(lose - lost, `${sex} ${height_cm} cm, ${kg} kg, ${lose} kg en ${days} días`).toBeLessThanOrEqual(0.5 + ((days - 7) * 10) / 7700);
+            }
+    expect(seen).toBeGreaterThan(500);
+  });
+});

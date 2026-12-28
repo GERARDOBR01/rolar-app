@@ -173,6 +173,9 @@ const restFloor = (kg: number, p: Body, today: string) => Math.max(restingEnergy
 export const energyFloor = (kg: number, p: Body, today: string, training: DayTraining[]): number =>
   Math.min(MAX_KCAL, Math.ceil((restFloor(kg, p, today) + sportEnergy(kg, p, training)) / 10) * 10);
 
+/** Lo que gastas en un día sin entreno. */
+export const quietDay = (kg: number, p: Body, today: string): number => restingEnergy(kg, p, today) * LIFE;
+
 /** Cuánto se le puede quitar a tu día sin pasar el piso, entrenes o no. */
 export const roomToCut = (kg: number, p: Body, today: string): number => Math.max(0, restingEnergy(kg, p, today) * LIFE - restFloor(kg, p, today));
 
@@ -261,10 +264,12 @@ export const KCAL_PER_KG = 7700;
  * aprenden de ti): si comiste 2,500 al día y tu tendencia no se movió, gastas 2,500. Necesita 14 días con comida
  * anotada en las últimas 3 semanas y la tendencia de esos días; si no, null.
  */
-export function learnedEnergy(days: { day: string; food?: Partial<FoodEntry> }[], trend: { day: string; trend: number }[], today: string, window = 21): number | null {
-  const from = trend.find((t) => t.day >= addDays(today, -window + 1));
-  const to = trend[trend.length - 1];
-  if (!from || !to || from.day === to.day) return null;
+export function learnedEnergy(days: { day: string; food?: Partial<FoodEntry> }[], trend: { day: string; trend: number; kg?: number | null; reset?: true }[], today: string, window = 21): number | null {
+  // De pesaje a pesaje: los días sin pesarte la tendencia no se mueve, y parecería que tu peso tampoco.
+  const weighed = trend.filter((t) => t.kg !== null && t.day >= addDays(today, -window + 1));
+  const from = weighed[0];
+  const to = weighed[weighed.length - 1];
+  if (!from || !to || from.day === to.day || weighed.slice(1).some((t) => t.reset)) return null;
   const eaten = days.filter((d) => d.day >= from.day && d.day <= to.day && foodLogged(d.food)).map((d) => macrosOf(d.food!.portions!).kcal);
   if (eaten.length < 14) return null;
   const span = daysBetween(from.day, to.day);

@@ -221,6 +221,8 @@ export interface TrendPoint {
   /** Lo que marcó la báscula ese día (si te pesaste). */
   kg: number | null;
   trend: number;
+  /** Un cambio grande confirmado: la tendencia empezó de nuevo en ese peso. */
+  reset?: true;
 }
 
 /** Lo que un peso puede moverse sin que se pregunte: 5 % (o 3 kg), y 1 % más por cada semana sin pesarte, hasta 25 %. Criterio nuestro. */
@@ -255,22 +257,40 @@ export function oddWeight(kg: number, day: string, weighIns: WeighIn[]): WeighIn
 
 /**
  * La tendencia día por día desde tu primer pesaje hasta `today`: cada día que te pesas, la tendencia se acerca 10 % a
- * lo que marcó la báscula; los días sin pesaje se queda igual. Los pesajes fuera de rango y los raros sin confirmar se ignoran.
+ * lo que marcó la báscula; los días sin pesaje se queda igual. Tras un hueco el pesaje nuevo cuenta por todos esos días (con una
+ * semana, 52 %): si no, quien se pesa cada semana iba kilos atrás. Un cambio grande que confirmaste, o que repite el siguiente pesaje,
+ * es tu peso: la tendencia empieza ahí. Los pesajes fuera de rango y los raros sin confirmar se ignoran.
  */
 export function weightTrend(weighIns: WeighIn[], today: string): TrendPoint[] {
-  const byDay = new Map<string, number>();
-  for (const w of splitWeighIns(weighIns.filter((x) => x.day <= today)).counts) byDay.set(w.day, w.kg);
-  const days = [...byDay.keys()].sort();
-  if (!days.length) return [];
+  const { counts } = splitWeighIns(weighIns.filter((x) => x.day <= today));
+  const byDay = new Map(counts.map((w) => [w.day, w]));
+  let last = counts[0];
+  if (!last) return [];
   const out: TrendPoint[] = [];
-  let trend = byDay.get(days[0]!)!;
-  for (let d = days[0]!; d <= today; d = addDays(d, 1)) {
-    const kg = byDay.get(d) ?? null;
-    if (kg !== null) trend = trend + TREND_ALPHA * (kg - trend);
-    out.push({ day: d, kg, trend: round2(trend) });
+  let trend = last.kg;
+  for (let d = last.day; d <= today; d = addDays(d, 1)) {
+    const w = byDay.get(d);
+    const reset = !!w && isJump(last, w);
+    if (w) {
+      trend = reset ? w.kg : trend + (1 - (1 - TREND_ALPHA) ** Math.max(1, daysBetween(last.day, d))) * (w.kg - trend);
+      last = w;
+    }
+    out.push({ day: d, kg: w?.kg ?? null, trend: round2(trend), ...(reset ? { reset: true as const } : {}) });
   }
   return out;
 }
+
+/** Con el último pesaje de hace más de esto no se pide comer menos: no se sabe si ya bajaste de más (decisión 0084). */
+export const FRESH_DAYS = 14;
+
+/** El día de tu último pesaje que cuenta, o null. */
+export const lastWeighDay = (points: TrendPoint[]): string | null => [...points].reverse().find((p) => p.kg !== null)?.day ?? null;
+
+/** Hace cuántos días te pesaste. Sin pesajes, infinito. */
+export const weighAge = (points: TrendPoint[], today: string): number => {
+  const day = lastWeighDay(points);
+  return day === null ? Infinity : daysBetween(day, today);
+};
 
 /** Lo más bajo entre tu tendencia y tu último pesaje: si vas bajando rápido, la tendencia tarda en verlo. */
 export function lowestNow(points: TrendPoint[]): number | null {
@@ -291,6 +311,8 @@ export function weeklyRate(points: TrendPoint[], days = 14): number | null {
   const span = Math.min(days, points.length - 1);
   const recent = points.slice(-(span + 1));
   if (recent.filter((p) => p.kg !== null).length < 4) return null;
+  // Un cambio grande de golpe no es un ritmo.
+  if (recent.slice(1).some((p) => p.reset)) return null;
   const first = recent[0]!;
   const last = recent[recent.length - 1]!;
   return round2(((last.trend - first.trend) / daysBetween(first.day, last.day)) * 7);
@@ -317,6 +339,9 @@ export const mayLose = (bornYear: number | null, today: string): 'yes' | 'minor'
 export const LOW_BMI = 18.5;
 export const bmiOf = (kg: number, heightCm: number): number => kg / (heightCm / 100) ** 2;
 
+/** Con «Bajar» se para antes de llegar al bajo peso: así, entre un pesaje y otro, nadie cruza (criterio nuestro). */
+export const STOP_BMI = 19;
+
 /** Si se le puede ayudar a bajar, o por qué no: es menor, falta su año, falta su altura, o ese peso es bajo para su altura. */
 export type LoseCheck = 'yes' | 'minor' | 'unknown' | 'height' | 'low';
 
@@ -326,6 +351,15 @@ export function loseCheck(p: Pick<AthleteProfile, 'born_year' | 'height_cm'>, to
   if (age !== 'yes') return age;
   if (!p.height_cm) return 'height';
   return kg.some((k) => k !== null && bmiOf(k, p.height_cm!) < LOW_BMI) ? 'low' : 'yes';
+}
+
+/** Lo mismo, pero con tus pesajes: también hace falta que el último sea reciente y que no estés por llegar al bajo peso. */
+export function cutCheck(p: Pick<AthleteProfile, 'born_year' | 'height_cm'>, today: string, trend: TrendPoint[]): LoseCheck | 'stale' | 'near' {
+  const now = lowestNow(trend);
+  const check = loseCheck(p, today, now, currentTrend(trend));
+  if (check !== 'yes' || now === null) return check;
+  if (weighAge(trend, today) > FRESH_DAYS) return 'stale';
+  return bmiOf(now, p.height_cm!) < STOP_BMI ? 'near' : 'yes';
 }
 
 /**

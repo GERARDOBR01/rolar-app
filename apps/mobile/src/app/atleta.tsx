@@ -13,8 +13,10 @@ import {
   kgIn,
   latestMeasures,
   LIMITS,
-  loseCheck,
-  lowestNow,
+  cutCheck,
+  FRESH_DAYS,
+  lastWeighDay,
+  weighAge,
   MEASURE_NAME,
   MEASURES,
   navyBodyFat,
@@ -95,6 +97,7 @@ export default function Atleta() {
   const trend = useMemo(() => weightTrend(weighInsOf(athlete.days), today), [athlete.days, today]);
   const now = currentTrend(trend);
   const rate = weeklyRate(trend);
+  const lastWeighed = lastWeighDay(trend);
   const todayEntry = athlete.days.find((d) => d.day === today);
   const measures = useMemo(() => latestMeasures(athlete.days), [athlete.days]);
   const navy = navyBodyFat(a.sex, { height_cm: a.height_cm, neck_cm: measures.neck_cm?.value, waist_cm: measures.waist_cm?.value, hips_cm: measures.hips_cm?.value });
@@ -172,7 +175,7 @@ export default function Atleta() {
             {now === null ? '—' : `${kgIn(now, unit)}`}
             <Text style={styles.bigUnit}> {unit}</Text>
           </Text>
-          <Muted>{rateText(rate, unit, now === null)}</Muted>
+          <Muted>{lastWeighed && weighAge(trend, today) > FRESH_DAYS ? `Tu último peso es del ${dayMonth(lastWeighed)}. Anota el de hoy.` : rateText(rate, unit, now === null)}</Muted>
         </View>
 
         {shown.length >= 2 && (
@@ -240,7 +243,7 @@ export default function Atleta() {
             }
           />
           <SelectRow label="Sexo" options={SEXES} value={a.sex ?? 'none'} onChange={(v) => setAthlete({ sex: v === 'none' ? null : v })} help="Cambia la fórmula de lo que gastas en reposo y tus categorías." />
-          <SelectRow label="Con tu peso" options={WEIGHT_GOALS.map((g) => ({ value: g, label: WEIGHT_GOAL_NAME[g] }))} value={a.weight_goal} onChange={(weight_goal) => setAthlete({ weight_goal })} help={WEIGHT_GOAL_HELP[loseCheck(a, today, lowestNow(trend))]} />
+          <SelectRow label="Con tu peso" options={WEIGHT_GOALS.map((g) => ({ value: g, label: WEIGHT_GOAL_NAME[g] }))} value={a.weight_goal} onChange={(weight_goal) => setAthlete({ weight_goal })} help={WEIGHT_GOAL_HELP[cutCheck(a, today, trend)]} />
         </Group>
 
         <Group title="Si compites" note="Los límites son los de IBJJF (adultos) y las reglas unificadas de MMA. Revisa el reglamento de tu torneo: cada uno puede cambiarlos.">

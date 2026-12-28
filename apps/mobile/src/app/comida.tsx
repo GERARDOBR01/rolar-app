@@ -9,6 +9,7 @@ import {
   FOOD_GROUPS,
   foodDayName,
   foodPlan,
+  isCutting,
   thousands,
   learnedEnergy,
   learnedLine,
@@ -35,6 +36,7 @@ import { FoodSearch } from '@/components/FoodSearch';
 import { BottomSheet, Button, Group, GroupBox, Muted, RoundButton } from '@/components/ui';
 import { useAthleteDays } from '@/lib/athlete';
 import { useToday } from '@/lib/awake';
+import { useBodyEnergy } from '@/lib/body-energy';
 import { useCached } from '@/lib/cache';
 import { contextOf, optionsOf } from '@/lib/day-plan';
 import { dayKey } from '@/lib/draft';
@@ -74,6 +76,7 @@ export default function Comida() {
   const kg = currentTrend(trend);
 
   const since = useSession().session?.user.created_at;
+  const body = useBodyEnergy(today, prefs.health);
   const { templates } = useTemplates();
   const { misses } = useMisses();
   const { minutes } = useTimeToday(today);
@@ -90,9 +93,9 @@ export default function Comida() {
     if (!data) return [];
     if (day !== today) return trainingFor({ activities: activitiesOf(data), day, dateOf: (at) => localDate(new Date(at)), matDay: false, gymDays: null, gymMinutes: null });
     if (!userId) return [];
-    const ctx = contextOf(data, new Date(), prefs, since);
+    const ctx = contextOf(data, new Date(), prefs, since, body?.energy ?? null);
     return trainingToday(ctx, optionsOf(userId, prefs, ctx, { templates, misses, minutes }), prefs.minutes);
-  }, [data, day, today, userId, since, prefs, templates, misses, minutes]);
+  }, [data, day, today, userId, since, prefs, body, templates, misses, minutes]);
 
   const entry: FoodEntry = useMemo(() => {
     const f = athlete.days.find((d) => d.day === day)?.food;
@@ -101,7 +104,7 @@ export default function Comida() {
 
   // La meta del día (la misma cuenta que en Hoy): con torneo y categoría manda el plan del pesaje; si no, tu meta.
   const food = useMemo(() => foodPlan({ profile: a, trend, today, training, tournamentOn: data?.tournamentOn ?? null }), [a, trend, today, training, data?.tournamentOn]);
-  const targets = food ? { ...food.targets, camp: !!food.camp && !['minor', 'age', 'height', 'low'].includes(food.camp.status) } : null;
+  const targets = food ? { ...food.targets, camp: isCutting(food.camp) } : null;
   const portions = targets ? portionsFor(targets) : null;
   const eaten = macrosOf(entry.portions);
   const water = kg === null ? null : waterGlasses(kg, training, a.height_cm);
@@ -130,6 +133,15 @@ export default function Comida() {
     athlete.putFood(day, { ...entry, water_glasses: n });
   }
 
+  // Sin tu día no se sabe si entrenas: la cuenta saldría como de descanso y luego brincaría.
+  if (missing && !cached.error) {
+    return (
+      <View style={[styles.screen, styles.empty]}>
+        <Muted style={styles.center}>Preparando tu comida.</Muted>
+      </View>
+    );
+  }
+
   if (kg === null || !targets || !portions) {
     return (
       <View style={[styles.screen, styles.empty]}>
@@ -150,7 +162,7 @@ export default function Comida() {
         </View>
 
         <View style={styles.head}>
-          <Text style={styles.kicker}>{foodDayName(training)}{targets.camp ? ' · campamento' : ''}</Text>
+          <Text style={styles.kicker}>{missing ? 'Sin conexión: sin contar entreno' : foodDayName(training)}{targets.camp ? ' · campamento' : ''}</Text>
           <Text style={styles.big}>
             {thousands(eaten.kcal)}
             <Text style={styles.of}> de {thousands(targets.kcal)} kcal</Text>

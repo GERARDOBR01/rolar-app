@@ -599,6 +599,31 @@ const pruebas = {
     }
     return mal;
   },
+  async 'lo que cuentas con una señal grave no sale del teléfono, y quitar el aviso se pregunta'(b) {
+    const { context, page } = await abrir(b);
+    const mal = [];
+    let acepta = false;
+    const dice = [];
+    page.on('dialog', (d) => { dice.push(d.message()); return (acepta ? d.accept() : d.dismiss()).catch(() => {}); });
+    await espera(page, 'Ver la hoja');
+    await toca(page, 'Cambiar el día');
+    await page.getByPlaceholder(/Vengo desvelado/).last().fill('Me duele el pecho y se me duerme el brazo');
+    await page.keyboard.press('Tab');
+    await page.getByRole('button', { name: 'Listo', exact: true }).filter({ visible: true }).last().click();
+    await espera(page, 'Llamar al 911');
+    await toca(page, 'Me entendiste mal');
+    await page.waitForTimeout(500);
+    if (!dice.some((t) => t.includes('Quitar el aviso'))) mal.push('un toque de más quita el aviso sin preguntar');
+    if (!(await texto(page)).includes('Llamar al 911')) mal.push('dijo que no, y el aviso se quitó');
+    acepta = true;
+    await toca(page, 'Me entendiste mal');
+    await page.waitForTimeout(1500);
+    if ((await texto(page)).includes('Llamar al 911')) mal.push('dijo que sí, y el aviso sigue');
+    const salio = await page.evaluate(() => globalThis.__LLAMADAS ?? []);
+    if (salio.includes('coach')) mal.push('el texto se mandó a la nube después de la señal');
+    await context.close();
+    return mal;
+  },
   async 'te llevas tus datos en un archivo que trae lo que anotaste'(b) {
     const mal = [];
     const { context, page, errores, foto } = await abrir(b, { ruta: '/tu' });

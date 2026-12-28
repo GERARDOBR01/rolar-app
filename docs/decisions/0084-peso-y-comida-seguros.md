@@ -18,6 +18,11 @@
   meta: si faltó anotar comida, lo aprendido sale bajo y le bajaría la meta a quien ya come poco.
 - **Un peso raro se pregunta.** Más de 5 % (o 3 kg) contra el pesaje anterior, y 1 % más por semana sin pesarse. Sin confirmar no mueve la
   tendencia, salvo que el siguiente pesaje diga lo mismo.
+- **Sin un peso reciente no se quita comida.** Con el último pesaje de hace más de 14 días, ni «Bajar» ni el torneo quitan nada: se pide pesarse.
+  «Bajar» para en un IMC de 19, para que nadie cruce el 18.5 entre un pesaje y otro.
+- **Un cambio confirmado es tu peso.** Lo que confirmaste, o repite el siguiente pesaje, reinicia la tendencia. Tras un hueco, el pesaje cuenta
+  por todos esos días. Antes un menor que pasó de 45 a 60 kg seguía comiendo para 46.
+- **El plan promete lo que da.** Si lo que se puede quitar lo deja a más de medio kilo, propone la categoría de arriba.
 - **Pasar de menor a mayor de edad** en Atleta pide confirmar. El permiso del tutor no se toca.
 
 **De dónde sale.**

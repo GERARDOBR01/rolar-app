@@ -352,7 +352,10 @@ export const supabase = {
   },
   functions: {
     // El entrenador sin red responde con las reglas (lectura sin IA): aquí, como si la nube no contestara.
-    invoke: () => Promise.resolve({ data: null, error: { message: 'Sin nube en la prueba.' } }),
+    invoke: (name: string) => {
+      ((globalThis as { __LLAMADAS?: string[] }).__LLAMADAS ??= []).push(name);
+      return Promise.resolve({ data: null, error: { message: 'Sin nube en la prueba.' } });
+    },
   },
 };
 

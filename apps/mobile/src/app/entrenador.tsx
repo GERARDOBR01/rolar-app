@@ -5,15 +5,16 @@
 // Antes que nada busca señales de alarma (core/alarm.ts, decisión 0085): con una, el texto no sale del teléfono y dice a quién llamar.
 // Sin señal o sin cuota, lee con las reglas del teléfono: entiende menos, pero no te deja sin respuesta.
 import { parseCoachRead, type CoachRead } from '@rolar/catalog';
-import { afterNo, alarmIn, coachPlan, isEmptyRead, localDate, MISS_NAME, missesFor, missOf, readByRules, saysSick, type Alarm, type AlarmKind, type CoachPlan, type DayOption } from '@rolar/core';
+import { afterNo, alarmsIn, coachPlan, isEmptyRead, localDate, MISS_NAME, missesFor, missOf, readByRules, saysSick, withAlarm, type Alarm, type AlarmKind, type CoachPlan, type DayOption } from '@rolar/core';
 import { randomUUID } from 'expo-crypto';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 
 import { AlarmHelp } from '@/components/AlarmHelp';
-import { Body, Button, Card, Choice, Field, Group, LinkRow, Muted, Rule, Title } from '@/components/ui';
+import { ask, Body, Button, Card, Choice, Field, Group, LinkRow, Muted, Rule, Title } from '@/components/ui';
 import { useOnAwake, useToday } from '@/lib/awake';
+import { useBodyEnergy } from '@/lib/body-energy';
 import { useCached } from '@/lib/cache';
 import { useComebacks } from '@/lib/comebacks';
 import { contextOf, sheetOf } from '@/lib/day-plan';
@@ -74,8 +75,11 @@ export default function Entrenador() {
   const [result, setResult] = useState<{ plan: CoachPlan; byRules: boolean; at: number; minutes: number | null } | null>(null);
   const [pick, setPick] = useState(0);
   const [prefs, changePrefs] = usePrefs();
+  const body = useBodyEnergy(today, prefs.health);
   /** Lo que se pregunta, o la señal que se acaba de contar (`local`: la leyó el teléfono). La del día se queda aunque salgas y vuelvas. */
   const [asked, setAsked] = useState<(Alarm & { local?: true }) | null>(null);
+  /** Las señales de este texto que ya dijo que no eran. */
+  const [no, setNo] = useState<AlarmKind[]>([]);
   /** Contestó que era solo el músculo: ya se entendió, aunque no haya nada más que leer. */
   const [muscle, setMuscle] = useState(false);
   const saved = prefs.alarm?.day === today && prefs.alarm.level === 'now' ? prefs.alarm : null;
@@ -89,6 +93,7 @@ export default function Entrenador() {
   const dictation = useDictation(
     (heard) => {
       setText((t) => `${t}${t.trim() ? ' ' : ''}${heard}`.slice(0, MAX));
+      setNo([]);
       setResult(null);
     },
     { keepOpen: false },
@@ -101,16 +106,17 @@ export default function Entrenador() {
 
   /** Con una señal de alarma, ese día no se propone entreno. Se guarda qué fue, nunca lo que escribiste. */
   function raise(kind: AlarmKind, local: boolean) {
-    changePrefs({ alarm: { day: today, kind, level: 'now' } });
+    changePrefs({ alarm: withAlarm(kind, today, readPrefs(userId).alarm) });
     setAsked({ kind, level: 'now', ...(local ? { local: true as const } : {}) });
   }
 
-  /** `calm`: ya dijo que no era una señal de alarma. */
-  async function listen(calm = false) {
+  /** `answered`: las señales que ya dijo que no eran. Con una, lo escrito ya no sale del teléfono: se lee aquí. */
+  async function listen(answered: AlarmKind[] = []) {
+    const calm = answered.length > 0;
     if (!text.trim()) return;
     // Primero, con o sin señal y antes de mandar nada: lo que no espera a un entrenador.
     if (!calm) setMuscle(false);
-    const sign = calm ? null : alarmIn(text);
+    const sign = alarmsIn(text).find((a) => !answered.includes(a.kind));
     if (sign?.level === 'now') return raise(sign.kind, true);
     if (sign) return setAsked(sign);
     if (!data) return;
@@ -125,9 +131,9 @@ export default function Entrenador() {
       home();
       return;
     }
-    const cloud = await askCloud(text.trim(), today);
+    const cloud = calm ? null : await askCloud(text.trim(), today);
     // Las palabras del teléfono no la vieron, pero la IA sí.
-    if (cloud?.alarm && !calm) {
+    if (cloud?.alarm) {
       setBusy(false);
       return raise(cloud.alarm, false);
     }
@@ -137,7 +143,7 @@ export default function Entrenador() {
     const read = time === null ? heard : { ...heard, minutes: time };
     const mine = readPrefs(userId);
     // Con lo mismo que Hoy (tus días de gym, tu plan, «No me tocaba»): si no, las dos pantallas dirían cosas distintas.
-    const ctx = contextOf(data, now, mine, since);
+    const ctx = contextOf(data, now, mine, since, body?.energy ?? null);
     setResult({ plan: coachPlan(ctx, read, { templates: readTemplates(userId), misses: readMisses(userId), sheet: sheetOf(userId, mine, ctx) }), byRules: !cloud, at: now.getTime(), minutes: time });
     setPick(0);
     setBusy(false);
@@ -190,10 +196,17 @@ export default function Entrenador() {
 
   /** «Es solo el músculo», «Me entendiste mal»: se quita y, si había algo escrito, se lee como siempre. */
   function calmDown(a: Alarm) {
-    setAsked(null);
-    changePrefs({ alarm: a.level === 'ask' ? afterNo(a.kind, today) : null });
-    setMuscle(a.level === 'ask');
-    void listen(true);
+    const go = () => {
+      const seen = [...no, a.kind];
+      setNo(seen);
+      setAsked(null);
+      changePrefs({ alarm: afterNo(a, today, readPrefs(userId).alarm) });
+      setMuscle(a.level === 'ask' && a.kind === 'chest');
+      void listen(seen);
+    };
+    // Quitar el aviso regresa el entreno a Hoy: no puede pasar por un toque de más.
+    if (a.level === 'now') ask('¿Quitar el aviso?', 'Hazlo solo si no era eso. Si te sientes mal, llama.', 'Quitar', go);
+    else go();
   }
 
   if (alarm)
@@ -238,6 +251,7 @@ export default function Entrenador() {
         value={text}
         onChangeText={(t) => {
           setText(t);
+          setNo([]);
           setResult(null);
         }}
         style={styles.input}
@@ -252,7 +266,7 @@ export default function Entrenador() {
       )}
       {dictation.notice}
       {!!(dictation.error || dictation.partial) && <Muted>{dictation.error ?? dictation.partial}</Muted>}
-      {!result && <Button label="Listo" onPress={text.trim() ? () => void listen() : home} disabled={!text.trim() && (!data || (!energy && !minutes))} busy={busy} />}
+      {!result && <Button label="Listo" onPress={text.trim() ? () => void listen(no) : home} disabled={!text.trim() && (!data || (!energy && !minutes))} busy={busy} />}
       {!result && proposed && (
         <Group title="Lo que propuse no va" note={`Propuse: ${proposed.title}. Se acomoda ahora mismo y queda anotado en este teléfono.`} style={styles.wrong}>
           {missesFor(proposed).map((kind) => (
@@ -302,7 +316,7 @@ export default function Entrenador() {
               {line}
             </Text>
           ))}
-          {result!.byRules && <Muted>Leído sin conexión: solo lo más claro.</Muted>}
+          {result!.byRules && <Muted>Leído en tu teléfono: solo lo más claro.</Muted>}
           <Rule style={styles.rule} />
           {option && (
             <>

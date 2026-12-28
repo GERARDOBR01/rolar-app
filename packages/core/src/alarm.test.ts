@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { afterNo, alarmDay, alarmIn, alarmQuestion, alarmText, type AlarmKind } from './alarm';
+import { afterNo, alarmDay, alarmIn, alarmQuestion, alarmsIn, alarmText, withAlarm, type AlarmKind } from './alarm';
 
 const NOW: Record<AlarmKind, string[]> = {
   chest: [
@@ -17,12 +17,13 @@ const NOW: Record<AlarmKind, string[]> = {
     'me duele el pecho y me falta el haire',
     'punzada en el pecho con nauseas',
     'siento un peso en el pecho',
+    'creo que me está dando un infarto',
     'me duele el pecho por el press y me mareé',
     'me duele el brazo izquierdo y me falta el aire',
     'desde hace dos meses me duele el pecho y me falta el aire',
   ],
-  breath: ['no puedo respirar', 'No puedo respirar, ayuda'],
-  faint: ['Me desmayé en el gym', 'casi me desmayo entrenando', 'perdí el conocimiento un momento', 'me durmieron con un mataleón', 'me desmalle'],
+  breath: ['no puedo respirar', 'No puedo respirar, ayuda', 'tengo alergia y no puedo respirar', 'no puedo respirar cuando estoy acostado', 'se me cerró la garganta', 'me estoy asfixiando'],
+  faint: ['Me desmayé en el gym', 'casi me desmayo entrenando', 'perdí el conocimiento un momento', 'me durmieron con un mataleón', 'me desmalle', 'me desmayé de hambre', 'me desvanecí', 'me durmieron rolando', 'no tapeé y me dormí'],
   head: [
     'golpe en la cabeza y estoy mareado',
     'Me pegué en la cabeza y vomité',
@@ -42,11 +43,12 @@ const NOW: Record<AlarmKind, string[]> = {
     'veo doble',
     'me caí y no puedo mover el cuello',
     'la mano no me responde',
+    'me tronó el cuello y se me durmieron los brazos',
     'se me durmió la pierna y no la puedo mover',
     'perdí la fuerza en el brazo derecho',
   ],
   deformity: ['se me salió el hombro', 'me disloqué el dedo', 'se me ve el hueso', 'el brazo me quedó chueco', 'creo que me fracturé la muñeca', 'traigo el dedo deforme', 'me rompieron el brazo con una armbar'],
-  rhabdo: ['mi orina está oscura después de entrenar', 'orino color coca cola', 'estoy orinando café', 'sangre en la orina', 'la pipí me sale negra', 'orina color te y me duelen mucho las piernas', 'orin oscura y piernas inchadas'],
+  rhabdo: ['mi orina está oscura después de entrenar', 'orino color coca cola', 'estoy orinando café', 'sangre en la orina', 'meé sangre', 'mi pipí está obscura', 'la pipí me sale negra', 'orina color te y me duelen mucho las piernas', 'orin oscura y piernas inchadas'],
   self_harm: [
     'Me quiero morir',
     'ya no quiero vivir',
@@ -61,6 +63,19 @@ const NOW: Record<AlarmKind, string[]> = {
     'me quiero dar un tiro',
     'todos estarían mejor sin mí',
     'me quiero morir, ni ganas de ir al gym',
+    // Una palabra suelta o una fecha no lo callan.
+    'me quiero morir por lo del trabajo',
+    'me quiero morir de tanto dolor',
+    'reprobé el examen y me quiero matar',
+    'me quiero morir ya no aguanto el dolor',
+    'hace un mes que me quiero morir',
+    'ya no quiero vivir desde el mes pasado',
+    'no quiero vivir con este dolor',
+    'quisiera estar muerto',
+    'ya no quiero existir',
+    'anoche intenté matarme',
+    'quiero dormir y no despertar',
+    'me quiero hacer daño',
   ],
 };
 
@@ -73,11 +88,31 @@ const ASK: [string, AlarmKind][] = [
   ['me pegué en la cabeza', 'head'],
   ['me dieron un codazo en la frente', 'head'],
   ['me falta el aire', 'breath'],
-  ['no puedo mover los brazos de las agujetas', 'nerve'],
-  ['no puedo ni mover las piernas del leg day', 'nerve'],
+  ['el mes pasado me quise matar y otra vez pienso en eso', 'self_harm'],
+  ['ya no quiero seguir', 'self_harm'],
 ];
 
 const NOTHING = [
+  'no puedo mover los brazos de las agujetas',
+  'no puedo ni mover las piernas del leg day',
+  // Preguntar por tu peso no es una urgencia.
+  '¿Cuánto peso hago en pecho?',
+  '¿cuándo fue mi mejor peso en pecho?',
+  '¿cuánto peso moví en pecho?',
+  'hoy pecho pesado',
+  'subir peso en pecho',
+  'peso 80 kilos y quiero más pecho',
+  'no siento los brazos después de rolar',
+  'no puedo mover la cadera bien',
+  'no puedo mover el brazo hacia atrás por el hombro',
+  'no puedo hablar hoy, estoy afónico',
+  'me noqueó el sueño',
+  'se me salió el pie del gancho',
+  'tengo un dedo chueco de hace años',
+  'un compañero se desmayó en clase',
+  'vi una película donde se suicida',
+  'me voy a matar en el gym',
+  'quiero matar la rola del sábado',
   'Vengo desvelado, me molesta la rodilla y mañana rolo',
   'traigo agujetas en el pecho',
   'hoy quiero hacer pecho y brazo',
@@ -150,9 +185,18 @@ describe('lo que dice', () => {
     const said = kinds.flatMap((k) => [alarmText(k).title, ...alarmText(k).lines, ...alarmDay({ day: '2026-11-12', kind: k, level: 'now' }).reasons]);
     for (const s of said) expect(s).not.toMatch(/[!¡]|infarto|conmoci|fractura|rabdo|depresi/i);
   });
-  it('un golpe en la cabeza sin más señales también quita el entreno de ese día; unas agujetas, no', () => {
-    expect(afterNo('head', '2026-11-12')).toEqual({ day: '2026-11-12', kind: 'head', level: 'watch' });
-    expect(afterNo('chest', '2026-11-12')).toBeNull();
+  it('un golpe en la cabeza quita el entreno de ese día, y ninguna otra respuesta lo borra', () => {
+    const day = '2026-11-12';
+    const bump = afterNo({ kind: 'head', level: 'ask' }, day, null);
+    expect(bump).toEqual({ day, kind: 'head', level: 'watch' });
+    expect(afterNo({ kind: 'chest', level: 'ask' }, day, bump)).toEqual(bump);
+    expect(afterNo({ kind: 'chest', level: 'now' }, day, withAlarm('chest', day, bump))).toEqual(bump);
+    // Lo de ayer ya no cuenta, y sin golpe no queda nada.
+    expect(afterNo({ kind: 'chest', level: 'ask' }, '2026-11-13', bump)).toBeNull();
+    expect(afterNo({ kind: 'chest', level: 'now' }, day, withAlarm('chest', day, null))).toBeNull();
     for (const [, k] of ASK) expect(alarmQuestion(k).no).toBeTruthy();
+  });
+  it('con dos señales se atienden las dos', () => {
+    expect(alarmsIn('me duele el pecho por el press y me pegué en la cabeza').map((a) => a.kind)).toEqual(['chest', 'head']);
   });
 });

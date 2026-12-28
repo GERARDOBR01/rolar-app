@@ -12,7 +12,10 @@ Comida decían cosas distintas.
 - **Señales de alarma** (`core/alarm.ts`): se buscan en el teléfono antes de mandar nada a la IA, con o sin señal. Si aparece una: deja de
   entrenar y llama al 911 o ve a urgencias. No se dice qué tienes. Quien habla de hacerse daño ve la Línea de la Vida (800 911 2000) y el
   911. Ese día no se propone entreno. La IA también las busca (`coach-2`), como segunda red.
-- **Si puede ser del entreno, pregunta.** «Me duele el pecho por el press» no dispara el aviso. «Me entendiste mal» lo quita.
+- **Si puede ser del entreno, pregunta.** «Me duele el pecho por el press» no dispara el aviso. «Me entendiste mal» lo quita, y antes pregunta.
+  Tras una señal, lo escrito ya no se manda a la IA aunque digas que no era: se lee en el teléfono. El golpe en la cabeza no lo borra otra respuesta.
+- **Un filtro no calla algo grave.** Lo de hacerse daño no se descarta por una palabra suelta ni por una fecha: solo por la broma pegada a la
+  frase, y con duda se pregunta. Preguntar por tu peso en pecho y las agujetas no son una señal.
 - **Se guarda qué señal fue y qué día**, solo en el teléfono. Nunca lo que escribiste.
 - **Dolores** (`core/painwords.ts`): varias zonas, negaciones, «ya no», «me dolía», intensidad y faltas de ortografía.
 - **Demasiado dolor es descanso**: cinco zonas, tres fuertes, o ningún ejercicio que no las cargue. El límite es criterio nuestro.
@@ -34,5 +37,8 @@ golpe en la cabeza no se cotejaron con una fuente. Conviene que alguien de salud
 
 **Lo que se acepta.** Un lector de palabras no entiende todo: puede callar ante algo grave dicho de otra forma. No sustituye pedir ayuda.
 Las notas de una sesión y las de jiu jitsu no pasan por aquí. Al día siguiente se vuelve a proponer entreno.
+
+**Para después** (el dueño pidió dejarlo sencillo): sangrado que no para, golpe de calor, embarazo y azúcar baja; avisar también al abrir una
+rutina a mano, y callar el recordatorio de gym de ese día.
 
 **Cómo se prueba.** `alarm.test.ts`, `painwords.test.ts`, `today.test.ts` y `theme.test.ts`.

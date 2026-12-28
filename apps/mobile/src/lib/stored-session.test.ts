@@ -77,6 +77,8 @@ it.each([
   ['muchas llamadas', reply({ error_code: 'over_request_rate_limit', message: 'x' }, 429)],
   ['el proyecto en pausa', new Response('paused', { status: 540 })],
   ['el portal de un wifi', new Response('<html>', { status: 403, headers: { 'content-type': 'text/html' } })],
+  ['un portal que contesta con su JSON', reply({ error: 'login required' }, 401)],
+  ['un portal que contesta 200 con lo suyo', reply({ ok: true })],
 ])('una respuesta que no habla de tu sesión no la cierra: %s', async (_, r) => {
   const { client, stored } = phone(r, -60);
   const seen: (Session | null)[] = [];
@@ -99,8 +101,9 @@ it('con el pase vigente, las lecturas salen como siempre', async () => {
   expect(calls.some((u) => u.includes('/rest/v1/'))).toBe(true);
 });
 
-it('salir funciona sin señal y con el pase vencido', async () => {
-  const { client, stored, forget } = phone('sin red', -60);
+// Supabase-js renueva desde 90 segundos antes: con 60 por delante también se atoraba.
+it.each([-60, 60])('salir funciona sin señal, con el pase a %i segundos', async (left) => {
+  const { client, stored, forget } = phone('sin red', left);
   const events: string[] = [];
   client.auth.onAuthStateChange((e) => void events.push(e));
   const start = Date.now();
@@ -112,4 +115,15 @@ it('salir funciona sin señal y con el pase vencido', async () => {
 
 it('lo guardado que no se entiende no abre nada', () => {
   for (const raw of [null, '', 'x', '{}', '{"access_token":"a"}']) expect(readStored(raw)).toBeNull();
+});
+
+it('si mientras sale entró otra cuenta, esa se queda', async () => {
+  let now = { user: { id: 'ana' }, expires_at: seconds() + 3600 } as Session | null;
+  const signOut = vi.fn(async () => {
+    now = { user: { id: 'beto' }, expires_at: seconds() + 3600 } as Session;
+    return { error: new Error('sin red') };
+  });
+  await leave({ signOut } as never, () => now, () => (now = null));
+  expect(now?.user.id).toBe('beto');
+  expect(signOut).toHaveBeenCalledTimes(1);
 });

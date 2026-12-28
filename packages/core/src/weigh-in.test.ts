@@ -28,8 +28,8 @@ describe('llegar a tu peso', () => {
     expect(p.status).toBe('easy');
     expect(p.toLose).toBe(2);
     expect(p.weeklyNeeded).toBe(0.3);
-    expect(p.deficit).toBeGreaterThan(300);
-    expect(p.deficit).toBeLessThan(500);
+    // 2 kg en 8 semanas: 0.25 por semana, sin redondear a 0.3.
+    expect(p.deficit).toBe(280);
   });
 
   it('más de 1 % por semana no se planea: dice la categoría de arriba', () => {

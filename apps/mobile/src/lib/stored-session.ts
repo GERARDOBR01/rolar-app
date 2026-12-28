@@ -33,15 +33,23 @@ export async function openSession(auth: Auth, stored: () => Session | null, set:
   else if (!saved) set(stored());
 }
 
+/** supabase-js renueva el pase desde 90 segundos antes de que venza. */
+const RENEW_MS = 90_000;
+
 /**
  * Salir, también sin señal. Con el pase vencido, supabase-js primero intenta renovarlo: sin red tarda unos 25 segundos y no cierra
  * nada. Por eso ahí se olvida antes de avisar.
  */
 export async function leave(auth: Auth, stored: () => Session | null, forget: () => void): Promise<void> {
-  if ((stored()?.expires_at ?? Infinity) * 1000 <= Date.now()) forget();
+  const mine = stored();
+  // Solo se olvida la tuya: si mientras tanto entró otra cuenta, esa se queda.
+  const forgetMine = () => {
+    if (stored()?.user.id === mine?.user.id) forget();
+  };
+  if ((mine?.expires_at ?? Infinity) * 1000 <= Date.now() + RENEW_MS) forgetMine();
   const { error } = await auth.signOut();
-  if (!error) return;
-  forget();
+  if (!error || (stored() && stored()?.user.id !== mine?.user.id)) return;
+  forgetMine();
   await auth.signOut();
 }
 
@@ -49,8 +57,13 @@ export async function leave(auth: Auth, stored: () => Session | null, forget: ()
 async function refused(r: Response): Promise<boolean> {
   if (![400, 401, 403, 404, 422].includes(r.status)) return false;
   const body = (await r.clone().json().catch(() => null)) as { code?: unknown; error_code?: unknown; error?: unknown } | null;
-  return !!(body?.error_code || body?.code || body?.error);
+  // Los códigos de la cuenta, no cualquier «error»: un portal de wifi también contesta 401 con su JSON.
+  const code = body?.error_code ?? (typeof body?.code === 'string' ? body.code : body?.error);
+  return typeof code === 'string' && /^[a-z]+(_[a-z0-9]+)+$/.test(code);
 }
+
+/** Un 200 que sí trae un pase nuevo, no la página de un portal. */
+const renewed = async (r: Response): Promise<boolean> => r.ok && !!((await r.clone().json().catch(() => null)) as { access_token?: unknown } | null)?.access_token;
 
 /**
  * Si el pase venció y no se pudo renovar, supabase-js manda la llamada sin tu nombre: la nube contesta vacío, y parecería que
@@ -64,7 +77,7 @@ export function signedOnly(real: typeof fetch, key: string, hasSession: () => bo
     if (!url.includes('/auth/v1/') && (!who || who === `Bearer ${key}`) && hasSession()) return Promise.reject(new TypeError('Network request failed'));
     if (!url.includes('grant_type=refresh_token')) return real(input, init);
     return real(input, init).then(async (r) => {
-      if (r.ok || (await refused(r))) return r;
+      if ((await renewed(r)) || (await refused(r))) return r;
       throw new TypeError('Network request failed');
     });
   }) as typeof fetch;

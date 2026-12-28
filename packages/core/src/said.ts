@@ -14,7 +14,7 @@ const byEar = (w: string) =>
     .replace(/ch/g, 'C')
     .replace(/h/g, '')
     .replace(/ll/g, 'y')
-    .replace(/qu(?=[ei])/g, 'k')
+    .replace(/qu?(?=[ei])/g, 'k')
     .replace(/c(?=[ei])/g, 's')
     .replace(/c/g, 'k')
     .replace(/z/g, 's')

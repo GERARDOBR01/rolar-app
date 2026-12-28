@@ -27,7 +27,6 @@ import {
   JOINT,
   localDate,
   longDate,
-  energyFromBody,
   intentionIdeas,
   matIntention,
   parseBjjNote,
@@ -53,7 +52,6 @@ import {
   type DayOption,
   type DayStamp as Day,
   type Draft,
-  type Energy,
   painSign,
   YOUNG_LINE,
 } from '@rolar/core';
@@ -79,13 +77,13 @@ import { scheduleGymReminders } from '@/lib/notify';
 import { endDay, putPain, withCheck } from '@/lib/pains';
 import { useAthleteDays } from '@/lib/athlete';
 import { useOnAwake } from '@/lib/awake';
+import { useBodyEnergy } from '@/lib/body-energy';
 import { useCached } from '@/lib/cache';
 import { useComebacks } from '@/lib/comebacks';
 import { clearDraft, dayKey, readDraft } from '@/lib/draft';
 import { contextOf, optionsOf } from '@/lib/day-plan';
 import { fetchDay, toLogged, withPending, type PainRow, type PendingParse } from '@/lib/history';
 import { useIntention } from '@/lib/intention';
-import { readBody } from '@/lib/health';
 import { useMisses } from '@/lib/misses';
 import { useTimeToday } from '@/lib/time-today';
 import { useDayPart, usePlaceOfToday } from '@/lib/place';
@@ -169,14 +167,7 @@ export default function Hoy() {
 
   const today = localDate(new Date(now));
   // Tu sueño y tu pulso (Health Connect), si lo conectaste en Tú: llenan «Cómo llegas» si no lo dijiste tú.
-  const [body, setBody] = useState<{ energy: Energy; reason: string } | null>(null);
-  useEffect(() => {
-    let off = false;
-    (mine.health ? readBody(today) : Promise.resolve(null)).then((b) => !off && setBody(b ? energyFromBody(b) : null));
-    return () => {
-      off = true;
-    };
-  }, [mine.health, today]);
+  const body = useBodyEnergy(today, !!mine.health);
   const data = useMemo(() => (day.data ? withPending(day.data, outbox.entries) : null), [day.data, outbox.entries]);
   // Tus días fijos de jiu jitsu cuentan como el próximo, salvo que marques otro a mano.
   const ctx = useMemo(() => {
