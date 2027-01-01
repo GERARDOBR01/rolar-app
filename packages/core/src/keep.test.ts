@@ -20,7 +20,7 @@ import {
   toggleDone,
   type Draft,
 } from './guided';
-import { changesText, isRolarSheet, keepAsNew, keepChanges, keepLabel, keepSession, sheetChanges, undoKeep, type FullSets } from './keep';
+import { changesText, isRolarSheet, keepAsNew, keepChanges, keepLabel, keepSession, sheetChanges, swapsText, undoKeep, type FullSets } from './keep';
 import { exerciseName } from './confirm';
 import { buildRoutine } from './routine';
 import { routineFromTemplate, type Template } from './templates';
@@ -310,5 +310,23 @@ describe('guardar como rutina tuya', () => {
     expect(keepSession([], mano, FULL, opts)!.list).toMatchObject([{ id: 'nueva', exercises: [{ sets: sets(2, 5, 100) }] }]);
     const mia = rutina([A]);
     expect(keepSession([mia], mano, FULL, opts)).toMatchObject({ had: true, list: [{ id: 'dia-a', in_plan: true, exercises: [{ sets: sets(2, 5, 100) }] }] });
+  });
+});
+
+describe('lo que sale de la hoja por un dolor o por gusto se dice', () => {
+  const fuera = { was: 'back_squat', to: null, started: false };
+  const cambio = { was: 'back_squat', to: 'hip_thrust', started: false };
+  it('con parecido, por cuál; sin él, por qué no', () => {
+    expect(swapsText([cambio], 'knee')).toBe('Cambié sentadilla con barra por empuje de cadera.');
+    expect(swapsText([fuera], 'knee')).toBe('Sentadilla con barra sale de hoy: no hay otro que no cargue la rodilla.');
+    expect(swapsText([fuera], 'pains')).toBe('Sentadilla con barra sale de hoy: no hay otro que no cargue lo que te duele.');
+    expect(swapsText([fuera], null)).toBe('Sentadilla con barra sale de hoy: no hay otro para hoy.');
+  });
+  it('si ya llevabas series, dice que es lo que faltaba', () => {
+    expect(swapsText([{ ...cambio, started: true }], 'knee')).toBe('Cambié lo que faltaba de sentadilla con barra por empuje de cadera.');
+    expect(swapsText([{ ...fuera, started: true }], 'knee')).toMatch(/^Lo que faltaba de sentadilla con barra sale de hoy/);
+  });
+  it('varios de una vez, cada uno por su nombre', () => {
+    expect(swapsText([cambio, { ...fuera, was: 'leg_press' }, { ...fuera, was: 'leg_extension' }], 'knee')).toMatch(/^Cambié sentadilla con barra por empuje de cadera\. .+ y .+ salen de hoy: no hay otro que no cargue la rodilla\.$/);
   });
 });

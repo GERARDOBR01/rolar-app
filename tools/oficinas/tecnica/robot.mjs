@@ -869,6 +869,50 @@ const pruebas = {
     }
     return mal;
   },
+  async '«Me duele» y «No me gusta» dice qué pasó con el ejercicio, y se deshace'(b) {
+    const mal = [];
+    const { context, page, errores, foto } = await abrir(b, { mundo: { __LETRA: 1.3 }, pantalla: { viewport: { width: 360, height: 640 } } });
+    let cambiar = false;
+    page.on('dialog', (d) => (cambiar ? d.accept() : d.dismiss()).catch(() => {}));
+    await espera(page, 'Ver la hoja');
+    await page.goto(`${url}/entreno?focus=legs&suave=0`);
+    await espera(page, 'Salió como en la hoja');
+    await page.waitForTimeout(900);
+    const fila = (n) => page.getByText(n, { exact: true }).filter({ visible: true });
+    const PASO = /^(Cambié .+ por .+\.|.+ salen? de hoy: no hay otro .+\.)$/;
+    const duele = async () => {
+      await fila('Sentadilla con barra').last().click();
+      await toca(page, 'Me duele');
+      await toca(page, 'Rodilla');
+      await page.waitForTimeout(900);
+    };
+    await duele();
+    await espera(page, PASO, 5000).catch(() => mal.push('«Me duele» no dice qué pasó'));
+    await foto('me-duele-dice');
+    for (const x of (await page.evaluate(revisarCabe)).filter((q) => !q.startsWith('se enciman'))) mal.push(x);
+    if (await fila('Sentadilla con barra').count()) mal.push('la sentadilla sigue en la hoja');
+    await toca(page, 'Deshacer');
+    await page.waitForTimeout(900);
+    if (!(await fila('Sentadilla con barra').count())) mal.push('«Deshacer» no regresa la sentadilla');
+    // Con las demás de una vez: una sola línea, y deshacer regresa todas.
+    const nombres = async () => page.evaluate(() => JSON.stringify([...document.querySelectorAll('[role=button]')].filter((e) => e.checkVisibility({ visibilityProperty: true }) && /\d de \d/.test(e.innerText)).map((e) => e.innerText.split('\n')[0])));
+    const antes = await nombres();
+    cambiar = true;
+    await duele();
+    await espera(page, PASO, 5000).catch(() => mal.push('al cambiar varios no dice qué pasó'));
+    await foto('me-duele-varios');
+    await toca(page, 'Deshacer');
+    await page.waitForTimeout(900);
+    if ((await nombres()) !== antes) mal.push(`deshacer no regresó todo: ${antes} y quedó ${await nombres()}`);
+    await fila('Sentadilla con barra').last().click();
+    await toca(page, 'No me gusta');
+    await espera(page, PASO, 5000).catch(() => mal.push('«No me gusta» no dice qué pasó'));
+    // El dolor anotado se queda aunque deshagas.
+    await page.waitForTimeout(1500);
+    if (!(await page.evaluate(() => globalThis.__TABLAS.pains.some((p) => p.joint === 'knee' && !p.ended_on)))) mal.push('deshacer borró el dolor anotado');
+    await context.close();
+    return [...mal, ...errores];
+  },
   async 'lo que llega de la nube a medio pintar no se pierde'(b) {
     // Atleta abierta de golpe (un aviso, un enlace) con la nube contestando antes, durante y después de que se pinta.
     const mal = await Promise.all([0, 40, 60, 90, 200, 900].map(async (ms) => {

@@ -62,6 +62,7 @@ import {
   setPerSide,
   setUnit,
   summarizeSets,
+  swapsText,
   hasStarted,
   reopened,
   draftFillWeight,
@@ -80,6 +81,7 @@ import {
   type Draft,
   type Filling,
   type FullSets,
+  type Swap,
   type GymActivity,
 } from '@rolar/core';
 import type { Joint } from '@rolar/catalog';
@@ -105,7 +107,7 @@ import { NumberSheet, type NumberAsk } from '@/components/NumberSheet';
 import { MAX_WEIGHT, WEIGHT_HELP, WeightAsk, weightUnit } from '@/components/WeightAsk';
 import { Sheet, SheetRow } from '@/components/Sheet';
 import { ExerciseLine, SessionFields } from '@/components/LogEditor';
-import { ask, askDelete, Button, Group, LinkRow, Muted, RoundButton, Rule, SectionTitle } from '@/components/ui';
+import { ask, askDelete, Button, Group, LinkRow, Muted, RoundButton, Rule, SectionTitle, useLargeText } from '@/components/ui';
 import { readCache } from '@/lib/cache';
 import { sheetOnPhone } from '@/lib/day-sheet';
 import { useDictation } from '@/lib/dictation';
@@ -176,6 +178,7 @@ export default function Entreno() {
   const styles = useStyles();
   const { tone } = useTheme();
   const insets = useSafeAreaInsets();
+  const large = useLargeText();
   const params = useLocalSearchParams<Params>();
   // Con letra grande, la escena se encoge para dejarle lugar al título.
   const userId = useSession().session!.user.id;
@@ -476,10 +479,16 @@ export default function Entreno() {
       if (!open || open.level < 2) putPain(outbox.put, open, joint, 2, localDate(new Date()));
       avoid.add(joint);
     }
-    const next = swapOne(draft, i, avoid, exclude);
-    edit(next);
+    const { draft: next, swap } = swapOne(draft, i, avoid, exclude);
+    // Por qué no hubo parecido: lo que acabas de decir que duele, o todo lo que duele.
+    const why = joint ? (avoid.size > 1 ? 'pains' : joint) : null;
     // Ya terminaste: se anota para la próxima y lo que hiciste se queda como está.
-    if (draft.correcting) return setNoted(action === 'hurt' && !joint ? 'Lo que hiciste se queda.' : 'Anotado para la próxima. Lo que hiciste se queda.');
+    if (draft.correcting) {
+      edit(next);
+      return setNoted(action === 'hurt' && !joint ? 'Lo que hiciste se queda.' : 'Anotado para la próxima. Lo que hiciste se queda.');
+    }
+    // Nada cambia en silencio. Deshacer regresa el ejercicio; el dolor anotado se queda.
+    editWithUndo(next, swapsText(swap ? [swap] : [], why));
     setOpen(null);
     // Lo demás de hoy que carga esa zona y aún no empiezas: se ofrece cambiarlo de una vez.
     if (action === 'hurt' && joint) {
@@ -489,9 +498,15 @@ export default function Entreno() {
         const list = names.length <= 2 ? names.join(' y ') : `${names.slice(0, 2).join(', ')} y ${names.length - 2} más`;
         ask(`También cargan ${JOINT[joint].the}`, `${list}. Los cambio por parecidos que no ${JOINT[joint].it} carguen; si no hay, salen de hoy.`, 'Cambiarlos', () => {
           let d = next;
+          const swaps = swap ? [swap] : [];
           // De atrás hacia adelante: quitar uno no mueve a los que faltan.
-          for (const k of [...others].reverse()) d = swapOne(d, k, avoid, exclude);
-          edit(d);
+          for (const k of [...others].reverse()) {
+            const r = swapOne(d, k, avoid, exclude);
+            d = r.draft;
+            if (r.swap) swaps.splice(1, 0, r.swap);
+          }
+          // Deshacer regresa también el primero: todo fue por el mismo dolor.
+          editWithUndo(d, swapsText(swaps, why));
           setOpen(null);
         });
       }
@@ -499,11 +514,11 @@ export default function Entreno() {
   }
 
   /** Cambia un ejercicio por un parecido que no cargue lo que se evita (con sus series de hoy), o lo quita si no hay. Lo que ya hiciste se queda. */
-  function swapOne(d: Draft, k: number, avoid: Set<Joint>, exclude: Set<string>): Draft {
+  function swapOne(d: Draft, k: number, avoid: Set<Joint>, exclude: Set<string>): { draft: Draft; swap: Swap | null } {
     const id = d.log.exercises[k]?.exercise_id;
-    if (!id) return d;
+    if (!id) return { draft: d, swap: null };
     const other = replacementFor(id, { avoid, exclude, inRoutine: d.log.exercises.map((e) => e.exercise_id), fit: routineProfile(prefs, gymHistory()).fit });
-    return draftSwapOut(d, k, other ? planFor(d)(other) : null);
+    return { draft: draftSwapOut(d, k, other ? planFor(d)(other) : null), swap: { was: id, to: other, started: !!d.done[k]?.some(Boolean) } };
   }
 
   /** Planea un ejercicio que entra a la rutina: lo de su última vez o unas series de partida, con la intensidad de hoy. */
@@ -757,11 +772,12 @@ export default function Entreno() {
           </View>
         )}
         {undo && (
-          <View style={styles.dictation}>
-            <Text style={styles.heard} numberOfLines={2} accessibilityLiveRegion="polite">
+          // Con letra grande, el botón va debajo: al lado, la línea quedaba en una columna de diez renglones.
+          <View style={[styles.dictation, large && styles.stacked]}>
+            <Text style={[styles.heard, large && styles.whole]} accessibilityLiveRegion="polite">
               {undo.text}
             </Text>
-            <Button variant="ghost" label="Deshacer" onPress={undoLast} style={styles.restButton} />
+            <Button variant="ghost" label="Deshacer" onPress={undoLast} style={[styles.restButton, large && styles.under]} />
           </View>
         )}
         {noted && <Muted>{noted}</Muted>}
@@ -891,6 +907,9 @@ const useStyles = makeStyles(({ color }) => ({
   restButton: { minHeight: 44, paddingHorizontal: space.lg },
   error: { ...type.sub, color: color.danger },
   dictation: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  stacked: { flexDirection: 'column', alignItems: 'flex-start', gap: 0 },
+  whole: { flex: 0 },
+  under: { paddingHorizontal: 0 },
   sheetRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   sheetButton: { flex: 1, minHeight: 54, paddingHorizontal: space.sm },
   clock: { ...type.small, color: color.muted },
