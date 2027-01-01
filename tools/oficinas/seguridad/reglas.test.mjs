@@ -60,6 +60,7 @@ const ROTOS = [
   ['sesion', 'setSession', { 'apps/mobile/src/app/x.tsx': 'supabase.auth.setSession({})' }],
   ['sesion', 'http', { 'apps/mobile/src/app/x.tsx': "fetch('http://ejemplo.com')" }],
   ['telefono', 'copia de Android', cambiar('apps/mobile/app.json', '"allowBackup": false', '"allowBackup": true')],
+  ['telefono', 'copia entre teléfonos', cambiar('apps/mobile/app.json', '"./plugins/with-no-device-transfer",', '')],
   ['telefono', 'permiso nuevo', cambiar('apps/mobile/app.json', '"android.permission.health.READ_SLEEP"', '"android.permission.READ_CONTACTS"')],
   ['llaves-de-la-app', 'service role', { 'apps/mobile/src/lib/x.ts': "'service_role'" }],
   ['llaves-de-la-app', 'variable privada', { 'apps/mobile/src/lib/x.ts': 'process.env.GEMINI_API_KEY' }],
