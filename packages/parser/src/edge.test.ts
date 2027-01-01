@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
+import { aac } from './audio-de-prueba';
 import { INTERNAL } from './http';
-import { handleParseRecording, MAX_AUDIO_BYTES, MAX_PARSES_PER_DAY, PARSER_VERSION, type EdgeDeps, type ParseRow } from './edge';
+import { handleParseRecording, MAX_AUDIO_BYTES, MAX_AUDIO_SECONDS, MAX_PARSES_PER_DAY, PARSER_VERSION, type EdgeDeps, type ParseRow } from './edge';
 
 const GOOD = { exercises: [{ exercise_id: 'bench_press', sets: [{ reps: 8, weight: 80, unit: 'kg' }] }] };
 const REC = '6f1c2a3b-4d5e-4f60-8a71-92b3c4d5e6f7';
@@ -17,7 +18,7 @@ function deps(over: Partial<EdgeDeps> = {}): EdgeDeps & { inserted: ParseRow[]; 
     getRecording: async (id, userId) =>
       id === REC && userId === 'user-1' ? { id: REC, storage_path: 'user-1/a.m4a', mime: 'audio/m4a' } : null,
     existingParse: async () => null,
-    download: async () => new Uint8Array([1, 2, 3]),
+    download: async () => aac(),
     aliases: async () => [{ term: 'la polea', exercise_id: 'lat_pulldown' }],
     insertParse: async (row) => {
       inserted.push(row);
@@ -105,6 +106,22 @@ describe('handleParseRecording', () => {
   it('un audio demasiado grande responde 413', async () => {
     const d = deps({ download: async () => new Uint8Array(MAX_AUDIO_BYTES + 1) });
     expect((await handleParseRecording(post({ recording_id: REC }), d)).status).toBe(413);
+  });
+
+  it('un archivo chico con horas de audio no llega a la IA ni gasta turno', async () => {
+    let taken = 0;
+    const call = async (audio: Uint8Array) => {
+      const d = deps({ download: async () => audio, takeTurn: async () => (taken++, true) });
+      const res = await handleParseRecording(post({ recording_id: REC }), d);
+      return [res.status, d.prompts.length, taken];
+    };
+    const long = aac({ frames: 56_250, rate: 8000 });
+    expect(long.byteLength).toBeLessThan(MAX_AUDIO_BYTES);
+    expect(await call(long)).toEqual([413, 0, 0]);
+    // Lo que no se puede medir tampoco pasa.
+    expect(await call(new Uint8Array([1, 2, 3]))).toEqual([422, 0, 0]);
+    // Cinco minutos, lo más que graba la app, sí.
+    expect(await call(aac({ frames: Math.ceil(((MAX_AUDIO_SECONDS - 60) * 44100) / 1024) }))).toEqual([201, 1, 1]);
   });
 
   it('si no se puede bajar el audio responde 502', async () => {

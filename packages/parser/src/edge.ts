@@ -1,6 +1,7 @@
 // Lógica HTTP de la Edge Function `parse-recording`, sin Deno ni Supabase: recibe todo como dependencias para poder
 // probarla en Node. `supabase/functions/parse-recording/index.ts` la conecta con la base de datos y el Storage.
 // Este archivo es la entrada del bundle (`npm run fn:build`): lo que exporta es lo que la función puede usar.
+import { audioSeconds } from './audio';
 import { logInternal, readJson } from './http';
 import { processRecording, toParseRow, type ParseRow } from './pipeline';
 import { PARSER_VERSION } from './prompt';
@@ -52,8 +53,11 @@ export interface EdgeDeps {
 /** Cuántos audios se procesan al día por usuario. Lo ya procesado (lo que devuelve `existingParse`) no cuenta. */
 export const MAX_PARSES_PER_DAY = 12;
 
-/** El límite de Whisper en Workers AI. */
-export const MAX_AUDIO_BYTES = 25 * 1024 * 1024;
+/** Lo que deja grabar la app son cinco minutos (apps/mobile/src/app/grabar.tsx), y uno de margen. */
+export const MAX_AUDIO_SECONDS = 6 * 60;
+
+/** Cinco minutos a 64 kbps pesan 2.4 MB; a 128, 4.8. Más que eso no salió de la app. */
+export const MAX_AUDIO_BYTES = 6 * 1024 * 1024;
 
 const CORS = {
   'access-control-allow-origin': '*',
@@ -115,7 +119,11 @@ async function handle(req: Request, deps: EdgeDeps): Promise<Response> {
     return fail(502, 'No se pudo abrir el audio. Se vuelve a intentar solo.');
   }
   if (audio.byteLength === 0) return fail(422, 'El audio está vacío.');
-  if (audio.byteLength > MAX_AUDIO_BYTES) return fail(413, 'El audio pasa de 25 MB.');
+  if (audio.byteLength > MAX_AUDIO_BYTES) return fail(413, 'El audio pesa demasiado.');
+  // La cuota de la IA se gasta por minuto y es de todos: un archivo chico de mala calidad puede traer horas.
+  const seconds = audioSeconds(audio);
+  if (!seconds) return fail(422, 'No se pudo leer ese audio. Cuéntalo otra vez o anótalo a mano.');
+  if (seconds > MAX_AUDIO_SECONDS) return fail(413, `El audio pasa de ${MAX_AUDIO_SECONDS / 60} minutos. Cuéntalo en partes.`);
 
   // Al final, ya con un audio que sirve: lo que no llega a la IA no gasta turno.
   if (deps.takeTurn && !(await deps.takeTurn(user.id, MAX_PARSES_PER_DAY))) {
