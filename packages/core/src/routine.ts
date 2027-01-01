@@ -215,6 +215,9 @@ function eased(s: GymSet, id: string): GymSet {
   return weight > 0 ? { ...s, weight } : s;
 }
 
+/** «Sin equipo»: ni mancuernas. */
+const noGear = (fit: Fit | undefined): boolean => !!fit?.equipment && !fit.equipment.includes('dumbbell');
+
 interface PlanContext {
   /** El historial, lo más nuevo primero. */
   newest: GymActivity[];
@@ -331,28 +334,58 @@ const trimmedDay = (id: string, cared: readonly Part[] | undefined, part: Part |
 const backAt = (sessions: GymActivity[], strong: number): number =>
   sessions.findIndex((s, k) => k < strong && daysBetween(localDate(new Date(sessions[k + 1]!.at)), localDate(new Date(s.at))) >= RUSTY_DAYS);
 
-/** Lo que levantaste al volver, con las series de trabajo de tu última vez fuerte: volver un día suave no te deja con la mitad. */
-function resumed(strong: GymSet[], back: GymSet[]): GymSet[] {
-  const work = back.filter(isWork);
-  if (!work.length) return strong;
-  return [...back.filter((s) => !isWork(s)), ...Array.from({ length: Math.max(1, strong.filter(isWork).length) }, (_, k) => ({ ...work[Math.min(k, work.length - 1)]! }))];
+/**
+ * Tus series de la última vez fuerte, con el peso con que volviste. Las que la hoja suave quitó (en una pirámide, las pesadas) salen de las de
+ * antes con 10% menos, más o menos según volviste con más o con menos que eso.
+ */
+function resumed(id: string, strong: GymSet[], back: GymSet[]): GymSet[] {
+  const did = back.filter((s) => isWork(s) && s.set_type !== 'drop');
+  const was = strong.filter(isWork);
+  const at = did.length - 1;
+  const [ref, like] = [did[at]!, was[Math.min(at, was.length - 1)]!];
+  const same = ref.weight && like.weight && (ref.unit ?? 'kg') === (like.unit ?? 'kg') && !!ref.per_side === !!like.per_side;
+  const share = same ? ref.weight! / eased(like, id).weight! : 1;
+  // Un máximo suelto al volver no dice con cuántas repeticiones sigues.
+  const single = (ref.reps ?? Infinity) < (like.reps ?? 0) * TRY_SHARE;
+  const missing = was.slice(did.length).map((s): GymSet => {
+    if (single) return eased(s, id);
+    if (!same || !s.weight) return { ...ref };
+    const step = weightStep(id, s.unit ?? 'kg');
+    const weight = Math.max(Math.min(step, s.weight), Math.floor((eased(s, id).weight! * share) / step + 1e-9) * step);
+    return { ...s, weight, ...(s.reps === like.reps && ref.reps !== undefined ? { reps: ref.reps } : {}) };
+  });
+  return [...back.filter((s) => !isWork(s)), ...did.slice(0, was.length), ...missing];
 }
+
+/** Si una sesión sirve para saber con cuánto volviste: trae series de trabajo y, si antes llevaba peso, lo dice. */
+const tells = (strong: GymSet[], sets: GymSet[], item: CatalogItem | null): boolean => {
+  const work = sets.filter((s) => isWork(s) && s.set_type !== 'drop');
+  const bare = item?.equipment === 'bodyweight' || item?.equipment === 'band';
+  return work.length > 0 && strong.some(isWork) && (bare || !heaviest(strong) || work.every((s) => s.weight));
+};
 
 function planFresh(id: string, { newest, intensity, grow, trim, pains, today, style: wanted, goal, exclude, fit, taken }: PlanContext, given?: GymSet[], swap = true): PlannedExercise {
   const young = !!fit?.young;
   const style = young && wanted === 'bodybuilding' ? 'athlete' : wanted;
   const item = catalogItem(id);
   const setsIn = (s: GymActivity) => s.exercises.filter((x) => x.exercise_id === id).flatMap((x) => x.sets);
-  const sessions = newest.filter((s) => setsIn(s).length > 0);
+  // Sin equipo, unos desplantes se planean de cuando los hiciste sin peso, no de cuando tenías mancuernas.
+  const bareOnly = !given && noGear(fit) && !!item?.equipment && !fit!.equipment!.includes(item.equipment);
+  const sessions = newest.filter((s) => setsIn(s).length > 0 && (!bareOnly || setsIn(s).every((x) => !x.weight)));
   const part = partOf(id);
   const strong = sessions.filter((s, k) => s.intensity !== 'light' && !trimmedDay(id, s.cared, part, setsIn(s), sessions.slice(k + 1).map(setsIn)));
   // Lo que se enseña es tu última vez, haya sido como haya sido; lo que se planea sale de la última fuerte.
   const session = sessions[0];
   // Si desde el último fuerte hubo una pausa de un mes o más, cuenta desde la primera vez que volviste (decisión 0090).
-  const back = strong[0] ? backAt(sessions, sessions.indexOf(strong[0])) : -1;
-  const strongSets = back >= 0 ? resumed(setsIn(strong[0]!), setsIn(sessions[back]!)) : strong[0] ? setsIn(strong[0]) : null;
+  const pause = strong[0] ? backAt(sessions, sessions.indexOf(strong[0])) : -1;
+  const old = strong[0] ? setsIn(strong[0]) : null;
+  let back = pause;
+  while (back >= 0 && !tells(old!, setsIn(sessions[back]!), item)) back--;
+  // Volviste, pero no dijiste con cuánto: lo de antes con 10% menos, sin proponer subir.
+  const unsaid = pause >= 0 && back < 0;
+  const strongSets = back >= 0 ? resumed(id, old!, setsIn(sessions[back]!)) : unsaid ? old!.map((s) => eased(s, id)) : old;
   // Los días suaves después del último fuerte (o de volver), del más nuevo al más viejo: el primero en que ganaste algo.
-  const since = strong[0] ? sessions.slice(0, back >= 0 ? back : sessions.indexOf(strong[0])) : [];
+  const since = strong[0] && !unsaid ? sessions.slice(0, back >= 0 ? back : sessions.indexOf(strong[0])) : [];
   let gained: GymSet[] | null = null;
   let from = back >= 0 ? sessions[back] : (strong[0] ?? session);
   for (const s of since) {
@@ -389,9 +422,9 @@ function planFresh(id: string, { newest, intensity, grow, trim, pains, today, st
   const range = young ? YOUNG_REPS : written !== undefined ? repRange(written) : rangeOf(sessions.map((x) => ({ date: localDate(new Date(x.at)), sets: setsIn(x) })), id);
   // Si toca subir; si no, si llevas tres veces igual (tus últimos tres días fuertes: uno suave trae menos reps a propósito).
   const recent = strong.slice(0, 3).map(setsIn);
-  const up = !sore && gap < STALE_DAYS && lastSets.length && (intensity === 'train' || grow) ? progressionFor(lastSets, id, before && setsIn(before), range, young) : null;
+  const up = !sore && !unsaid && gap < STALE_DAYS && lastSets.length && (intensity === 'train' || grow) ? progressionFor(lastSets, id, before && setsIn(before), range, young) : null;
   // Bajar por estancado, solo en un día fuerte, si no ganaste nada desde entonces y no se te hizo fácil.
-  const stall = !sore && gap < STALE_DAYS && !up && !gained && back < 0 && intensity === 'train' && feelOf(lastSets) !== 'easy' ? stallFor(recent, id, range) : null;
+  const stall = !sore && gap < STALE_DAYS && !up && !gained && pause < 0 && intensity === 'train' && feelOf(lastSets) !== 'easy' ? stallFor(recent, id, range) : null;
   // Si ya topaste ahí por semanas, bajar otra vez da lo mismo: se cambia por uno parecido un tiempo (decisión 0066).
   const other = stall && swap && isPlateau(strong.map((s) => ({ date: localDate(new Date(s.at)), sets: setsIn(s) })), id) ? alternative(id, pains, exclude, fit, taken) : null;
   if (other) {
@@ -542,9 +575,8 @@ export function buildRoutine({ focus, whole = false, intensity, grow = false, tr
     return false;
   };
 
-  const noGear = !!fit.equipment && !fit.equipment.includes('dumbbell');
   const canHere = (e: CatalogItem): boolean => {
-    if (!noGear || !e.equipment || fit.equipment!.includes(e.equipment)) return true;
+    if (!noGear(fit) || !e.equipment || fit.equipment!.includes(e.equipment)) return true;
     // Una elevación con mancuernas sin peso anotado es un dato que falta, no algo que se haga sin equipo.
     if (!BARE.has(e.id)) return false;
     const did = newest.find((s) => s.exercises.some((x) => x.exercise_id === e.id));

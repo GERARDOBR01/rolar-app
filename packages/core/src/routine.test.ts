@@ -176,6 +176,9 @@ describe('la rutina con lo que contestaste', () => {
       expect(['bodyweight', 'band'].includes(item.equipment!) || e.exercise_id === 'lunge', e.exercise_id).toBe(true);
     }
     expect(of('legs').map((e) => e.exercise_id)).toContain('lunge');
+    // Y sin el peso de cuando sí tenías mancuernas.
+    history.unshift(gym(10, [['lunge', sets(3, 10, 20)]]));
+    expect(of('legs').find((e) => e.exercise_id === 'lunge')!.sets.every((x) => !x.weight)).toBe(true);
   });
 
   it('las repeticiones de partida salen de tu meta, y lo que va por tiempo empieza en segundos', () => {
@@ -346,6 +349,21 @@ describe('volver y el campamento (decisión 0037)', () => {
     it('en una rutina tuya mandan tus series, con el peso de volver', () => {
       const e = next([...old, squat(3, 2, 90, 'light')], false, sets(5, 5, 100));
       expect(e.sets.map((s) => [s.reps, s.weight])).toEqual(Array(5).fill([5, 90]));
+    });
+    it('en pirámide vuelven tus series pesadas, aunque la hoja suave solo trajera las ligeras', () => {
+      const day = (ago: number, rows: [number, number][], intensity: 'train' | 'light') => ({ ...gym(ago, [['back_squat', rows.map(([reps, weight]) => ({ reps, weight, unit: 'kg' as const }))]]), intensity });
+      const history = [...[206, 203, 200].map((ago) => day(ago, [[10, 60], [8, 80], [5, 100], [5, 100]], 'train')), day(3, [[10, 50], [8, 70]], 'light')];
+      expect(next(history).sets.map((s) => [s.reps, s.weight])).toEqual([[10, 50], [8, 70], [5, 90], [5, 90]]);
+      expect(load(next(history, false, [{ reps: 10 }, { reps: 8 }, { reps: 5 }, { reps: 5 }]))).toEqual([50, 70, 90, 90]);
+    });
+    it('volver sin decir el peso no lo borra ni propone subir, y cuenta la primera vez que lo dices', () => {
+      const quiet = { ...gym(6, [['back_squat', [{ reps: 8 }, { reps: 8 }]]]), intensity: 'light' as const };
+      const e = next([...old, quiet]);
+      expect([load(e), e.progression]).toEqual([[90, 90, 90, 90], null]);
+      expect(load(next([...old, quiet, squat(3, 2, 95, 'light')]))).toEqual([95, 95, 95, 95]);
+    });
+    it('un máximo suelto al volver no se multiplica', () => {
+      expect(next([...old, squat(3, 1, 95, 'light', 1)]).sets.map((s) => [s.reps, s.weight])).toEqual([[1, 95], [8, 90], [8, 90], [8, 90]]);
     });
     it('y nunca sale como estancado por lo de antes de la pausa', () => {
       expect(next([...old, squat(3, 2, 90, 'light', 6)]).progression).toBeNull();

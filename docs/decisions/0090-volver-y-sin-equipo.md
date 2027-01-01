@@ -8,7 +8,9 @@ segundo ya pedía 100 y proponía 105. Y quien dice que entrena sin equipo recib
 **Decisión**
 - **Después de una pausa de un mes o más, tu medida es lo que levantaste al volver**, con las series de antes de la pausa. De ahí se sube un
   escalón a la vez, también en los días suaves en que toca subir: si no, quien rueda diario se quedaría congelado.
-- Si volviste con más o con menos de lo que pedía la hoja, cuenta lo que hiciste. Con dos pausas, cuenta la última.
+- Las series que la hoja suave quitó al volver salen de las de antes con 10% menos: en una pirámide son las pesadas, y sin esto se perdían.
+- Si volviste con más o con menos de lo que pedía la hoja, cuenta lo que hiciste. Con dos pausas, cuenta la última. Si no anotaste el peso, lo de
+  antes con 10% menos y sin proponer subir.
 - **«Sin equipo» manda sobre lo que ya usas.** Solo entra lo de peso corporal o liga, y las variantes que hiciste sin peso, como unos desplantes.
 - «En casa, con mancuernas» no cambia: quien tiene una barra en casa no tiene cómo decirlo, y se la quitaríamos cada día (decisión 0018).
 
