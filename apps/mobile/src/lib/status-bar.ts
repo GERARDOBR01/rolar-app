@@ -1,8 +1,9 @@
 // De qué color va la hora del teléfono, según la pantalla que tiene el foco. Al pasar de una a otra, la que llega pone la suya antes de que la
 // que se va suelte la de ella: por eso se cuentan, en vez de que cada una la regrese a «auto» y borre la de la otra.
-import { useFocusEffect } from 'expo-router';
 import { setStatusBarStyle } from 'expo-status-bar';
 import { useCallback } from 'react';
+
+import { useScreenFocus } from './focus';
 
 type Style = 'light' | 'dark';
 const asked = new Map<symbol, Style>();
@@ -21,5 +22,5 @@ export function askStatusBar(style: Style): () => void {
 
 /** Mientras esta pantalla tenga el foco. Null: la del teléfono. */
 export function useStatusBar(style: Style | null): void {
-  useFocusEffect(useCallback(() => (style ? askStatusBar(style) : undefined), [style]));
+  useScreenFocus(useCallback(() => (style ? askStatusBar(style) : undefined), [style]));
 }

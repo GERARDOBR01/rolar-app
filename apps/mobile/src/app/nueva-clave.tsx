@@ -8,6 +8,7 @@ import { router } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Text, View } from 'react-native';
 
+import { AboveKeyboard } from '@/components/AboveKeyboard';
 import { Body, Button, Field, Muted, Title } from '@/components/ui';
 import { readRecoveryLink } from '@/lib/recovery-link';
 import { useSession } from '@/lib/session';
@@ -86,22 +87,24 @@ export default function NuevaClave() {
   }
 
   return (
-    <View style={styles.screen}>
-      <Title>Contraseña nueva</Title>
-      <Body style={styles.lead}>Para {session.user.email}. Con {MIN_PASSWORD} caracteres o más.</Body>
-      <Field
-        placeholder="Contraseña nueva"
-        secureTextEntry
-        autoComplete="new-password"
-        autoFocus
-        value={password}
-        onChangeText={setPassword}
-        onSubmitEditing={() => password.length >= MIN_PASSWORD && save()}
-      />
-      {message && <Text style={styles.error}>{message}</Text>}
-      <Button label="Guardar" onPress={save} disabled={password.length < MIN_PASSWORD} busy={busy} />
-      {!fromLink && <Button variant="ghost" label="Cancelar" onPress={leave} />}
-    </View>
+    <AboveKeyboard>
+      <View style={styles.screen}>
+        <Title>Contraseña nueva</Title>
+        <Body style={styles.lead}>Para {session.user.email}. Con {MIN_PASSWORD} caracteres o más.</Body>
+        <Field
+          placeholder="Contraseña nueva"
+          secureTextEntry
+          autoComplete="new-password"
+          autoFocus
+          value={password}
+          onChangeText={setPassword}
+          onSubmitEditing={() => password.length >= MIN_PASSWORD && save()}
+        />
+        {message && <Text style={styles.error}>{message}</Text>}
+        <Button label="Guardar" onPress={save} disabled={password.length < MIN_PASSWORD} busy={busy} />
+        {!fromLink && <Button variant="ghost" label="Cancelar" onPress={leave} />}
+      </View>
+    </AboveKeyboard>
   );
 }
 

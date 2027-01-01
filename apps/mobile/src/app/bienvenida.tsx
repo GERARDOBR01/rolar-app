@@ -10,8 +10,9 @@ import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from '
 import { ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { AboveKeyboard } from '@/components/AboveKeyboard';
 import { Persona } from '@/components/Persona';
-import { Button, Choice, Field, Muted, parseNum, SelectList, Title, Toggles } from '@/components/ui';
+import { Button, Choice, Field, Muted, parseNum, SelectList, Title, Toggles, useLargeText } from '@/components/ui';
 import { WeekPlan } from '@/components/WeekPlan';
 import { useAthleteDays } from '@/lib/athlete';
 import { readCache } from '@/lib/cache';
@@ -43,6 +44,7 @@ const leave = () => (router.canGoBack() ? router.back() : router.replace('/'));
 
 export default function Bienvenida() {
   const styles = useStyles();
+  const large = useLargeText();
   const { tone } = useTheme();
   const insets = useSafeAreaInsets();
   const win = useWindowDimensions();
@@ -253,26 +255,28 @@ export default function Bienvenida() {
 
   return (
     <View style={[styles.screen, { paddingTop: insets.top }]}>
-      <ScrollView ref={scroll} contentContainerStyle={styles.content}>
-        {now.hero ? <Persona moving pose={pose} tone={tone} width={wide} belt={prefs.belt} style={styles.hero} /> : null}
-        {step > 0 && !last ? (
-          <Text style={[styles.count, { color: tone.text }]}>
-            {step} de {QUESTIONS}
-          </Text>
-        ) : last ? (
-          <Text style={[styles.count, { color: tone.text }]}>Tu plan</Text>
-        ) : null}
-        <Title style={styles.title}>{now.title}</Title>
-        {now.help ? <Muted>{now.help}</Muted> : null}
-        <View style={styles.body}>{now.body}</View>
-      </ScrollView>
-      <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, space.lg) }]}>
-        <Button label={step === 0 ? 'Empezar' : last ? 'Listo' : step === steps.length - 2 ? 'Ver mi plan' : 'Siguiente'} tone={tone} onPress={next} />
-        <View style={styles.row}>
-          {step > 0 && <Button variant="ghost" label="Atrás" onPress={() => setStep(step - 1)} style={styles.half} />}
-          {!last && <Button variant="ghost" label="Lo hago después" onPress={() => leave()} style={styles.half} />}
+      <AboveKeyboard>
+        <ScrollView ref={scroll} contentContainerStyle={styles.content}>
+          {now.hero ? <Persona moving pose={pose} tone={tone} width={wide} belt={prefs.belt} style={styles.hero} /> : null}
+          {step > 0 && !last ? (
+            <Text style={[styles.count, { color: tone.text }]}>
+              {step} de {QUESTIONS}
+            </Text>
+          ) : last ? (
+            <Text style={[styles.count, { color: tone.text }]}>Tu plan</Text>
+          ) : null}
+          <Title style={styles.title}>{now.title}</Title>
+          {now.help ? <Muted>{now.help}</Muted> : null}
+          <View style={styles.body}>{now.body}</View>
+        </ScrollView>
+        <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, space.lg) }]}>
+          <Button label={step === 0 ? 'Empezar' : last ? 'Listo' : step === steps.length - 2 ? 'Ver mi plan' : 'Siguiente'} tone={tone} onPress={next} />
+          <View style={styles.row}>
+            {step > 0 && <Button variant="ghost" label="Atrás" onPress={() => setStep(step - 1)} style={styles.half} />}
+            {!last && <Button variant="ghost" label="Lo hago después" onPress={() => leave()} style={[styles.half, large && styles.wide]} />}
+          </View>
         </View>
-      </View>
+      </AboveKeyboard>
     </View>
   );
 }
@@ -293,4 +297,6 @@ const useStyles = makeStyles(({ color }) => ({
   footer: { paddingHorizontal: space.xl, paddingTop: space.sm, gap: space.xs },
   row: { flexDirection: 'row', gap: space.sm },
   half: { flex: 1, minHeight: 46, paddingHorizontal: space.xs },
+  // Con la letra grande, «Lo hago después» cabe en un renglón.
+  wide: { flex: 2 },
 }));

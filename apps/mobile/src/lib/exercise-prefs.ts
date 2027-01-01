@@ -2,10 +2,10 @@
 // La rutina no los vuelve a proponer; se quitan en Tú. Viven en el teléfono, por cuenta, como tus rutinas y tus notas.
 // Las reglas están en packages/core/src/exercise-prefs.ts. Pasarlo a la nube queda para cuando el entrenador lo necesite.
 import { dislike, EMPTY_EXERCISE_PREFS, undislike, type ExercisePrefs } from '@rolar/core';
-import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 
 import { readCache, writeCache } from './cache';
+import { useScreenFocus } from './focus';
 import { useSession } from './session';
 
 const key = (userId: string) => `exercise-prefs:${userId}`;
@@ -17,7 +17,7 @@ export function useExercisePrefs(): { prefs: ExercisePrefs; dislike: (id: string
   const userId = useSession().session?.user.id;
   const [prefs, setPrefs] = useState(() => readExercisePrefs(userId));
   // Al volver a una pantalla: lo pudo cambiar otra (Entreno o Tú).
-  useFocusEffect(useCallback(() => setPrefs(readExercisePrefs(userId)), [userId]));
+  useScreenFocus(useCallback(() => setPrefs(readExercisePrefs(userId)), [userId]));
   const change = useCallback(
     (f: (p: ExercisePrefs) => ExercisePrefs) => {
       if (!userId) return;

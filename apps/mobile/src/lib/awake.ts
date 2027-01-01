@@ -1,13 +1,14 @@
 // Al llegar a una pantalla y también al volver a la app con ella abierta. El teléfono casi nunca cierra la app: si se
 // quedó en Hoy en la noche, en la mañana sigue ahí, y sin esto proponía el entreno de ayer (decisión 0071).
-import { useFocusEffect } from 'expo-router';
 import { localDate } from '@rolar/core';
 import { useCallback, useState } from 'react';
 import { AppState } from 'react-native';
 
+import { useScreenFocus } from './focus';
+
 /** `run` debe ser estable (useCallback). */
 export function useOnAwake(run: () => void) {
-  useFocusEffect(
+  useScreenFocus(
     useCallback(() => {
       run();
       const sub = AppState.addEventListener('change', (s) => s === 'active' && run());
@@ -28,7 +29,7 @@ export function useToday(): string {
  * `start` enciende y devuelve cómo apagar; debe ser estable (useCallback).
  */
 export function useWhileSeen(start: () => () => void, on = true) {
-  useFocusEffect(
+  useScreenFocus(
     useCallback(() => {
       if (!on) return;
       let stop: (() => void) | null = null;

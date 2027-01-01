@@ -8,6 +8,7 @@ import { useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { AboveKeyboard } from '@/components/AboveKeyboard';
 import { ExercisePicker } from '@/components/ExercisePicker';
 import { Icon } from '@/components/Icon';
 import { BottomSheet, Button, Field, Group, Muted } from '@/components/ui';
@@ -76,65 +77,67 @@ export default function Pegar() {
 
   return (
     <>
-      <ScrollView style={styles.screen} contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + space.xxl }]} keyboardShouldPersistTaps="handled">
-        {!read ? (
-          <>
-            <Muted style={styles.intro}>
-              Pega la rutina como te la mandaron. Un renglón por ejercicio, con sus series («4x8», «3 series de 12», «3 x 30 s»); un
-              renglón como «Día 1» o «Pierna:» empieza otra rutina. También sirve copiada de Notion o de una tabla.
-            </Muted>
-            <Field
-              multiline
-              value={text}
-              onChangeText={setText}
-              placeholder={EXAMPLE}
-              maxLength={MAX}
-              style={styles.input}
-              accessibilityLabel="La rutina de tu entrenador"
-            />
-            <Button label="Leer la rutina" disabled={!text.trim()} onPress={readText} />
-          </>
-        ) : read.length === 0 ? (
-          <>
-            <Muted style={styles.intro}>No encontré ejercicios. Revisa que cada uno tenga su renglón, con sus series: «Sentadilla 4x8».</Muted>
-            <Button variant="secondary" label="Volver al texto" onPress={() => setRead(null)} />
-          </>
-        ) : (
-          <>
-            <Muted style={styles.intro}>
-              {unknown
-                ? `Esto entendí. ${unknown === 1 ? 'Un renglón no lo reconocí' : `${unknown} renglones no los reconocí`}: tócalo para elegir el ejercicio o quitarlo.`
-                : 'Esto entendí. Toca un ejercicio para cambiarlo o quitarlo.'}
-            </Muted>
-            {read.map((r, ri) => (
-              <Group key={`${r.name}-${ri}`} title={r.name}>
-                {r.lines.map((l, li) => (
-                  <Pressable
-                    key={`${l.raw}-${li}`}
-                    accessibilityRole="button"
-                    onPress={() => setTouched({ r: ri, l: li })}
-                    style={({ pressed }) => [styles.line, pressed && styles.pressed]}
-                  >
-                    <View style={styles.grow}>
-                      <Text style={[styles.name, !l.exercise_id && { color: color.danger }]}>{l.exercise_id ? exerciseName(l.exercise_id) : `No lo reconocí: «${l.name || l.raw}»`}</Text>
-                      <Text style={styles.detail}>
-                        {[l.sets.length ? summarizeSets(l.sets, l.exercise_id ?? undefined) : null, l.guess ? `escribiste «${l.name}»` : null].filter(Boolean).join(' · ')}
-                      </Text>
-                    </View>
-                    <Icon name="right" color={color.faint} size={17} width={2.4} />
-                  </Pressable>
-                ))}
-              </Group>
-            ))}
-            <Button
-              label={ready.length === 1 ? 'Guardar en tu plan' : `Guardar ${ready.length} rutinas en tu plan`}
-              disabled={ready.length === 0}
-              onPress={save}
-            />
-            <Button variant="ghost" label="Volver al texto" onPress={() => setRead(null)} />
-          </>
-        )}
-      </ScrollView>
+      <AboveKeyboard>
+        <ScrollView style={styles.screen} contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + space.xxl }]} keyboardShouldPersistTaps="handled">
+          {!read ? (
+            <>
+              <Muted style={styles.intro}>
+                Pega la rutina como te la mandaron. Un renglón por ejercicio, con sus series («4x8», «3 series de 12», «3 x 30 s»); un
+                renglón como «Día 1» o «Pierna:» empieza otra rutina. También sirve copiada de Notion o de una tabla.
+              </Muted>
+              <Field
+                multiline
+                value={text}
+                onChangeText={setText}
+                placeholder={EXAMPLE}
+                maxLength={MAX}
+                style={styles.input}
+                accessibilityLabel="La rutina de tu entrenador"
+              />
+              <Button label="Leer la rutina" disabled={!text.trim()} onPress={readText} />
+            </>
+          ) : read.length === 0 ? (
+            <>
+              <Muted style={styles.intro}>No encontré ejercicios. Revisa que cada uno tenga su renglón, con sus series: «Sentadilla 4x8».</Muted>
+              <Button variant="secondary" label="Volver al texto" onPress={() => setRead(null)} />
+            </>
+          ) : (
+            <>
+              <Muted style={styles.intro}>
+                {unknown
+                  ? `Esto entendí. ${unknown === 1 ? 'Un renglón no lo reconocí' : `${unknown} renglones no los reconocí`}: tócalo para elegir el ejercicio. Lo que no elijas no se guarda.`
+                  : 'Esto entendí. Toca un ejercicio para cambiarlo o quitarlo.'}
+              </Muted>
+              {read.map((r, ri) => (
+                <Group key={`${r.name}-${ri}`} title={r.name}>
+                  {r.lines.map((l, li) => (
+                    <Pressable
+                      key={`${l.raw}-${li}`}
+                      accessibilityRole="button"
+                      onPress={() => setTouched({ r: ri, l: li })}
+                      style={({ pressed }) => [styles.line, pressed && styles.pressed]}
+                    >
+                      <View style={styles.grow}>
+                        <Text style={[styles.name, !l.exercise_id && { color: color.danger }]}>{l.exercise_id ? exerciseName(l.exercise_id) : `No lo reconocí: «${l.name || l.raw}»`}</Text>
+                        <Text style={styles.detail}>
+                          {[l.sets.length ? summarizeSets(l.sets, l.exercise_id ?? undefined) : null, l.guess ? `escribiste «${l.name}»` : null].filter(Boolean).join(' · ')}
+                        </Text>
+                      </View>
+                      <Icon name="right" color={color.faint} size={17} width={2.4} />
+                    </Pressable>
+                  ))}
+                </Group>
+              ))}
+              <Button
+                label={ready.length === 1 ? 'Guardar en tu plan' : `Guardar ${ready.length} rutinas en tu plan`}
+                disabled={ready.length === 0}
+                onPress={save}
+              />
+              <Button variant="ghost" label="Volver al texto" onPress={() => setRead(null)} />
+            </>
+          )}
+        </ScrollView>
+      </AboveKeyboard>
 
       <BottomSheet visible={!!touchedLine} title={touchedLine ? `«${touchedLine.raw}»` : ''} onClose={() => setTouched(null)}>
         <View style={styles.sheet}>

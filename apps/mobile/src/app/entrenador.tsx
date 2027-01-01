@@ -11,6 +11,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 
+import { AboveKeyboard } from '@/components/AboveKeyboard';
 import { AlarmHelp } from '@/components/AlarmHelp';
 import { ask, Body, Button, Card, Choice, Field, Group, LinkRow, Muted, Rule, Title } from '@/components/ui';
 import { useOnAwake, useToday } from '@/lib/awake';
@@ -216,127 +217,129 @@ export default function Entrenador() {
     );
 
   return (
-    <ScrollView style={styles.screen} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-      <Title>Cómo llegas hoy</Title>
-      {data && (
+    <AboveKeyboard>
+      <ScrollView style={styles.screen} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        <Title>Cómo llegas hoy</Title>
+        {data && (
+          <Choice
+            label="Cómo llegas hoy"
+            fill
+            options={ENERGY}
+            value={energy}
+            onChange={(energy) => {
+              const today = localDate(new Date());
+              outbox.put('checkin', `checkin:${today}`, { day: today, energy });
+              setResult(null);
+            }}
+          />
+        )}
+        {/* Vale solo hoy. Tocarlo otra vez lo quita. */}
         <Choice
-          label="Cómo llegas hoy"
+          label="Cuánto tiempo tienes hoy"
           fill
-          options={ENERGY}
-          value={energy}
-          onChange={(energy) => {
-            const today = localDate(new Date());
-            outbox.put('checkin', `checkin:${today}`, { day: today, energy });
+          options={TIMES}
+          value={minutes}
+          onChange={(m) => {
+            setMinutes(m === minutes ? null : m);
             setResult(null);
           }}
         />
-      )}
-      {/* Vale solo hoy. Tocarlo otra vez lo quita. */}
-      <Choice
-        label="Cuánto tiempo tienes hoy"
-        fill
-        options={TIMES}
-        value={minutes}
-        onChange={(m) => {
-          setMinutes(m === minutes ? null : m);
-          setResult(null);
-        }}
-      />
-      <Muted>O dilo con tus palabras: cómo dormiste, qué te duele, cuándo hay jiu jitsu. También puedes preguntar por tu historial.</Muted>
-      <Field
-        placeholder="Vengo desvelado, me molesta la rodilla y mañana rolo."
-        multiline
-        maxLength={MAX}
-        value={text}
-        onChangeText={(t) => {
-          setText(t);
-          setNo([]);
-          setResult(null);
-        }}
-        style={styles.input}
-        accessibilityLabel="Lo que le cuentas al entrenador"
-      />
-      {!result && dictation.available && (
-        <Button
-          variant="secondary"
-          label={dictation.listening ? 'Oyendo. Toca para parar' : 'Dictar'}
-          onPress={dictation.listening ? dictation.stop : dictation.start}
+        <Muted>O dilo con tus palabras: cómo dormiste, qué te duele, cuándo hay jiu jitsu. También puedes preguntar por tu historial.</Muted>
+        <Field
+          placeholder="Vengo desvelado, me molesta la rodilla y mañana rolo."
+          multiline
+          maxLength={MAX}
+          value={text}
+          onChangeText={(t) => {
+            setText(t);
+            setNo([]);
+            setResult(null);
+          }}
+          style={styles.input}
+          accessibilityLabel="Lo que le cuentas al entrenador"
         />
-      )}
-      {dictation.notice}
-      {!!(dictation.error || dictation.partial) && <Muted>{dictation.error ?? dictation.partial}</Muted>}
-      {!result && <Button label="Listo" onPress={text.trim() ? () => void listen(no) : home} disabled={!text.trim() && (!data || (!energy && !minutes))} busy={busy} />}
-      {!result && proposed && (
-        <Group title="Lo que propuse no va" note={`Propuse: ${proposed.title}. Se acomoda ahora mismo y queda anotado en este teléfono.`} style={styles.wrong}>
-          {missesFor(proposed).map((kind) => (
-            <LinkRow
-              key={kind}
-              label={MISS_NAME[kind]}
-              value=""
-              onPress={() => {
-                addMiss(missOf(proposed, kind, localDate(new Date())));
-                home();
-              }}
-            />
-          ))}
-          {misses.some((m) => m.day === localDate(new Date())) && (
-            <LinkRow
-              label="Deshacer lo que dije hoy"
-              value=""
-              onPress={() => {
-                undoMiss(localDate(new Date()));
-                home();
-              }}
-            />
-          )}
-        </Group>
-      )}
-      {!data && !day.error && <Muted>Cargando tu día.</Muted>}
-      {!data && day.error && (
-        <Card>
-          <Body>No pude traer tu día. {day.error}</Body>
-          <Button variant="secondary" label="Reintentar" onPress={() => void load()} />
-        </Card>
-      )}
+        {!result && dictation.available && (
+          <Button
+            variant="secondary"
+            label={dictation.listening ? 'Oyendo. Toca para parar' : 'Dictar'}
+            onPress={dictation.listening ? dictation.stop : dictation.start}
+          />
+        )}
+        {dictation.notice}
+        {!!(dictation.error || dictation.partial) && <Muted>{dictation.error ?? dictation.partial}</Muted>}
+        {!result && <Button label="Listo" onPress={text.trim() ? () => void listen(no) : home} disabled={!text.trim() && (!data || (!energy && !minutes))} busy={busy} />}
+        {!result && proposed && (
+          <Group title="Lo que propuse no va" note={`Propuse: ${proposed.title}. Se acomoda ahora mismo y queda anotado en este teléfono.`} style={styles.wrong}>
+            {missesFor(proposed).map((kind) => (
+              <LinkRow
+                key={kind}
+                label={MISS_NAME[kind]}
+                value=""
+                onPress={() => {
+                  addMiss(missOf(proposed, kind, localDate(new Date())));
+                  home();
+                }}
+              />
+            ))}
+            {misses.some((m) => m.day === localDate(new Date())) && (
+              <LinkRow
+                label="Deshacer lo que dije hoy"
+                value=""
+                onPress={() => {
+                  undoMiss(localDate(new Date()));
+                  home();
+                }}
+              />
+            )}
+          </Group>
+        )}
+        {!data && !day.error && <Muted>Cargando tu día.</Muted>}
+        {!data && day.error && (
+          <Card>
+            <Body>No pude traer tu día. {day.error}</Body>
+            <Button variant="secondary" label="Reintentar" onPress={() => void load()} />
+          </Card>
+        )}
 
-      {plan?.answer && <Text style={styles.answer}>{plan.answer}</Text>}
+        {plan?.answer && <Text style={styles.answer}>{plan.answer}</Text>}
 
-      {nothing && (
-        <Body>
-          {muscle ? 'Bien. Hoy no cargues lo que está adolorido. Si cambia o aparece algo más, cuéntamelo.' : 'No saqué nada en claro. Dilo de otra forma, o toca arriba cómo llegas y cuánto tiempo tienes.'}
-        </Body>
-      )}
+        {nothing && (
+          <Body>
+            {muscle ? 'Bien. Hoy no cargues lo que está adolorido. Si cambia o aparece algo más, cuéntamelo.' : 'No saqué nada en claro. Dilo de otra forma, o toca arriba cómo llegas y cuánto tiempo tienes.'}
+          </Body>
+        )}
 
-      {plan && plan.understood.length > 0 && (
-        <Card style={styles.block}>
-          <Text style={styles.label}>Entendí</Text>
-          {plan.understood.map((line, k) => (
-            <Text key={k} style={styles.line}>
-              {line}
-            </Text>
-          ))}
-          {result!.byRules && <Muted>Leído en tu teléfono: solo lo más claro.</Muted>}
-          <Rule style={styles.rule} />
-          {option && (
-            <>
-              <Text style={styles.label}>{dayLabel(option)}</Text>
-              <Text style={styles.title}>{option.title}</Text>
-              {plan.note && pick === 0 && <Text style={styles.note}>{plan.note}</Text>}
-              {option.reasons.map((r, k) => (
-                <Text key={k} style={styles.line}>
-                  {r}
-                </Text>
-              ))}
-            </>
-          )}
-          <View style={styles.actions}>
-            {option?.focus ? <Button label="Guardar y empezar" onPress={start} /> : <Button label="Guardar" onPress={onlySave} />}
-            {option?.focus && <Button variant="secondary" label="Solo guardar" onPress={onlySave} />}
-            {plan.options.length > 1 && <Button variant="ghost" label="Otra opción" onPress={() => setPick((n) => n + 1)} />}
-          </View>
-        </Card>
-      )}
-    </ScrollView>
+        {plan && plan.understood.length > 0 && (
+          <Card style={styles.block}>
+            <Text style={styles.label}>Entendí</Text>
+            {plan.understood.map((line, k) => (
+              <Text key={k} style={styles.line}>
+                {line}
+              </Text>
+            ))}
+            {result!.byRules && <Muted>Leído en tu teléfono: solo lo más claro.</Muted>}
+            <Rule style={styles.rule} />
+            {option && (
+              <>
+                <Text style={styles.label}>{dayLabel(option)}</Text>
+                <Text style={styles.title}>{option.title}</Text>
+                {plan.note && pick === 0 && <Text style={styles.note}>{plan.note}</Text>}
+                {option.reasons.map((r, k) => (
+                  <Text key={k} style={styles.line}>
+                    {r}
+                  </Text>
+                ))}
+              </>
+            )}
+            <View style={styles.actions}>
+              {option?.focus ? <Button label="Guardar y empezar" onPress={start} /> : <Button label="Guardar" onPress={onlySave} />}
+              {option?.focus && <Button variant="secondary" label="Solo guardar" onPress={onlySave} />}
+              {plan.options.length > 1 && <Button variant="ghost" label="Otra opción" onPress={() => setPick((n) => n + 1)} />}
+            </View>
+          </Card>
+        )}
+      </ScrollView>
+    </AboveKeyboard>
   );
 }
 
