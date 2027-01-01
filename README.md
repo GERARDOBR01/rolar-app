@@ -4,7 +4,7 @@
 
 # Rolar
 
-**El gym de quien pelea.** Rolar es una app de gym para Android para quien también entrena jiu jitsu. Cada día te dice
+**Tu gym no sabe que peleas. Rolar sí.** Es una app de gym para Android para quien también entrena jiu jitsu. Cada día te dice
 qué toca en el gym y por qué, según cuándo ruedas, cómo llegas y lo que te duele.
 
 [La página](https://gerardobr01.github.io/rolar/) · [Privacidad](https://gerardobr01.github.io/rolar/legal/) ·
@@ -67,7 +67,18 @@ Código visible, no código libre: [PolyForm Strict 1.0.0](LICENSE). Puedes leer
 fines comerciales, publicar copias ni versiones modificadas, ni usar el nombre o el arte. Detalle en
 [LICENCIA.md](LICENCIA.md). Copyright (c) 2026 Gerardo Barrera.
 
-## Cómo está hecho
+## Cómo está hecha
+
+La construye Gerardo Barrera, con ayuda de Claude (IA).
+
+- **Lógica aparte de las pantallas.** Lo que decide qué toca hoy son funciones puras en `packages/core`, con sus pruebas.
+- **Primero el teléfono.** Lo que anotas se guarda ahí y sube cuando hay señal.
+- **Datos de cada quien.** Cada tabla con datos de usuario tiene seguridad por fila (RLS) en Supabase.
+- **La IA se puede cambiar.** La voz pasa por un adaptador en las Edge Functions.
+- **El arte se genera con código.** El Atleta y los lugares en pixel art salen de guiones en `tools/`.
+- **Pruebas antes de publicar.** GitHub Actions corre las pruebas, abre la app en un emulador de Android y vigila la nube.
+- **Decisiones por escrito.** Cada una, con su razón, en [`docs/decisions/`](docs/decisions/).
+
 
 | Carpeta | Qué hay |
 |---|---|
