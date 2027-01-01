@@ -1,33 +1,50 @@
-# Rolar
-
-_Antes se llamaba Palestra._
-
-**El gym de quien pelea.** Tu gym, acomodado a tu jiu jitsu: cada día te dice qué toca según tu semana, cómo llegas y
-cuándo ruedas, y si algo te duele, cambia la rutina sola.
-
-- Qué entrenar hoy y por qué, en una frase, en un lugar impreso que cambia cada día y con tu monito en pixel art.
-- La hoja del día o serie por serie, con el descanso.
-- Tus rutinas: créalas, pega la de tu entrenador o toma un programa del libro (más de 150 ejercicios con cómo se hacen).
-- Tu jiu jitsu: qué hiciste y qué te falta mejorar; Rolar te lo recuerda antes de tu siguiente clase.
-- Tu racha de semanas, tus récords, tu perfil y tu año.
-- Health Connect (opcional): con tu sueño y tu pulso en reposo sabe cómo llegas. Esos datos no salen del teléfono.
-- Funciona sin internet: lo que anotas se sube cuando vuelve la señal.
-
-Rolar no diagnostica. Si algo duele fuerte o dura más de una semana, que lo vea un profesional.
-
 <p align="center">
-  <img src="docs/capturas/hoy.jpg" width="200" alt="Hoy, día de jiu jitsu: tu monito de kimono, con tu cinta, en la academia">
-  <img src="docs/capturas/gym.jpg" width="200" alt="Hoy, día de gym: cuerpo completo y suave, porque mañana hay jiu jitsu">
-  <img src="docs/capturas/hoja.jpg" width="200" alt="La hoja del día">
-  <img src="docs/capturas/hecho.jpg" width="200" alt="Hecho: tu sesión en una línea">
+  <img src="tools/marca/play/icono-512.png" width="96" alt="El ícono de Rolar: un puño vendado que levanta una mancuerna">
 </p>
 
-**Estado:** en pruebas, todavía no está en Google Play.
+# Rolar
+
+**El gym de quien pelea.** Rolar es una app de gym para Android para quien también entrena jiu jitsu. Cada día te dice
+qué toca en el gym y por qué, según cuándo ruedas, cómo llegas y lo que te duele.
+
+[La página](https://gerardobr01.github.io/rolar/) · [Privacidad](https://gerardobr01.github.io/rolar/legal/) ·
+[Términos](https://gerardobr01.github.io/rolar/legal/terminos.html) · [Contacto](mailto:palestra.dev@gmail.com)
+
+<p align="center">
+  <img src="docs/capturas/gym.jpg" width="200" alt="Día de gym: cuerpo completo y suave, porque mañana hay jiu jitsu">
+  <img src="docs/capturas/me-duele.jpg" width="200" alt="Con el hombro marcado, el día queda sin ejercicios que lo carguen">
+  <img src="docs/capturas/hoy.jpg" width="200" alt="Día de jiu jitsu, con tu intención para la clase">
+</p>
+<p align="center">
+  <img src="docs/capturas/hoja.jpg" width="200" alt="La hoja del día, con el peso de cada ejercicio">
+  <img src="docs/capturas/hecho.jpg" width="200" alt="El cierre del entreno">
+  <img src="docs/capturas/mapa.jpg" width="200" alt="El mapa de jiu jitsu: las posiciones y cómo se conectan">
+</p>
+
+_Las capturas usan datos inventados._
+
+## Qué hace
+
+- **Acomoda el gym al tapete.** Antes de rolar, la pierna y la espalda van con menos series y sin llegar al fallo.
+- **Cambia si algo te duele.** Lo marcas y se quitan los ejercicios que cargan esa zona.
+- **La hoja del día.** El entreno completo de un vistazo, o serie por serie con el descanso. También puedes contarlo con
+  la voz (en beta).
+- **Tus rutinas.** Créalas, pega la de tu entrenador o toma un programa del libro, con más de 150 ejercicios y cómo se hacen.
+- **Tu jiu jitsu.** Anotas la clase y en qué quieres trabajar; el día de la siguiente, Rolar te lo pone enfrente.
+- **Sin internet.** Lo que anotas se sube cuando vuelve la señal.
+- **Health Connect, si quieres.** Con tu sueño y tu pulso en reposo calcula cómo llegas. Esos datos no salen del teléfono.
+
+Rolar no diagnostica. Si algo duele fuerte o dura más de una semana, que lo vea un profesional. Es para quien tiene
+18 años o más.
+
+## Estado
+
+En pruebas. Todavía no está en Google Play y no hay descarga pública.
 
 ## Apoyar
 
-- **Pruébala.** Google pide 12 personas con Android usándola 14 días antes de dejarla publicar. Si entrenas jiu jitsu o
-  MMA, escribe a [palestra.dev@gmail.com](mailto:palestra.dev@gmail.com?subject=Quiero%20probar%20Rolar) con tu correo de Google Play.
+- **Pruébala.** Si tienes 18 o más, entrenas jiu jitsu y usas Android, escribe a
+  [palestra.dev@gmail.com](mailto:palestra.dev@gmail.com?subject=Quiero%20probar%20Rolar).
 - **Revísala.** Falta que un fisioterapeuta lea la parte de dolores, un entrenador la de cargas y un profe el mapa de jiu jitsu.
 - **Pásala** a alguien de tu academia que también levante: [gerardobr01.github.io/rolar](https://gerardobr01.github.io/rolar/).
 
@@ -35,11 +52,11 @@ Rolar no diagnostica. Si algo duele fuerte o dura más de una semana, que lo vea
 
 ## In English
 
-**Rolar is the gym app that knows when you roll.** It is Spanish only for now. A strength training app for BJJ and MMA athletes: every day
-it tells you what to train based on your week, how you feel and your mat schedule (fewer leg and back sets, nothing to failure, the day
-before you spar), and if something hurts, one tap swaps the exercises that load it. It also keeps your jiu jitsu notes
-("next time: escape mount") and reminds you before your next class. Android, works offline, reads sleep
-and resting heart rate from Health Connect (that data never leaves the phone).
+**Rolar is the gym app that knows when you roll.** An Android strength training app for BJJ athletes, in Spanish only for
+now. Every day it tells you what to train based on your week, how you feel and your mat schedule (fewer leg and back
+sets, nothing to failure, the day before you spar). If something hurts, one tap swaps the exercises that load it. It keeps
+your jiu jitsu notes, works offline and can read sleep and resting heart rate from Health Connect (that data never leaves
+the phone). Adults only. Not released yet.
 
 Built with Expo (React Native), TypeScript and Supabase. Source-available under
 [PolyForm Strict 1.0.0](LICENSE): you may read and study it, not use it commercially or redistribute it.
