@@ -93,7 +93,8 @@ jobs:
       - name: Revisar la firma y los permisos
         run: |
           AAB=apps/mobile/android/app/build/outputs/bundle/release/app-release.aab
-          keytool -printcert -jarfile "$AAB" | grep -iE "propietario|owner|sha256"
+          # Solo la huella: el registro es público, y el dueño del certificado puede llevar un nombre.
+          keytool -printcert -jarfile "$AAB" | grep -iE "^[[:space:]]*sha256:"
           unzip -p "$AAB" base/manifest/AndroidManifest.xml > /dev/null && echo "El AAB trae su manifiesto."
       - run: rm -f "$RUNNER_TEMP/upload-key.jks"
         if: always()

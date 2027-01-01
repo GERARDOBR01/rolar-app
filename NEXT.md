@@ -28,10 +28,11 @@ cuidarse y cómo le ayuda al tapete. Se afina lo que ya hay antes de sumar panta
 
 - [ ] Decidir la idea de los golpes en la cabeza ([`ideas.md`](docs/oficinas/ideas.md)): es un dato de salud nuevo y sus textos los tiene que leer alguien de salud.
 - [ ] Que un entrenador lea las dos ideas en espera para avanzados: un día fuerte para quien rueda diario y dar prioridad a un músculo.
-- [ ] Probar el APK 140 (28 de diciembre) una semana, también el logo del puño con mancuerna.
+- [ ] Probar el APK nuevo una semana, también el logo del puño con mancuerna.
 - [ ] Llamar a la Línea de la Vida (800 911 2000) y confirmar que es gratis y a toda hora: la app lo dice (decisión 0085).
 - [ ] **Lo primero (quedó para el 1 de enero):** decir qué nombre y domicilio van como responsable en la política. También, qué hacer con cuentas sin uso y audios descartados.
-- [ ] En la política, decir que la señal de alarma del día también se guarda solo en el teléfono (`web/legal/index.html`, «Solo en tu teléfono»).
+- [ ] En la política, «Solo en tu teléfono», agregar: «si un día te decimos que busques ayuda médica, qué señal fue y qué día». Ya se guarda así
+      (decisión 0085) y la política no lo dice. Pide subir `POLICY_VERSION`.
 - [ ] **Antes de mergear lo de Barrio:** publicar la política. Ya está lista, sin el responsable, en la rama `claude/awesome-bell-jzlylo` de `GERARDOBR01/rolar`;
       falta juntarla con su main. Ese merge no cambia la base: solo vuelve a publicar el entrenador (`coach`). Si algo sale mal, el flujo «Volver atrás».
 - [ ] Pegar las dos plantillas de correo (`supabase/templates`) en Supabase > Authentication > Email Templates.
@@ -42,6 +43,9 @@ cuidarse y cómo le ayuda al tapete. Se afina lo que ya hay antes de sumar panta
       `tools/respaldo/llave-publica.pem`. Sin eso el respaldo semanal no corre (decisión 0070). Y guardar la privada en una USB: sin ella no se abren.
 - [ ] GitHub > Settings > Emails: «Keep my email addresses private» y «Block command line pushes that expose my email».
 - [ ] Segundo factor en GitHub, Supabase, Expo y el correo del proyecto: quien entre ahí ve los datos de todos.
+- [ ] **Antes de pasarle la app a alguien:** que no sea el APK del borrador. Va firmado con la llave de pruebas de Expo, que tiene cualquiera: alguien
+      podría mandar una «versión nueva» falsa que se instala encima y abre la sesión. Repártela por la prueba cerrada de Google Play (`play.yml`), con tu
+      llave. Cambiar de llave obliga a desinstalar una vez: abre la app con señal antes, y se pierde lo que solo vive en el teléfono.
 - [ ] `bash subir-secretos.sh` en `Documents\Palestra-Play`: los cuatro `ROLAR_UPLOAD_*` que pide `play.yml`.
 - [ ] Supabase > SQL Editor, si no lo has hecho: `insert into public.app_admins (user_id) values ('<tu id>');` para publicar
       programas del libro.

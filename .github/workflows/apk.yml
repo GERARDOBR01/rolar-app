@@ -97,4 +97,4 @@ jobs:
             gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/$id"
           done
           gh release create apk rolar.apk --draft --target "$GITHUB_SHA" --title "Rolar para Android" --notes "La última versión: $APK_VERSION_CODE, de la rama $GITHUB_REF_NAME ($GITHUB_SHA).
-          Descarga rolar.apk desde el teléfono e instálala; se instala encima de la anterior sin perder nada."
+          Descarga rolar.apk desde el teléfono e instálala; se instala encima de la anterior sin perder nada. Es solo para ti: no lo compartas, va firmado con la llave de pruebas."
