@@ -63,6 +63,8 @@ import {
   setPerSide,
   setUnit,
   summarizeSets,
+  hasStarted,
+  reopened,
   spareSet,
   MIN_TIMED_MINUTES,
   startCorrecting,
@@ -141,15 +143,24 @@ function initialDraft(userId: string, params: Params, entries: OutboxEntry[]): D
     const row = [...(merged?.gym ?? []), ...(hist?.gym ?? [])].find((r) => r.id === params.sesion);
     return row ? draftFromSession({ id: row.id, performed_at: row.performed_at, source: row.source === 'guided' ? 'guided' : 'manual', log: logOf(row), intensity: row.intensity }) : null;
   }
-  let d = readDraft(userId);
-  const option = d ? null : optionOf(params);
+  const was = readDraft(userId);
+  const option = optionOf(params);
+  const asked = !!option || params.modo === 'manual';
+  // La hoja que solo miraste no estorba: se arma con lo de ahora (otro día, un dolor, menos tiempo), o se deja por una a mano.
+  const looked = was && asked && !hasStarted(was, Date.now()) ? was : null;
+  if (was && !looked) return was;
+  let d: Draft | null = null;
   const template = option?.template ? readTemplates(userId).find((t) => t.id === option.template) : undefined;
   if (option && (template || option.focus)) {
     const routine = sheetOnPhone({ userId, prefs: readPrefs(userId), misses: readMisses(userId), data: merged, option, template, now: Date.now() });
     // Con lo que duele no quedó nada: se dice, en vez de abrir una hoja vacía (decisión 0085).
-    if (!routine?.exercises.length) return null;
+    if (!routine?.exercises.length) {
+      if (looked) clearDraft(userId);
+      return null;
+    }
     // Recuerda de qué rutina salió: al guardar, tu plan sigue con la siguiente (si la descartas, no cuenta).
     d = { ...draftFromRoutine(routine, randomUUID(), new Date().toISOString()), ...(template ? { template: template.id } : {}) };
+    if (looked) d = reopened(looked, d);
   }
   if (!d) d = emptyDraft(randomUUID(), new Date().toISOString());
   saveDraft(userId, d);

@@ -1,7 +1,7 @@
 // El aviso de gym, en un solo lugar (decisión 0089). Sale de tus preferencias, de lo anotado (con lo que espera en el buzón, también sin
 // señal) y de la hoja abierta: si algo de eso cambia, aquí se recalcula. Ninguna pantalla programa avisos de gym. La cuenta está en
 // core/reminders.ts, y el teléfono recuerda el ancla y los que ya sonaron, sin subirlos.
-import { gymReminders, localDate, type Draft, type ReminderState } from '@rolar/core';
+import { gymReminders, isUntouched, localDate, type Draft, type ReminderState } from '@rolar/core';
 import { useEffect } from 'react';
 import { AppState } from 'react-native';
 
@@ -16,6 +16,8 @@ import { useUploads } from './uploads';
 
 /** Termina en el id de la cuenta: se borra con ella. */
 const key = (userId: string) => `aviso-gym:${userId}`;
+/** Una hoja abierta tan cerca del aviso ya es ir al gym, aunque no la hayas tocado: con la hoja no se marca nada. Antes, solo la miraste. */
+const ON_THE_WAY = 2 * 3_600_000;
 /** Sin nada leído de la nube todavía, cuenta lo que espera en el buzón. */
 const NOTHING: DayData = { gym: [], bjj: [], nextBjj: null, energy: {}, pains: [], toReview: [] };
 
@@ -23,7 +25,8 @@ export interface ReminderSources {
   prefs: Pick<Prefs, 'reminder' | 'gymDays' | 'sick' | 'alarm'>;
   day: DayData | null;
   entries: OutboxEntry[];
-  draft: Pick<Draft, 'started_at'> | null;
+  /** La hoja abierta. `looked`: solo la miraste (`isUntouched`). */
+  draft: { started_at: string; looked?: boolean } | null;
   /** Los audios que aún no suben. */
   audios: { recorded_at: string }[];
 }
@@ -33,7 +36,9 @@ export function refreshGymReminders(userId: string, { prefs, day, entries, draft
   const data = withPending(day ?? NOTHING, entries);
   const today = localDate(new Date(now));
   // Una sesión contada con la voz todavía no está anotada, pero ya fuiste.
-  const started = [draft?.started_at, ...audios.map((a) => a.recorded_at), ...data.toReview.map((r) => r.created_at)];
+  const hour = new Date(now).setHours(prefs.reminder ?? 0, 0, 0, 0);
+  const going = draft && (!draft.looked || hour - Date.parse(draft.started_at) <= ON_THE_WAY) ? draft.started_at : null;
+  const started = [going, ...audios.map((a) => a.recorded_at), ...data.toReview.map((r) => r.created_at)];
   const state = gymReminders(readCache<ReminderState>(key(userId))?.value ?? null, {
     now,
     hour: prefs.reminder,
@@ -54,15 +59,17 @@ export function useGymReminders(): void {
   const userId = useSession().session?.user.id;
   const [prefs] = usePrefs();
   const day = useSaved<DayData>(userId ? dayKey(userId) : null);
-  // Solo cuándo se abrió: escribir en la hoja no vuelve a poner los avisos.
-  const startedAt = useSaved<Draft>(userId ? draftKey(userId) : null)?.started_at;
+  // Solo cuándo se abrió y si ya la tocaste: escribir en la hoja no vuelve a poner los avisos.
+  const sheet = useSaved<Draft>(userId ? draftKey(userId) : null);
+  const startedAt = sheet?.started_at;
+  const looked = !!sheet && isUntouched(sheet);
   const { entries } = useOutbox();
   const { pending: audios } = useUploads();
   useEffect(() => {
     // Sin cuenta, ninguno: ni los semanales de una versión anterior.
     const run = () => {
       try {
-        if (userId) refreshGymReminders(userId, { prefs, day, entries, draft: startedAt ? { started_at: startedAt } : null, audios });
+        if (userId) refreshGymReminders(userId, { prefs, day, entries, draft: startedAt ? { started_at: startedAt, looked } : null, audios });
         else syncGymReminders([]);
       } catch {
         // Sin espacio para recordar la cuenta, mejor callar que repetir.
@@ -72,5 +79,5 @@ export function useGymReminders(): void {
     run();
     const sub = AppState.addEventListener('change', (s) => s === 'active' && run());
     return () => sub.remove();
-  }, [userId, prefs, day, startedAt, entries, audios]);
+  }, [userId, prefs, day, startedAt, looked, entries, audios]);
 }

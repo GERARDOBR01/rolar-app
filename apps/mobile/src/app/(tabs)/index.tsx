@@ -83,7 +83,7 @@ import { useOnAwake } from '@/lib/awake';
 import { useBodyEnergy } from '@/lib/body-energy';
 import { useCached } from '@/lib/cache';
 import { useComebacks } from '@/lib/comebacks';
-import { clearDraft, dayKey, readDraft } from '@/lib/draft';
+import { clearDraft, dayKey, startedDraft } from '@/lib/draft';
 import { contextOf, optionsOf } from '@/lib/day-plan';
 import { sheetOnPhone } from '@/lib/day-sheet';
 import { sessionParams } from '@/lib/sheet-params';
@@ -142,7 +142,7 @@ export default function Hoy() {
   useOnAwake(
     useCallback(() => {
       setNow(Date.now());
-      if (userId) setDraft(readDraft(userId));
+      if (userId) setDraft(startedDraft(userId));
       if (userId) {
         const p = readPrefs(userId);
         setMine(p);

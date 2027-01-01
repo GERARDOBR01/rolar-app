@@ -71,6 +71,8 @@ export interface OpenedSheet {
   /** Los ejercicios de tu rutina en ese momento, enteros. Falta si la hoja la armó Rolar. */
   base?: Template['exercises'];
   rows: OpenedRow[];
+  /** Todo lo que decía, para saber si la has tocado (`isUntouched`). Falta en los de antes. */
+  as?: string;
 }
 
 export interface OpenedRow {
@@ -90,7 +92,7 @@ function perExercise(d: Draft, log: GymLog, f: <T>(row: T[], blank: T) => T[], d
 }
 
 export function draftFromRoutine(r: Routine, id: string, startedAt: string): Draft {
-  return {
+  const d: Draft = {
     id,
     source: 'guided',
     focus: r.focus,
@@ -124,7 +126,17 @@ export function draftFromRoutine(r: Routine, id: string, startedAt: string): Dra
     from: r.exercises.map((_, k) => k),
     ...(r.exercises.some((e) => e.mat) ? { mat: Object.fromEntries(r.exercises.flatMap((e) => (e.mat ? [[e.exercise_id, MAT_NEEDS[e.mat].why]] : []))) } : {}),
   };
+  return { ...d, opened: { ...d.opened!, as: JSON.stringify(d.log) } };
 }
+
+/** La hoja que solo miraste: sin marcas, sin cambios contra cómo abrió y sin «Cambió algo». Mirarla no es empezar (decisión 0091). */
+export const isUntouched = (d: Draft): boolean => marksSets(d) && !d.correcting && !d.done.some((row) => row.some(Boolean)) && d.opened?.as === JSON.stringify(d.log);
+
+/** Un entreno de verdad empezado, o uno de otro día por contestar: eso sí ocupa Hoy. La hoja que solo miraste hoy, no. */
+export const hasStarted = (d: Draft, now: number): boolean => !isUntouched(d) || isLeftOpen(d, now);
+
+/** Abrir otra vez una hoja sin tocar: vale la recién armada, por si cambió tu día. Si salió igual, sigue con su hora. */
+export const reopened = (was: Draft, fresh: Draft): Draft => (was.opened?.as === fresh.opened?.as ? { ...fresh, id: was.id, started_at: was.started_at } : fresh);
 
 export function emptyDraft(id: string, startedAt: string): Draft {
   return { id, source: 'manual', focus: null, started_at: startedAt, editing: false, log: emptyLog(), done: [], last: [] };

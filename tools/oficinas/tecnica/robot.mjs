@@ -68,6 +68,15 @@ const elige = async (page, nombre) => {
 };
 const toca = (page, que) => page.getByText(que, { exact: true }).or(page.getByLabel(que, { exact: true })).filter({ visible: true }).last().click({ timeout: 15_000 });
 
+/** Empezar de verdad la hoja que está abierta: se toca algo de ella (cómo se sintió el primero). */
+const empieza = async (page, que = 'Press banca') => {
+  await page.waitForTimeout(900);
+  await page.getByText(que, { exact: true }).filter({ visible: true }).last().click({ timeout: 10_000 });
+  await toca(page, 'Cómo se sintió');
+  await toca(page, 'Fácil');
+  await page.waitForTimeout(900);
+};
+
 /** Lo que el lector de pantalla dice de cada Atleta a la vista. */
 const atletas = (page) => page.evaluate(() => [...document.querySelectorAll('[aria-label^="Tu Atleta"], [aria-label^="Tu monito"]')].filter((e) => { const q = e.getBoundingClientRect(); return q.width && q.left >= 0 && q.right <= innerWidth && e.checkVisibility({ opacityProperty: true, visibilityProperty: true }); }).map((e) => e.ariaLabel));
 
@@ -726,6 +735,38 @@ const pruebas = {
     await context.close();
     return [...mal, ...errores.filter((e) => !/audio|File|recorder/i.test(e))];
   },
+  async 'mirar la hoja no es empezar: Hoy sigue como estaba'(b) {
+    const mal = [];
+    const { context, page, errores, foto } = await abrir(b);
+    await espera(page, 'Ver la hoja');
+    const mira = async () => {
+      await toca(page, 'Ver la hoja');
+      await espera(page, 'Salió como en la hoja');
+      await page.waitForTimeout(900);
+      await toca(page, 'Volver a Hoy');
+      await page.waitForTimeout(1200);
+    };
+    await mira();
+    await foto('hoy-hoja-mirada');
+    for (const que of ['Ver la hoja', 'Me duele', 'Cambiar el día']) await espera(page, que, 4000).catch(() => mal.push(`después de mirarla, Hoy no tiene «${que}»`));
+    if (/Entreno en curso|Seguir/.test(await texto(page))) mal.push('mirar la hoja cuenta como empezar');
+    // Un dolor la vuelve a armar.
+    await toca(page, 'Me duele');
+    await toca(page, 'Hombro');
+    await toca(page, 'Listo');
+    await page.waitForTimeout(900);
+    await toca(page, 'Ver la hoja');
+    await espera(page, 'Salió como en la hoja');
+    await page.waitForTimeout(900);
+    await foto('hoja-rearmada');
+    if (await page.getByText('Press banca', { exact: true }).filter({ visible: true }).count()) mal.push('con el hombro anotado, la hoja sigue trayendo press banca');
+    // Ya tocada, sí es un entreno en curso.
+    await empieza(page, 'Remo con barra');
+    await toca(page, 'Volver a Hoy');
+    await espera(page, 'Entreno en curso').catch(() => mal.push('con la hoja tocada, Hoy no dice que hay un entreno en curso'));
+    await context.close();
+    return [...mal, ...errores];
+  },
   async 'lo que llega de la nube a medio pintar no se pierde'(b) {
     // Atleta abierta de golpe (un aviso, un enlace) con la nube contestando antes, durante y después de que se pinta.
     const mal = await Promise.all([0, 40, 60, 90, 200, 900].map(async (ms) => {
@@ -879,6 +920,8 @@ const pruebas = {
     await foto('cargado');
     await toca(page, 'Ver la hoja');
     await espera(page, 'Salió como en la hoja');
+    // Mirar la hoja no es empezar: se empieza al tocarla.
+    await empieza(page);
     await toca(page, 'Volver a Hoy');
     await espera(page, 'Entreno en curso');
     await page.waitForTimeout(800);
@@ -940,8 +983,13 @@ const pruebas = {
     if (await page.evaluate(() => globalThis.__TAPADO)) mal.push('la escena tapa «Volver a Hoy» mientras se encoge');
     // Enseguida, sin esperar: «Volver a Hoy» contesta.
     await page.getByLabel('Volver a Hoy').click({ timeout: 2000 });
-    if (!(await espera(page, 'Entreno en curso', 5000).then(() => true, () => false))) mal.push('«Volver a Hoy» no contesta mientras se encoge');
-    // Seguir ese entreno no la repite.
+    if (!(await page.getByLabel('Volver a Hoy').waitFor({ state: 'hidden', timeout: 5000 }).then(() => true, () => false))) mal.push('«Volver a Hoy» no contesta mientras se encoge');
+    // Seguir un entreno ya empezado no la repite.
+    await toca(page, 'Ver la hoja');
+    await espera(page, 'Salió como en la hoja');
+    await empieza(page);
+    await toca(page, 'Volver a Hoy');
+    await espera(page, 'Entreno en curso');
     await page.evaluate(() => { globalThis.__GRANDE = 0; });
     await page.getByText(/^(Seguir|Volver a la hoja|Seguir entreno)$/).filter({ visible: true }).last().click({ timeout: 5000 });
     await espera(page, 'Salió como en la hoja');
@@ -971,6 +1019,7 @@ const pruebas = {
     await espera(page, 'Ver la hoja');
     await toca(page, 'Ver la hoja');
     await espera(page, 'Salió como en la hoja');
+    await empieza(page);
     await toca(page, 'Volver a Hoy');
     await espera(page, 'Entreno en curso');
     await page.goto(`${url}/entrenador`);
@@ -1048,6 +1097,7 @@ const pruebas = {
       await page.goto(sitio);
       await toca(page, 'Ver la hoja');
       await espera(page, 'Salió como en la hoja');
+      await empieza(page);
       await page.waitForTimeout(1000);
       await page.goto(`${sitio}/jiu-jitsu`);
       await page.getByLabel('Nota').last().fill('Clase de antes');

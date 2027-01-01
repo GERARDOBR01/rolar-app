@@ -119,6 +119,15 @@ describe('el de hoy se quita', () => {
     expect(phone.put.size).toBeGreaterThan(0);
     expect(dates()).not.toContain(at(0));
   });
+  it('mirar la hoja temprano no lo quita; abrirla cerca de la hora, sí', async () => {
+    const mirada = (k: number, now: number): [Sources, number] => [{ ...on, draft: { started_at: new Date(noon + k * 3_600_000).toISOString(), looked: true } }, now];
+    refreshGymReminders('u', ...mirada(0, noon));
+    await settle();
+    expect(dates()).toContain(at(0));
+    refreshGymReminders('u', ...mirada(6, noon + 6 * 3_600_000));
+    await settle();
+    expect(dates()).not.toContain(at(0));
+  });
 });
 
 describe('en fila, y gana lo último', () => {
