@@ -475,8 +475,11 @@ describe('mirar la hoja no es empezar', () => {
     expect(hasStarted(hoja, Date.parse(START) + 20 * 3_600_000)).toBe(true);
   });
   it('reabrirla conserva su hora si salió igual, y si tu día cambió vale la nueva', () => {
-    const luego = at(TODAY, 18);
+    const mas = (h: number) => new Date(Date.parse(hoja.started_at) + h * 3_600_000).toISOString();
+    const luego = mas(1);
     expect(reopened(hoja, draftFromRoutine(routine, 's2', luego))).toEqual(hoja);
+    // Mirarla en la mañana y entrenar en la noche: empieza en la noche.
+    expect(reopened(hoja, draftFromRoutine(routine, 's2', mas(11))).started_at).toBe(mas(11));
     const otra = draftFromRoutine({ ...routine, exercises: routine.exercises.slice(1) }, 's2', luego);
     expect(reopened(hoja, otra)).toBe(otra);
   });

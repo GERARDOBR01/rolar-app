@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { afterNo, alarmDay, alarmIn, alarmQuestion, alarmsIn, alarmText, withAlarm, type AlarmKind } from './alarm';
+import { afterNo, alarmDay, alarmIn, alarmQuestion, alarmsIn, alarmText, LIFELINE, withAlarm, type AlarmKind } from './alarm';
 
 const NOW: Record<AlarmKind, string[]> = {
   chest: [
@@ -187,7 +187,9 @@ describe('lo que dice', () => {
   const kinds = Object.keys(NOW) as AlarmKind[];
   it('siempre da el 911; para hacerse daño, primero la Línea de la Vida', () => {
     for (const k of kinds) expect(alarmText(k).calls.at(-1)!.tel).toBe('911');
-    expect(alarmText('self_harm').calls[0]!.tel).toBe('8009212000');
+    // Escrito con espacios para que un reemplazo de texto no cambie el número y su prueba a la vez, como ya pasó (decisión 0092).
+    expect(alarmText('self_harm').calls[0]!.tel).toBe(['800', '911', '2000'].join(''));
+    expect(LIFELINE.tel).toBe(LIFELINE.shown.replace(/\D/g, ''));
     expect(alarmText('self_harm').lines.join(' ')).toContain('800 911 2000');
     expect(alarmText('self_harm').lines.join(' ')).not.toMatch(/entren/i);
   });

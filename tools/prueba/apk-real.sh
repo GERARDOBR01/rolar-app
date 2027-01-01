@@ -22,4 +22,9 @@ for marca in '00000000-0000-4000-8000-000000000001' 'prueba@ejemplo.com'; do
     exit 1
   fi
 done
+# El número de la Línea de la Vida, tal cual lo marca el botón (decisión 0085). Una vez se cambió solo, con un reemplazo de texto.
+if ! grep -aqF "$(printf '%s%s%s' 800 911 2000)" "$BUNDLE"; then
+  echo "::error::El APK no trae el número de la Línea de la Vida."
+  exit 1
+fi
 echo "APK de verdad: habla con $URL y no trae los dobles."

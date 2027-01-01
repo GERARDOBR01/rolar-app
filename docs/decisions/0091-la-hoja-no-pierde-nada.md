@@ -1,6 +1,6 @@
 # 0091. La hoja no pierde nada y deja decir con cuánto
 
-**Fecha:** 2027-01-01. **Estado:** hecha en la rama; falta la revisión del alfil y verla en un teléfono. Amplía la
+**Fecha:** 2027-01-01. **Estado:** hecha y auditada en la rama; falta verla en un teléfono. Amplía la
 [0013](0013-la-hoja-y-como-entrenas.md), la [0086](0086-hoy-confiable.md) y la [0088](0088-editar-tu-rutina.md).
 
 **El problema** (lo encontró la auditoría de la experiencia).
@@ -16,7 +16,7 @@
   - Al tocar «Salió como en la hoja», si a algo le falta: «¿Con cuánto?», con «Guardar» y «Guardar sin peso». Cerrarla no guarda nada.
   - En la lista y en foco, escribir el peso de una serie llena las vacías de ese ejercicio. Nunca pisa otra, ni lo que ya hiciste a media sesión.
 - **Mirar la hoja no es empezar** (`isUntouched`). Sin marcas ni cambios contra cómo abrió, Hoy sigue como estaba. Al reabrirla se arma con lo de
-  ese momento: otro día, un dolor o menos tiempo la cambian; si sale igual, conserva su hora. Al otro día sí se pregunta si la hiciste.
+  ese momento: otro día, un dolor o menos tiempo la cambian; si sale igual y pasaron menos de dos horas, conserva su hora. Al otro día sí se pregunta si la hiciste.
   - El aviso de gym calla si la tocaste, o si la abriste a menos de dos horas de que suene: quien ya va al gym con la hoja no marca nada.
   - Tu Atleta sigue viéndose como vienes hasta que empiezas.
 - **Nada sale en silencio** (`swapsText`). «Cambié sentadilla por…» o «Sentadilla sale de hoy: no hay otro que no cargue la rodilla», con «Deshacer».

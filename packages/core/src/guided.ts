@@ -135,8 +135,11 @@ export const isUntouched = (d: Draft): boolean => marksSets(d) && !d.correcting 
 /** Un entreno de verdad empezado, o uno de otro día por contestar: eso sí ocupa Hoy. La hoja que solo miraste hoy, no. */
 export const hasStarted = (d: Draft, now: number): boolean => !isUntouched(d) || isLeftOpen(d, now);
 
-/** Abrir otra vez una hoja sin tocar: vale la recién armada, por si cambió tu día. Si salió igual, sigue con su hora. */
-export const reopened = (was: Draft, fresh: Draft): Draft => (was.opened?.as === fresh.opened?.as ? { ...fresh, id: was.id, started_at: was.started_at } : fresh);
+/** Hasta cuánto después sigue siendo la misma visita: mirarla a las 8 y entrenar a las 7 de la tarde no empezó a las 8. */
+const SAME_VISIT_MS = 2 * 3_600_000;
+/** Abrir otra vez una hoja sin tocar: vale la recién armada, por si cambió tu día. Si salió igual y fue hace poco, sigue con su hora. */
+export const reopened = (was: Draft, fresh: Draft): Draft =>
+  (was.opened?.as === fresh.opened?.as && Date.parse(fresh.started_at) - Date.parse(was.started_at) <= SAME_VISIT_MS ? { ...fresh, id: was.id, started_at: was.started_at } : fresh);
 
 export function emptyDraft(id: string, startedAt: string): Draft {
   return { id, source: 'manual', focus: null, started_at: startedAt, editing: false, log: emptyLog(), done: [], last: [] };

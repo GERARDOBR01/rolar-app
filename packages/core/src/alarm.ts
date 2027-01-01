@@ -25,7 +25,7 @@ export interface DayAlarm {
 
 export const EMERGENCY = { label: 'Llamar al 911', tel: '911' };
 /** Línea de la Vida (Secretaría de Salud, México): gratis y a cualquier hora. */
-export const LIFELINE = { label: 'Llamar a la Línea de la Vida', tel: '8009212000', shown: '800 911 2000' };
+export const LIFELINE = { label: 'Llamar a la Línea de la Vida', tel: '8009112000', shown: '800 911 2000' };
 
 // Dos reglas para que un filtro no calle algo grave (decisión 0085):
 // - Lo de hacerse daño nunca se calla por una palabra suelta (trabajo, dolor) ni por la fecha. Solo pasa la broma pegada a la frase
