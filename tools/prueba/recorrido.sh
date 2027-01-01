@@ -156,7 +156,7 @@ toca "Listo"; hay "Listo"; foto hoy-listo
 
 # ── Diario y jiu jitsu ──
 toca "Diario"; hay "Sesiones"; foto diario
-toca "Ejercicios"; toca "Guía"; hay "Calentar"; foto guia; toca "Volver de un dolor"; hay "Que lo vea alguien si"; foto guia-volver; atras
+toca "Ejercicios"; toca "Guía"; hay "Calentar"; foto guia; nohay "Volver de un dolor"
 # Estirar y calentar con dibujos y reloj (decisión 0046).
 toca "Estirar"; toca "Pierna"; hay "Paso a paso · 8 min"; foto estirar; toca "Paso a paso · 8 min"; pausa 910 2050; hay "Un lado · 1 de 2"; foto paso-reloj
 toca "Siguiente"; pausa 910 2050; hay "El otro lado · 1 de 2"; foto paso-siguiente; atras; atras
@@ -178,8 +178,8 @@ toca "Diario"; toca "Ejercicios"; busca "Sentadilla con barra"; toca "Sentadilla
 # Un jiu jitsu marcado que ya pasó no tapa el de hoy; la espalda anotada hace 8 días pregunta si sigue y no cuenta días.
 dia 2026-12-15; hay "Jiu jitsu"; hay "Anotar jiu jitsu"; busca "¿Te sigue doliendo la espalda baja?"; nohay "Llevas"; foto fallos-jiu-jitsu-y-dolor
 toca "Ya bajó"; sleep 2; nohay "Te sigue doliendo"; foto dolor-ya-bajo
-# Volver de un dolor (decisión 0048): al bajar, Hoy ofrece sus ejercicios; hechos, se quita la tarjeta.
-busca "Ver ejercicios"; toca "Ver ejercicios"; busca "Hecho por hoy"; foto volver-de-la-espalda; toca "Hecho por hoy"; nohay "Ver ejercicios"
+# Volver de un dolor está apagado (decisión 0094): al bajar, Hoy ya no ofrece ejercicios.
+nohay "Ver ejercicios"
 
 # ── Tus rutinas: un programa del libro, abrir una y pegar la de tu entrenador ──
 dia 2026-12-02; toca "Tú"; busca "Tus rutinas"; toca "Tus rutinas"; hay "Un programa del libro"; foto rutinas-vacio
@@ -262,8 +262,7 @@ DESDE=1450; TAPA=1560; adb shell wm size 1080x1920; adb shell wm density 480; ad
 ( n=75; dia 2026-12-02; toca "Tú"; busca "Tus rutinas"; toca "Tus rutinas"; grande rutinas ) || mal=1
 ( n=90; dia 2026-12-02; toca "Diario"; busca "Tus rolas"; toca "Tus rolas"; contiene "Lo que más te sale"; grande tus-rolas; sube; grande tus-rolas-abajo ) || mal=1
 ( n=93; dia 2026-12-01; busca "Anotar jiu jitsu"; toca "Anotar jiu jitsu"; busca "Anotar tus rolas"; toca "Anotar tus rolas"; busca "Mataleón"; grande anotar-rolas ) || mal=1
-( n=95; dia 2026-12-02; toca "Diario"; toca "Ejercicios"; toca "Guía"; hay "Calentar"; grande guia; toca "Calentar"; sleep 2; grande guia-calentar; atras
-  busca "Volver de un dolor"; toca "Volver de un dolor"; sleep 2; grande guia-volver ) || mal=1
+( n=95; dia 2026-12-02; toca "Diario"; toca "Ejercicios"; toca "Guía"; hay "Calentar"; grande guia; toca "Calentar"; sleep 2; grande guia-calentar ) || mal=1
 ( n=103; dia 2026-12-02; toca "Diario"; toca "Tu cuerpo"; sube; sube; grande diario-cuerpo-abajo ) || mal=1
 ( n=98; dia 2026-12-02; toca "Diario"; toca "Ejercicios"; toca "Guía"; toca "Estirar"; toca "Pierna"; busca "Paso a paso · 8 min"; toca "Paso a paso · 8 min"; pausa 886 1523; hay "Siguiente"; grande paso ) || mal=1
 ( n=101; dia 2026-12-02; busca "Cambiar el día"; toca "Cambiar el día"; hay "30 min"; grande cambiar-el-dia; sube; grande cambiar-el-dia-abajo ) || mal=1

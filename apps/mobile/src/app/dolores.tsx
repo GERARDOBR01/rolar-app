@@ -2,12 +2,12 @@
 // cuándo dura. «Duele» y «Fuerte» apartan de la rutina lo que carga esa articulación; una molestia no.
 // Cada cambio va al buzón de salida al momento: no hay botón de guardar.
 import type { Joint } from '@rolar/catalog';
-import { capitalize, JOINT, localDate, PAIN_LEVEL_NAME, painSign, type PainLevel } from '@rolar/core';
+import { capitalize, COMEBACK_OFFERED, JOINT, localDate, PAIN_LEVEL_NAME, painSign, SEE_SOMEONE, type PainLevel } from '@rolar/core';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView } from 'react-native';
 
-import { Button, Group, LinkRow, Muted, SelectRow } from '@/components/ui';
+import { Button, Group, GroupBox, LinkRow, Muted, SelectRow } from '@/components/ui';
 import { readCache } from '@/lib/cache';
 import { useComebacks } from '@/lib/comebacks';
 import { dayKey } from '@/lib/draft';
@@ -68,7 +68,17 @@ export default function Dolores() {
           );
         })}
       </Group>
-      {pains.length > 0 && (
+      {/* Sin los ejercicios para volver (decisión 0094), cuándo ver a alguien se sigue leyendo aquí. */}
+      {pains.length > 0 && !COMEBACK_OFFERED && (
+        <Group title="Que lo vea alguien si">
+          {SEE_SOMEONE.map((t) => (
+            <GroupBox key={t}>
+              <Muted>{t}</Muted>
+            </GroupBox>
+          ))}
+        </Group>
+      )}
+      {pains.length > 0 && COMEBACK_OFFERED && (
         <Group title="Cuando ya baje">
           {pains.map((p) => (
             <LinkRow key={p.id} label={`Volver: ${JOINT[p.joint].name}`} value="Ejercicios" onPress={() => router.push({ pathname: '/guia/[tema]', params: { tema: 'volver', zona: p.joint } })} />
