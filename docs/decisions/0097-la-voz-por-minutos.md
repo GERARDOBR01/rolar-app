@@ -1,6 +1,6 @@
 # 0097. La voz se mide por minutos, no por peso
 
-**Fecha:** 2027-01-01. **Estado:** aceptada. Completa la [0069](0069-seguridad-antes-de-abrir.md).
+**Fecha:** 2027-01-01. **Estado:** aceptada. Completa la [0069](0069-lista-para-ensenarla.md).
 
 - **El hueco:** la cuota gratis de la IA se gasta por minuto de audio y es de todos, y el tope solo contaba archivos y su peso.
 - **Decisión:** la función cuenta cuánto dura el audio antes de mandarlo al oído (`packages/parser/src/audio.ts`). Pasa hasta seis minutos: la app

@@ -30,6 +30,8 @@ Las reglas viven en `tools/oficinas/seguridad`; los ataques a la base, en `packa
 
 El registro de Actions es público: ahí, una falla de la nube dice qué regla fue y no su detalle.
 
+Cómo se devuelve un respaldo: [`restaurar.md`](restaurar.md).
+
 ## Cuando aparece una vulnerabilidad
 
 1. Se sube el paquete. Si quien lo pide no deja, va en `overrides` de `package.json`, y se quita cuando ya no haga falta.
