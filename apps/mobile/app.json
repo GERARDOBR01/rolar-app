@@ -65,6 +65,7 @@
       ],
       "expo-sharing",
       "./plugins/with-upload-key",
+      "./plugins/with-no-device-transfer",
       "expo-image",
       [
         "expo-image-picker",
