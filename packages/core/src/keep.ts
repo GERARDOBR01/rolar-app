@@ -2,9 +2,9 @@
 // aplica a la rutina entera: nunca se guarda la hoja encima, porque un día suave, corto o con dolor trae menos de lo que es tu rutina.
 // Solo cuenta lo que cambiaste tú. Lo que entró o salió por un dolor, por gusto, por tiempo o por equipo es de hoy, y el peso y las
 // repeticiones salen de tus sesiones. Puro: dónde se guarda lo decide la app.
-import type { GymSet } from '@rolar/catalog';
+import type { GymSet, Joint } from '@rolar/catalog';
 
-import { sessionFocus } from './body';
+import { JOINT, sessionFocus } from './body';
 import { exerciseName } from './confirm';
 import type { Draft } from './guided';
 import { partsOf } from './panel';
@@ -207,6 +207,30 @@ export function changesText(changes: SheetChange[]): string {
   ];
   const text = all(said);
   return `${text.charAt(0).toUpperCase()}${text.slice(1)}.`;
+}
+
+/** Un ejercicio que salió de la hoja de hoy por un dolor o porque no te gusta, y el que entró (null, ninguno). */
+export interface Swap {
+  was: string;
+  to: string | null;
+  /** Ya habías hecho alguna serie: esas se quedan. */
+  started: boolean;
+}
+
+/**
+ * Qué pasó en la hoja de hoy: «Cambié sentadilla por puente de glúteo.» o «Sentadilla sale de hoy: no hay otro que no cargue la rodilla.»
+ * `why`: la zona que acabas de decir; `pains` si te duelen varias; null si fue por gusto.
+ */
+export function swapsText(swaps: Swap[], why: Joint | 'pains' | null): string {
+  const what = (s: Swap) => (s.started ? `lo que faltaba de ${low(s.was)}` : low(s.was));
+  const upper = (t: string) => `${t.charAt(0).toUpperCase()}${t.slice(1)}`;
+  const changed = swaps.flatMap((s) => (s.to ? [`${what(s)} por ${low(s.to)}`] : []));
+  const out = swaps.filter((s) => !s.to).map(what);
+  const reason = why === 'pains' ? 'que no cargue lo que te duele' : why ? `que no cargue ${JOINT[why].the}` : 'para hoy';
+  return [
+    ...(changed.length ? [`Cambié ${all(changed)}.`] : []),
+    ...(out.length ? [`${upper(all(out))} ${out.length > 1 ? 'salen' : 'sale'} de hoy: no hay otro ${reason}.`] : []),
+  ].join(' ');
 }
 
 /** El botón que va con esa línea. «Dejarlo» después de «quitaste…» se leería al revés. */

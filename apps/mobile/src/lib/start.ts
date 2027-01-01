@@ -3,11 +3,12 @@
 import { router } from 'expo-router';
 import { Alert, Platform } from 'react-native';
 
-import { clearDraft, readDraft } from './draft';
+import { clearDraft, startedDraft } from './draft';
 
 export function startRoutine(userId: string, id: string, how: 'push' | 'replace' = 'push') {
   const go = () => router[how]({ pathname: '/entreno', params: { rutina: id, suave: '0' } });
-  if (!readDraft(userId)) return go();
+  // Una hoja que solo miraste no estorba: entreno.tsx arma la nueva en su lugar.
+  if (!startedDraft(userId)) return go();
   const fresh = () => {
     clearDraft(userId);
     go();

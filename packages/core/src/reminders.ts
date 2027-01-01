@@ -43,7 +43,7 @@ export interface ReminderInput {
   sick?: Sick | null;
   alarm?: DayAlarm | null;
   tournamentOn?: string | null;
-  /** Hoy ya abriste una hoja o contaste una sesión que aún no se revisa: el de hoy sobra. */
+  /** Hoy ya empezaste un entreno (mirar la hoja temprano no cuenta) o contaste una sesión que aún no se revisa: el de hoy sobra. */
   startedToday?: boolean;
 }
 

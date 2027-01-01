@@ -89,7 +89,8 @@ export function NumberSheet({ ask, onClose }: { ask: NumberAsk | null; onClose: 
 const useStyles = makeStyles(({ color }) => ({
   sheet: { gap: space.md, paddingBottom: space.sm },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
-  field: { flex: 1, ...type.title },
+  // En el navegador un campo no se encoge solo, y se llevaba la unidad fuera de la hoja.
+  field: { flex: 1, minWidth: 0, ...type.title },
   unit: { ...type.headline, color: color.muted },
   problem: { ...type.sub, color: color.danger },
 }));

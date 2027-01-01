@@ -20,7 +20,10 @@ import {
   draftToLog,
   markAllDone,
   elapsedMinutes,
+  hasStarted,
   isLeftOpen,
+  isUntouched,
+  reopened,
   draftUpdateSet,
   emptyDraft,
   feelAt,
@@ -435,5 +438,46 @@ describe('«Acomodar»', () => {
     expect(spareSet(toggleDone(start, 0, 1), 0)).toBe(0);
     expect(spareSet(markAllDone(start), 0)).toBeNull();
     expect(spareSet(startCorrecting(start), 0)).toBe(1);
+  });
+});
+
+describe('mirar la hoja no es empezar', () => {
+  const hoja = draftFromRoutine(routine, 's1', START);
+  const guardada = (d: Draft) => JSON.parse(JSON.stringify(d)) as Draft;
+
+  it('recién abierta está sin tocar, también al reabrir la app', () => {
+    expect(isUntouched(hoja)).toBe(true);
+    expect(isUntouched(guardada(hoja))).toBe(true);
+    expect(hasStarted(hoja, Date.parse(START) + 3_600_000)).toBe(false);
+  });
+  it('marcar, cambiar un peso, quitar, agregar, mover o decir cómo se sintió ya es tocarla', () => {
+    const tocadas = [
+      toggleDone(hoja, 0, 0),
+      draftUpdateSet(hoja, 0, 0, { weight: 82.5 }),
+      draftRemoveExercise(hoja, 0),
+      draftAddExercise(hoja, 'plank'),
+      draftAddSet(hoja, 0),
+      draftMove(hoja, 0, 1).draft,
+      draftSetFeel(hoja, 0, 'easy'),
+      startCorrecting(hoja),
+    ];
+    for (const d of tocadas) expect([isUntouched(d), hasStarted(d, Date.parse(START))]).toEqual([false, true]);
+  });
+  it('si deshaces lo que hiciste, vuelve a estar sin tocar', () => {
+    expect(isUntouched(toggleDone(toggleDone(hoja, 0, 0), 0, 0))).toBe(true);
+    expect(isUntouched(stopCorrecting(guardada(startCorrecting(hoja)))!)).toBe(true);
+  });
+  it('a mano, corrigiendo una sesión o de una versión anterior, cuenta como empezado', () => {
+    const { as: _, ...opened } = hoja.opened!;
+    for (const d of [emptyDraft('m', START), { ...hoja, editing: true }, { ...hoja, opened }]) expect(isUntouched(d)).toBe(false);
+  });
+  it('al otro día sí se pregunta, aunque no la hayas tocado', () => {
+    expect(hasStarted(hoja, Date.parse(START) + 20 * 3_600_000)).toBe(true);
+  });
+  it('reabrirla conserva su hora si salió igual, y si tu día cambió vale la nueva', () => {
+    const luego = at(TODAY, 18);
+    expect(reopened(hoja, draftFromRoutine(routine, 's2', luego))).toEqual(hoja);
+    const otra = draftFromRoutine({ ...routine, exercises: routine.exercises.slice(1) }, 's2', luego);
+    expect(reopened(hoja, otra)).toBe(otra);
   });
 });

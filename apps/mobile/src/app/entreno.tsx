@@ -29,7 +29,6 @@ import {
   draftToggleSuperset,
   draftToLog,
   draftUpdateSession,
-  draftUpdateSet,
   emptyDraft,
   excludedIds,
   exerciseName,
@@ -63,6 +62,12 @@ import {
   setPerSide,
   setUnit,
   summarizeSets,
+  swapsText,
+  hasStarted,
+  reopened,
+  draftFillWeight,
+  draftTypeSet,
+  lackingWeight,
   spareSet,
   MIN_TIMED_MINUTES,
   startCorrecting,
@@ -74,7 +79,9 @@ import {
   wrapsOf,
   YOUNG_LINE,
   type Draft,
+  type Filling,
   type FullSets,
+  type Swap,
   type GymActivity,
 } from '@rolar/core';
 import type { Joint } from '@rolar/catalog';
@@ -96,9 +103,11 @@ import { FromToday } from '@/components/FromToday';
 import type { Anchor } from '@/components/Menu';
 import { Persona } from '@/components/Persona';
 import { Plates } from '@/components/PlateBar';
+import { NumberSheet, type NumberAsk } from '@/components/NumberSheet';
+import { MAX_WEIGHT, WEIGHT_HELP, WeightAsk, weightUnit } from '@/components/WeightAsk';
 import { Sheet, SheetRow } from '@/components/Sheet';
 import { ExerciseLine, SessionFields } from '@/components/LogEditor';
-import { ask, askDelete, Button, Group, LinkRow, Muted, RoundButton, Rule, SectionTitle } from '@/components/ui';
+import { ask, askDelete, Button, Group, LinkRow, Muted, RoundButton, Rule, SectionTitle, useLargeText } from '@/components/ui';
 import { readCache } from '@/lib/cache';
 import { sheetOnPhone } from '@/lib/day-sheet';
 import { useDictation } from '@/lib/dictation';
@@ -141,15 +150,24 @@ function initialDraft(userId: string, params: Params, entries: OutboxEntry[]): D
     const row = [...(merged?.gym ?? []), ...(hist?.gym ?? [])].find((r) => r.id === params.sesion);
     return row ? draftFromSession({ id: row.id, performed_at: row.performed_at, source: row.source === 'guided' ? 'guided' : 'manual', log: logOf(row), intensity: row.intensity }) : null;
   }
-  let d = readDraft(userId);
-  const option = d ? null : optionOf(params);
+  const was = readDraft(userId);
+  const option = optionOf(params);
+  const asked = !!option || params.modo === 'manual';
+  // La hoja que solo miraste no estorba: se arma con lo de ahora (otro día, un dolor, menos tiempo), o se deja por una a mano.
+  const looked = was && asked && !hasStarted(was, Date.now()) ? was : null;
+  if (was && !looked) return was;
+  let d: Draft | null = null;
   const template = option?.template ? readTemplates(userId).find((t) => t.id === option.template) : undefined;
   if (option && (template || option.focus)) {
     const routine = sheetOnPhone({ userId, prefs: readPrefs(userId), misses: readMisses(userId), data: merged, option, template, now: Date.now() });
     // Con lo que duele no quedó nada: se dice, en vez de abrir una hoja vacía (decisión 0085).
-    if (!routine?.exercises.length) return null;
+    if (!routine?.exercises.length) {
+      if (looked) clearDraft(userId);
+      return null;
+    }
     // Recuerda de qué rutina salió: al guardar, tu plan sigue con la siguiente (si la descartas, no cuenta).
     d = { ...draftFromRoutine(routine, randomUUID(), new Date().toISOString()), ...(template ? { template: template.id } : {}) };
+    if (looked) d = reopened(looked, d);
   }
   if (!d) d = emptyDraft(randomUUID(), new Date().toISOString());
   saveDraft(userId, d);
@@ -160,6 +178,7 @@ export default function Entreno() {
   const styles = useStyles();
   const { tone } = useTheme();
   const insets = useSafeAreaInsets();
+  const large = useLargeText();
   const params = useLocalSearchParams<Params>();
   // Con letra grande, la escena se encoge para dejarle lugar al título.
   const userId = useSession().session!.user.id;
@@ -191,6 +210,11 @@ export default function Entreno() {
   const rest = useRestTimer(userId);
   // Lo último que se quitó o se marcó, para deshacerlo. Cualquier otro cambio lo olvida: así deshacer nunca se lleva algo más.
   const [undo, setUndo] = useState<{ text: string; back: Draft; marked?: boolean } | null>(null);
+  // «Poner peso» en la hoja. Y «¿Con cuánto?» al guardar: a cuáles les falta.
+  const [weighing, setWeighing] = useState<NumberAsk | null>(null);
+  const [asking, setAsking] = useState<number[] | null>(null);
+  /** Las series que se llenan con la que escribes, mientras sea la misma. */
+  const filling = useRef<Filling | null>(null);
   // Lo que quedó anotado sin cambiar nada de la lista («Me duele» cuando ya terminaste).
   const [noted, setNoted] = useState<string | null>(null);
   const routines = useTemplates();
@@ -249,6 +273,7 @@ export default function Entreno() {
   );
 
   const edit = (change: Draft) => {
+    filling.current = null;
     const next = draft ? corrected(draft, change) : change;
     setUndo(null);
     setNoted(null);
@@ -317,6 +342,37 @@ export default function Entreno() {
   // Si lo vuelves a agregar, ya entró.
   const cut = (draft.cut ?? []).filter((id) => !draft.log.exercises.some((e) => e.exercise_id === id));
   const title = draft.editing ? 'Corregir sesión' : draftTitle(draft) ? draftTitle(draft)! : marks ? 'Tu rutina' : 'Sesión a mano';
+
+  const unitOf = (i: number) => draft.log.exercises[i]?.sets.find((s) => s.unit)?.unit ?? prefs.unit;
+
+  /** Cambia una serie; si escribes su peso, las vacías de ese ejercicio la siguen (core/draft-weight.ts). */
+  function changeSet(i: number, j: number, patch: Parameters<typeof draftTypeSet>[3]) {
+    const r = draftTypeSet(draft!, i, j, patch, filling.current);
+    edit(r.draft);
+    filling.current = r.filling;
+  }
+
+  /** «Poner peso»: uno para todas sus series. */
+  function putWeight(i: number) {
+    const id = draft!.log.exercises[i]!.exercise_id;
+    const unit = unitOf(i);
+    setWeighing({
+      title: exerciseName(id),
+      unit: weightUnit(id, unit),
+      value: undefined,
+      min: 0.5,
+      max: MAX_WEIGHT,
+      help: WEIGHT_HELP,
+      onSave: (weight) => editWithUndo(draftFillWeight(draft!, i, weight, unit), `${exerciseName(id)}, con ${weight} ${unit}.`),
+    });
+  }
+
+  /** «Salió como en la hoja». Si a algo le falta peso se pregunta una vez, sin obligar. */
+  function asInSheet() {
+    const lacking = lackingWeight(draft!);
+    if (lacking.length) setAsking(lacking);
+    else save(markAllDone(draft!));
+  }
 
   function toggle(i: number, j: number) {
     const marking = !draft!.done[i]![j];
@@ -423,10 +479,16 @@ export default function Entreno() {
       if (!open || open.level < 2) putPain(outbox.put, open, joint, 2, localDate(new Date()));
       avoid.add(joint);
     }
-    const next = swapOne(draft, i, avoid, exclude);
-    edit(next);
+    const { draft: next, swap } = swapOne(draft, i, avoid, exclude);
+    // Por qué no hubo parecido: lo que acabas de decir que duele, o todo lo que duele.
+    const why = joint ? (avoid.size > 1 ? 'pains' : joint) : null;
     // Ya terminaste: se anota para la próxima y lo que hiciste se queda como está.
-    if (draft.correcting) return setNoted(action === 'hurt' && !joint ? 'Lo que hiciste se queda.' : 'Anotado para la próxima. Lo que hiciste se queda.');
+    if (draft.correcting) {
+      edit(next);
+      return setNoted(action === 'hurt' && !joint ? 'Lo que hiciste se queda.' : 'Anotado para la próxima. Lo que hiciste se queda.');
+    }
+    // Nada cambia en silencio. Deshacer regresa el ejercicio; el dolor anotado se queda.
+    editWithUndo(next, swapsText(swap ? [swap] : [], why));
     setOpen(null);
     // Lo demás de hoy que carga esa zona y aún no empiezas: se ofrece cambiarlo de una vez.
     if (action === 'hurt' && joint) {
@@ -436,9 +498,15 @@ export default function Entreno() {
         const list = names.length <= 2 ? names.join(' y ') : `${names.slice(0, 2).join(', ')} y ${names.length - 2} más`;
         ask(`También cargan ${JOINT[joint].the}`, `${list}. Los cambio por parecidos que no ${JOINT[joint].it} carguen; si no hay, salen de hoy.`, 'Cambiarlos', () => {
           let d = next;
+          const swaps = swap ? [swap] : [];
           // De atrás hacia adelante: quitar uno no mueve a los que faltan.
-          for (const k of [...others].reverse()) d = swapOne(d, k, avoid, exclude);
-          edit(d);
+          for (const k of [...others].reverse()) {
+            const r = swapOne(d, k, avoid, exclude);
+            d = r.draft;
+            if (r.swap) swaps.splice(1, 0, r.swap);
+          }
+          // Deshacer regresa también el primero: todo fue por el mismo dolor.
+          editWithUndo(d, swapsText(swaps, why));
           setOpen(null);
         });
       }
@@ -446,11 +514,11 @@ export default function Entreno() {
   }
 
   /** Cambia un ejercicio por un parecido que no cargue lo que se evita (con sus series de hoy), o lo quita si no hay. Lo que ya hiciste se queda. */
-  function swapOne(d: Draft, k: number, avoid: Set<Joint>, exclude: Set<string>): Draft {
+  function swapOne(d: Draft, k: number, avoid: Set<Joint>, exclude: Set<string>): { draft: Draft; swap: Swap | null } {
     const id = d.log.exercises[k]?.exercise_id;
-    if (!id) return d;
+    if (!id) return { draft: d, swap: null };
     const other = replacementFor(id, { avoid, exclude, inRoutine: d.log.exercises.map((e) => e.exercise_id), fit: routineProfile(prefs, gymHistory()).fit });
-    return draftSwapOut(d, k, other ? planFor(d)(other) : null);
+    return { draft: draftSwapOut(d, k, other ? planFor(d)(other) : null), swap: { was: id, to: other, started: !!d.done[k]?.some(Boolean) } };
   }
 
   /** Planea un ejercicio que entra a la rutina: lo de su última vez o unas series de partida, con la intensidad de hoy. */
@@ -498,12 +566,9 @@ export default function Entreno() {
     setOpen(nextPending(sheet));
   }
 
-  /** La hoja: mejor contarlo con la voz, como cualquier sesión. El borrador ya no hace falta. */
+  /** La hoja: mejor contarlo con la voz, como cualquier sesión. La hoja se cierra cuando el audio ya quedó en el teléfono (lib/told.ts). */
   function tellIt() {
-    // Contarlo con la voz también es hacerla: tu plan sigue con la siguiente.
-    if (draft?.template && !draft.editing) markTemplateUsed(userId, draft.template, draft.started_at);
-    clearDraft(userId);
-    router.replace('/grabar');
+    router.push({ pathname: '/grabar', params: { hoja: draft!.id } });
   }
 
   /** Guarda los ejercicios de esta sesión (con sus series y superseries) para repetirla desde Hoy. */
@@ -588,7 +653,7 @@ export default function Entreno() {
           </Group>
           {cut.length ? <Muted style={styles.help}>Va en corto. Hoy no entran: {cut.map(exerciseName).join(', ')}.</Muted> : null}
           {trainsYoung(prefs.athlete.born_year, localDate(new Date())) && !draft.editing ? <Muted style={styles.help}>{YOUNG_LINE} Deja siempre un par de repeticiones sin hacer.</Muted> : null}
-          <Sheet draft={draft} notes={notes} onApplyHint={(i) => edit(draftApplyHint(draft, i))} onExercise={(i, anchor) => setActing({ i, anchor })} />
+          <Sheet draft={draft} notes={notes} onApplyHint={(i) => edit(draftApplyHint(draft, i))} onExercise={(i, anchor) => setActing({ i, anchor })} onWeight={putWeight} />
           <Button variant="ghost" label="+ Agregar ejercicio" onPress={() => setPicking({ kind: 'add' })} />
           <Muted style={styles.help}>
             Entrena con la hoja. Toca un ejercicio para cambiarlo, acomodarlo, si te duele o para decir cómo se sintió. Al terminar, si salió como estaba, un toque lo guarda; si cambió algo, corriges solo eso.
@@ -601,7 +666,7 @@ export default function Entreno() {
           at={nextSet(draft)}
           rest={rest}
           tone={tone}
-          onChangeSet={(i, j, patch) => edit(draftUpdateSet(draft, i, j, patch))}
+          onChangeSet={changeSet}
           onDone={toggle}
           onApplyHint={(i) => edit(draftApplyHint(draft, i))}
           onFeel={(i, feel) => edit(draftSetFeel(draft, i, feel))}
@@ -635,7 +700,7 @@ export default function Entreno() {
                   ex={ex}
                   open={open === i}
                   onToggle={() => setOpen(open === i ? null : i)}
-                  onChangeSet={(j, patch) => edit(draftUpdateSet(draft, i, j, patch))}
+                  onChangeSet={(j, patch) => changeSet(i, j, patch)}
                   onRemoveSet={(j) => editWithUndo(draftRemoveSet(draft, i, j), `Quitaste la serie ${j + 1}.`)}
                   onAddSet={() => edit(draftAddSet(draft, i))}
                   onReplace={() => setPicking({ kind: 'replace', exercise: i })}
@@ -707,11 +772,12 @@ export default function Entreno() {
           </View>
         )}
         {undo && (
-          <View style={styles.dictation}>
-            <Text style={styles.heard} numberOfLines={2} accessibilityLiveRegion="polite">
+          // Con letra grande, el botón va debajo: al lado, la línea quedaba en una columna de diez renglones.
+          <View style={[styles.dictation, large && styles.stacked]}>
+            <Text style={[styles.heard, large && styles.whole]} accessibilityLiveRegion="polite">
               {undo.text}
             </Text>
-            <Button variant="ghost" label="Deshacer" onPress={undoLast} style={styles.restButton} />
+            <Button variant="ghost" label="Deshacer" onPress={undoLast} style={[styles.restButton, large && styles.under]} />
           </View>
         )}
         {noted && <Muted>{noted}</Muted>}
@@ -759,7 +825,7 @@ export default function Entreno() {
         {sheet ? (
           <View style={styles.sheetRow}>
             <RoundButton icon="pencil" size={54} label="Cambió algo" onPress={changeSomething} />
-            <Button label="Salió como en la hoja" tone={tone} onPress={() => save(markAllDone(draft))} style={styles.sheetButton} />
+            <Button label="Salió como en la hoja" tone={tone} onPress={asInSheet} style={styles.sheetButton} />
             <RoundButton icon="mic" size={54} label="Contarlo con la voz" onPress={tellIt} />
           </View>
         ) : (
@@ -774,6 +840,17 @@ export default function Entreno() {
       </View>
 
       {dictation.notice}
+      <NumberSheet ask={weighing} onClose={() => setWeighing(null)} />
+      <WeightAsk
+        draft={draft}
+        at={asking}
+        unitOf={unitOf}
+        onClose={() => setAsking(null)}
+        onSave={(weights) => {
+          setAsking(null);
+          save(markAllDone([...weights].reduce((d, [i, kg]) => draftFillWeight(d, i, kg, unitOf(i)), draft)));
+        }}
+      />
       <ExercisePicker
         visible={picking !== null}
         title={picking?.kind === 'replace' ? 'Cambiar ejercicio' : 'Elige el ejercicio'}
@@ -830,6 +907,9 @@ const useStyles = makeStyles(({ color }) => ({
   restButton: { minHeight: 44, paddingHorizontal: space.lg },
   error: { ...type.sub, color: color.danger },
   dictation: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  stacked: { flexDirection: 'column', alignItems: 'flex-start', gap: 0 },
+  whole: { flex: 0 },
+  under: { paddingHorizontal: 0 },
   sheetRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   sheetButton: { flex: 1, minHeight: 54, paddingHorizontal: space.sm },
   clock: { ...type.small, color: color.muted },

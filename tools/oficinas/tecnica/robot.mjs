@@ -68,6 +68,21 @@ const elige = async (page, nombre) => {
 };
 const toca = (page, que) => page.getByText(que, { exact: true }).or(page.getByLabel(que, { exact: true })).filter({ visible: true }).last().click({ timeout: 15_000 });
 
+/** Guardar la hoja como salió. Si a algo le falta peso pregunta «¿Con cuánto?»: se guarda sin él. */
+const salio = async (page) => {
+  await toca(page, 'Salió como en la hoja');
+  await page.waitForTimeout(600);
+  if (/¿Con cuánto\?/.test(await texto(page))) await toca(page, 'Guardar sin peso');
+};
+/** Empezar de verdad la hoja que está abierta: se toca algo de ella (cómo se sintió el primero). */
+const empieza = async (page, que = 'Press banca') => {
+  await page.waitForTimeout(900);
+  await page.getByText(que, { exact: true }).filter({ visible: true }).last().click({ timeout: 10_000 });
+  await toca(page, 'Cómo se sintió');
+  await toca(page, 'Fácil');
+  await page.waitForTimeout(900);
+};
+
 /** Lo que el lector de pantalla dice de cada Atleta a la vista. */
 const atletas = (page) => page.evaluate(() => [...document.querySelectorAll('[aria-label^="Tu Atleta"], [aria-label^="Tu monito"]')].filter((e) => { const q = e.getBoundingClientRect(); return q.width && q.left >= 0 && q.right <= innerWidth && e.checkVisibility({ opacityProperty: true, visibilityProperty: true }); }).map((e) => e.ariaLabel));
 
@@ -212,7 +227,7 @@ const pruebas = {
     await espera(page, 'Ver la hoja');
     await page.evaluate(() => { globalThis.__SIN_RED = true; });
     await toca(page, 'Ver la hoja');
-    await toca(page, 'Salió como en la hoja');
+    await salio(page);
     await page.waitForTimeout(2500);
     await foto('hecho-sin-red');
     const antes = await texto(page);
@@ -322,6 +337,9 @@ const pruebas = {
     await espera(page, 'Salió como en la hoja');
     await page.evaluate(() => { globalThis.__SIN_RED = true; });
     if (!(await prisa('Salió como en la hoja'))) mal.push('no encontró el botón de la hoja');
+    await page.waitForTimeout(1500);
+    // Si pregunta con cuánto, también ahí con prisa.
+    if (/¿Con cuánto\?/.test(await texto(page))) await prisa('Guardar sin peso');
     await page.waitForTimeout(1500);
     if (await cuantos('gym_sessions')) mal.push('subió sin señal');
     await page.evaluate(() => { globalThis.__SIN_RED = false; });
@@ -618,7 +636,7 @@ const pruebas = {
     };
     // Sin tocar nada no se ofrece nada.
     await abre();
-    await toca(page, 'Salió como en la hoja');
+    await salio(page);
     await espera(page, 'Listo');
     if (/Dejarlo en/.test(await texto(page))) mal.push('ofrece cambios y no cambiaste nada');
 
@@ -655,7 +673,7 @@ const pruebas = {
     await elige(page, 'Curl con barra');
     await page.waitForTimeout(800);
     await foto('hoja-acomodada');
-    await toca(page, 'Salió como en la hoja');
+    await salio(page);
     await espera(page, 'Cambiaste 2 cosas.').catch(() => mal.push('al terminar no dice qué cambiaste'));
     await page.getByText('Dejarlo en Día A', { exact: true }).scrollIntoViewIfNeeded();
     await foto('dejarlo');
@@ -677,6 +695,223 @@ const pruebas = {
     await espera(page, 'Curl con barra').catch(() => mal.push('sin señal no quedó guardada'));
     for (let i = 0; i < 20 && !(await rutina()); i++) await page.waitForTimeout(1000);
     if ((await rutina()) !== 'overhead_press 4, bench_press 4, triceps_pushdown 4, barbell_curl 3') mal.push(`la rutina quedó: ${await rutina()}`);
+    await context.close();
+    return [...mal, ...errores];
+  },
+  async 'tocar el micrófono de la hoja y regresar no pierde lo agregado'(b) {
+    const mal = [];
+    const { context, page, errores, foto } = await abrir(b, { ruta: '/rutinas', mundo: { __SIN_RED: true } });
+    await espera(page, 'Un programa del libro');
+    await page.evaluate(() => {
+      globalThis.__TABLAS.user_routines.push({ templates: [{ id: 'dia-a', name: 'Día A', focus: 'push', in_plan: true, exercises: [{ exercise_id: 'bench_press', sets: [{ reps: 8 }, { reps: 8 }] }], saved_at: '2026-12-01T10:00:00Z' }], updated_at: '2026-12-01T10:00:00Z' });
+      globalThis.__SIN_RED = false;
+    });
+    await context.addInitScript(() => {
+      globalThis.__SIN_RED = false;
+      // Un micrófono que suena: un tono, sin la voz de nadie.
+      Object.defineProperty(navigator, 'mediaDevices', { value: { getUserMedia: async () => { const a = new AudioContext(), o = a.createOscillator(), d = a.createMediaStreamDestination(); o.connect(d); o.start(); return d.stream; }, enumerateDevices: async () => [], addEventListener() {}, removeEventListener() {} } });
+    });
+    await espera(page, 'Día A', 25_000);
+    await page.goto(`${url}/entreno?rutina=dia-a&focus=push&suave=0`);
+    await espera(page, 'Salió como en la hoja');
+    await toca(page, '+ Agregar ejercicio');
+    await elige(page, 'Curl con barra');
+    const igual = async (cuando) => {
+      await espera(page, 'Salió como en la hoja').catch(() => mal.push(`${cuando}, no regresa a la hoja`));
+      if (!/Curl con barra/.test(await texto(page))) mal.push(`${cuando}, se perdió el ejercicio que agregaste`);
+    };
+    await toca(page, 'Contarlo con la voz');
+    await espera(page, /Cuéntalo como a un amigo/);
+    await page.goBack();
+    await page.getByText(/Cuéntalo como a un amigo/).waitFor({ state: 'hidden' });
+    await page.waitForTimeout(700);
+    await igual('al regresar sin grabar');
+    // En el navegador no hay dónde guardar el audio: graba y dice que no se pudo. La hoja tiene que seguir ahí.
+    await toca(page, 'Contarlo con la voz');
+    await toca(page, 'Empezar a grabar');
+    await toca(page, 'Aceptar');
+    await page.getByLabel('Terminar de grabar').waitFor({ timeout: 8000 }).catch(() => mal.push('no empezó a grabar'));
+    await page.waitForTimeout(3500);
+    await toca(page, 'Terminar de grabar').catch(() => {});
+    await page.waitForTimeout(1000);
+    if (/Enviar igual/.test(await texto(page))) await toca(page, 'Enviar igual');
+    await espera(page, 'No se pudo guardar el audio').catch(() => mal.push('no dice que el audio no se guardó'));
+    await foto('voz-sin-guardar');
+    await page.goto(`${url}/entreno`);
+    await igual('si el audio no se guardó');
+    await page.goto(`${url}/rutinas/dia-a`);
+    await page.waitForTimeout(1500);
+    const usada = await page.evaluate(() => globalThis.__TABLAS.user_routines.flatMap((r) => r.templates).some((t) => t.used_at));
+    if (usada) mal.push('tu plan avanzó sin que entrenaras');
+    await context.close();
+    return [...mal, ...errores.filter((e) => !/audio|File|recorder/i.test(e))];
+  },
+  async 'mirar la hoja no es empezar: Hoy sigue como estaba'(b) {
+    const mal = [];
+    const { context, page, errores, foto } = await abrir(b);
+    await espera(page, 'Ver la hoja');
+    const mira = async () => {
+      await toca(page, 'Ver la hoja');
+      await espera(page, 'Salió como en la hoja');
+      await page.waitForTimeout(900);
+      await toca(page, 'Volver a Hoy');
+      await page.waitForTimeout(1200);
+    };
+    await mira();
+    await foto('hoy-hoja-mirada');
+    for (const que of ['Ver la hoja', 'Me duele', 'Cambiar el día']) await espera(page, que, 4000).catch(() => mal.push(`después de mirarla, Hoy no tiene «${que}»`));
+    if (/Entreno en curso|Seguir/.test(await texto(page))) mal.push('mirar la hoja cuenta como empezar');
+    // Un dolor la vuelve a armar.
+    await toca(page, 'Me duele');
+    await toca(page, 'Hombro');
+    await toca(page, 'Listo');
+    await page.waitForTimeout(900);
+    await toca(page, 'Ver la hoja');
+    await espera(page, 'Salió como en la hoja');
+    await page.waitForTimeout(900);
+    await foto('hoja-rearmada');
+    if (await page.getByText('Press banca', { exact: true }).filter({ visible: true }).count()) mal.push('con el hombro anotado, la hoja sigue trayendo press banca');
+    // Ya tocada, sí es un entreno en curso.
+    await empieza(page, 'Remo con barra');
+    await toca(page, 'Volver a Hoy');
+    await espera(page, 'Entreno en curso').catch(() => mal.push('con la hoja tocada, Hoy no dice que hay un entreno en curso'));
+    await context.close();
+    return [...mal, ...errores];
+  },
+  async 'quien empieza puede decir con cuánto, y nada lo obliga'(b) {
+    const mal = [];
+    const pesos = (page) => page.evaluate(() => globalThis.__TABLAS.gym_sessions.flatMap((r) => r.gym_exercises).map((e) => ({ id: e.exercise_id, pesos: e.gym_sets.map((s) => s.weight ?? null) })));
+    const hoja = async (mundo = {}, pantalla = {}) => {
+      const a = await abrir(b, { mundo: { __DIAS: 0, ...mundo }, pantalla });
+      await espera(a.page, 'Ver la hoja');
+      await toca(a.page, 'Ver la hoja');
+      await espera(a.page, 'Salió como en la hoja');
+      await a.page.waitForTimeout(1200);
+      return a;
+    };
+    const faltan = (page) => page.getByText('Poner peso', { exact: true }).filter({ visible: true }).count();
+    const cabe = async (page, donde) => { for (const x of (await page.evaluate(revisarCabe)).filter((q) => !q.startsWith('se enciman'))) mal.push(`${donde}: ${x}`); };
+    {
+      const { context, page, errores, foto } = await hoja();
+      const n = await faltan(page);
+      if (!n) mal.push('la hoja de quien empieza no ofrece poner peso');
+      await foto('peso-hoja');
+      await page.getByText('Poner peso', { exact: true }).filter({ visible: true }).first().click();
+      await espera(page, 'Uno que te deje 2 o 3 de sobra.');
+      await page.waitForTimeout(600);
+      await cabe(page, 'poner peso');
+      await foto('peso-uno');
+      await page.locator('input').filter({ visible: true }).last().fill('20');
+      await toca(page, 'Guardar');
+      await page.waitForTimeout(700);
+      if ((await faltan(page)) !== n - 1) mal.push(`puso peso a uno y faltan ${await faltan(page)} de ${n}`);
+      await foto('peso-hoja-uno');
+      await toca(page, 'Salió como en la hoja');
+      await espera(page, '¿Con cuánto?').catch(() => mal.push('guarda sin preguntar con cuánto'));
+      await page.waitForTimeout(600);
+      const campos = page.locator('input').filter({ visible: true });
+      if ((await campos.count()) !== n - 1) mal.push(`pregunta por ${await campos.count()} y faltan ${n - 1}`);
+      await campos.first().fill('12,5');
+      await cabe(page, '¿Con cuánto?');
+      await foto('con-cuanto');
+      await toca(page, 'Guardar');
+      await page.waitForTimeout(2500);
+      const g = await pesos(page);
+      const con = g.filter((e) => e.pesos.every((x) => x === 20 || x === 12.5));
+      if (con.length !== 2) mal.push(`se guardó: ${JSON.stringify(g)}`);
+      mal.push(...errores);
+      await context.close();
+    }
+    {
+      // Sin peso también se guarda, y cerrarla no guarda nada.
+      const { context, page, errores } = await hoja();
+      await toca(page, 'Salió como en la hoja');
+      await espera(page, '¿Con cuánto?');
+      await page.waitForTimeout(600);
+      await page.getByLabel('Cerrar', { exact: true }).filter({ visible: true }).last().click({ position: { x: 20, y: 20 } });
+      await page.waitForTimeout(900);
+      if ((await pesos(page)).length) mal.push('cerrar la pregunta guardó el entreno');
+      await salio(page);
+      await page.waitForTimeout(2500);
+      if (!(await pesos(page)).length) mal.push('«Guardar sin peso» no guardó');
+      mal.push(...errores);
+      await context.close();
+    }
+    {
+      // En la lista: el de la primera llena las demás, con letra grande y en oscuro.
+      const { context, page, errores, foto } = await hoja({ __LETRA: 1.3 }, { viewport: { width: 360, height: 640 }, colorScheme: 'dark' });
+      await cabe(page, 'la hoja sin pesos');
+      await foto('peso-hoja-letra');
+      await toca(page, 'Salió como en la hoja');
+      await espera(page, '¿Con cuánto?');
+      await page.waitForTimeout(800);
+      await cabe(page, '¿Con cuánto?');
+      await foto('con-cuanto-letra');
+      await page.getByLabel('Cerrar', { exact: true }).filter({ visible: true }).last().click({ position: { x: 20, y: 20 } });
+      await page.waitForTimeout(700);
+      await toca(page, 'Cambió algo');
+      await page.waitForTimeout(700);
+      // El primero de la lista que lleva peso.
+      const filas = page.getByText(/^\d+\/\d+$/).filter({ visible: true });
+      for (let k = 0; k < (await filas.count()); k++) {
+        await filas.nth(k).click();
+        await page.waitForTimeout(400);
+        if (await page.getByLabel('peso, serie 2').filter({ visible: true }).count()) break;
+      }
+      // Al enfocar selecciona lo que haya, un momento después: se espera, como un dedo, y se teclea número por número.
+      await page.getByLabel('peso, serie 1', { exact: true }).filter({ visible: true }).click();
+      await page.waitForTimeout(400);
+      await page.keyboard.type('40', { delay: 90 });
+      await page.waitForTimeout(400);
+      await foto('peso-lista');
+      const dos = await page.getByLabel('peso, serie 2', { exact: true }).filter({ visible: true }).inputValue();
+      if (dos !== '40') mal.push(`la segunda serie quedó con «${dos}», no con 40`);
+      mal.push(...errores);
+      await context.close();
+    }
+    return mal;
+  },
+  async '«Me duele» y «No me gusta» dice qué pasó con el ejercicio, y se deshace'(b) {
+    const mal = [];
+    const { context, page, errores, foto } = await abrir(b, { mundo: { __LETRA: 1.3 }, pantalla: { viewport: { width: 360, height: 640 } } });
+    let cambiar = false;
+    page.on('dialog', (d) => (cambiar ? d.accept() : d.dismiss()).catch(() => {}));
+    await espera(page, 'Ver la hoja');
+    await page.goto(`${url}/entreno?focus=legs&suave=0`);
+    await espera(page, 'Salió como en la hoja');
+    await page.waitForTimeout(900);
+    const fila = (n) => page.getByText(n, { exact: true }).filter({ visible: true });
+    const PASO = /^(Cambié .+ por .+\.|.+ salen? de hoy: no hay otro .+\.)$/;
+    const duele = async () => {
+      await fila('Sentadilla con barra').last().click();
+      await toca(page, 'Me duele');
+      await toca(page, 'Rodilla');
+      await page.waitForTimeout(900);
+    };
+    await duele();
+    await espera(page, PASO, 5000).catch(() => mal.push('«Me duele» no dice qué pasó'));
+    await foto('me-duele-dice');
+    for (const x of (await page.evaluate(revisarCabe)).filter((q) => !q.startsWith('se enciman'))) mal.push(x);
+    if (await fila('Sentadilla con barra').count()) mal.push('la sentadilla sigue en la hoja');
+    await toca(page, 'Deshacer');
+    await page.waitForTimeout(900);
+    if (!(await fila('Sentadilla con barra').count())) mal.push('«Deshacer» no regresa la sentadilla');
+    // Con las demás de una vez: una sola línea, y deshacer regresa todas.
+    const nombres = async () => page.evaluate(() => JSON.stringify([...document.querySelectorAll('[role=button]')].filter((e) => e.checkVisibility({ visibilityProperty: true }) && /\d de \d/.test(e.innerText)).map((e) => e.innerText.split('\n')[0])));
+    const antes = await nombres();
+    cambiar = true;
+    await duele();
+    await espera(page, PASO, 5000).catch(() => mal.push('al cambiar varios no dice qué pasó'));
+    await foto('me-duele-varios');
+    await toca(page, 'Deshacer');
+    await page.waitForTimeout(900);
+    if ((await nombres()) !== antes) mal.push(`deshacer no regresó todo: ${antes} y quedó ${await nombres()}`);
+    await fila('Sentadilla con barra').last().click();
+    await toca(page, 'No me gusta');
+    await espera(page, PASO, 5000).catch(() => mal.push('«No me gusta» no dice qué pasó'));
+    // El dolor anotado se queda aunque deshagas.
+    await page.waitForTimeout(1500);
+    if (!(await page.evaluate(() => globalThis.__TABLAS.pains.some((p) => p.joint === 'knee' && !p.ended_on)))) mal.push('deshacer borró el dolor anotado');
     await context.close();
     return [...mal, ...errores];
   },
@@ -833,6 +1068,8 @@ const pruebas = {
     await foto('cargado');
     await toca(page, 'Ver la hoja');
     await espera(page, 'Salió como en la hoja');
+    // Mirar la hoja no es empezar: se empieza al tocarla.
+    await empieza(page);
     await toca(page, 'Volver a Hoy');
     await espera(page, 'Entreno en curso');
     await page.waitForTimeout(800);
@@ -894,8 +1131,13 @@ const pruebas = {
     if (await page.evaluate(() => globalThis.__TAPADO)) mal.push('la escena tapa «Volver a Hoy» mientras se encoge');
     // Enseguida, sin esperar: «Volver a Hoy» contesta.
     await page.getByLabel('Volver a Hoy').click({ timeout: 2000 });
-    if (!(await espera(page, 'Entreno en curso', 5000).then(() => true, () => false))) mal.push('«Volver a Hoy» no contesta mientras se encoge');
-    // Seguir ese entreno no la repite.
+    if (!(await page.getByLabel('Volver a Hoy').waitFor({ state: 'hidden', timeout: 5000 }).then(() => true, () => false))) mal.push('«Volver a Hoy» no contesta mientras se encoge');
+    // Seguir un entreno ya empezado no la repite.
+    await toca(page, 'Ver la hoja');
+    await espera(page, 'Salió como en la hoja');
+    await empieza(page);
+    await toca(page, 'Volver a Hoy');
+    await espera(page, 'Entreno en curso');
     await page.evaluate(() => { globalThis.__GRANDE = 0; });
     await page.getByText(/^(Seguir|Volver a la hoja|Seguir entreno)$/).filter({ visible: true }).last().click({ timeout: 5000 });
     await espera(page, 'Salió como en la hoja');
@@ -925,6 +1167,7 @@ const pruebas = {
     await espera(page, 'Ver la hoja');
     await toca(page, 'Ver la hoja');
     await espera(page, 'Salió como en la hoja');
+    await empieza(page);
     await toca(page, 'Volver a Hoy');
     await espera(page, 'Entreno en curso');
     await page.goto(`${url}/entrenador`);
@@ -1002,6 +1245,7 @@ const pruebas = {
       await page.goto(sitio);
       await toca(page, 'Ver la hoja');
       await espera(page, 'Salió como en la hoja');
+      await empieza(page);
       await page.waitForTimeout(1000);
       await page.goto(`${sitio}/jiu-jitsu`);
       await page.getByLabel('Nota').last().fill('Clase de antes');

@@ -10,13 +10,15 @@ import {
   useAudioRecorderState,
 } from 'expo-audio';
 import { File } from 'expo-file-system';
-import { router, usePreventRemove } from 'expo-router';
+import { router, useLocalSearchParams, usePreventRemove } from 'expo-router';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { Alert, Pressable, Text, View } from 'react-native';
 
 import { Disc } from '@/components/Disc';
 import { Body, Button, Muted } from '@/components/ui';
 import { useNotice } from '@/lib/notice';
+import { useSession } from '@/lib/session';
+import { keepTold } from '@/lib/told';
 import { useUploads } from '@/lib/uploads';
 import { makeStyles, space, type, useTheme } from '@/theme';
 
@@ -57,6 +59,9 @@ export default function Grabar() {
   const recorder = useAudioRecorder(OPTIONS);
   const state = useAudioRecorderState(recorder, 100);
   const { enqueue } = useUploads();
+  const userId = useSession().session?.user.id;
+  /** La hoja de donde vienes, si tocaste su micrófono: sigue abierta debajo por si regresas. */
+  const { hoja } = useLocalSearchParams<{ hoja?: string }>();
   const [permission, setPermission] = useState<'unknown' | 'granted' | 'denied'>('unknown');
   const [phase, setPhase] = useState<Phase>({ kind: 'idle' });
   const [error, setError] = useState<string | null>(null);
@@ -77,8 +82,11 @@ export default function Grabar() {
 
   // Cerrar después de que la pantalla ya no está grabando, para que salir no vuelva a preguntar.
   useEffect(() => {
-    if (phase.kind === 'sent') router.back();
-  }, [phase.kind]);
+    if (phase.kind !== 'sent') return;
+    // La hoja ya se cerró: se regresa a Hoy, no a ella.
+    if (hoja) router.dismissTo('/');
+    else router.back();
+  }, [phase.kind, hoja]);
 
   // Casi no se oyó y no lo mandaste («Grabar otra vez», o saliste). Si lo mandaste, ya está en la cola y aquí no queda nada.
   const quiet = phase.kind === 'quiet' ? phase.uri : null;
@@ -168,7 +176,7 @@ export default function Grabar() {
 
   function send(uri: string, durationS: number) {
     try {
-      enqueue({ uri, mime: MIME, durationS });
+      keepTold(() => enqueue({ uri, mime: MIME, durationS }), userId, hoja);
       setPhase({ kind: 'sent' });
     } catch (e) {
       setPhase({ kind: 'idle' });

@@ -39,9 +39,12 @@ export function Button({
   icon,
   cartel,
   repeat,
+  accessibilityLabel,
   style,
 }: {
   label: string;
+  /** Si fuera de su lugar el texto no dice a qué se refiere («Poner peso a sentadilla»). */
+  accessibilityLabel?: string;
   onPress: () => void;
   variant?: Variant;
   disabled?: boolean;
@@ -64,6 +67,7 @@ export function Button({
   return (
     <Pressable
       accessibilityRole="button"
+      {...(accessibilityLabel ? { accessibilityLabel } : {})}
       accessibilityState={{ disabled: disabled || busy, busy }}
       onPress={repeat ? onPress : once}
       disabled={disabled || busy}
