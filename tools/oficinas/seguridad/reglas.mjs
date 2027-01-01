@@ -336,7 +336,7 @@ export function evaluarAudit({ vulnerabilities }, ctx, aceptados = PAQUETES) {
       const id = via.url.split('/').at(-1);
       // Un mismo aviso puede cubrir dos paquetes: aceptar uno no esconde al otro.
       const clave = `${id} ${via.name}`;
-      const soloHerramienta = herramienta && !ARMAN.includes(via.name) && !via.cwe?.includes('CWE-506');
+      const soloHerramienta = herramienta && !ARMAN.includes(via.name);
       vistos.set(clave, { ...via, id, herramienta: soloHerramienta && (vistos.get(clave)?.herramienta ?? true) });
     }
   }
@@ -349,8 +349,9 @@ export function evaluarAudit({ vulnerabilities }, ctx, aceptados = PAQUETES) {
     if (diasPara(ok.hasta, ctx.hoy) <= 0) h.push(aviso(`${nombre}: se aceptó hasta el ${ok.hasta}; vuelve a mirarlo. ${ok.porque}`));
   }
   for (const via of vistos.values()) {
-    if (aceptados[via.name]) continue;
-    const grave = ['high', 'critical'].includes(via.severity) && !via.herramienta;
+    const robado = via.cwe?.includes('CWE-506');
+    if (aceptados[via.name] && !robado) continue;
+    const grave = robado || (['high', 'critical'].includes(via.severity) && !via.herramienta);
     h.push((grave ? falla : aviso)(`${via.name}: ${via.title} (${via.id}, ${via.severity}${via.herramienta ? ', solo herramienta' : ''})`));
   }
   return h;

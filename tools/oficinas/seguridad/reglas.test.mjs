@@ -119,7 +119,9 @@ test('vulnerabilidades: lo grave de una herramienta avisa; si también va en la 
   assert.deepEqual(ver(['node_modules/no-esta']), ['falla']);
   const suelta = (cambio) => nivel(evaluarAudit({ vulnerabilities: { a: { via: [{ ...via, ...cambio }], nodes: ['node_modules/a'] } } }, contexto({ cambios: { 'package-lock.json': lock }, hoy: HOY })));
   assert.deepEqual(suelta({ name: 'esbuild' }), ['falla']);
-  assert.deepEqual(suelta({ cwe: ['CWE-506'] }), ['falla']);
+  for (const severity of ['moderate', 'critical']) assert.deepEqual(suelta({ cwe: ['CWE-506'], severity }), ['falla']);
+  const robado = { vulnerabilities: { a: { via: [{ ...via, cwe: ['CWE-506'] }], nodes: ['node_modules/a'] } } };
+  assert.deepEqual(nivel(evaluarAudit(robado, contexto({ hoy: HOY }), { x: { hasta: '2027-03-26', noImporta: 'nada-de-nada', porque: 'prueba' } })), ['falla']);
   assert.ok(!AUDIT.some((a) => /omit|production/.test(a)));
 });
 
