@@ -13,6 +13,7 @@ export * from './recommend';
 export * from './look';
 export * from './reminders';
 export * from './guided';
+export * from './draft-weight';
 export * from './training';
 export * from './records';
 export * from './own';

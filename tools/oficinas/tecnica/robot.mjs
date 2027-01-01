@@ -68,6 +68,12 @@ const elige = async (page, nombre) => {
 };
 const toca = (page, que) => page.getByText(que, { exact: true }).or(page.getByLabel(que, { exact: true })).filter({ visible: true }).last().click({ timeout: 15_000 });
 
+/** Guardar la hoja como salió. Si a algo le falta peso pregunta «¿Con cuánto?»: se guarda sin él. */
+const salio = async (page) => {
+  await toca(page, 'Salió como en la hoja');
+  await page.waitForTimeout(600);
+  if (/¿Con cuánto\?/.test(await texto(page))) await toca(page, 'Guardar sin peso');
+};
 /** Empezar de verdad la hoja que está abierta: se toca algo de ella (cómo se sintió el primero). */
 const empieza = async (page, que = 'Press banca') => {
   await page.waitForTimeout(900);
@@ -221,7 +227,7 @@ const pruebas = {
     await espera(page, 'Ver la hoja');
     await page.evaluate(() => { globalThis.__SIN_RED = true; });
     await toca(page, 'Ver la hoja');
-    await toca(page, 'Salió como en la hoja');
+    await salio(page);
     await page.waitForTimeout(2500);
     await foto('hecho-sin-red');
     const antes = await texto(page);
@@ -331,6 +337,9 @@ const pruebas = {
     await espera(page, 'Salió como en la hoja');
     await page.evaluate(() => { globalThis.__SIN_RED = true; });
     if (!(await prisa('Salió como en la hoja'))) mal.push('no encontró el botón de la hoja');
+    await page.waitForTimeout(1500);
+    // Si pregunta con cuánto, también ahí con prisa.
+    if (/¿Con cuánto\?/.test(await texto(page))) await prisa('Guardar sin peso');
     await page.waitForTimeout(1500);
     if (await cuantos('gym_sessions')) mal.push('subió sin señal');
     await page.evaluate(() => { globalThis.__SIN_RED = false; });
@@ -627,7 +636,7 @@ const pruebas = {
     };
     // Sin tocar nada no se ofrece nada.
     await abre();
-    await toca(page, 'Salió como en la hoja');
+    await salio(page);
     await espera(page, 'Listo');
     if (/Dejarlo en/.test(await texto(page))) mal.push('ofrece cambios y no cambiaste nada');
 
@@ -664,7 +673,7 @@ const pruebas = {
     await elige(page, 'Curl con barra');
     await page.waitForTimeout(800);
     await foto('hoja-acomodada');
-    await toca(page, 'Salió como en la hoja');
+    await salio(page);
     await espera(page, 'Cambiaste 2 cosas.').catch(() => mal.push('al terminar no dice qué cambiaste'));
     await page.getByText('Dejarlo en Día A', { exact: true }).scrollIntoViewIfNeeded();
     await foto('dejarlo');
@@ -766,6 +775,99 @@ const pruebas = {
     await espera(page, 'Entreno en curso').catch(() => mal.push('con la hoja tocada, Hoy no dice que hay un entreno en curso'));
     await context.close();
     return [...mal, ...errores];
+  },
+  async 'quien empieza puede decir con cuánto, y nada lo obliga'(b) {
+    const mal = [];
+    const pesos = (page) => page.evaluate(() => globalThis.__TABLAS.gym_sessions.flatMap((r) => r.gym_exercises).map((e) => ({ id: e.exercise_id, pesos: e.gym_sets.map((s) => s.weight ?? null) })));
+    const hoja = async (mundo = {}, pantalla = {}) => {
+      const a = await abrir(b, { mundo: { __DIAS: 0, ...mundo }, pantalla });
+      await espera(a.page, 'Ver la hoja');
+      await toca(a.page, 'Ver la hoja');
+      await espera(a.page, 'Salió como en la hoja');
+      await a.page.waitForTimeout(1200);
+      return a;
+    };
+    const faltan = (page) => page.getByText('Poner peso', { exact: true }).filter({ visible: true }).count();
+    const cabe = async (page, donde) => { for (const x of (await page.evaluate(revisarCabe)).filter((q) => !q.startsWith('se enciman'))) mal.push(`${donde}: ${x}`); };
+    {
+      const { context, page, errores, foto } = await hoja();
+      const n = await faltan(page);
+      if (!n) mal.push('la hoja de quien empieza no ofrece poner peso');
+      await foto('peso-hoja');
+      await page.getByText('Poner peso', { exact: true }).filter({ visible: true }).first().click();
+      await espera(page, 'Uno que te deje 2 o 3 de sobra.');
+      await page.waitForTimeout(600);
+      await cabe(page, 'poner peso');
+      await foto('peso-uno');
+      await page.locator('input').filter({ visible: true }).last().fill('20');
+      await toca(page, 'Guardar');
+      await page.waitForTimeout(700);
+      if ((await faltan(page)) !== n - 1) mal.push(`puso peso a uno y faltan ${await faltan(page)} de ${n}`);
+      await foto('peso-hoja-uno');
+      await toca(page, 'Salió como en la hoja');
+      await espera(page, '¿Con cuánto?').catch(() => mal.push('guarda sin preguntar con cuánto'));
+      await page.waitForTimeout(600);
+      const campos = page.locator('input').filter({ visible: true });
+      if ((await campos.count()) !== n - 1) mal.push(`pregunta por ${await campos.count()} y faltan ${n - 1}`);
+      await campos.first().fill('12,5');
+      await cabe(page, '¿Con cuánto?');
+      await foto('con-cuanto');
+      await toca(page, 'Guardar');
+      await page.waitForTimeout(2500);
+      const g = await pesos(page);
+      const con = g.filter((e) => e.pesos.every((x) => x === 20 || x === 12.5));
+      if (con.length !== 2) mal.push(`se guardó: ${JSON.stringify(g)}`);
+      mal.push(...errores);
+      await context.close();
+    }
+    {
+      // Sin peso también se guarda, y cerrarla no guarda nada.
+      const { context, page, errores } = await hoja();
+      await toca(page, 'Salió como en la hoja');
+      await espera(page, '¿Con cuánto?');
+      await page.waitForTimeout(600);
+      await page.getByLabel('Cerrar', { exact: true }).filter({ visible: true }).last().click({ position: { x: 20, y: 20 } });
+      await page.waitForTimeout(900);
+      if ((await pesos(page)).length) mal.push('cerrar la pregunta guardó el entreno');
+      await salio(page);
+      await page.waitForTimeout(2500);
+      if (!(await pesos(page)).length) mal.push('«Guardar sin peso» no guardó');
+      mal.push(...errores);
+      await context.close();
+    }
+    {
+      // En la lista: el de la primera llena las demás, con letra grande y en oscuro.
+      const { context, page, errores, foto } = await hoja({ __LETRA: 1.3 }, { viewport: { width: 360, height: 640 }, colorScheme: 'dark' });
+      await cabe(page, 'la hoja sin pesos');
+      await foto('peso-hoja-letra');
+      await toca(page, 'Salió como en la hoja');
+      await espera(page, '¿Con cuánto?');
+      await page.waitForTimeout(800);
+      await cabe(page, '¿Con cuánto?');
+      await foto('con-cuanto-letra');
+      await page.getByLabel('Cerrar', { exact: true }).filter({ visible: true }).last().click({ position: { x: 20, y: 20 } });
+      await page.waitForTimeout(700);
+      await toca(page, 'Cambió algo');
+      await page.waitForTimeout(700);
+      // El primero de la lista que lleva peso.
+      const filas = page.getByText(/^\d+\/\d+$/).filter({ visible: true });
+      for (let k = 0; k < (await filas.count()); k++) {
+        await filas.nth(k).click();
+        await page.waitForTimeout(400);
+        if (await page.getByLabel('peso, serie 2').filter({ visible: true }).count()) break;
+      }
+      // Al enfocar selecciona lo que haya, un momento después: se espera, como un dedo, y se teclea número por número.
+      await page.getByLabel('peso, serie 1', { exact: true }).filter({ visible: true }).click();
+      await page.waitForTimeout(400);
+      await page.keyboard.type('40', { delay: 90 });
+      await page.waitForTimeout(400);
+      await foto('peso-lista');
+      const dos = await page.getByLabel('peso, serie 2', { exact: true }).filter({ visible: true }).inputValue();
+      if (dos !== '40') mal.push(`la segunda serie quedó con «${dos}», no con 40`);
+      mal.push(...errores);
+      await context.close();
+    }
+    return mal;
   },
   async 'lo que llega de la nube a medio pintar no se pierde'(b) {
     // Atleta abierta de golpe (un aviso, un enlace) con la nube contestando antes, durante y después de que se pinta.

@@ -166,7 +166,7 @@ export const intensityOf = (d: Pick<Draft, 'light'>): Intensity | null => (d.lig
 export const marksSets = (d: Draft) => d.source === 'guided' && !d.editing;
 
 /** Lo que se agrega nace hecho a mano, al corregir y después de «Cambió algo»; a media sesión guiada, sin marcar. */
-const bornDone = (d: Draft) => !marksSets(d) || !!d.correcting;
+export const bornDone = (d: Draft) => !marksSets(d) || !!d.correcting;
 
 export function toggleDone(d: Draft, i: number, j: number): Draft {
   return { ...d, done: d.done.map((row, k) => (k === i ? row.map((v, n) => (n === j ? !v : v)) : row)) };

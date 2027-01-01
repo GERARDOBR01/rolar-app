@@ -70,6 +70,11 @@ escribe() { local first=1; for line in "$@"; do [ $first = 1 ] || adb shell inpu
 # El lugar que se ve («Lugar: Miami»), y que dos días del mismo tipo no lo repitan.
 lugar() { leer; python3 "$AQUI/ui.py" empieza "Lugar:" ui.xml || true; }
 distintos() { [ -n "$1" ] && [ "$1" != "$2" ] || { echo "::error::Se repitió el lugar ($3): «$1» y «$2»."; exit 1; }; }
+# Guardar la hoja como salió. Si a algo le falta peso pregunta «¿Con cuánto?»: aquí se guarda sin él (decisión 0091).
+salio() {
+  toca "Salió como en la hoja"; leer
+  if python3 "$AQUI/ui.py" hay "Guardar sin peso" ui.xml; then foto con-cuanto; busca "Guardar sin peso"; toca "Guardar sin peso"; fi
+}
 # El Atleta que se ve (su etiqueta de accesibilidad: qué hace y cómo viene).
 monito() { leer; python3 "$AQUI/ui.py" empieza "Tu Atleta" ui.xml || true; }
 # Desliza a la izquierda en la parte de arriba (la escena o el disco) y revisa que cambie el monito.
@@ -144,7 +149,7 @@ toca "Hoy"; dia 2026-12-02
 toca "Ver la hoja"; hay "Salió como en la hoja"; foto la-hoja
 # Cómo se sintió, desde la hoja (decisión 0036): un toque y la fila lo dice.
 toca "Press banca"; toca "Cómo se sintió"; hay "Al límite"; foto como-se-sintio; toca "Fácil"; contiene "Se sintió: fácil"; foto la-hoja-facil
-toca "Salió como en la hoja"; sleep 3; hay "Hecho."; foto hecho
+salio; sleep 3; hay "Hecho."; foto hecho
 toca "Listo"; hay "Listo"; foto hoy-listo
 
 # ── Diario y jiu jitsu ──
@@ -248,7 +253,7 @@ adb shell pm clear $PKG > /dev/null; adb shell pm grant $PKG android.permission.
 DESDE=1450; TAPA=1560; adb shell wm size 1080x1920; adb shell wm density 480; adb shell settings put system font_scale 1.3
 ( n=50; dia 2026-12-02; hay "Hoy"; grande hoy-gym; busca "Cómo estás"; grande hoy-abajo ) || mal=1
 ( n=55; dia 2026-12-02; busca "Ver la hoja"; toca "Ver la hoja"; hay "Salió como en la hoja"; grande hoja; sube; grande hoja-abajo
-  toca "Salió como en la hoja"; sleep 3; hay "Hecho."; grande hecho ) || mal=1
+  salio; sleep 3; hay "Hecho."; grande hecho ) || mal=1
 ( n=60; dia 2026-12-02; toca "Diario"; hay "Sesiones"; grande diario; toca "Tu cuerpo"; sleep 2; grande diario-cuerpo; toca "Ejercicios"; sleep 2; grande diario-ejercicios; sube; grande diario-ejercicios-abajo ) || mal=1
 ( n=65; dia 2026-12-01; grande hoy-jiu-jitsu; busca "Anotar jiu jitsu"; toca "Anotar jiu jitsu"; hay "Qué fue"; grande jiu-jitsu; sube; grande jiu-jitsu-abajo ) || mal=1
 ( n=70; dia 2026-12-02; toca "Tú"; busca "Comida de hoy"; toca "Comida de hoy"; hay "Porciones"; grande comida ) || mal=1
