@@ -24,6 +24,7 @@ import {
   totalLine,
   type Draft,
   type Feel,
+  tiredNote,
 } from '@rolar/core';
 import { useState } from 'react';
 import { Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
@@ -131,6 +132,8 @@ export function FocusSet({
   const unit = set.unit ?? 'kg';
   const timed = set.duration_s != null && set.reps == null;
   const last = draft.last[i];
+  // Por qué hoy son menos series.
+  const tired = tiredNote(draft, ex.exercise_id);
   const hint = hintOf(draft, i);
   const kind = setKind(set);
   const partners = partnersOf(draft.log.exercises, i).map((k) => exerciseName(draft.log.exercises[k]!.exercise_id));
@@ -202,6 +205,7 @@ export function FocusSet({
                 {partners.length > 0 && <Text style={[styles.line, { color: tone.text }]}>En superserie con {partners.join(' y ')}</Text>}
                 {notes[ex.exercise_id] ? <Text style={[styles.line, { color: tone.text }]}>{notes[ex.exercise_id]}</Text> : null}
                 {total ? <Text style={styles.line}>{total}</Text> : plates ? <Plates {...plates} /> : null}
+                {tired ? <Text style={[styles.line, { color: tone.text }]}>{tired}</Text> : null}
                 {last ? <Text style={[styles.line, styles.lineMuted]}>La última vez: {last}</Text> : null}
               </View>
               {hint ? (

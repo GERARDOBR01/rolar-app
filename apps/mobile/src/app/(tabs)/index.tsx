@@ -225,14 +225,10 @@ export default function Hoy() {
   const shownOptions = alsoGym ? gymOptions : options;
   const shown = shownOptions.length ? shownOptions[pick % shownOptions.length]! : null;
   // Lo que te espera en la hoja, antes de abrirla: la arma la misma función que la abre (decisión 0086).
-  const summary = useMemo(() => {
-    if (!userId || !data || draft || !shown?.focus) return null;
-    const template = routines.templates.find((t) => t.id === shown.template);
-    const sheet = sheetOnPhone(userId, data, shown, template, now);
-    return sheet?.exercises.length ? sheetSummary(sheet) : null;
-    // `mine` y `misses`: la hoja los lee del teléfono, y si cambian hay que volver a armarla.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [userId, data, draft, shown, now, routines.templates, mine, misses]);
+  // Sin useMemo: React Compiler ya la recuerda, y con él se saltaba la pantalla entera.
+  const template = shown?.template ? routines.templates.find((t) => t.id === shown.template) : undefined;
+  const preview = userId && data && !draft && shown?.focus ? sheetOnPhone({ userId, prefs: mine, misses, data, option: shown, template, now }) : null;
+  const summary = preview?.exercises.length ? sheetSummary(preview) : null;
   const matDay = !!ctx && matToday(ctx, options);
   const toReview = data?.toReview ?? [];
   // Lo que toca comer hoy (decisión 0030): la misma cuenta que Comida, con lo que te toca entrenar. Sin peso, nada.

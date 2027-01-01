@@ -46,6 +46,7 @@ export function ExerciseLine({
   done,
   onToggleDone,
   last,
+  tired,
   hint,
   hintLabel,
   onApplyHint,
@@ -74,6 +75,8 @@ export function ExerciseLine({
   onToggleDone?: (j: number) => void;
   /** «4 de 8 con 85 kg, el lunes». */
   last?: string | null;
+  /** «Espalda cargada: hoy, pocas series.» (tiredNote). */
+  tired?: string | undefined;
   /** «Llegaste a 12 en todas: sube a 32.5 kg y vuelve a 8.», con el botón para aceptarlo. */
   hint?: string | null;
   /** «Subir» o «Bajar» (progressionVerb). */
@@ -171,6 +174,7 @@ export function ExerciseLine({
                 <Text style={note ? styles.note : styles.link}>{note ? `${note} (cambiar)` : '+ Nota fija para este ejercicio'}</Text>
               </Pressable>
             ))}
+          {tired && <Text style={styles.note}>{tired}</Text>}
           {last && (
             <View style={styles.lastRow}>
               <Muted style={styles.lastText}>La última vez: {last}</Muted>

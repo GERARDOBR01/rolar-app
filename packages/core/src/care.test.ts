@@ -24,6 +24,12 @@ const gym = (ago: number, id: string, sets: number, more: Partial<GymActivity> =
 const ALL = [...PARTS];
 const corridas = SEMANAS.map((a) => ({ a, dias: entrenar(a, 12) }));
 
+/**
+ * A estas sí les cuesta más, y se acepta (decisión 0086): casi todas van al gym una vez por semana y ruedan cinco, así que su pierna y su
+ * espalda nunca llegan frescas. Por nombre, para que ninguna otra se cuele.
+ */
+const CUESTA = ['sin días fijos, lunes, miércoles y viernes (sparring)', 'sin días fijos, cinco de tapete (mixed)', '1 de gym, cinco de tapete (mixed)', '1 de gym, cinco de tapete (sparring)'];
+
 describe('semanas enteras de atletas', () => {
   it('nada de una parte que «Tu cuerpo» marca con descanso entra sin cuidar, ni va al fallo aunque solo ayude', () => {
     const mal: string[] = [];
@@ -55,7 +61,7 @@ describe('semanas enteras de atletas', () => {
     const subidas = (dias: (typeof corridas)[number]['dias']) => dias.flatMap((d) => d.rutina?.exercises ?? []).filter((e) => e.progression?.kind === 'up').length;
     const mal: string[] = [];
     for (const { a, dias } of corridas) {
-      if (a.tapete.length < 2 || (a.gym?.length ?? 0) < 2) continue;
+      if (a.tapete.length < 2 || CUESTA.includes(a.nombre)) continue;
       const antes = entrenar({ ...a, sinCuidar: true }, 12);
       for (const [parte, m] of Object.entries({ pecho: ['chest', 'shoulders'], espalda: ['back'], pierna: ['quads', 'hamstrings', 'glutes'] }))
         if (suma(dias, m) < 0.75 * suma(antes, m) && suma(dias, m) < 7 * 12) mal.push(`${a.nombre}: ${parte} de ${suma(antes, m)} a ${suma(dias, m)}`);
@@ -90,6 +96,22 @@ describe('la hoja', () => {
     expect(work(plan([1, 3, 5, 7, 9].map((d) => gym(d, 'back_squat', 2)).concat(gym(11, 'back_squat', 4))).sets)).toBe(2);
   });
 
+  const con = (ago: number, n: number, reps: number, weight: number): GymActivity => ({ ...gym(ago, 'back_squat', n), exercises: [{ exercise_id: 'back_squat', sets: Array.from({ length: n }, () => ({ reps, weight, unit: 'kg' as const })) }] });
+  it('un intento de máximo no es un día cuidado: no se rellena con más series', () => {
+    const plan = (history: GymActivity[]) => planWith({ history, intensity: 'train', pains: [], today: TODAY })('back_squat').sets;
+    expect(plan([con(3, 1, 1, 140), con(10, 4, 8, 100)])).toMatchObject([{ reps: 1, weight: 140 }]);
+    expect(plan([con(3, 2, 3, 120), con(10, 5, 5, 100)])).toHaveLength(2);
+  });
+  it('subir de peso en un día cuidado se queda, y no termina en «baja»', () => {
+    const igual = [con(6, 4, 8, 100), con(9, 4, 8, 100), con(12, 4, 8, 100)];
+    for (const cuidados of [[con(3, 2, 6, 105)], [con(2, 2, 7, 105), con(4, 2, 7, 105)]]) {
+      const p = planWith({ history: [...cuidados, ...igual], intensity: 'train', pains: [], today: TODAY })('back_squat');
+      expect(work(p.sets)).toBe(4);
+      expect(p.sets[0]!.weight).toBe(105);
+      expect(p.progression?.kind ?? 'up').toBe('up');
+    }
+  });
+
   it('lo que cargó el gym no sube; si fue el tapete, puede, con pocas series. Lo que solo ayuda, igual', () => {
     const top = (ago: number, id: string): GymActivity => ({ ...gym(ago, id, 9), exercises: [{ exercise_id: id, sets: Array.from({ length: 9 }, () => ({ reps: 12, weight: 60, unit: 'kg' as const })) }] });
     const plan = (ago: number, id: string, care: Part[]) => planWith({ history: [top(ago, id)], intensity: 'train', pains: [], today: TODAY, care })(id);
@@ -109,8 +131,8 @@ describe('la hoja', () => {
     const template = { id: 't', name: 'Mi 5x5', focus: 'legs', in_plan: true, position: 0, used_at: null, exercises: [{ exercise_id: 'back_squat', sets: Array.from({ length: 5 }, () => ({ reps: 5 })) }] } as unknown as Template;
     const r = routineFromTemplate({ template, intensity: 'train', care: ['legs'], history: [gym(1, 'back_squat', 5)], pains: [], today: TODAY });
     expect(work(r.exercises[0]!.sets)).toBe(5);
-    const day: DayOption = { kind: 'train', focus: 'legs', title: 'Pierna', reasons: ['Pierna viene cargada: hoy, pocas series.'], care: ['legs'] };
-    expect(withPlan([day], template, [])[0]).toMatchObject({ care: ['legs'], reasons: ['Pierna viene cargada: hoy, lejos del fallo.'] });
+    const day: DayOption = { kind: 'train', focus: 'legs', title: 'Pierna', reasons: ['Pierna viene cargada: de eso, pocas series.'], care: ['legs'] };
+    expect(withPlan([day], template, [])[0]).toMatchObject({ care: ['legs'], reasons: ['Pierna viene cargada: ahí, lejos del fallo.'] });
   });
 
   it('el borrador recuerda lo cargado: lo que entra al cambiar un ejercicio también se cuida y lo dice', () => {

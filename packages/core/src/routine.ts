@@ -60,6 +60,9 @@ const REST_DAYS = 42;
 const CARE_SETS = 2;
 /** Cuántas veces atrás se busca cómo era antes de recortarlo. */
 const CARE_MEMORY = 4;
+/** Qué tan parecida tiene que ser: las reps, al menos esta parte (al subir de peso se vuelve a la parte baja del rango); el peso, a estos escalones. */
+const CARE_REPS = 0.6;
+const CARE_STEPS = 2;
 /** Cuánta técnica pide cada nivel del libro, para compararlos. */
 const LEVEL_RANK = { beginner: 0, intermediate: 1, advanced: 2 } as const;
 
@@ -284,10 +287,13 @@ function planExercise(id: string, ctx: PlanContext, given?: GymSet[], swap = tru
   const noon = Date.parse(`${ctx.today}T12:00:00`);
   const fromGym = bodyParts(ctx.newest, noon).some((p) => p.state !== 'fresh' && (own ? p.part === part : ctx.care!.includes(p.part) && partsOf(id).includes(p.part)));
   const due = (ctx.intensity === 'train' || !!ctx.grow) && !fromGym;
-  const { sets: all, last, progression } = planFresh(id, { ...ctx, grow: due }, given, false);
+  // Lo que solo ayuda conserva su salida si se estancó: bajar o cambiar por uno parecido.
+  const { sets: all, last, progression } = planFresh(id, { ...ctx, grow: due }, given, !own && swap);
   const calm = all.map(({ to_failure: _f, ...s }): GymSet => s);
+  const bare = (p: Progression) => ({ ...p, sets: p.sets.map(({ to_failure: _f, ...s }): GymSet => s) });
   const up = due && progression?.kind === 'up' ? progression : null;
-  if (!own) return { exercise_id: id, sets: calm, last, progression: up && { ...up, sets: up.sets.map(({ to_failure: _f, ...s }) => s) } };
+  const out = progression && (progression.kind !== 'up' || progression.plateau);
+  if (!own) return { exercise_id: id, sets: calm, last, progression: up || out ? bare(progression!) : null };
   // En una rutina tuya las series son tuyas; en la que arma Rolar, pocas.
   const trim = (sets: GymSet[]) => (given ? sets : least(sets));
   return { exercise_id: id, sets: trim(calm), last, progression: up && { ...up, sets: trim(up.sets) }, care: part };
@@ -301,21 +307,25 @@ function least(sets: GymSet[]): GymSet[] {
   return sets.filter((s) => !isWork(s) || ++n <= CARE_SETS);
 }
 
-/**
- * Tus sesiones fuertes sin contar como medida las recortadas: una de dos series con otra más larga poco antes es de un día en que esa
- * parte venía cargada. Sin esto, cada día cuidado dejaba dos series para siempre (decisiones 0034 y 0086). Si te quedas en dos a
- * propósito, a las cuatro veces ya es lo tuyo. No se guarda nada nuevo: se ve en el historial.
- */
-function fullSets(sessions: GymSet[][]): { sets: GymSet[]; full: GymSet[][] } | null {
-  const work = (sets: GymSet[]) => sets.filter(isWork).length;
-  const longer = (k: number) => (work(sessions[k]!) <= CARE_SETS ? sessions.slice(k + 1, k + 1 + CARE_MEMORY).find((s) => work(s) > CARE_SETS) : undefined);
-  const first = sessions[0];
-  if (!first) return null;
-  const before = longer(0);
-  const last = first.filter(isWork).at(-1);
-  const sets = before && last ? [...first, ...Array.from({ length: work(before) - work(first) }, () => ({ ...last }))] : first;
-  return { sets, full: sessions.filter((_, k) => !longer(k)) };
+/** Si una sesión corta es la misma de siempre con menos series: peso parecido y reps parecidas. Un intento de máximo no lo es. */
+function shortOf(short: GymSet[], long: GymSet[], id: string): boolean {
+  const [a, b] = [short.filter(isWork), long.filter(isWork)];
+  const first = a[0];
+  const was = b[0];
+  if (!first || !was || a.length > CARE_SETS || b.length <= CARE_SETS) return false;
+  const least = (x: GymSet[]) => Math.min(...x.map((s) => s.reps ?? s.duration_s ?? 0));
+  if (least(a) < least(b) * CARE_REPS) return false;
+  if (!first.weight || !was.weight) return !first.weight && !was.weight;
+  const room = CARE_STEPS * weightStep(id, was.unit ?? 'kg');
+  return first.unit === was.unit && a.every((s) => Math.abs((s.weight ?? 0) - was.weight!) <= room + 1e-9);
 }
+
+/**
+ * Cuáles de tus días fuertes (lo más nuevo primero) fueron recortados porque esa parte venía cargada. Se tratan como un día suave: lo
+ * que ganaste se queda, pero no son tu medida ni cuentan para estancado. Sin esto, cada día cuidado dejaba dos series para siempre
+ * (decisiones 0034 y 0086). Si te quedas en dos a propósito, a la quinta vez ya es lo tuyo. No se guarda nada: se ve en el historial.
+ */
+const trimmedDay = (days: GymSet[][], k: number, id: string): boolean => days.slice(k + 1, k + 1 + CARE_MEMORY).some((long) => shortOf(days[k]!, long, id));
 
 function planFresh(id: string, { newest, intensity, grow, trim, pains, today, style: wanted, goal, exclude, fit, taken }: PlanContext, given?: GymSet[], swap = true): PlannedExercise {
   const young = !!fit?.young;
@@ -323,12 +333,12 @@ function planFresh(id: string, { newest, intensity, grow, trim, pains, today, st
   const item = catalogItem(id);
   const setsIn = (s: GymActivity) => s.exercises.filter((x) => x.exercise_id === id).flatMap((x) => x.sets);
   const sessions = newest.filter((s) => setsIn(s).length > 0);
-  const strong = sessions.filter((s) => s.intensity !== 'light');
+  const loud = sessions.filter((s) => s.intensity !== 'light');
+  const loudSets = loud.map(setsIn);
+  const strong = loud.filter((_, k) => !trimmedDay(loudSets, k, id));
   // Lo que se enseña es tu última vez, haya sido como haya sido; lo que se planea sale de la última fuerte.
   const session = sessions[0];
-  const strongAll = strong.map(setsIn);
-  const measured = fullSets(strongAll);
-  const strongSets = measured?.sets ?? null;
+  const strongSets = strong[0] ? setsIn(strong[0]) : null;
   // Los días suaves después del último fuerte, del más nuevo al más viejo: el primero en que ganaste algo.
   const since = strong[0] ? sessions.slice(0, sessions.indexOf(strong[0])) : [];
   let gained: GymSet[] | null = null;
@@ -365,12 +375,12 @@ function planFresh(id: string, { newest, intensity, grow, trim, pains, today, st
   const written = given?.find((s) => s.set_type !== 'warmup')?.reps;
   const range = young ? YOUNG_REPS : written !== undefined ? repRange(written) : rangeOf(sessions.map((x) => ({ date: localDate(new Date(x.at)), sets: setsIn(x) })), id);
   // Si toca subir; si no, si llevas tres veces igual (tus últimos tres días fuertes: uno suave trae menos reps a propósito).
-  const recent = (measured?.full ?? []).slice(0, 3);
+  const recent = strong.slice(0, 3).map(setsIn);
   const up = !sore && gap < STALE_DAYS && lastSets.length && (intensity === 'train' || grow) ? progressionFor(lastSets, id, before && setsIn(before), range, young) : null;
   // Bajar por estancado, solo en un día fuerte, si no ganaste nada desde entonces y no se te hizo fácil.
   const stall = !sore && gap < STALE_DAYS && !up && !gained && intensity === 'train' && feelOf(lastSets) !== 'easy' ? stallFor(recent, id, range) : null;
   // Si ya topaste ahí por semanas, bajar otra vez da lo mismo: se cambia por uno parecido un tiempo (decisión 0066).
-  const other = stall && swap && isPlateau(strong.flatMap((s, n) => (measured!.full.includes(strongAll[n]!) ? [{ date: localDate(new Date(s.at)), sets: strongAll[n]! }] : [])), id) ? alternative(id, pains, exclude, fit, taken) : null;
+  const other = stall && swap && isPlateau(strong.map((s) => ({ date: localDate(new Date(s.at)), sets: setsIn(s) })), id) ? alternative(id, pains, exclude, fit, taken) : null;
   if (other) {
     const fresh = planExercise(other.id, { newest, intensity, ...(grow ? { grow } : {}), ...(trim ? { trim } : {}), pains, today, style, ...(goal ? { goal } : {}), ...(young ? { fit } : {}) }, undefined, false);
     const text = `Seis semanas sin mejorar: cambia a ${other.names.es.toLowerCase()}.`;
@@ -400,7 +410,7 @@ export interface RoutineInput {
   grow?: boolean;
   /** Cuánto se quita en un día suave: la mitad, o un tercio (DayOption.trim). */
   trim?: 'third';
-  /** Las partes que hoy vienen cargadas (DayOption.care): salen o van con lo mínimo. */
+  /** Las partes que hoy vienen cargadas (DayOption.care): entran una vez, con pocas series. */
   care?: readonly Part[];
   /** Tus sesiones de gym, en cualquier orden. */
   history: GymActivity[];

@@ -52,7 +52,7 @@ export function addMiss(list: Miss[], m: Miss): Miss[] {
 }
 
 /**
- * El día con lo que dijiste hoy encima. Era mucho: esa opción va suave. Era poco: van todas las series, pero no sube de peso ni va al fallo (puede haber clase mañana).
+ * El día con lo que dijiste hoy encima. Era mucho: esa opción va suave. Era poco: van todas las series, pero ninguna al fallo: mañana puede haber clase.
  * No tocaba: se va al final. El largo se acomoda al armar la rutina (`sizeNudge`).
  */
 export function withMisses(options: DayOption[], misses: Miss[], today: string): DayOption[] {

@@ -15,20 +15,26 @@ nada. «Suave» quería decir dos cosas: la mitad de las series (cansado, descar
 - **Subir, solo si lo cargó el tapete.** Si lo cargó el gym, no sube. Quien rueda diario siempre trae algo cargado y no avanzaría nunca.
 - **Tu rutina es tuya.** Sus series no se tocan: solo se deja de llegar al fallo. Si la abres desde Tus rutinas, va tal cual.
 - **Fuerte, normal y suave** (`effortOf`). Normal es un tercio menos solo por el tapete. Lo guardado no cambia: sigue siendo `train` o `light`.
-- **El porqué es causa y efecto:** «Ayer fue jiu jitsu, esfuerzo 7. Pierna viene cargada: hoy, pocas series.»
+- **El porqué es causa y efecto:** «Ayer fue jiu jitsu, esfuerzo 7. Pierna viene cargada: de eso, pocas series.»
 - **Un renglón antes del botón:** «6 ejercicios, unos 35 min». Lo dice la misma función que arma la hoja (`sheetFor`).
-- **Un día cuidado no es tu medida.** Dos series con una sesión más larga poco antes no cuentan: la siguiente vuelve a las de siempre.
+- **Un día cuidado no es tu medida.** Se trata como un día suave: lo que ganaste se queda y las series vuelven a las de siempre. Solo si se parece
+  a tu sesión normal: un intento de máximo no es un día cuidado.
 
 | | Antes | Ahora |
 |---|---|---|
 | Días con algo cargado sin cuidar | 24% | 0% |
-| Subidas de peso, quien rueda dos veces o más | 1,795 | 1,675 |
+| Subidas de peso, quien rueda dos veces o más | 2,199 | 2,048 |
 | Lo más que esperó una parte, con tapete dos veces o más | 8 días | 8 días |
 
 **Lo que se probó y no.** Sacar del día lo cargado, y dejar que lo demás tomara su lugar: la espalda bajaba de cuatro series por semana, el día
 de cuerpo completo dejaba de serlo y el hueco se llenaba de cuello. Lo atraparon las pruebas de atletas y el auditor.
 
-**Lo que cuesta.** Quien rueda cinco días sube menos seguido: hasta 31% menos, y aun así más de una vez y media por semana. La pierna de dos de esas
-semanas baja hasta 34% en series, y le quedan más de siete por semana. Quien se quede a propósito en dos series verá las de antes cuatro veces más. El
-tiempo es una cuenta (40 segundos por serie más su descanso), sin calentar. «Cargado» es como estaba al abrir la hoja: en la noche puede
-haber cambiado.
+**Lo que cuesta.**
+- Nadie pierde más de una cuarta parte de sus series o de sus subidas, salvo que le queden siete series por parte y una subida y media por
+  semana. Ese piso es criterio nuestro.
+- **Cuatro semanas pasan de ahí**, y la prueba las lista por nombre. Con una sesión de gym y cinco de tapete, la pierna baja de tres series
+  por semana a dos. Sin días fijos y con cinco de tapete, las subidas bajan de 18 a 10 en doce semanas. Sin días fijos y con tres de sparring,
+  la pierna baja de 10 a 6 series. Que lo lea un entrenador, junto con el día fuerte para quien rueda diario.
+- Quien se quede a propósito en dos series verá las de antes cuatro veces más.
+- El tiempo es una cuenta (40 segundos por serie más su descanso), sin calentar.
+- «Cargado» es como estaba al abrir la hoja: en la noche puede haber cambiado.

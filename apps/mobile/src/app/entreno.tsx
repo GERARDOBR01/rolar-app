@@ -97,6 +97,7 @@ import { logOf, painsOf, withPending, type DayData, type HistoryData, type Outbo
 import { useExerciseNotes } from '@/lib/exercise-notes';
 import { useExercisePrefs } from '@/lib/exercise-prefs';
 import { hideWorkout, showWorkout } from '@/lib/notify';
+import { readMisses } from '@/lib/misses';
 import { useOutbox } from '@/lib/outbox';
 import { putPain } from '@/lib/pains';
 import { readPrefs, routineProfile, usePrefs } from '@/lib/prefs';
@@ -131,7 +132,7 @@ function initialDraft(userId: string, params: Params, entries: OutboxEntry[]): D
   const option = d ? null : optionOf(params);
   const template = option?.template ? readTemplates(userId).find((t) => t.id === option.template) : undefined;
   if (option && (template || option.focus)) {
-    const routine = sheetOnPhone(userId, merged, option, template, Date.now());
+    const routine = sheetOnPhone({ userId, prefs: readPrefs(userId), misses: readMisses(userId), data: merged, option, template, now: Date.now() });
     // Con lo que duele no quedó nada: se dice, en vez de abrir una hoja vacía (decisión 0085).
     if (!routine?.exercises.length) return null;
     // Recuerda de qué rutina salió: al guardar, tu plan sigue con la siguiente (si la descartas, no cuenta).
@@ -560,6 +561,7 @@ export default function Entreno() {
                   }}
                   onUnit={(u) => edit({ ...draft, log: setUnit(draft.log, i, u) })}
                   onPerSide={(v) => edit({ ...draft, log: setPerSide(draft.log, i, v) })}
+                  tired={tiredNote(draft, ex.exercise_id)}
                   note={notes[ex.exercise_id]}
                   onNote={(t) => setNote(ex.exercise_id, t)}
                   {...(marks && !draft.editing ? { onActions: () => setActing({ i, anchor: null }) } : {})}

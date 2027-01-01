@@ -99,7 +99,7 @@ export interface DayOption {
    */
   matwork?: true;
   /**
-   * Lo que «Tu cuerpo» marca con descanso en este momento: en la hoja sale o va con lo mínimo. Se calcula una vez, aquí, para que
+   * Lo que «Tu cuerpo» marca con descanso en este momento: en la hoja va una vez, con pocas series. Se calcula una vez, aquí, para que
    * Hoy, la hoja y «Tu cuerpo» no se contradigan (decisión 0086).
    */
   care?: Part[];
@@ -140,8 +140,8 @@ export function painRest(pains: Pain[]): DayOption {
 }
 
 /** Cómo termina la frase de lo cargado: en la hoja de Rolar y en una rutina tuya. */
-export const CARE_END = ': hoy, pocas series.';
-export const CARE_OWN = ': hoy, lejos del fallo.';
+export const CARE_END = ': de eso, pocas series.';
+export const CARE_OWN = ': ahí, lejos del fallo.';
 /** Para concordar: «la pierna viene cargada», «el pecho viene cargado». */
 const CARGADA = new Set<Part>(['legs', 'back']);
 const HARD_BJJ: BjjKind[] = ['sparring', 'competition'];
@@ -289,8 +289,11 @@ function decide(ctx: DayContext, care: Part[]): DayOption[] {
   const wholeWeek = goesWhole(planned, mat);
 
   // Causa y efecto: qué viene cargado y qué le hace a la hoja. Solo lo que de verdad lleva gym (agarre y cuello van con el tapete).
-  const held = care.filter((p) => p === 'legs' || p === 'back' || p === 'chest' || p === 'shoulder');
-  const careLine = held.length ? `${capitalize(joinParts(held.map((p) => PART_NAME[p].toLowerCase())))} ${held.length > 1 ? (held.every((p) => CARGADA.has(p)) ? 'vienen cargadas' : 'vienen cargados') : CARGADA.has(held[0]!) ? 'viene cargada' : 'viene cargado'}${CARE_END}` : null;
+  const careFor = (foci: readonly Focus[]): string | null => {
+    const held = care.filter((p) => p !== 'grip' && p !== 'core' && p !== 'neck' && p !== 'arm' && foci.some((f) => FOCUS[f].muscles.slice(0, 2).some((m) => partOfMuscle(m) === p)));
+    return held.length ? `${capitalize(joinParts(held.map((p) => PART_NAME[p].toLowerCase())))} ${held.length > 1 ? (held.every((p) => CARGADA.has(p)) ? 'vienen cargadas' : 'vienen cargados') : CARGADA.has(held[0]!) ? 'viene cargada' : 'viene cargado'}${CARE_END}` : null;
+  };
+  const careLine = careFor(FOCI);
 
   // Las frases que pueden explicar una opción de gym, en orden de importancia.
   function gymReasons(f: Focus, kind: OptionKind, whole = false, eased = false): string[] {
@@ -322,6 +325,8 @@ function decide(ctx: DayContext, care: Part[]): DayOption[] {
     else if (camp?.phase === 'build') out.push(campLine(camp));
     if (!activities.length) out.push('Para empezar. Rolar aprende de lo que anotes.');
     // Lo que de verdad cambió la hoja va antes que la explicación de siempre.
+    const own = whole ? null : careFor([f]);
+    if (own) out.push(own);
     if (whole && careLine) out.push(careLine);
     else if (whole) out.push(planned === 1 || planned === 2 ? `Vas al gym ${planned === 1 ? 'un día' : 'dos días'} por semana: cada vez, todo el cuerpo.` : 'Ruedas seguido: cada día de gym, un poco de todo.');
     // Nunca sin decir por qué.
