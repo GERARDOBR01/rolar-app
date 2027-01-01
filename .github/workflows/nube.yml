@@ -53,6 +53,8 @@ concurrency:
 jobs:
   desplegar:
     runs-on: ubuntu-latest
+    # Los secretos viven ahí y solo se abren desde main (docs/oficinas/secretos.md).
+    environment: publicar
     timeout-minutes: 15
     env:
       # Los secretos van solo en los pasos que los usan: `npm ci` corre código de otros y no debe verlos (decisión 0069).

@@ -41,14 +41,19 @@ const ROTOS = [
   ['flujos', 'pull_request_target', { '.github/workflows/x.yml': 'on:\n  pull_request_target:\npermissions:\n  contents: read\n' }],
   ['flujos', 'checkout que deja el token', cambiar(NUBE, 'persist-credentials: false', 'fetch-depth: 1')],
   ['flujos', 'checkout que solo lo dice en un comentario', cambiar(NUBE, 'persist-credentials: false', 'fetch-depth: 1 # persist-credentials: false')],
+  ['flujos', 'secretos fuera del environment', cambiar(NUBE, '    environment: publicar\n', '')],
+  ['flujos', 'el environment de otro trabajo no cuenta', { '.github/workflows/x.yml': 'permissions:\n  contents: read\njobs:\n  a:\n    environment: publicar\n    steps:\n      - run: ls\n  b:\n    steps:\n      - run: ls\n        env:\n          T: ${{ secrets.X }}\n' }],
+  ['flujos', 'todos los secretos de un jalón', { '.github/workflows/x.yml': "permissions:\n  contents: read\njobs:\n  b:\n    steps:\n      - run: ls\n        env:\n          T: ${{ secrets['X'] }}\n" }],
+  ['flujos', 'heredar los secretos', { '.github/workflows/x.yml': 'permissions:\n  contents: read\njobs:\n  b:\n    uses: ./.github/workflows/y.yml\n    secrets: inherit\n' }],
   ['flujos', 'sin permisos', { '.github/workflows/x.yml': 'on: push\n' }],
   ['flujos', 'APK como artefacto', { '.github/workflows/x.yml': 'permissions:\n  contents: read\njobs:\n  a:\n    steps:\n      - uses: actions/upload-artifact@x\n        with:\n          path: rolar.apk\n' }],
   ['acciones-fijas', 'una etiqueta', cambiar(NUBE, /actions\/checkout@\w+/, 'actions/checkout@v4')],
   ['acciones-fijas', 'latest', cambiar(NUBE, 'version: 3.8.0', 'version: latest')],
   ['acciones-fijas', 'eas-cli sin versión', { '.github/workflows/x.yml': 'jobs:\n  a:\n    steps:\n      - run: npx -y eas-cli@28 update\n' }],
-  ...['npx -y eas-cli@28.5.0 update', 'npx eas-cli@28.5.0 update', 'npx --package=eas-cli -y eas update', 'npm exec -y eas-cli -- update', 'npm i -g eas-cli && eas update', 'npm --silent install eas-cli', 'bunx eas-cli update']
+  ...['npx -y eas-cli@28.5.0 update', 'npx eas-cli@28.5.0 update', 'npx --package=eas-cli -y eas update', 'npm exec -y eas-cli -- update', 'npm i -g eas-cli && eas update', 'npm --silent install eas-cli', 'npm --prefix tools/eas ci', 'npm rebuild', 'bunx eas-cli update',
+    '|\n          npm \\\n            exec eas-cli']
     .map((orden) => ['acciones-fijas', `con un secreto: ${orden}`, { '.github/workflows/x.yml': `jobs:\n  a:\n    steps:\n      - run: ${orden}\n        env:\n          T: \${{ secrets.X }}\n` }]),
-  ...['run: npm ci --prefix tools/eas', 'run: npm i --ignore-scripts --prefix tools/eas', 'run: cd tools/eas && npm ci', 'run: npm ci --ignore-scripts --prefix tools/eas && npm ci --prefix tools/eas', 'run: npm ci\n        working-directory: tools/eas']
+  ...['run: npm ci --prefix tools/eas', 'run: npm i --ignore-scripts --prefix tools/eas', 'run: cd tools/eas && npm ci', 'run: npm ci --ignore-scripts --prefix tools/eas && npm ci --prefix tools/eas', 'run: npm ci\n        working-directory: tools/eas', 'run: npm --prefix tools/eas ci', 'run: npm ci --ignore-scripts --ignore-scripts=false --prefix tools/eas']
     .map((paso) => ['acciones-fijas', `tools/eas sin cuidado: ${paso}`, { '.github/workflows/x.yml': `jobs:\n  a:\n    steps:\n      - ${paso}\n` }]),
   ['acciones-fijas', 'sin dependabot', { '.github/dependabot.yml': null }],
   ['paquetes', 'otro origen', cambiar('package-lock.json', /"resolved": "https:\/\/registry\.npmjs\.org\//, '"resolved": "https://otro.sitio/')],

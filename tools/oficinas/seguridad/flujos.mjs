@@ -16,6 +16,14 @@ export function pasos(yml) {
   return out.map((p) => p.texto);
 }
 
+/** Los trabajos de un flujo, sin comentarios: { nombre, texto }. */
+export function trabajos(yml) {
+  const s = yml.replace(/(^|\s)#.*$/gm, '');
+  const desde = s.search(/^jobs:\s*$/m);
+  if (desde < 0) return [];
+  return s.slice(desde).split(/^(?= {2}[\w-]+:\s*$)/m).slice(1).map((texto) => ({ nombre: texto.trim().split(':')[0], texto }));
+}
+
 /** Con esto un paso puede fallar sin que el flujo salga en rojo, o no correr. `if: always()` sí corre siempre. */
 const FLOJO = /continue-on-error:\s*(?!false)\S|\bset \+e\b|\bexit 0\b|^\s*(?:- )?shell:|^\s*(?:- )?if:(?!\s*always\(\)\s*$)/m;
 

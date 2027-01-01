@@ -51,6 +51,8 @@ jobs:
     needs: [probado, recorrer, robot]
     if: ${{ !cancelled() && needs.probado.result == 'success' && needs.robot.result == 'success' && (needs.probado.outputs.ok == 'true' || needs.recorrer.result == 'success') }}
     runs-on: ubuntu-latest
+    # Los secretos viven ahí y solo se abren desde main (docs/oficinas/secretos.md).
+    environment: publicar
     # La espera a «Nube» puede llegar a 18.
     timeout-minutes: 50
     env:

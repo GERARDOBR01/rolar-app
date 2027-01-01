@@ -26,6 +26,8 @@ concurrency:
 jobs:
   volver:
     runs-on: ubuntu-latest
+    # Los secretos viven ahí y solo se abren desde main (docs/oficinas/secretos.md).
+    environment: publicar
     timeout-minutes: 10
     env:
       A: ${{ inputs.a }}

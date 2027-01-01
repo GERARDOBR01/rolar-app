@@ -1,6 +1,6 @@
 # El paquete para Google Play (decisión 0019): el AAB firmado con la llave de subida, listo para Play Console.
 # Corre a mano (Actions > «Paquete para Google Play» > Run workflow) y queda como borrador de release «Rolar para Google Play», que solo ve el dueño.
-# Necesita cuatro secretos de Actions (Settings > Secrets and variables > Actions > Secrets):
+# Necesita cuatro secretos en el environment «publicar» (Settings > Environments):
 #   ROLAR_UPLOAD_KEYSTORE_BASE64 (el .jks en base64), ROLAR_UPLOAD_STORE_PASSWORD, ROLAR_UPLOAD_KEY_ALIAS y
 #   ROLAR_UPLOAD_KEY_PASSWORD. La llave vive fuera del repo y nunca se sube. El paso a paso: docs/play-llave.md.
 # Con «ensayo» corre otro trabajo: compila y revisa igual, con una llave inventada que se tira. No toca tus secretos, no puede escribir
@@ -26,6 +26,8 @@ jobs:
   play:
     if: ${{ !inputs.ensayo }}
     runs-on: ubuntu-latest
+    # Los secretos viven ahí y solo se abren desde main (docs/oficinas/secretos.md).
+    environment: publicar
     timeout-minutes: 60
     permissions:
       contents: write

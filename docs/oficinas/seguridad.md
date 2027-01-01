@@ -40,6 +40,10 @@ Cómo se devuelve un respaldo: [`restaurar.md`](restaurar.md).
    antes, o el arreglo no llega como actualización.
 4. Aceptarla en `aceptado.mjs` es lo último, con fecha.
 
+## Los secretos de publicación
+
+Viven en un environment de GitHub que solo se abre desde main. Cómo se prepara y qué hacer si uno se filtra: [`secretos.md`](secretos.md).
+
 ## El paquete de Google Play
 
 `tools/prueba/aab-real.sh` lo revisa al compilarlo (`play.yml`): que hable con la nube de verdad, que no traiga los dobles, que no vaya firmado

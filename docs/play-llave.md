@@ -46,7 +46,8 @@ Si alguna orden de `openssl` se queda pensando sin preguntarte nada, ciérrala c
 cd ~/Documents/Rolar-llave && base64 -w0 upload-key.p12 | clip
 ```
 
-2. Abre <https://github.com/GERARDOBR01/rolar-app/settings/secrets/actions> y toca **New repository secret**. Son cuatro:
+2. Abre <https://github.com/GERARDOBR01/rolar-app/settings/environments>, entra a **publicar** y toca **Add environment secret** (si no existe,
+   haz antes el paso 1 de [`secretos.md`](oficinas/secretos.md)). Ahí solo los abre main. Son cuatro:
 
 | Name (cópialo tal cual) | Secret |
 |---|---|

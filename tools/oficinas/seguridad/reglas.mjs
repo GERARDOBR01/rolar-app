@@ -8,7 +8,7 @@ import path from 'node:path';
 
 import { aviso, diasPara, falla, git, RAIZ, sinRevisar } from '../oficina.mjs';
 import { BLOQUEADOS, CON_SCRIPT, CORREOS, CORREOS_AJENOS, DESTINOS, FECHAS, PAQUETES, PAQUETES_EAS, PERMISOS, TELEFONOS } from './aceptado.mjs';
-import { pasos } from './flujos.mjs';
+import { pasos, trabajos } from './flujos.mjs';
 import { reglasDeLaNube } from './nube.mjs';
 import { reglasDeOficinas } from './oficinas.mjs';
 
@@ -19,8 +19,10 @@ const FLUJOS = /^\.github\/workflows\/.*\.ya?ml$/;
 /** Los dos candados de paquetes: el de la app con sus herramientas, y el de la que publica a los teléfonos. */
 const LOCKS = ['package-lock.json', 'tools/eas/package-lock.json'];
 /** Instalar paquetes, y también correr uno que no está: npx, npm exec y los de otros gestores. */
-const INSTALA = /\bnpm\s+(?:-\S+\s+)*(?:ci|i|in|ins|install|add|clean-install|install-clean|ic|isntall)\b|\b(?:pnpm|yarn|bun)\b/;
-const BAJA = new RegExp(`\\bnpx\\b|\\bbunx\\b|\\bnpm\\s+(?:-\\S+\\s+)*(?:exec|x|init|create)\\b|${INSTALA.source}`);
+const INSTALA = /\bnpm\s+(?:-\S+\s+(?:[^-\s]\S*\s+)??)*?(?:ci|i|in|ins|install|add|clean-install|install-clean|ic|isntall|rebuild|rb)\b|\b(?:pnpm|yarn|bun)\b/;
+/** Un secreto de verdad: el token del flujo lo pone GitHub y el id del proyecto es público. */
+const SECRETO = /\$\{\{[^}]*\bsecrets\b(?!\.(?:GITHUB_TOKEN|SUPABASE_PROJECT_REF)\b)|^\s*secrets:/m;
+const BAJA = new RegExp(`\\bnpx\\b|\\bbunx\\b|\\bnpm\\s+(?:-\\S+\\s+(?:[^-\\s]\\S*\\s+)??)*?(?:exec|x|init|create)\\b|${INSTALA.source}`);
 const linea = (s, i) => s.slice(0, i).split('\n').length;
 
 const SECRETOS = {
@@ -91,6 +93,8 @@ export const reglasDelRepo = [
         const lista = pasos(s);
         // Sin esto, checkout deja el token del repo en .git/config y cualquier paquete que corra después puede subir código con él.
         for (const p of pasos(s.replace(/(^|\s)#.*$/gm, ''))) if (/actions\/checkout@/.test(p) && !/^\s*persist-credentials:\s*false\s*$/m.test(p)) h.push(falla(`${f}: checkout sin «persist-credentials: false»`));
+        // Lo que publica solo se abre desde main: si no, cualquier rama podría cambiar un flujo y llevárselo.
+        for (const t of trabajos(s)) if (SECRETO.test(t.texto) && !/^ {4}environment: publicar$/m.test(t.texto)) h.push(falla(`${f}: «${t.nombre}» usa secretos sin «environment: publicar»`));
         const fuera = lista.reduce((t, p) => t.replace(p, ''), s);
         if (/\$\{\{\s*secrets\.(?!SUPABASE_PROJECT_REF)/.test(fuera.replace(/^\s*#.*$/gm, ''))) h.push(falla(`${f}: un secreto a la vista de todo el flujo; va solo en el paso que lo usa`));
         for (const p of lista) {
@@ -115,9 +119,9 @@ export const reglasDelRepo = [
         for (const m of s.matchAll(/npx -y (\S+)/g)) if (!/@\d+\.\d+\.\d+$/.test(m[1])) h.push(falla(`${f}: ${m[1]} va con su versión exacta`));
         // La versión exacta fija ese paquete y no los cientos que trae: nada se baja junto a un secreto (sin terminal, npx ni pregunta). Lo que
         // publica va instalado antes y sellado (tools/eas), sin correr lo que sus paquetes traigan para instalarse.
-        for (const p of pasos(s.replace(/(^|\s)#.*$/gm, ''))) {
-          if (/secrets\./.test(p) && BAJA.test(p)) h.push(falla(`${f}: se bajan paquetes con un secreto a la vista`));
-          if (/tools\/eas/.test(p) && INSTALA.test(p) && !/^\s*(?:- )?run: npm ci --ignore-scripts\b[^\n;&|]*$/m.test(p)) h.push(falla(`${f}: tools/eas se instala solo con «npm ci --ignore-scripts»`));
+        for (const p of pasos(s.replace(/(^|\s)#.*$/gm, '').replace(/\\\n\s*/g, ' '))) {
+          if (/\bsecrets\b/.test(p) && BAJA.test(p)) h.push(falla(`${f}: se bajan paquetes con un secreto a la vista`));
+          if (/tools\/eas/.test(p) && INSTALA.test(p) && !/^\s*(?:- )?run: npm ci --ignore-scripts(?![^\n]*ignore-scripts=)(?= |$)[^\n;&|]*$/m.test(p)) h.push(falla(`${f}: tools/eas se instala solo con «npm ci --ignore-scripts»`));
         }
         if (/version:\s*latest\b/.test(s)) h.push(falla(`${f}: «latest» cambia sin avisar`));
       }
