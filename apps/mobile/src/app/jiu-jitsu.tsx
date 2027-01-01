@@ -28,6 +28,7 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 
+import { AboveKeyboard } from '@/components/AboveKeyboard';
 import { NumField } from '@/components/NumField';
 import { Persona } from '@/components/Persona';
 import { askDelete, Button, Choice, Field, Group, GroupBox, LinkRow, Muted, Toggles } from '@/components/ui';
@@ -128,140 +129,142 @@ function Log() {
   }
 
   return (
-    <ScrollView style={styles.screen} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-      <Stack.Screen options={{ title: editing ? 'Corregir jiu jitsu' : 'Anotar jiu jitsu' }} />
-      <Hero />
-      {aim && (
-        <Group title="Tu intención">
+    <AboveKeyboard>
+      <ScrollView style={styles.screen} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        <Stack.Screen options={{ title: editing ? 'Corregir jiu jitsu' : 'Anotar jiu jitsu' }} />
+        <Hero />
+        {aim && (
+          <Group title="Tu intención">
+            <GroupBox>
+              <Text style={styles.aim}>{capitalize(aim)}</Text>
+              <Choice
+                label="Si la trabajaste"
+                options={WORKED}
+                value={log.intent ? (log.intent.worked ? 'yes' : 'no') : null}
+                // Tocar el elegido lo quita: es opcional.
+                onChange={(v) => setLog((l) => ({ ...l, intent: l.intent?.worked === (v === 'yes') ? null : { text: aim, worked: v === 'yes' } }))}
+              />
+            </GroupBox>
+          </Group>
+        )}
+        <Group title="Qué fue">
           <GroupBox>
-            <Text style={styles.aim}>{capitalize(aim)}</Text>
+            <Choice label="Tipo de sesión" options={KINDS} value={kind} onChange={chooseKind} />
             <Choice
-              label="Si la trabajaste"
-              options={WORKED}
-              value={log.intent ? (log.intent.worked ? 'yes' : 'no') : null}
-              // Tocar el elegido lo quita: es opcional.
-              onChange={(v) => setLog((l) => ({ ...l, intent: l.intent?.worked === (v === 'yes') ? null : { text: aim, worked: v === 'yes' } }))}
+              label="Con kimono o sin kimono"
+              options={GI}
+              value={log.gi === null ? null : log.gi ? 'gi' : 'no-gi'}
+              // Tocar el elegido lo quita: también es opcional.
+              onChange={(v) => setLog((l) => ({ ...l, gi: l.gi === (v === 'gi') ? null : v === 'gi' }))}
             />
           </GroupBox>
         </Group>
-      )}
-      <Group title="Qué fue">
-        <GroupBox>
-          <Choice label="Tipo de sesión" options={KINDS} value={kind} onChange={chooseKind} />
-          <Choice
-            label="Con kimono o sin kimono"
-            options={GI}
-            value={log.gi === null ? null : log.gi ? 'gi' : 'no-gi'}
-            // Tocar el elegido lo quita: también es opcional.
-            onChange={(v) => setLog((l) => ({ ...l, gi: l.gi === (v === 'gi') ? null : v === 'gi' }))}
-          />
-        </GroupBox>
-      </Group>
-      <Group title="Cuándo">
-        <GroupBox>
-          <Choice label="Día" options={days.map((d) => ({ value: d, label: capitalize(relativeDay(d, today)) }))} value={day} onChange={setDay} />
-        </GroupBox>
-      </Group>
-      <Group title="Cuánto" note={touched ? undefined : `Es lo típico de ${BJJ_KIND_NAME[kind]}. Cámbialo si fue distinto.`}>
-        <GroupBox style={styles.row}>
-          <NumField
-            label="minutos"
-            gap={space.xl}
-            int
-            width={56}
-            step={15}
-            max={600}
-            value={minutes}
-            onChange={(v) => {
-              setTouched(true);
-              setMinutes(v);
-            }}
-          />
-          <NumField
-            label="esfuerzo 1-10"
-            gap={space.xl}
-            width={48}
-            step={1}
-            max={10}
-            value={rpe}
-            onChange={(v) => {
-              setTouched(true);
-              setRpe(v === undefined ? undefined : Math.max(1, v));
-            }}
-          />
-        </GroupBox>
-      </Group>
-      <Group title="Tus rolas" note={showRolls ? undefined : 'Cuántas, qué te salió y qué te hicieron. Es opcional.'}>
-        {showRolls ? (
-          <GroupBox style={styles.rolls}>
-            <NumField label="rolas" gap={space.xl} int width={56} step={1} max={50} value={log.rolls ?? undefined} onChange={(v) => setLog((l) => ({ ...l, rolls: v || null }))} />
-            <Muted>Con qué finalizaste</Muted>
-            <Toggles label="Con qué finalizaste" options={SUBS} value={log.subs} onChange={(subs) => setLog((l) => ({ ...l, subs }))} />
-            <Muted>Con qué te finalizaron</Muted>
-            <Toggles label="Con qué te finalizaron" options={SUBS} value={log.tapped} onChange={(tapped) => setLog((l) => ({ ...l, tapped }))} />
+        <Group title="Cuándo">
+          <GroupBox>
+            <Choice label="Día" options={days.map((d) => ({ value: d, label: capitalize(relativeDay(d, today)) }))} value={day} onChange={setDay} />
           </GroupBox>
-        ) : (
-          <LinkRow label="Anotar tus rolas" value="" onPress={() => setShowRolls(true)} />
-        )}
-      </Group>
-      <Group title="Qué trabajaste" note="Es opcional. Con el tiempo, Diario te recuerda qué trabajaste y con quién.">
-        <GroupBox>
-          <Toggles
-            label="Qué se trabajó"
-            options={BJJ_TOPICS.map((t) => ({ value: t, label: capitalize(t) }))}
-            value={log.topics}
-            onChange={(topics) => setLog((l) => ({ ...l, topics }))}
-          />
-          <Field
-            placeholder="Con quién, con comas"
-            value={log.partners}
-            onChangeText={(partners) => setLog((l) => ({ ...l, partners }))}
-            autoCapitalize="words"
-            maxLength={200}
-            accessibilityLabel="Con quién"
-          />
-          <Field
-            placeholder="Una nota: qué salió, qué te costó"
-            value={log.text}
-            onChangeText={(text) => setLog((l) => ({ ...l, text }))}
-            multiline
-            maxLength={3000}
-            accessibilityLabel="Nota"
-            style={styles.note}
-          />
-        </GroupBox>
-      </Group>
-      <Group
-        title="Para la próxima"
-        note={before ? `La vez pasada: ${before.text}.` : 'Lo que te falta mejorar. Rolar te lo recuerda antes de tu siguiente clase.'}
-      >
-        <GroupBox>
-          <Field
-            placeholder="Qué te falta mejorar"
-            value={log.next}
-            onChangeText={(next) => setLog((l) => ({ ...l, next }))}
-            maxLength={200}
-            accessibilityLabel="Para la próxima"
-            returnKeyType="done"
-          />
-        </GroupBox>
-      </Group>
-      <View style={styles.actions}>
-        <Button label="Guardar" tone={kindTone('bjj', scheme)} onPress={save} />
-        {editing && (
-          <Button
-            variant="danger"
-            label="Borrar esta sesión"
-            onPress={() =>
-              askDelete(() => {
-                outbox.put('delete', `delete:${params.id}`, { type: 'bjj', id: params.id! });
-                router.back();
-              })
-            }
-          />
-        )}
-      </View>
-    </ScrollView>
+        </Group>
+        <Group title="Cuánto" note={touched ? undefined : `Es lo típico de ${BJJ_KIND_NAME[kind]}. Cámbialo si fue distinto.`}>
+          <GroupBox style={styles.row}>
+            <NumField
+              label="minutos"
+              gap={space.xl}
+              int
+              width={56}
+              step={15}
+              max={600}
+              value={minutes}
+              onChange={(v) => {
+                setTouched(true);
+                setMinutes(v);
+              }}
+            />
+            <NumField
+              label="esfuerzo 1-10"
+              gap={space.xl}
+              width={48}
+              step={1}
+              max={10}
+              value={rpe}
+              onChange={(v) => {
+                setTouched(true);
+                setRpe(v === undefined ? undefined : Math.max(1, v));
+              }}
+            />
+          </GroupBox>
+        </Group>
+        <Group title="Tus rolas" note={showRolls ? undefined : 'Cuántas, qué te salió y qué te hicieron. Es opcional.'}>
+          {showRolls ? (
+            <GroupBox style={styles.rolls}>
+              <NumField label="rolas" gap={space.xl} int width={56} step={1} max={50} value={log.rolls ?? undefined} onChange={(v) => setLog((l) => ({ ...l, rolls: v || null }))} />
+              <Muted>Con qué finalizaste</Muted>
+              <Toggles label="Con qué finalizaste" options={SUBS} value={log.subs} onChange={(subs) => setLog((l) => ({ ...l, subs }))} />
+              <Muted>Con qué te finalizaron</Muted>
+              <Toggles label="Con qué te finalizaron" options={SUBS} value={log.tapped} onChange={(tapped) => setLog((l) => ({ ...l, tapped }))} />
+            </GroupBox>
+          ) : (
+            <LinkRow label="Anotar tus rolas" value="" onPress={() => setShowRolls(true)} />
+          )}
+        </Group>
+        <Group title="Qué trabajaste" note="Es opcional. Con el tiempo, Diario te recuerda qué trabajaste y con quién.">
+          <GroupBox>
+            <Toggles
+              label="Qué se trabajó"
+              options={BJJ_TOPICS.map((t) => ({ value: t, label: capitalize(t) }))}
+              value={log.topics}
+              onChange={(topics) => setLog((l) => ({ ...l, topics }))}
+            />
+            <Field
+              placeholder="Con quién, con comas"
+              value={log.partners}
+              onChangeText={(partners) => setLog((l) => ({ ...l, partners }))}
+              autoCapitalize="words"
+              maxLength={200}
+              accessibilityLabel="Con quién"
+            />
+            <Field
+              placeholder="Una nota: qué salió, qué te costó"
+              value={log.text}
+              onChangeText={(text) => setLog((l) => ({ ...l, text }))}
+              multiline
+              maxLength={3000}
+              accessibilityLabel="Nota"
+              style={styles.note}
+            />
+          </GroupBox>
+        </Group>
+        <Group
+          title="Para la próxima"
+          note={before ? `La vez pasada: ${before.text}.` : 'Lo que te falta mejorar. Rolar te lo recuerda antes de tu siguiente clase.'}
+        >
+          <GroupBox>
+            <Field
+              placeholder="Qué te falta mejorar"
+              value={log.next}
+              onChangeText={(next) => setLog((l) => ({ ...l, next }))}
+              maxLength={200}
+              accessibilityLabel="Para la próxima"
+              returnKeyType="done"
+            />
+          </GroupBox>
+        </Group>
+        <View style={styles.actions}>
+          <Button label="Guardar" tone={kindTone('bjj', scheme)} onPress={save} />
+          {editing && (
+            <Button
+              variant="danger"
+              label="Borrar esta sesión"
+              onPress={() =>
+                askDelete(() => {
+                  outbox.put('delete', `delete:${params.id}`, { type: 'bjj', id: params.id! });
+                  router.back();
+                })
+              }
+            />
+          )}
+        </View>
+      </ScrollView>
+    </AboveKeyboard>
   );
 }
 

@@ -5,9 +5,10 @@
 import { localDate, MIN_PASSWORD, needsConfirmation, OLD_MIN_PASSWORD, readBornYear } from '@rolar/core';
 import * as Linking from 'expo-linking';
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, Text, useWindowDimensions, View } from 'react-native';
+import { ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { AboveKeyboard } from '@/components/AboveKeyboard';
 import { AgeFields } from '@/components/Age';
 import { Persona } from '@/components/Persona';
 import { Body, Button, Check, Field, Muted, RoundButton, Title } from '@/components/ui';
@@ -17,6 +18,8 @@ import { errorMessage, supabase, supabaseConfigured } from '@/lib/supabase';
 import { makeStyles, space, type, useTheme } from '@/theme';
 
 type Mode = 'entrar' | 'crear';
+
+const listed = (x: string[]) => (x.length < 2 ? x.join('') : `${x.slice(0, -1).join(', ')} y ${x.at(-1)}`);
 
 export default function Entrar() {
   const styles = useStyles();
@@ -41,6 +44,15 @@ export default function Entrar() {
   const minimum = mode === 'crear' ? MIN_PASSWORD : OLD_MIN_PASSWORD;
   const canSend = email.includes('@') && password.length >= minimum && supabaseConfigured && (mode !== 'crear' || (consent && ageOk));
 
+  // Con el botón apagado, se dice qué falta: antes solo se veía gris.
+  const missing = [
+    !email.includes('@') && 'tu correo',
+    password.length < minimum && `una contraseña de ${minimum} o más`,
+    !ageOk && (age === 'minor' ? 'el permiso de quien te cuida' : 'tu año'),
+    !consent && 'aceptar lo de arriba',
+  ].filter((x): x is string => !!x);
+  const started = !!(email || password || born || consent);
+
   async function send() {
     setBusy(true);
     setMessage(null);
@@ -59,7 +71,8 @@ export default function Entrar() {
         if (!data.session) {
           setMode('entrar');
           setUnconfirmed(true);
-          setMessage({ text: 'Te mandamos un correo. Ábrelo para confirmar la cuenta y luego entra aquí.', error: false });
+          // Si el correo ya tenía cuenta, Supabase contesta lo mismo y no manda nada (para no delatar quién tiene cuenta).
+          setMessage({ text: 'Te mandamos un correo. Ábrelo para confirmar la cuenta y luego entra aquí. Si ya tenías cuenta, no llega: entra con ella.', error: false });
         }
       }
     } catch (e) {
@@ -118,7 +131,7 @@ export default function Entrar() {
 
   return (
     <SafeAreaView style={styles.screen}>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.grow}>
+      <AboveKeyboard>
         <ScrollView contentContainerStyle={styles.form} keyboardShouldPersistTaps="handled">
           <RoundButton
             icon="left"
@@ -134,9 +147,10 @@ export default function Entrar() {
           {!supabaseConfigured && (
             <Text style={styles.error}>Falta configurar Supabase: copia .env.example como apps/mobile/.env.local y llena la URL y la publishable key.</Text>
           )}
-          <Field placeholder="Correo" autoCapitalize="none" autoComplete="email" keyboardType="email-address" value={email} onChangeText={setEmail} />
+          <Field placeholder="Correo" accessibilityLabel="Correo" autoCapitalize="none" autoComplete="email" keyboardType="email-address" value={email} onChangeText={setEmail} />
           <Field
             placeholder={mode === 'crear' ? `Contraseña (${MIN_PASSWORD} o más)` : 'Contraseña'}
+            accessibilityLabel="Contraseña"
             secureTextEntry
             autoComplete={mode === 'crear' ? 'new-password' : 'current-password'}
             value={password}
@@ -163,6 +177,7 @@ export default function Entrar() {
               .
             </Muted>
           )}
+          {mode === 'crear' && started && missing.length > 0 && age !== 'young' && <Muted>Falta {listed(missing)}.</Muted>}
           {message && <Text style={message.error ? styles.error : styles.info}>{message.text}</Text>}
           <Button label={mode === 'entrar' ? 'Entrar' : 'Crear cuenta'} tone={tone} onPress={send} disabled={!canSend} busy={busy} />
           {unconfirmed && mode === 'entrar' && email.includes('@') && (
@@ -180,14 +195,13 @@ export default function Entrar() {
           {mode === 'entrar' && supabaseConfigured && <Button variant="ghost" label="Olvidé mi contraseña" onPress={forgot} disabled={busy} />}
           <Muted style={styles.footnote}>Rolar es como se le dice en el tapete al sparring: probar lo que entrenas contra alguien que no se deja.</Muted>
         </ScrollView>
-      </KeyboardAvoidingView>
+      </AboveKeyboard>
     </SafeAreaView>
   );
 }
 
 const useStyles = makeStyles(({ color }) => ({
   screen: { flex: 1, backgroundColor: color.bg },
-  grow: { flex: 1 },
   welcome: { flexGrow: 1 },
   hero: { flexGrow: 1, alignItems: 'center', justifyContent: 'center' },
   intro: { paddingTop: space.sm, paddingHorizontal: space.xl, paddingBottom: space.lg, gap: space.sm },

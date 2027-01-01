@@ -29,6 +29,7 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { AboveKeyboard } from '@/components/AboveKeyboard';
 import { AudioReplay } from '@/components/AudioReplay';
 import { ExercisePicker } from '@/components/ExercisePicker';
 import { ExerciseLine, SessionFields } from '@/components/LogEditor';
@@ -161,88 +162,90 @@ export default function Revisar() {
   return (
     <>
       <Stack.Screen options={{ title: row.status === 'confirmed' ? 'Tu sesión' : 'Revisar' }} />
-      <ScrollView style={styles.screen} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        <Text style={styles.date}>{capitalize(longDate(localDate(new Date(when)), localDate(new Date())))}</Text>
+      <AboveKeyboard>
+        <ScrollView style={styles.screen} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+          <Text style={styles.date}>{capitalize(longDate(localDate(new Date(when)), localDate(new Date())))}</Text>
 
-        {failed && (
-          <View style={styles.notice}>
-            <Text style={styles.noticeTitle}>No te entendí esta vez.</Text>
-            <Muted>Captúrala a mano abajo. El audio sigue guardado en tu cuenta.</Muted>
-          </View>
-        )}
-
-        {questions.length > 0 && (
-          <View style={styles.block}>
-            <SectionTitle>Antes de guardar</SectionTitle>
-            {questions.map((q) => (
-              <Ask
-                key={`${q.kind}-${'exercise' in q ? q.exercise : q.unknown}`}
-                q={q}
-                onYes={(i) => edit(markSure(log, i))}
-                onOther={(i) => setPicking({ kind: 'replace', exercise: i })}
-                onAddSet={(i) => {
-                  edit(addSet(log, i));
-                  setOpen(i);
-                }}
-                onChoose={(k) => setPicking({ kind: 'unknown', unknown: k, text: log.unknown[k]?.guess ?? '' })}
-                onDismiss={(k) => edit(dismissUnknown(log, k))}
-              />
-            ))}
-          </View>
-        )}
-
-        <View style={styles.block}>
-          <SectionTitle>Tu sesión</SectionTitle>
-          {log.exercises.length === 0 && <Muted>Todavía no hay ejercicios.</Muted>}
-          {log.exercises.map((ex, i) => (
-            <View key={i}>
-              {i > 0 && <Rule />}
-              <ExerciseLine
-                ex={ex}
-                open={open === i}
-                onToggle={() => setOpen(open === i ? null : i)}
-                onChangeSet={(j, patch) => changeSet(i, j, patch)}
-                onRemoveSet={(j) => edit(removeSet(log, i, j))}
-                onAddSet={() => edit(addSet(log, i))}
-                onReplace={() => setPicking({ kind: 'replace', exercise: i })}
-                onRemove={() => remove(i)}
-                onUnit={(u) => edit(setUnit(log, i, u))}
-                onPerSide={(v) => edit(setPerSide(log, i, v))}
-              />
+          {failed && (
+            <View style={styles.notice}>
+              <Text style={styles.noticeTitle}>No te entendí esta vez.</Text>
+              <Muted>Captúrala a mano abajo. El audio sigue guardado en tu cuenta.</Muted>
             </View>
-          ))}
-          <Button variant="ghost" label="+ Agregar ejercicio" onPress={() => setPicking({ kind: 'add' })} style={styles.addExercise} />
+          )}
 
-          <Rule />
-          <Pressable accessibilityRole="button" onPress={() => setOpen(open === 'session' ? null : 'session')} style={styles.line}>
-            <Text style={styles.lineName}>Duración y esfuerzo</Text>
-            <Text style={styles.lineSets}>{meta || 'Sin decir. Toca para agregar.'}</Text>
-          </Pressable>
-          {open === 'session' && (
-            <SessionFields
-              duration={log.duration_min}
-              rpe={log.session_rpe}
-              onChange={(p) => edit(updateSession(log, { duration_min: p.duration_min || undefined, session_rpe: p.session_rpe }))}
+          {questions.length > 0 && (
+            <View style={styles.block}>
+              <SectionTitle>Antes de guardar</SectionTitle>
+              {questions.map((q) => (
+                <Ask
+                  key={`${q.kind}-${'exercise' in q ? q.exercise : q.unknown}`}
+                  q={q}
+                  onYes={(i) => edit(markSure(log, i))}
+                  onOther={(i) => setPicking({ kind: 'replace', exercise: i })}
+                  onAddSet={(i) => {
+                    edit(addSet(log, i));
+                    setOpen(i);
+                  }}
+                  onChoose={(k) => setPicking({ kind: 'unknown', unknown: k, text: log.unknown[k]?.guess ?? '' })}
+                  onDismiss={(k) => edit(dismissUnknown(log, k))}
+                />
+              ))}
+            </View>
+          )}
+
+          <View style={styles.block}>
+            <SectionTitle>Tu sesión</SectionTitle>
+            {log.exercises.length === 0 && <Muted>Todavía no hay ejercicios.</Muted>}
+            {log.exercises.map((ex, i) => (
+              <View key={i}>
+                {i > 0 && <Rule />}
+                <ExerciseLine
+                  ex={ex}
+                  open={open === i}
+                  onToggle={() => setOpen(open === i ? null : i)}
+                  onChangeSet={(j, patch) => changeSet(i, j, patch)}
+                  onRemoveSet={(j) => edit(removeSet(log, i, j))}
+                  onAddSet={() => edit(addSet(log, i))}
+                  onReplace={() => setPicking({ kind: 'replace', exercise: i })}
+                  onRemove={() => remove(i)}
+                  onUnit={(u) => edit(setUnit(log, i, u))}
+                  onPerSide={(v) => edit(setPerSide(log, i, v))}
+                />
+              </View>
+            ))}
+            <Button variant="ghost" label="+ Agregar ejercicio" onPress={() => setPicking({ kind: 'add' })} style={styles.addExercise} />
+
+            <Rule />
+            <Pressable accessibilityRole="button" onPress={() => setOpen(open === 'session' ? null : 'session')} style={styles.line}>
+              <Text style={styles.lineName}>Duración y esfuerzo</Text>
+              <Text style={styles.lineSets}>{meta || 'Sin decir. Toca para agregar.'}</Text>
+            </Pressable>
+            {open === 'session' && (
+              <SessionFields
+                duration={log.duration_min}
+                rpe={log.session_rpe}
+                onChange={(p) => edit(updateSession(log, { duration_min: p.duration_min || undefined, session_rpe: p.session_rpe }))}
+              />
+            )}
+          </View>
+
+          <Heard row={row} startOpen={failed} />
+
+          {row.status === 'pending' && <Button variant="danger" label="Descartar esta sesión" onPress={discard} />}
+          {row.status === 'confirmed' && (
+            <Button
+              variant="danger"
+              label="Borrar esta sesión"
+              onPress={() =>
+                askDelete(() => {
+                  outbox.put('delete', `delete:${row.id}`, { type: 'gym', id: null, parse_id: row.id });
+                  router.back();
+                }, true)
+              }
             />
           )}
-        </View>
-
-        <Heard row={row} startOpen={failed} />
-
-        {row.status === 'pending' && <Button variant="danger" label="Descartar esta sesión" onPress={discard} />}
-        {row.status === 'confirmed' && (
-          <Button
-            variant="danger"
-            label="Borrar esta sesión"
-            onPress={() =>
-              askDelete(() => {
-                outbox.put('delete', `delete:${row.id}`, { type: 'gym', id: null, parse_id: row.id });
-                router.back();
-              }, true)
-            }
-          />
-        )}
-      </ScrollView>
+        </ScrollView>
+      </AboveKeyboard>
 
       <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, space.lg) }]}>
         {problems.map((p, k) => (

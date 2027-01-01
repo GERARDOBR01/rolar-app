@@ -22,6 +22,7 @@ import { useState } from 'react';
 import { Alert, Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { AboveKeyboard } from '@/components/AboveKeyboard';
 import { ExercisePicker } from '@/components/ExercisePicker';
 import { ExerciseLine } from '@/components/LogEditor';
 import { ask, Button, Choice, Field, Group, GroupBox, Muted } from '@/components/ui';
@@ -185,98 +186,100 @@ export default function Rutina() {
           ),
         }}
       />
-      <ScrollView
-        style={styles.screen}
-        contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + space.xxl }]}
-        keyboardShouldPersistTaps="handled"
-      >
-        <Group>
-          <GroupBox>
-            <Text style={styles.label}>Nombre</Text>
-            <Field
-              value={name}
-              onChangeText={(v) => {
-                setName(v);
-                setDirty(true);
-              }}
-              placeholder={log.exercises.length ? templateName(log.exercises) : 'Día A, Pierna, Torso…'}
-              accessibilityLabel="Nombre de la rutina"
-              maxLength={60}
-            />
-          </GroupBox>
-          <GroupBox>
-            <Choice
-              label="En tu plan"
-              fill
-              options={IN_PLAN}
-              value={inPlan ? 'si' : 'no'}
-              onChange={(v) => {
-                setInPlan(v === 'si');
-                setDirty(true);
-              }}
-            />
-            <Muted style={styles.help}>{inPlan ? 'Hoy te la propone en su turno, después de la anterior.' : 'No sale sola en Hoy: la empiezas tú.'}</Muted>
-          </GroupBox>
-        </Group>
-
-        <Group title="Ejercicios" note={log.exercises.length ? 'Toca uno para cambiar sus series, el orden o el ejercicio.' : undefined}>
-          {log.exercises.map((ex, i) => (
-            <View key={`${ex.exercise_id}-${i}`} style={styles.line}>
-              <ExerciseLine
-                ex={ex}
-                open={open === i}
-                planning
-                onToggle={() => setOpen(open === i ? null : i)}
-                onChangeSet={(j, patch) => edit(updateSet(log, i, j, patch))}
-                onRemoveSet={(j) => edit(removeSet(log, i, j))}
-                onAddSet={() => {
-                  // La serie nueva repite la última; sin ninguna, las de partida.
-                  const last = ex.sets[ex.sets.length - 1];
-                  const sets = last ? [...ex.sets, { ...last }] : startingSetsFor(ex.exercise_id).slice(0, 1);
-                  edit({
-                    ...log,
-                    exercises: log.exercises.map((e, k) => (k === i ? { ...e, sets } : e)),
-                  });
+      <AboveKeyboard>
+        <ScrollView
+          style={styles.screen}
+          contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + space.xxl }]}
+          keyboardShouldPersistTaps="handled"
+        >
+          <Group>
+            <GroupBox>
+              <Text style={styles.label}>Nombre</Text>
+              <Field
+                value={name}
+                onChangeText={(v) => {
+                  setName(v);
+                  setDirty(true);
                 }}
-                onReplace={() => setPicking({ kind: 'replace', i })}
-                onRemove={() => {
-                  edit(removeExercise(log, i));
-                  setOpen(null);
-                }}
-                onUnit={(unit) => edit(setUnit(log, i, unit))}
-                onPerSide={(perSide) => edit(setPerSide(log, i, perSide))}
-                {...(i > 0 ? { onMoveUp: () => move(i, -1) } : {})}
-                {...(i < log.exercises.length - 1 ? { onMoveDown: () => move(i, 1) } : {})}
+                placeholder={log.exercises.length ? templateName(log.exercises) : 'Día A, Pierna, Torso…'}
+                accessibilityLabel="Nombre de la rutina"
+                maxLength={60}
               />
-            </View>
-          ))}
-          <Button variant="ghost" label="+ Agregar ejercicio" onPress={() => setPicking({ kind: 'add' })} />
-        </Group>
+            </GroupBox>
+            <GroupBox>
+              <Choice
+                label="En tu plan"
+                fill
+                options={IN_PLAN}
+                value={inPlan ? 'si' : 'no'}
+                onChange={(v) => {
+                  setInPlan(v === 'si');
+                  setDirty(true);
+                }}
+              />
+              <Muted style={styles.help}>{inPlan ? 'Hoy te la propone en su turno, después de la anterior.' : 'No sale sola en Hoy: la empiezas tú.'}</Muted>
+            </GroupBox>
+          </Group>
 
-        {problem && <Text style={styles.problem}>{problem}</Text>}
+          <Group title="Ejercicios" note={log.exercises.length ? 'Toca uno para cambiar sus series, el orden o el ejercicio.' : undefined}>
+            {log.exercises.map((ex, i) => (
+              <View key={`${ex.exercise_id}-${i}`} style={styles.line}>
+                <ExerciseLine
+                  ex={ex}
+                  open={open === i}
+                  planning
+                  onToggle={() => setOpen(open === i ? null : i)}
+                  onChangeSet={(j, patch) => edit(updateSet(log, i, j, patch))}
+                  onRemoveSet={(j) => edit(removeSet(log, i, j))}
+                  onAddSet={() => {
+                    // La serie nueva repite la última; sin ninguna, las de partida.
+                    const last = ex.sets[ex.sets.length - 1];
+                    const sets = last ? [...ex.sets, { ...last }] : startingSetsFor(ex.exercise_id).slice(0, 1);
+                    edit({
+                      ...log,
+                      exercises: log.exercises.map((e, k) => (k === i ? { ...e, sets } : e)),
+                    });
+                  }}
+                  onReplace={() => setPicking({ kind: 'replace', i })}
+                  onRemove={() => {
+                    edit(removeExercise(log, i));
+                    setOpen(null);
+                  }}
+                  onUnit={(unit) => edit(setUnit(log, i, unit))}
+                  onPerSide={(perSide) => edit(setPerSide(log, i, perSide))}
+                  {...(i > 0 ? { onMoveUp: () => move(i, -1) } : {})}
+                  {...(i < log.exercises.length - 1 ? { onMoveDown: () => move(i, 1) } : {})}
+                />
+              </View>
+            ))}
+            <Button variant="ghost" label="+ Agregar ejercicio" onPress={() => setPicking({ kind: 'add' })} />
+          </Group>
 
-        <View style={styles.actions}>
-          <Button
-            label="Guardar"
-            onPress={() => {
-              if (save()) router.back();
-            }}
-          />
-          {original && (
+          {problem && <Text style={styles.problem}>{problem}</Text>}
+
+          <View style={styles.actions}>
             <Button
-              variant="secondary"
-              label={dirty ? 'Guardar y empezar' : 'Empezar'}
+              label="Guardar"
               onPress={() => {
-                const t = dirty ? save() : original;
-                if (t) {
-                  startRoutine(userId, t.id, 'replace');
-                }
+                if (save()) router.back();
               }}
             />
-          )}
-          {original && <Button variant="ghost" label="Borrar rutina" onPress={remove} />}
-        </View>
-      </ScrollView>
+            {original && (
+              <Button
+                variant="secondary"
+                label={dirty ? 'Guardar y empezar' : 'Empezar'}
+                onPress={() => {
+                  const t = dirty ? save() : original;
+                  if (t) {
+                    startRoutine(userId, t.id, 'replace');
+                  }
+                }}
+              />
+            )}
+            {original && <Button variant="ghost" label="Borrar rutina" onPress={remove} />}
+          </View>
+        </ScrollView>
+      </AboveKeyboard>
 
       <ExercisePicker
         visible={picking !== null}

@@ -7,6 +7,7 @@ import { useState } from 'react';
 import { Alert, ScrollView, Text } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { AboveKeyboard } from '@/components/AboveKeyboard';
 import { AgeFields, GuardianCheck } from '@/components/Age';
 import { ask, Body, Button, Check, Muted, Title } from '@/components/ui';
 import { deleteAccount } from '@/lib/account';
@@ -78,45 +79,47 @@ export default function Permiso() {
 
   return (
     <SafeAreaView style={styles.screen}>
-      <ScrollView contentContainerStyle={styles.body}>
-        <Title>Antes de seguir</Title>
-        {needs.age && (
-          <>
-            <Body>¿En qué año naciste? Rolar es para quien tiene 13 años o más. Antes de los 18, con permiso de tu mamá, tu papá o tu tutor.</Body>
-            <AgeFields born={born} onBorn={setBorn} guardian={guardian} onGuardian={setGuardian} />
-          </>
-        )}
-        {needs.consent && (
-          <>
-            <Body>Rolar guarda datos de tu salud para decirte qué toca hoy y cuánto comer. Para seguir, necesita que lo aceptes.</Body>
-            <Check checked={checked} onChange={setChecked}>
-              <Text style={styles.consent}>
-                {CONSENT_TEXT}{' '}
-                <Text style={styles.link} accessibilityRole="link" onPress={() => Linking.openURL(PRIVACY_URL)}>
-                  Qué se guarda
+      <AboveKeyboard>
+        <ScrollView contentContainerStyle={styles.body}>
+          <Title>Antes de seguir</Title>
+          {needs.age && (
+            <>
+              <Body>¿En qué año naciste? Rolar es para quien tiene 13 años o más. Antes de los 18, con permiso de tu mamá, tu papá o tu tutor.</Body>
+              <AgeFields born={born} onBorn={setBorn} guardian={guardian} onGuardian={setGuardian} />
+            </>
+          )}
+          {needs.consent && (
+            <>
+              <Body>Rolar guarda datos de tu salud para decirte qué toca hoy y cuánto comer. Para seguir, necesita que lo aceptes.</Body>
+              <Check checked={checked} onChange={setChecked}>
+                <Text style={styles.consent}>
+                  {CONSENT_TEXT}{' '}
+                  <Text style={styles.link} accessibilityRole="link" onPress={() => Linking.openURL(PRIVACY_URL)}>
+                    Qué se guarda
+                  </Text>
                 </Text>
+              </Check>
+              {!needs.age && minor && <GuardianCheck checked={guardian} onChange={setGuardian} />}
+              <Muted>{CONSENT_NOTE}</Muted>
+            </>
+          )}
+          {/* Lo que cambió en la política se dice aquí: al seguir ya no sale el aviso (_layout.tsx). */}
+          {(needs.age || needs.news) && (
+            <Text style={styles.consent}>
+              Cambió la política de privacidad. {POLICY_NEWS}{' '}
+              <Text style={styles.link} accessibilityRole="link" onPress={() => Linking.openURL(PRIVACY_URL)}>
+                Leerla
               </Text>
-            </Check>
-            {!needs.age && minor && <GuardianCheck checked={guardian} onChange={setGuardian} />}
-            <Muted>{CONSENT_NOTE}</Muted>
-          </>
-        )}
-        {/* Lo que cambió en la política se dice aquí: al seguir ya no sale el aviso (_layout.tsx). */}
-        {(needs.age || needs.news) && (
-          <Text style={styles.consent}>
-            Cambió la política de privacidad. {POLICY_NEWS}{' '}
-            <Text style={styles.link} accessibilityRole="link" onPress={() => Linking.openURL(PRIVACY_URL)}>
-              Leerla
             </Text>
-          </Text>
-        )}
-        {problem && <Text style={styles.error}>{problem}</Text>}
-        <Button label="Seguir" onPress={accept} disabled={!ready} busy={busy} />
-        {/* Quien no acepta también se puede llevar lo suyo y borrarlo, sin entrar. */}
-        {needs.consent && <Button variant="ghost" label="Llevarte tus datos" onPress={takeData} disabled={busy} />}
-        {(needs.consent || age === 'young') && <Button variant="ghost" label="Borrar mi cuenta" onPress={removeAccount} disabled={busy} />}
-        <Button variant="ghost" label="Salir" onPress={() => void signOut()} disabled={busy} />
-      </ScrollView>
+          )}
+          {problem && <Text style={styles.error}>{problem}</Text>}
+          <Button label="Seguir" onPress={accept} disabled={!ready} busy={busy} />
+          {/* Quien no acepta también se puede llevar lo suyo y borrarlo, sin entrar. */}
+          {needs.consent && <Button variant="ghost" label="Llevarte tus datos" onPress={takeData} disabled={busy} />}
+          {(needs.consent || age === 'young') && <Button variant="ghost" label="Borrar mi cuenta" onPress={removeAccount} disabled={busy} />}
+          <Button variant="ghost" label="Salir" onPress={() => void signOut()} disabled={busy} />
+        </ScrollView>
+      </AboveKeyboard>
     </SafeAreaView>
   );
 }
