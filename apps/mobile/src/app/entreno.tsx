@@ -18,6 +18,7 @@ import {
   draftApplyHint,
   draftFromRoutine,
   draftFromSession,
+  draftMove,
   draftRemoveExercise,
   draftRemoveSet,
   draftReplaceExercise,
@@ -59,6 +60,7 @@ import {
   setPerSide,
   setUnit,
   summarizeSets,
+  spareSet,
   startCorrecting,
   tiredNote,
   toggleDone,
@@ -79,7 +81,7 @@ import { ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Cartel } from '@/components/Cartel';
-import { ExerciseActions, type ExerciseAction } from '@/components/ExerciseActions';
+import { ExerciseActions, type Arrange, type ExerciseAction } from '@/components/ExerciseActions';
 import { ExercisePicker } from '@/components/ExercisePicker';
 import { FocusSet } from '@/components/FocusSet';
 import type { Anchor } from '@/components/Menu';
@@ -349,6 +351,23 @@ export default function Entreno() {
     else router.replace({ pathname: '/hecho', params: { at: d.started_at } });
   }
 
+  /** «Acomodar»: se queda en el menú, y el menú sigue al ejercicio si cambia de lugar. */
+  function onArrange(what: Arrange) {
+    if (!acting || !draft) return;
+    const { i } = acting;
+    if (what === 'more') return edit(draftAddSet(draft, i));
+    if (what === 'superset') return edit(draftToggleSuperset(draft, i));
+    if (what === 'less') {
+      const j = spareSet(draft, i);
+      if (j !== null) editWithUndo(draftRemoveSet(draft, i, j), `Quitaste la serie ${j + 1}.`);
+      return;
+    }
+    const { draft: next, at } = draftMove(draft, i, what === 'up' ? -1 : 1);
+    edit(next);
+    setActing({ ...acting, i: at });
+    setOpen(null);
+  }
+
   /** Los ejercicios de hoy que cargan esa articulación y de los que no has hecho ninguna serie. */
   function notStartedLoading(d: Draft, joint: Joint): number[] {
     return d.log.exercises.flatMap((e, k) => (jointsOf(e.exercise_id).includes(joint) && !(d.done[k] ?? []).some(Boolean) ? [k] : []));
@@ -526,8 +545,9 @@ export default function Entreno() {
           {cut.length ? <Muted style={styles.help}>Va en corto. Hoy no entran: {cut.map(exerciseName).join(', ')}.</Muted> : null}
           {trainsYoung(prefs.athlete.born_year, localDate(new Date())) && !draft.editing ? <Muted style={styles.help}>{YOUNG_LINE} Deja siempre un par de repeticiones sin hacer.</Muted> : null}
           <Sheet draft={draft} notes={notes} onApplyHint={(i) => edit(draftApplyHint(draft, i))} onExercise={(i, anchor) => setActing({ i, anchor })} />
+          <Button variant="ghost" label="+ Agregar ejercicio" onPress={() => setPicking({ kind: 'add' })} />
           <Muted style={styles.help}>
-            Entrena con la hoja. Toca un ejercicio si no te gusta, si te duele o para decir cómo se sintió. Al terminar, si salió como estaba, un toque lo guarda; si cambió algo, corriges solo eso.
+            Entrena con la hoja. Toca un ejercicio para cambiarlo, acomodarlo, si te duele o para decir cómo se sintió. Al terminar, si salió como estaba, un toque lo guarda; si cambió algo, corriges solo eso.
           </Muted>
           <Button variant="danger" label="Descartar entreno" onPress={discard} />
         </ScrollView>
@@ -717,6 +737,8 @@ export default function Entreno() {
         plates={touchedPlates ? <Plates {...touchedPlates} /> : null}
         preview={touched ? <SheetRow ex={touched} light={!!draft.light} note={notes[touched.exercise_id]} tired={tiredNote(draft, touched.exercise_id)} /> : null}
         {...(touched && marks && canFeel(touched) ? { feel: feelOf(touched.sets), onFeel: (feel) => edit(draftSetFeel(draft, acting!.i, feel)) } : {})}
+        arrange={acting && touched ? { at: acting.i, of: draft.log.exercises.length, sets: touched.sets.length, less: spareSet(draft, acting.i) !== null, linked: linkedToNext(draft.log.exercises, acting.i) } : null}
+        onArrange={onArrange}
         past={!!draft.correcting}
         onAction={onExerciseAction}
         onClose={() => setActing(null)}

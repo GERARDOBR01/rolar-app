@@ -23,11 +23,11 @@ export function Sheet({
   draft: Draft;
   notes?: Record<string, string>;
   onApplyHint: (i: number) => void;
-  /** Tocar un ejercicio: Cambiar, Me duele, No me gusta, Quitar hoy (components/ExerciseActions.tsx), junto a su fila. */
+  /** Tocar un ejercicio: Cambiar, Acomodar, Me duele, No me gusta, Quitar hoy (components/ExerciseActions.tsx), junto a su fila. */
   onExercise: (i: number, anchor: Anchor) => void;
 }) {
   const exercises = draft.log.exercises;
-  if (exercises.length === 0) return <Muted>La hoja está vacía. Agrega ejercicios en la lista.</Muted>;
+  if (exercises.length === 0) return <Muted>La hoja está vacía. Agrega un ejercicio.</Muted>;
   return (
     <Group>
       {exercises.map((ex, i) => (
@@ -79,7 +79,7 @@ function Row({
       <View ref={ref} collapsable={false}>
         <Pressable
           accessibilityRole="button"
-          accessibilityHint="Cómo se sintió, cambiar, me duele, no me gusta o quitar hoy"
+          accessibilityHint="Cómo se sintió, cambiar, acomodar, me duele, no me gusta o quitar hoy"
           onPress={() => ref.current?.measureInWindow((x, y, width, height) => onPress({ x, y, width, height }))}
           style={({ pressed }) => pressed && styles.pressed}
         >

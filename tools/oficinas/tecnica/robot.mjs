@@ -559,6 +559,78 @@ const pruebas = {
     await context.close();
     return [...mal, ...errores];
   },
+  async 'acomodar la hoja y dejarlo en tu rutina, sin que un día suave la recorte'(b) {
+    const mal = [];
+    const { context, page, errores, foto } = await abrir(b, { ruta: '/rutinas', mundo: { __SIN_RED: true, __LETRA: 1.3 }, pantalla: { viewport: { width: 360, height: 640 } } });
+    await espera(page, 'Un programa del libro');
+    await page.evaluate(() => {
+      const de = (exercise_id, g) => ({ exercise_id, sets: Array.from({ length: 4 }, () => ({ reps: 8 })), ...(g ? { superset_group: g } : {}) });
+      globalThis.__TABLAS.user_routines.push({ templates: [{ id: 'dia-a', name: 'Día A', focus: 'push', in_plan: true, exercises: [de('bench_press'), de('overhead_press'), de('triceps_pushdown')], saved_at: '2026-12-01T10:00:00Z' }], updated_at: '2026-12-01T10:00:00Z' });
+      globalThis.__SIN_RED = false;
+    });
+    await context.addInitScript(() => { globalThis.__SIN_RED = false; });
+    await espera(page, 'Día A', 25_000);
+    const rutina = () => page.evaluate(() => globalThis.__TABLAS.user_routines.flatMap((r) => r.templates).find((t) => t.id === 'dia-a')?.exercises.map((e) => `${e.exercise_id} ${e.sets.length}`).join(', '));
+    const abre = async () => {
+      await page.goto(`${url}/entreno?rutina=dia-a&focus=push&suave=1`);
+      await espera(page, 'Salió como en la hoja');
+      await page.waitForTimeout(800);
+    };
+    // Sin tocar nada no se ofrece nada.
+    await abre();
+    await toca(page, 'Salió como en la hoja');
+    await espera(page, 'Listo');
+    if (/Dejarlo en/.test(await texto(page))) mal.push('ofrece cambios y no cambiaste nada');
+
+    await abre();
+    await foto('hoja-letra');
+    await page.getByRole('button', { name: /^Press militar/ }).filter({ visible: true }).first().click();
+    await page.waitForTimeout(700);
+    const menu = async (donde) => {
+      for (const x of (await page.evaluate(revisarCabe)).filter((q) => !q.startsWith('se enciman'))) mal.push(`${donde}: ${x}`);
+      await foto(donde.replace(/\W+/g, '-'));
+    };
+    await menu('el menú');
+    await toca(page, 'Acomodar');
+    await page.waitForTimeout(500);
+    await menu('acomodar');
+    const alcanza = async (que) => {
+      const e = page.getByText(que, { exact: true }).filter({ visible: true }).last();
+      await e.scrollIntoViewIfNeeded({ timeout: 5000 }).catch(() => {});
+      const q = await e.boundingBox().catch(() => null);
+      if (!q || q.y < 0 || q.y + q.height > 640) mal.push(`«${que}» no se alcanza (${JSON.stringify(q)})`);
+    };
+    for (const que of ['Una serie más', 'Una serie menos', 'Subir', 'Bajar', 'Superserie con el siguiente', 'Listo']) await alcanza(que);
+    await toca(page, 'Subir');
+    await espera(page, /^Va el 1 de 3, con 2 series/).catch(() => mal.push('al subir, el menú no sigue al ejercicio'));
+    const apagado = (que) => page.getByRole('button', { name: que, exact: true }).filter({ visible: true }).last().getAttribute('aria-disabled').then((v) => v === 'true');
+    if (!(await apagado('Subir'))) mal.push('el primero ofrece subir');
+    await toca(page, 'Una serie menos');
+    await espera(page, /con 1 serie\./).catch(() => mal.push('«Una serie menos» no la quitó'));
+    if (!(await apagado('Una serie menos'))) mal.push('con una sola serie ofrece quitarla');
+    await foto('acomodado');
+    await toca(page, 'Listo');
+    await page.waitForTimeout(500);
+    await toca(page, '+ Agregar ejercicio');
+    await elige(page, 'Curl con barra');
+    await page.waitForTimeout(800);
+    await foto('hoja-acomodada');
+    await toca(page, 'Salió como en la hoja');
+    await espera(page, 'Cambiaste 2 cosas.').catch(() => mal.push('al terminar no dice qué cambiaste'));
+    await page.getByText('Dejarlo en Día A', { exact: true }).scrollIntoViewIfNeeded();
+    await foto('dejarlo');
+    if ((await rutina()) !== undefined && !/^bench_press 4, overhead_press 4, triceps_pushdown 4$/.test(await rutina())) mal.push(`cambió la rutina sin que lo pidieras: ${await rutina()}`);
+    await page.evaluate(() => { globalThis.__SIN_RED = true; });
+    await toca(page, 'Dejarlo en Día A');
+    await espera(page, /Así queda/).catch(() => mal.push('no dice que quedó'));
+    // Sin señal queda en el teléfono, y sube cuando vuelve.
+    await page.goto(`${url}/rutinas/dia-a`);
+    await espera(page, 'Curl con barra').catch(() => mal.push('sin señal no quedó guardada'));
+    for (let i = 0; i < 20 && !(await rutina()); i++) await page.waitForTimeout(1000);
+    if ((await rutina()) !== 'overhead_press 4, bench_press 4, triceps_pushdown 4, barbell_curl 3') mal.push(`la rutina quedó: ${await rutina()}`);
+    await context.close();
+    return [...mal, ...errores];
+  },
   async 'lo que llega de la nube a medio pintar no se pierde'(b) {
     // Atleta abierta de golpe (un aviso, un enlace) con la nube contestando antes, durante y después de que se pinta.
     const mal = await Promise.all([0, 40, 60, 90, 200, 900].map(async (ms) => {

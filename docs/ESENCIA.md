@@ -50,6 +50,8 @@ Hoy: lo que toca y por qué ──(un botón)──► La hoja: el día entero d
 - **Entreno, de dos maneras, y cada quien elige** ([decisión 0013](decisions/0013-la-hoja-y-como-entrenas.md)):
   - **Con la hoja (la normal):** el día entero de un vistazo, como una hoja de gym a la antigua: cada serie con su peso y su intensidad
     («ligera», «pesada», «al fallo»). Sin descanso ni avisos. Al terminar, «Salió como en la hoja» y listo; si cambió algo, se corrige solo eso.
+    Se edita ahí mismo: agregar un ejercicio, o tocar uno para cambiarlo o acomodarlo. Si tu rutina era otra, al final una línea pregunta si se
+    queda así, y se puede ignorar ([decisión 0088](decisions/0088-editar-tu-rutina.md)).
   - **Guiado:** cada serie se marca con un toque y se ajusta con ±. El descanso arranca solo o cuando lo pidas (se elige en Tú).
   - En las dos, si toca subir el peso lo sugiere en una línea; nunca lo cambia solo. El reloj del entreno se ve arriba, sin alarmas.
   - El peso se dice como en el gym: total en la barra, por mano en las mancuernas, por lado en lo que va a una mano.
