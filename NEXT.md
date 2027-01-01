@@ -30,8 +30,9 @@ cuidarse y cómo le ayuda al tapete. Se afina lo que ya hay antes de sumar panta
 - [ ] Que un entrenador lea las dos ideas en espera para avanzados: un día fuerte para quien rueda diario y dar prioridad a un músculo.
 - [ ] Probar el APK 140 (28 de diciembre) una semana, también el logo del puño con mancuerna.
 - [ ] Llamar a la Línea de la Vida (800 911 2000) y confirmar que es gratis y a toda hora: la app lo dice (decisión 0085).
-- [ ] Decidir quién aparece como responsable en la política, y qué hacer con cuentas sin uso y audios descartados.
-- [ ] **Antes de mergear lo de Barrio:** publicar `web/legal` y la página en `GERARDOBR01/rolar`; después, instalar el APK nuevo.
+- [ ] **Lo primero (quedó para el 1 de enero):** decir qué nombre y domicilio van como responsable en la política. También, qué hacer con cuentas sin uso y audios descartados.
+- [ ] **Antes de mergear lo de Barrio:** publicar la política. Ya está lista, sin el responsable, en la rama `claude/awesome-bell-jzlylo` de `GERARDOBR01/rolar`;
+      falta juntarla con su main. Ese merge no cambia la base: solo vuelve a publicar el entrenador (`coach`). Si algo sale mal, el flujo «Volver atrás».
 - [ ] Pegar las dos plantillas de correo (`supabase/templates`) en Supabase > Authentication > Email Templates.
 - [ ] Abrir la cuenta para donaciones y poner su enlace en `DONAR` (`tools/marca/sitio.mjs`) y en `.github/FUNDING.yml`.
 - [ ] GitHub > Settings > Advanced Security: revisar que estén prendidos secret scanning y push protection (Dependabot ya avisa).
