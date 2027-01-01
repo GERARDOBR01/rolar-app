@@ -145,7 +145,8 @@ export const HARDER: Record<string, readonly [id: string, reps: number]> = {
   reverse_crunch: ['lying_leg_raise', 8],
   hanging_knee_raise: ['hanging_leg_raise', 8],
 };
-const BARE = new Set(Object.values(HARDER).map(([id]) => id));
+/** Las variantes a las que se llega sin peso. El libro trae algunas con mancuernas, pero sin ellas también se hacen. */
+export const BARE = new Set(Object.values(HARDER).map(([id]) => id));
 /** Hasta dónde se suma sin peso: con 15 ya toca una variante; si no hay, hasta 20. Aguantando, hasta un minuto. */
 const HARDER_AT = 15;
 const MAX_REPS = 20;

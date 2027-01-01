@@ -2,10 +2,9 @@ import type { Session } from '@supabase/supabase-js';
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 
 import { clearExports } from './export';
-import { forgetNotifications, restoreGymReminders } from './notify';
+import { forgetNotifications } from './notify';
 import { forgetPlace } from './place';
-import { readPrefs, syncPrefs } from './prefs';
-import { reminderOf } from './prefs-cloud';
+import { syncPrefs } from './prefs';
 import { stopAlarm } from './rest-timer';
 import { openSession } from './stored-session';
 import { storedSession, supabase } from './supabase';
@@ -50,7 +49,6 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         // Otra cuenta sin haber salido de la anterior (el enlace de «Olvidé mi contraseña»): su lugar no es el de esta.
         if (restored) forgetPlace();
         restored = session.user.id;
-        restoreGymReminders(reminderOf(readPrefs(restored)));
       }
     });
     return () => data.subscription.unsubscribe();

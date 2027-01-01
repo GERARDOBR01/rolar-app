@@ -63,6 +63,17 @@ export function gymWeek(activities: Activity[], today: string, gymDays: number[]
   return { done, planned: gymDays.length, due, isGymDay: gymDays.includes(weekday(today)) };
 }
 
+/** La semana ligera de quien rueda mucho (`easyWeekDue`), si no toca ya una descarga ni manda el torneo. */
+const isEasyWeek = (activities: Activity[], today: string, tournamentOn: string | null | undefined, deload: ReturnType<typeof deloadDue>): boolean =>
+  deload === null && !campRules(today, tournamentOn) && easyWeekDue(activities, today);
+
+/** Cuántos días de gym bastan. En la semana ligera sobra uno: sus sesiones ya son cortas, y quitarles más series no descansaría a nadie. */
+const enoughDays = (planned: number, easyWeek: boolean): number => (easyWeek && planned >= 3 ? planned - 1 : planned);
+
+/** Si con lo anotado ya cumpliste tus días de gym de la semana de `day`: Hoy manda a descansar y el aviso de gym se salta (decisión 0089). */
+export const gymWeekDone = (activities: Activity[], day: string, gymDays: number[], tournamentOn?: string | null): boolean =>
+  gymWeek(activities, day, gymDays).done >= enoughDays(gymDays.length, isEasyWeek(activities, day, tournamentOn, deloadDue(activities, day)));
+
 /**
  * Si cada día de gym lleva todo el cuerpo: `gym` días fijos de gym (0 es que no marcaste) y `mat` de jiu jitsu por semana
  * (decisiones 0063, 0071 y 0072).
@@ -204,6 +215,14 @@ export function recommend(ctx: DayContext): DayOption[] {
   return decide(ctx, care).map((o) => (o.focus && care.length ? { ...o, care } : o));
 }
 
+const fociLeft = (avoid: ReturnType<typeof avoidedJoints>) => FOCI.filter((f) => remainingShare(f, avoid) > 0);
+
+/** Si lo que duele para el día entero: ni gym ni tapete. Lo usan Hoy y el aviso de gym, para que no digan cosas distintas. */
+export function painStops(pains: Pain[]): boolean {
+  const avoid = avoidedJoints(pains);
+  return !fociLeft(avoid).length || avoid.size >= TOO_MANY_PAINS || pains.filter((p) => p.level === 3).length >= TOO_MANY_STRONG;
+}
+
 function decide(ctx: DayContext, care: Part[]): DayOption[] {
   const { now, today, activities, nextBjj, energy, pains } = ctx;
   const newest = newestFirst(activities.filter((a) => Date.parse(a.at) <= now));
@@ -213,14 +232,14 @@ function decide(ctx: DayContext, care: Part[]): DayOption[] {
   const fatigue = fatigueAt(newest, now);
   const avoid = avoidedJoints(pains);
   // Un día del que no queda ningún ejercicio no se ofrece: abría una hoja vacía (decisión 0085).
-  const foci = FOCI.filter((f) => remainingShare(f, avoid) > 0);
-  if (!foci.length || avoid.size >= TOO_MANY_PAINS || pains.filter((p) => p.level === 3).length >= TOO_MANY_STRONG) return [painRest(pains)];
+  const foci = fociLeft(avoid);
+  if (painStops(pains)) return [painRest(pains)];
   const until = nextBjj ? daysBetween(today, nextBjj.date) : null;
   const bjjKind = nextBjj?.kind ?? null;
   const streak = streakDays(newest, today);
   const deload = deloadDue(newest, today);
   // Quien rueda mucho casi no tiene días fuertes de gym y nunca le tocaba aflojar (decisión 0072). Cerca de un torneo ya se baja.
-  const easyWeek = deload === null && !campRules(today, ctx.tournamentOn) && easyWeekDue(newest, today);
+  const easyWeek = isEasyWeek(newest, today, ctx.tournamentOn, deload);
   const tough = hardInARow(newest, today) || loadSpike(newest, today) || deload !== null || easyWeek;
   // Puesta a punto: de 3 a 14 días antes de competir se baja el volumen. Los dos últimos días ya los cuidan las reglas de abajo.
   // Vale con tu próximo jiu jitsu marcado como competencia o con tu torneo de Tú > Tu plan.
@@ -392,8 +411,7 @@ function decide(ctx: DayContext, care: Part[]): DayOption[] {
 
   // Tu semana: si ya hiciste tus días de gym, descanso; si hoy no es de gym, también, salvo que te haya quedado uno pendiente.
   const week = ctx.gymDays?.length && !doneToday ? gymWeek(newest, today, ctx.gymDays, ctx.startedOn) : null;
-  // En la semana ligera sobra un día de gym: sus sesiones ya son cortas, y quitarles más series no descansaría a nadie.
-  const enough = week && easyWeek && week.planned >= 3 ? week.planned - 1 : week?.planned;
+  const enough = week ? enoughDays(week.planned, easyWeek) : undefined;
   if (week && week.done >= enough!) restWhy.push(enough! < week.planned ? `Semana ligera: con ${enough} de gym basta.` : `Ya hiciste tus ${week.planned} de gym de la semana.`);
 
   // Tu día de gym también es de jiu jitsu (decisión 0059): escogiste los dos, así que va el gym, suave y antes de la clase.

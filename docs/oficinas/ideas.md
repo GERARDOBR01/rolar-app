@@ -77,10 +77,14 @@ La pidió el dueño: primero que sea confiable, luego que te meta en el lugar. D
 |---|---|---|---|---|---|
 | Hoy, la hoja y «Tu cuerpo» no se contradicen; fuerte, normal y suave; el porqué y cuánto tarda | El dueño | pasa con condiciones | hecha | `packages/core/src/care.test.ts` y `apps/mobile/src/lib/sheet-params.test.ts` ([decisión 0086](../decisions/0086-hoy-confiable.md)) | 2027-01-01 |
 | Sacar del día lo que viene cargado | Dama | no pasa | descartada | Dejaba la espalda corta y llenaba el hueco de cuello | 2027-01-01 |
-| Falla: en un día suave, «Guardar como rutina» le quita series a tu rutina | Alfil | pasa | hecha | `packages/core/src/keep.test.ts` ([decisión 0088](../decisions/0088-editar-tu-rutina.md)) | 2027-01-01 |
+| Falla: en un día suave, «Guardar como rutina» le quita series a tu rutina | Alfil | pasa con condiciones | elegida | Construida: `packages/core/src/keep.test.ts` ([decisión 0088](../decisions/0088-editar-tu-rutina.md)). Falta que la revise el alfil | 2027-01-01 |
 | El Atleta se ve como vienes, y Hoy con menos renglones | El dueño | pendiente | en espera | Sigue cuando lo confiable esté probado | 2027-01-01 |
-| Recordarte volver cuando llevas días sin gym | El dueño | pendiente | en espera | Sin culpa (docs/ESENCIA.md): con permiso y una sola vez por ausencia | 2027-01-01 |
+| Recordarte volver cuando llevas días sin gym | El dueño | pasa con condiciones | elegida | Construida: `packages/core/src/reminders.test.ts` y `apps/mobile/src/lib/gym-reminder.test.ts` ([decisión 0089](../decisions/0089-avisos-sin-culpa.md)). Falta que la revise el alfil y verla en un teléfono | 2027-01-01 |
 | Rutinas según tu vida: días, tiempo, equipo y gusto | El dueño | pendiente | en espera | Recaudar primero | 2027-01-01 |
-| Editar tu rutina desde la hoja | El dueño | pasa con condiciones | hecha | `packages/core/src/keep.test.ts` y `tools/oficinas/tecnica/robot.mjs` ([decisión 0088](../decisions/0088-editar-tu-rutina.md)) | 2027-01-01 |
-| Falla: tras una pausa larga, la segunda vez pide el peso de antes y hasta propone subir | Peón | pendiente | elegida | Comprobada: 200 días sin ir, 90 kg y luego 100 con «sube a 105» | 2027-01-01 |
-| Falla: lo que agregas después de «Cambió algo» no se guarda | Peón | pasa con condiciones | hecha | `packages/core/src/guided.test.ts` y `tools/oficinas/tecnica/robot.mjs` | 2027-01-01 |
+| Editar tu rutina desde la hoja | El dueño | pasa con condiciones | elegida | Construida: `packages/core/src/keep.test.ts` y `tools/oficinas/tecnica/robot.mjs` ([decisión 0088](../decisions/0088-editar-tu-rutina.md)). Falta que la revise el alfil | 2027-01-01 |
+| Falla: tras una pausa larga, la segunda vez pide el peso de antes y hasta propone subir | Peón | pasa con condiciones | elegida | Decisión 0090 | 2027-01-01 |
+| «Sin equipo» de verdad, en la hoja de Rolar | Peón | pasa con condiciones | elegida | Decisión 0090. Falta en las rutinas tuyas, con el porqué de cada cambio | 2027-01-01 |
+| Cuerpo completo según los días que de verdad vas | Peón | pasa con condiciones | en espera | Cambiaba de formato de 7 a 10 veces en 26 semanas; con margen, de 2.5 a 4 | 2027-01-01 |
+| «Estoy de viaje»: sin equipo solo por hoy | Peón | pendiente | en espera | Después de «Sin equipo» | 2027-01-01 |
+| Falla: lo que agregas después de «Cambió algo» no se guarda | Peón | pasa con condiciones | elegida | Construida: `packages/core/src/guided.test.ts` y `tools/oficinas/tecnica/robot.mjs` ([decisión 0088](../decisions/0088-editar-tu-rutina.md)). Falta que la revise el alfil | 2027-01-01 |
+| Proponer subir también en pirámide | Alfil | pendiente | en espera | Con pesos mezclados la hoja nunca propone subir, y lo que subes a mano en un día suave no cuenta | 2027-01-01 |
