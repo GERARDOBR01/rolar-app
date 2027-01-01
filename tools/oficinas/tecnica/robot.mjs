@@ -673,6 +673,33 @@ const pruebas = {
     await context.close();
     return mal;
   },
+  async 'los lugares se mueven un momento, y quietos cuando deben'(b) {
+    const mal = [];
+    /** Cuánto de estos segundos hay algo moviéndose en el lugar. */
+    const mueve = async (page, ms) => {
+      let si = 0, todas = 0;
+      for (const fin = Date.now() + ms; Date.now() < fin; todas++) {
+        if (await page.evaluate(() => [...document.querySelectorAll('[aria-hidden="true"] svg')].some((e) => e.getBoundingClientRect().width > 0))) si++;
+        await page.waitForTimeout(80);
+      }
+      return si / todas;
+    };
+    const { context, page, errores } = await abrir(b);
+    await espera(page, 'Ver la hoja');
+    const parte = await mueve(page, 11_000);
+    if (!parte) mal.push('en el Sótano no se mueve nada');
+    if (parte > 0.6) mal.push(`el lugar no descansa: se mueve ${Math.round(parte * 100)}% del tiempo`);
+    await toca(page, 'Diario');
+    await page.waitForTimeout(500);
+    if (await mueve(page, 7000)) mal.push('sigue moviéndose con otra pantalla al frente');
+    mal.push(...errores);
+    await context.close();
+    const quieto = await abrir(b, { pantalla: { reducedMotion: 'reduce' } });
+    await espera(quieto.page, 'Ver la hoja');
+    if (await mueve(quieto.page, 7000)) mal.push('con movimiento reducido, el lugar se mueve igual');
+    await quieto.context.close();
+    return mal;
+  },
   async 'la escena se encoge al abrir la hoja, y nunca estorba'(b) {
     const mal = [];
     const esGrande = () => [...document.querySelectorAll('[aria-hidden="true"] img[alt^="Lugar:"]')].some((e) => e.getBoundingClientRect().width > 110);

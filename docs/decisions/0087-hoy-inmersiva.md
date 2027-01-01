@@ -19,7 +19,7 @@ hasta levantaba pesas sobre «A quién llamar». Abajo había cinco renglones qu
 - **Abajo de Hoy, solo Mañana y Cómo estás.** Las rutinas y la comida se llegan por Tú; la técnica de la semana, por Mapa. Si tienes rutinas, «+» las
   abre. En campamento de torneo, la comida vuelve a Hoy con su línea del pesaje.
 - **Del lugar a la hoja:** la escena empieza grande y se encoge a su miniatura en 300 ms. Una vez, al abrirla desde Hoy.
-- **Lugares vivos:** falla el neón y se mece el costal del Sótano; se mueve el agua del Lago y del mar. Un momento, y luego unos segundos quietos. Hierro, Tatami y
+- **Lugares vivos:** falla una letra del neón y se mece el costal del Sótano; se mueve el agua del Lago y del mar. Un momento, y luego unos segundos quietos. Hierro, Tatami y
   Academia se quedan quietos: no tienen nada que se mueva solo.
 - **Nada se mueve** con «reducir movimiento», en segundo plano o con la pantalla fuera de foco.
 
@@ -29,7 +29,7 @@ callaba, y el dibujo habría contradicho a la razón.
 **Lo que se probó y no.** Venda crema: se perdía en la piel clara y en el kimono.
 
 **Lo que cuesta.**
-- Unos KB_LOOK KB de dibujos y KB_ALIVE KB de lugares, con tope en las pruebas. Generar los monitos tarda unos ocho minutos; antes, cinco.
+- Unos 87 KB de dibujos y 8 KB de lugares, con tope en las pruebas. Generar los monitos tarda unos ocho minutos; antes, cinco.
 - La venda va en un solo lado, y puede no ser el tuyo. Por eso ningún texto lo dice.
 - Con dos dolores al mismo nivel se pinta primero el más viejo; un tercero no se ve, aunque la rutina sí lo cuida.
 - Quien entraba a sus rutinas o a la comida desde Hoy da un toque más.

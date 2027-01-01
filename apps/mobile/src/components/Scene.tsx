@@ -15,6 +15,7 @@ import { useDayPart } from '@/lib/place';
 import { framePaths } from '@/lib/sprite-grid';
 import { keepsakePalette, sceneColors } from '@/theme';
 
+import { Alive } from './Alive';
 import { MovingSprite, pixelSize, Sprite } from './Sprite';
 
 /** Lo que mide el monito parado en la caja de la escena: 1.72 m a la escala del lugar (tools/escenas/luz.mjs). */
@@ -128,6 +129,7 @@ export function SceneHero({
   width,
   height,
   clear,
+  calm,
   header,
   keepsakes,
   cat,
@@ -147,6 +149,8 @@ export function SceneHero({
   height: number;
   /** Hasta dónde llega lo de arriba: el monito no se mete debajo. */
   clear: number;
+  /** Hoy no se entrena: el lugar se queda quieto. */
+  calm?: boolean;
   /** Lo que va arriba, sobre el cielo. No recibe toques: deslizar funciona en toda la escena. */
   header: ReactNode;
 }) {
@@ -159,6 +163,7 @@ export function SceneHero({
     // El fondo, del color de la orilla de la escena (o el papel si no hay): mientras llega la imagen, la fecha se sigue leyendo.
     <View style={{ width, height, overflow: 'hidden', backgroundColor: scene?.at[part].top ?? sceneColors.paper }}>
       {scene && <Backdrop scene={scene} width={width} height={height} things={cat ? [...keepsakes, 'gato'] : keepsakes} />}
+      {scene && !calm && <Alive key={scene.id} place={scene.id} width={width} top={height - (SCENE_BOX.height * width) / SCENE_BOX.width} />}
       <ScrollView
         ref={pager}
         horizontal

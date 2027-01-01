@@ -369,6 +369,7 @@ export default function Hoy() {
             cat={!resting && catDay(today)}
             poses={heroPoses}
             bearings={bearings}
+            calm={resting}
             at={heroAt}
             onAt={setPick}
             belt={mine.belt}
