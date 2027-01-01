@@ -47,7 +47,7 @@ cuidarse y cómo le ayuda al tapete. Se afina lo que ya hay antes de sumar panta
 - [ ] **Antes de pasarle la app a alguien:** que no sea el APK del borrador. Va firmado con la llave de pruebas de Expo, que tiene cualquiera: alguien
       podría mandar una «versión nueva» falsa que se instala encima y abre la sesión. Repártela por la prueba cerrada de Google Play (`play.yml`), con tu
       llave. Cambiar de llave obliga a desinstalar una vez: abre la app con señal antes, y se pierde lo que solo vive en el teléfono.
-- [ ] `bash subir-secretos.sh` en `Documents\Palestra-Play`: los cuatro `ROLAR_UPLOAD_*` que pide `play.yml`.
+- [ ] Poner en GitHub los cuatro `ROLAR_UPLOAD_*` de la llave de subida, paso a paso en [`play-llave.md`](docs/play-llave.md).
 - [ ] Supabase > SQL Editor, si no lo has hecho: `insert into public.app_admins (user_id) values ('<tu id>');` para publicar
       programas del libro.
 - [ ] Supabase > Authentication > URL Configuration: Site URL `https://gerardobr01.github.io/rolar/legal/confirmada.html` y,

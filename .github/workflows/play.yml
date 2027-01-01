@@ -2,24 +2,36 @@
 # Corre a mano (Actions > «Paquete para Google Play» > Run workflow) y queda como borrador de release «Rolar para Google Play», que solo ve el dueño.
 # Necesita cuatro secretos de Actions (Settings > Secrets and variables > Actions > Secrets):
 #   ROLAR_UPLOAD_KEYSTORE_BASE64 (el .jks en base64), ROLAR_UPLOAD_STORE_PASSWORD, ROLAR_UPLOAD_KEY_ALIAS y
-#   ROLAR_UPLOAD_KEY_PASSWORD. La llave vive fuera del repo (Documents\Palestra-Play) y nunca se sube.
+#   ROLAR_UPLOAD_KEY_PASSWORD. La llave vive fuera del repo y nunca se sube. El paso a paso: docs/play-llave.md.
+# Con «ensayo» corre otro trabajo: compila y revisa igual, con una llave inventada que se tira. No toca tus secretos, no puede escribir
+# releases y no deja paquete. Sirve para saber que todo compila antes de necesitarlo. Los pasos comunes se escriben una vez (anclas & y *).
 # El APK de pruebas (apk.yml) sigue firmado con la llave de depuración: no se instala encima del de Play.
 name: Paquete para Google Play
 
 on:
   workflow_dispatch:
+    inputs:
+      ensayo:
+        description: 'Ensayo: compila y revisa con una llave de usar y tirar, sin dejar paquete'
+        type: boolean
+        default: false
 
 permissions:
-  contents: write
+  contents: read
+
+env:
+  CI: 1
 
 jobs:
   play:
+    if: ${{ !inputs.ensayo }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
-    env:
-      CI: 1
+    permissions:
+      contents: write
     steps:
-      - name: Valores de Supabase
+      - &valores
+        name: Valores de Supabase
         # Públicos por diseño (van dentro de la app). Lo que protege los datos es RLS.
         env:
           VAR_URL: ${{ vars.EXPO_PUBLIC_SUPABASE_URL }}
@@ -45,24 +57,31 @@ jobs:
           KEY_PASSWORD: ${{ secrets.ROLAR_UPLOAD_KEY_PASSWORD }}
         run: |
           for v in KEYSTORE STORE_PASSWORD KEY_ALIAS KEY_PASSWORD; do
-            [ -n "${!v}" ] || { echo "::error::Falta el secreto de la llave de subida ($v)."; exit 1; }
+            [ -n "${!v}" ] || { echo "::error::Falta el secreto de la llave de subida (falta $v, de los ROLAR_UPLOAD_*). Cómo ponerlo: docs/play-llave.md."; exit 1; }
           done
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - &codigo
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+      - &node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
           cache: npm
-      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+      - &java
+        uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
         with:
           distribution: temurin
           java-version: 17
-      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
-      - run: npm ci
-      - run: npm run typecheck && npm test
+      - &gradle
+        uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
+      - &paquetes
+        run: npm ci
+      - &pruebas
+        run: npm run typecheck && npm test
       # El proyecto nativo se genera aquí; el plugin plugins/with-upload-key.js agrega la firma con la llave.
-      - name: Versión nativa (fingerprint)
+      - &huella
+        name: Versión nativa (fingerprint)
         # La misma huella que calcula `eas update` en ota.yml, antes de generar android/: así el APK y las
         # actualizaciones coinciden aunque aquí se toque build.gradle (decisión 0032).
         working-directory: apps/mobile
@@ -70,10 +89,12 @@ jobs:
           rv=$(npx expo-updates runtimeversion:resolve --platform android | tail -1 | node -pe 'JSON.parse(require("fs").readFileSync(0,"utf8")).runtimeVersion')
           echo "EXPO_UPDATES_FINGERPRINT_OVERRIDE=$rv" >> "$GITHUB_ENV"
           echo "Versión nativa: \`$rv\`" >> "$GITHUB_STEP_SUMMARY"
-      - run: npx expo prebuild --platform android --no-install
+      - &nativo
+        run: npx expo prebuild --platform android --no-install
         working-directory: apps/mobile
       # Por arriba de los del APK de pruebas, y siempre subiendo: Play no acepta un número repetido.
-      - name: Número de versión
+      - &numero
+        name: Número de versión
         run: |
           VERSION_CODE=$((1000 + GITHUB_RUN_NUMBER))
           sed -i -E "s/versionCode [0-9]+/versionCode $VERSION_CODE/" app/build.gradle && grep -n "versionCode\|versionName" app/build.gradle
@@ -91,14 +112,17 @@ jobs:
           ROLAR_UPLOAD_STORE_PASSWORD: ${{ secrets.ROLAR_UPLOAD_STORE_PASSWORD }}
           ROLAR_UPLOAD_KEY_ALIAS: ${{ secrets.ROLAR_UPLOAD_KEY_ALIAS }}
           ROLAR_UPLOAD_KEY_PASSWORD: ${{ secrets.ROLAR_UPLOAD_KEY_PASSWORD }}
-        run: ./gradlew bundleRelease -PreactNativeArchitectures=arm64-v8a,armeabi-v7a --max-workers=2
+        run: &compilar ./gradlew bundleRelease -PreactNativeArchitectures=arm64-v8a,armeabi-v7a --max-workers=2
       # Que hable con la nube de verdad, sin dobles, firmado con tu llave y sin un permiso que nadie pidió.
-      - name: Revisar que sea el paquete de verdad
+      - &revisar
+        name: Revisar que sea el paquete de verdad
         run: tools/prueba/aab-real.sh apps/mobile/android/app/build/outputs/bundle/release/app-release.aab "$EXPO_PUBLIC_SUPABASE_URL"
-      - run: rm -f "$RUNNER_TEMP/upload-key.jks"
+      - &tirar
+        run: rm -f "$RUNNER_TEMP/upload-key.jks"
         if: always()
       # Y que la nube tenga lo que usa, como en apk.yml.
-      - name: Contrato con la nube
+      - &contrato
+        name: Contrato con la nube
         run: node tools/prueba/nube.mjs
       # Como el APK: en un repo público, un artefacto lo baja cualquiera; un borrador de release solo lo ve el dueño.
       - name: Borrador de release (solo lo ve el dueño)
@@ -110,3 +134,43 @@ jobs:
           done
           cp apps/mobile/android/app/build/outputs/bundle/release/app-release.aab rolar.aab
           gh release create play rolar.aab --draft --target "$GITHUB_SHA" --title "Rolar para Google Play" --notes "El paquete para subir a Play Console, de $GITHUB_SHA."
+
+  # El ensayo: los mismos pasos, sin ningún secreto. La llave se hace aquí con las órdenes de docs/play-llave.md (así también se
+  # comprueba que esa llave le sirve a Gradle) y se tira.
+  ensayo:
+    if: ${{ inputs.ensayo }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    steps:
+      - *valores
+      - *codigo
+      - *node
+      - *java
+      - *gradle
+      - *paquetes
+      - *pruebas
+      - *huella
+      - *nativo
+      - *numero
+      - name: Llave de ensayo (se tira)
+        run: |
+          cd "$RUNNER_TEMP"
+          clave=$(openssl rand -hex 16)
+          echo "::add-mask::$clave"
+          openssl req -x509 -newkey rsa:4096 -sha256 -days 10950 -subj "/CN=Ensayo" -keyout llave.pem -passout "pass:$clave" -out cert.pem
+          openssl pkcs12 -export -inkey llave.pem -passin "pass:$clave" -in cert.pem -name rolar -out upload-key.jks -passout "pass:$clave"
+          rm llave.pem cert.pem
+          {
+            echo "ROLAR_UPLOAD_STORE_FILE=$RUNNER_TEMP/upload-key.jks"
+            echo "ROLAR_UPLOAD_STORE_PASSWORD=$clave"
+            echo "ROLAR_UPLOAD_KEY_ALIAS=rolar"
+            echo "ROLAR_UPLOAD_KEY_PASSWORD=$clave"
+          } >> "$GITHUB_ENV"
+      - name: Compilar el AAB de ensayo
+        working-directory: apps/mobile/android
+        run: *compilar
+      - *revisar
+      - *tirar
+      - *contrato
