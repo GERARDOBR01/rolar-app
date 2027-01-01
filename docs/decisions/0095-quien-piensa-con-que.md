@@ -1,4 +1,4 @@
-# 0094. Sonnet construye, Opus audita
+# 0095. Sonnet construye, Opus audita
 
 **Fecha:** 2027-01-01. **Estado:** lo pidió el dueño. Cambia la [0078](0078-la-fabrica-y-sus-piezas.md) en un punto: con qué piensa el caballo.
 
