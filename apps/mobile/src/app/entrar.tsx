@@ -35,7 +35,7 @@ export default function Entrar() {
   const [unconfirmed, setUnconfirmed] = useState(false);
   // Crear cuenta pide aceptar que se guarden datos de salud (lib/consent.ts).
   const [consent, setConsent] = useState(false);
-  // Y el año en que naciste: con menos de 13 no se crea; de 13 a 17, con permiso (components/Age.tsx).
+  // Y el año en que naciste: sin la edad mínima no se crea (components/Age.tsx).
   const [born, setBorn] = useState('');
   const [guardian, setGuardian] = useState(false);
   const age = readBornYear(born, localDate(new Date()));

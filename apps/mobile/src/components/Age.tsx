@@ -1,5 +1,6 @@
 // En qué año naciste (decisión 0076): se pide al crear la cuenta y, a quien ya la tenía, una vez (app/permiso.tsx). Solo el año.
-// Con menos de 13 no se puede usar Rolar; de 13 a 17, con permiso de su mamá, papá o tutor.
+// Con menos de MIN_AGE (core) no se puede usar Rolar. Si la edad mínima queda abajo de 18, a un menor se le pide además el
+// permiso de su mamá, papá o tutor; con 18 ese permiso nunca sale.
 import { readBornYear } from '@rolar/core';
 import { Text } from 'react-native';
 

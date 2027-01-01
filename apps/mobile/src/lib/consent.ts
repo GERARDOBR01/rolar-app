@@ -21,8 +21,14 @@ export const CONSENT_VERSION = 3;
 export const CONSENT_TEXT =
   'Acepto que Rolar guarde lo que me duele, si me enfermo, cómo llego, mis entrenos y, si los uso, mi peso, mis medidas, lo que como, lo que diga por voz y lo que le cuente al entrenador. Son datos de salud, para decirme qué entrenar y qué comer.';
 
+/**
+ * Quién responde por los datos: nombre y domicilio, como en la política. Vacío hasta que el dueño lo dé; se llena junto con el
+ * hueco de web/legal/index.html (docs/lanzamiento.md, «El hueco del responsable»).
+ */
+export const RESPONSABLE: string = '';
+
 /** Va junto a la casilla: el aviso corto que pide la ley al recabar (art. 16-II); el completo es la política. */
-export const CONSENT_NOTE = 'No se venden ni se usan para anuncios. Puedes retirar tu permiso cuando quieras: la política dice cómo.';
+export const CONSENT_NOTE = `${RESPONSABLE ? `Responde por tus datos ${RESPONSABLE}. ` : ''}No se venden ni se usan para anuncios. Puedes retirar tu permiso cuando quieras: la política dice cómo.`;
 
 export const consentData = () => ({ health_consent_at: new Date().toISOString(), health_consent_version: CONSENT_VERSION });
 
@@ -49,9 +55,9 @@ export const hasConsent = (user: Pick<User, 'user_metadata'> | null | undefined)
   typeof user?.user_metadata?.health_consent_at === 'string' && Number(user.user_metadata.health_consent_version ?? 1) >= CONSENT_VERSION;
 
 /** La política de privacidad de ahora (web/legal). Súbela si cambia: la app lo avisa una vez a quien ya tenía cuenta. */
-export const POLICY_VERSION = 4;
+export const POLICY_VERSION = 5;
 export const POLICY_NEWS =
-  'Dice qué datos son de salud, para qué es cada uno, quién los procesa y cómo pedirlos, corregirlos o borrarlos. También, qué se queda solo en tu teléfono, como el aspecto de tu Atleta o una señal de alarma.';
+  'Rolar ahora es para mayores de 18. La política dice qué datos son de salud, quién los procesa, cómo pedirlos o borrarlos y qué se queda solo en tu teléfono.';
 
 /** Los términos de uso (web/legal/terminos.html). Se enlazan al crear la cuenta. */
 export const TERMS_URL = `${PRIVACY_URL}terminos.html`;

@@ -1,7 +1,7 @@
 // Antes de seguir: el año en que naciste (decisión 0076) y el permiso de datos de salud, a quien ya tenía cuenta y le falta algo.
 // El año se guarda primero en el teléfono: sin señal también se puede seguir. A quien ya tenía cuenta cuando llegó el permiso de datos de salud se le pide una vez (lib/consent.ts).
 // Quien crea la cuenta ya lo aceptó ahí. Al aceptar, la cuenta lo guarda y la sesión se actualiza sola (_layout.tsx).
-import { localDate, readBornYear } from '@rolar/core';
+import { ADULT_AGE, localDate, MIN_AGE, readBornYear } from '@rolar/core';
 import * as Linking from 'expo-linking';
 import { useState } from 'react';
 import { Alert, ScrollView, Text } from 'react-native';
@@ -84,11 +84,16 @@ export default function Permiso() {
           <Title>Antes de seguir</Title>
           {needs.age && (
             <>
-              <Body>¿En qué año naciste? Rolar es para quien tiene 13 años o más. Antes de los 18, con permiso de tu mamá, tu papá o tu tutor.</Body>
+              <Body>
+                ¿En qué año naciste? Rolar es para quien tiene {MIN_AGE} años o más.
+                {MIN_AGE < ADULT_AGE ? ` Antes de los ${ADULT_AGE}, con permiso de tu mamá, tu papá o tu tutor.` : ''}
+              </Body>
               <AgeFields born={born} onBorn={setBorn} guardian={guardian} onGuardian={setGuardian} />
+              {age === 'young' && <Muted>Nada de lo tuyo se borra solo. Puedes llevártelo o borrar tu cuenta.</Muted>}
             </>
           )}
-          {needs.consent && (
+          {/* A quien no tiene la edad no se le pide aceptar nada: no puede seguir. */}
+          {needs.consent && age !== 'young' && (
             <>
               <Body>Rolar guarda datos de tu salud para decirte qué toca hoy y cuánto comer. Para seguir, necesita que lo aceptes.</Body>
               <Check checked={checked} onChange={setChecked}>
@@ -115,7 +120,7 @@ export default function Permiso() {
           {problem && <Text style={styles.error}>{problem}</Text>}
           <Button label="Seguir" onPress={accept} disabled={!ready} busy={busy} />
           {/* Quien no acepta también se puede llevar lo suyo y borrarlo, sin entrar. */}
-          {needs.consent && <Button variant="ghost" label="Llevarte tus datos" onPress={takeData} disabled={busy} />}
+          {(needs.consent || age === 'young') && <Button variant="ghost" label="Llevarte tus datos" onPress={takeData} disabled={busy} />}
           {(needs.consent || age === 'young') && <Button variant="ghost" label="Borrar mi cuenta" onPress={removeAccount} disabled={busy} />}
           <Button variant="ghost" label="Salir" onPress={() => void signOut()} disabled={busy} />
         </ScrollView>

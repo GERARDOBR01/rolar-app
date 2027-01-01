@@ -1029,7 +1029,7 @@ const pruebas = {
     }));
     return mal.filter(Boolean);
   },
-  async 'tu año se pide una vez, y con menos de 13 no se entra'(b) {
+  async 'tu año se pide una vez, y con menos de 18 no se entra'(b) {
     const mal = [];
     const { context, page, errores } = await abrir(b, { mundo: { __NACIO: null } });
     const seguir = page.getByRole('button', { name: 'Seguir', exact: true });
@@ -1041,9 +1041,12 @@ const pruebas = {
     await espera(page, 'Por tu año, todavía no puedes usar Rolar.');
     if (!(await cerrado())) mal.push('deja seguir con 11 años');
     await año.fill('2010');
-    if (!(await cerrado())) mal.push('deja seguir con 16 años sin permiso de nadie');
-    await page.getByRole('checkbox').click();
-    if (await cerrado()) mal.push('con permiso no deja seguir');
+    if (!(await cerrado())) mal.push('deja seguir con 16 años');
+    // Con 18 de mínimo no hay permiso de nadie que valga (decisión 0097).
+    if (await page.getByRole('checkbox').count()) mal.push('a un menor todavía le ofrece el permiso de quien lo cuida');
+    for (const boton of ['Llevarte tus datos', 'Borrar mi cuenta']) if (!(await page.getByRole('button', { name: boton }).count())) mal.push(`quien no tiene la edad no tiene «${boton}»`);
+    await año.fill('1995');
+    if (await cerrado()) mal.push('no deja seguir a un adulto');
     await seguir.click();
     await espera(page, 'Ver la hoja');
     await page.waitForTimeout(500);
@@ -1073,17 +1076,14 @@ const pruebas = {
     for (let i = 0; i < 25 && (await falta()); i++) await page.waitForTimeout(1000);
     if (await falta()) mal.push('vuelve la señal y el permiso no sube');
     await context.close();
-    // Un menor: también quien lo cuida.
+    // Una cuenta que ya existía con año de menor, aunque tuviera el permiso de quien lo cuida: no entra, y no pierde lo suyo.
     const menor = await abrir(b, { mundo: { __PERMISO: 2, __NACIO: 2011, __TUTOR: '2026-12-01T12:00:00Z' } });
     await espera(menor.page, 'Antes de seguir');
-    const casillas = menor.page.getByRole('checkbox');
-    if ((await casillas.count()) !== 2) mal.push('a un menor no le pide otra vez el permiso de quien lo cuida');
-    else {
-      await casillas.first().click();
-      if (!(await cerrado(menor.page))) mal.push('un menor sigue sin el permiso de quien lo cuida');
-      await casillas.last().click();
-      if (await cerrado(menor.page)) mal.push('con los dos permisos no deja seguir');
-    }
+    await espera(menor.page, 'Por tu año, todavía no puedes usar Rolar.');
+    if (await menor.page.getByRole('checkbox').count()) mal.push('a un menor todavía le pide aceptar algo');
+    if (!(await cerrado(menor.page))) mal.push('un menor entra');
+    for (const boton of ['Llevarte tus datos', 'Borrar mi cuenta']) if (!(await menor.page.getByRole('button', { name: boton }).count())) mal.push(`un menor no tiene «${boton}»`);
+    await menor.foto('menor');
     await menor.context.close();
     return mal;
   },
