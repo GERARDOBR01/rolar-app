@@ -1,6 +1,6 @@
 # 0092. Lo que salió al usarla como otra persona
 
-**Fecha:** 1 de enero de 2027. **Estado:** hecha en la rama; se aplica al mergear.
+**Fecha:** 1 de enero de 2027. **Estado:** hecha y auditada en la rama; se aplica al mergear.
 
 **Contexto.** Un auditor usó la app varias semanas como cinco personas distintas. Las pruebas pasaban, pero salieron fallas que solo se ven con el uso.
 

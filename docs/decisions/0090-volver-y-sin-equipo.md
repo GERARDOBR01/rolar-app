@@ -1,6 +1,6 @@
 # 0090. Volver de una pausa y entrenar sin equipo
 
-**Fecha:** 1 de enero de 2027. **Estado:** hecha en la rama; se aplica al mergear.
+**Fecha:** 1 de enero de 2027. **Estado:** hecha y auditada en la rama; se aplica al mergear.
 
 **Contexto.** Dos fallas que se comprobaron con código. Con 100 kg de sentadilla y 200 días sin ir, el primer día pedía 90 (decisión 0037), pero el
 segundo ya pedía 100 y proponía 105. Y quien dice que entrena sin equipo recibía sentadilla con barra si la había hecho en los últimos dos meses.

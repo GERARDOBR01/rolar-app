@@ -1,6 +1,6 @@
 # 0088. Editar tu rutina desde la hoja
 
-**Fecha:** 2027-01-01. **Estado:** hecha en la rama; falta la revisión del alfil. La pidió el dueño: «que editar sus rutinas sea muy fácil y
+**Fecha:** 2027-01-01. **Estado:** hecha y auditada en la rama; se aplica al mergear. La pidió el dueño: «que editar sus rutinas sea muy fácil y
 agradable». Amplía la [0013](0013-la-hoja-y-como-entrenas.md), la [0014](0014-el-gym-de-quien-pelea.md) y la
 [0018](0018-tus-rutinas-y-tu-cuerpo.md).
 

@@ -28,12 +28,15 @@ cuidarse y cómo le ayuda al tapete. Se afina lo que ya hay antes de sumar panta
 
 - [ ] Decidir la idea de los golpes en la cabeza ([`ideas.md`](docs/oficinas/ideas.md)): es un dato de salud nuevo y sus textos los tiene que leer alguien de salud.
 - [ ] Que un entrenador lea las dos ideas en espera para avanzados: un día fuerte para quien rueda diario y dar prioridad a un músculo.
-- [ ] Probar el APK nuevo una semana, también el logo del puño con mancuerna.
+- [ ] Probar el APK 141 una semana (se compila desde la rama `claude/awesome-bell-jzlylo`): trae Hoy confiable e inmersiva, los avisos sin culpa, la vuelta de
+      una pausa y editar la rutina desde la hoja (decisiones 0086 a 0092). También el logo del puño con mancuerna. **Lo que solo se ve en un teléfono:** grabar
+      desde el micrófono de la hoja y que se cierre, y que llegue el aviso de gym.
+- [ ] Decir que sí al merge de esa rama a main, después de publicar la política.
 - [ ] Llamar a la Línea de la Vida (800 911 2000) y confirmar que es gratis y a toda hora: la app lo dice (decisión 0085).
 - [ ] **Lo primero (quedó para el 1 de enero):** decir qué nombre y domicilio van como responsable en la política. También, qué hacer con cuentas sin uso y audios descartados.
 - [ ] En la política, «Solo en tu teléfono», agregar: «si un día te decimos que busques ayuda médica, qué señal fue y qué día». Ya se guarda así
       (decisión 0085) y la política no lo dice. Pide subir `POLICY_VERSION`.
-- [ ] **Antes de mergear lo de Barrio:** publicar la política. Ya está lista, sin el responsable, en la rama `claude/awesome-bell-jzlylo` de `GERARDOBR01/rolar`;
+- [ ] **Antes de mergear:** publicar la política. Ya está lista, sin el responsable, en la rama `claude/awesome-bell-jzlylo` de `GERARDOBR01/rolar`;
       falta juntarla con su main. Ese merge no cambia la base: solo vuelve a publicar el entrenador (`coach`). Si algo sale mal, el flujo «Volver atrás».
 - [ ] Pegar las dos plantillas de correo (`supabase/templates`) en Supabase > Authentication > Email Templates.
 - [ ] Abrir la cuenta para donaciones y poner su enlace en `DONAR` (`tools/marca/sitio.mjs`) y en `.github/FUNDING.yml`.
