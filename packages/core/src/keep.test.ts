@@ -20,7 +20,7 @@ import {
   toggleDone,
   type Draft,
 } from './guided';
-import { changesText, isRolarSheet, keepAsNew, keepChanges, keepSession, sheetChanges, type FullSets } from './keep';
+import { changesText, isRolarSheet, keepAsNew, keepChanges, keepLabel, keepSession, sheetChanges, type FullSets } from './keep';
 import { buildRoutine } from './routine';
 import { routineFromTemplate, type Template } from './templates';
 import { at, PUSH_DAY, sets, TODAY } from './test-helpers';
@@ -199,6 +199,11 @@ describe('la línea al terminar', () => {
     expect(dice(d)).toBe('');
     expect(dice(draftAddPlanned(d, plan(X)))).toBe('Agregaste curl con barra.');
     expect(dice(draftRemoveExercise(d, 1))).toMatch(/^Quitaste /);
+    const boton = (x: Draft) => keepLabel(sheetChanges(markAllDone(x), t, FULL)!.changes, 'Día A');
+    expect(boton(draftAddPlanned(d, plan(X)))).toBe('Dejarlo en Día A');
+    expect(boton(draftRemoveExercise(d, 1))).toBe('Quitarlo también de Día A');
+    expect(boton(draftMove(d, 1, 1).draft)).toBe('Dejarlo así en Día A');
+    expect(boton(draftRemoveExercise(draftAddPlanned(d, plan(X)), 1))).toBe('Dejarlo en Día A');
     expect(dice(draftMove(draftAddSet(draftAddPlanned(d, plan(X)), 0), 1, 1).draft)).toBe('Cambiaste 3 cosas.');
   });
 });

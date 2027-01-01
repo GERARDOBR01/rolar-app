@@ -95,6 +95,7 @@ import { optionOf, type SheetParams } from '@/lib/sheet-params';
 import { gymOnPhone } from '@/lib/day-plan';
 import { clearDraft, dayKey, historyKey, readDraft, saveDraft } from '@/lib/draft';
 import { logOf, painsOf, withPending, type DayData, type HistoryData, type OutboxEntry, type PainRow } from '@/lib/history';
+import { rememberSheet } from '@/lib/keep';
 import { useExerciseNotes } from '@/lib/exercise-notes';
 import { useExercisePrefs } from '@/lib/exercise-prefs';
 import { hideWorkout, showWorkout } from '@/lib/notify';
@@ -341,6 +342,7 @@ export default function Entreno() {
     const intensity = intensityOf(d);
     outbox.put('gym_session', d.id, { p_id: d.id, p_log: { ...r.log, ...(intensity ? { intensity } : {}) }, p_performed_at: d.started_at, p_source: d.source });
     if (d.template && !d.editing) markTemplateUsed(userId, d.template, d.started_at);
+    if (marksSets(d)) rememberSheet(userId, d, fullSets(d));
     if (!d.editing) clearDraft(userId);
     // Un entreno nuevo se celebra (hecho.tsx); corregir uno viejo solo regresa.
     if (d.editing) router.back();
@@ -603,7 +605,7 @@ export default function Entreno() {
               rpe={draft.log.session_rpe}
               onChange={(patch) => edit(draftUpdateSession(draft, { duration_min: patch.duration_min || undefined, session_rpe: patch.session_rpe }))}
             />
-            {draft.log.exercises.length > 0 && (
+            {!marks && draft.log.exercises.length > 0 && (
               <>
                 <Button variant="ghost" label="Guardar como rutina" onPress={saveRoutine} />
                 {savedAs && <Muted>{savedAs}</Muted>}

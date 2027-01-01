@@ -190,6 +190,13 @@ export function changesText(changes: SheetChange[]): string {
   return c.kind === 'order' ? 'Cambiaste el orden.' : 'Cambiaste una superserie.';
 }
 
+/** El botón que va con esa línea. «Dejarlo» después de «Quitaste…» se leería al revés. */
+export function keepLabel(changes: SheetChange[], name: string): string {
+  const only = changes.length === 1 ? changes[0]!.kind : null;
+  if (only === 'remove') return `Quitarlo también de ${name}`;
+  return only && only !== 'add' && only !== 'swap' ? `Dejarlo así en ${name}` : `Dejarlo en ${name}`;
+}
+
 /** Una hoja que armó Rolar y se puede guardar como tuya. La de una rutina tuya, aunque se haya borrado, no. */
 export const isRolarSheet = (d: Draft): boolean => !!d.opened && !d.opened.base && !d.template && !d.editing;
 
