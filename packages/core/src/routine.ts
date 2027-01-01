@@ -435,7 +435,9 @@ function planFresh(id: string, { newest, intensity, grow, trim, pains, today, st
   const recent = strong.slice(0, 3).map(setsIn);
   const up = !sore && !unsaid && gap < STALE_DAYS && lastSets.length && (intensity === 'train' || grow) ? progressionFor(lastSets, id, before && setsIn(before), range, young) : null;
   // Bajar por estancado, solo en un día fuerte, si no ganaste nada desde entonces y no se te hizo fácil.
-  const stall = !sore && gap < STALE_DAYS && !up && !gained && pause < 0 && intensity === 'train' && feelOf(lastSets) !== 'easy' ? stallFor(recent, id, range) : null;
+  // En una rutina tuya, hacer justo lo que pide no es estancarse: toca buscar una más.
+  const kept = written !== undefined && lastSets.filter(isWork).every((s) => (s.reps ?? 0) >= written);
+  const stall = !sore && !kept && gap < STALE_DAYS && !up && !gained && pause < 0 && intensity === 'train' && feelOf(lastSets) !== 'easy' ? stallFor(recent, id, range) : null;
   // Si ya topaste ahí por semanas, bajar otra vez da lo mismo: se cambia por uno parecido un tiempo (decisión 0066).
   const other = stall && swap && isPlateau(strong.map((s) => ({ date: localDate(new Date(s.at)), sets: setsIn(s) })), id) ? alternative(id, pains, exclude, fit, taken) : null;
   if (other) {

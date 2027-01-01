@@ -349,7 +349,7 @@ function decide(ctx: DayContext, care: Part[]): DayOption[] {
     if (kind === 'light' && deload !== null) out.unshift(`Llevas ${deload} semanas fuertes seguidas: esta, de descarga.`);
     else if (kind === 'light' && easyWeek) out.unshift('Llevas semanas seguidas de gym y tapete: esta, ligera. En clase, más técnica.');
     else if (kind === 'light' && tough) out.push('Vienes de días duros: hoy, suave.');
-    if (comeback) out.unshift(`${off} días sin gym: hoy vuelves con menos series. La próxima, normal.`);
+    if (comeback) out.unshift(`${off} días sin gym: hoy vuelves con menos series.`);
     else if (ill) out.unshift('Vienes de enfermarte: hoy, menos series y sin forzar.');
     if (taper) out.unshift(camp?.phase === 'taper' ? campLine(camp) : `Compites en ${until} días: puesta a punto, menos volumen y sin llegar al fallo.`);
     else if (camp && campLight) out.unshift(campLine(camp));

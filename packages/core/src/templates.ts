@@ -10,7 +10,7 @@ import { catalogItem, FOCI, FOCUS, isWhole, JOINT, sessionFocus, type Focus } fr
 import { exerciseName } from './confirm';
 import { avoidedJoints, type Pain } from './health';
 import type { Fit } from './profile';
-import { CARE_END, CARE_OWN, type DayOption } from './recommend';
+import { CARE_END, CARE_OWN, matWithPain, type DayOption } from './recommend';
 import { planWith, similarExercises, tooYoungFor, withoutTwins, type Routine } from './routine';
 import { isCompound } from './training';
 
@@ -306,8 +306,9 @@ export function withPlan(options: DayOption[], next: Template | null, pains: Pai
   // Si tu rutina sí trae pierna, no le decimos «pierna, mejor después» el mismo día.
   const legs = next.exercises.some((e) => FOCUS.legs.muscles.slice(0, 3).some((m) => m === catalogItem(e.exercise_id)?.muscle));
   const said = [...swap, ...reasons.map((r) => (legs ? r.replace(/: pierna(?: y agarre)?, mejor después\./, '.') : r))].slice(0, 2);
-  // La rutina es tuya: si hoy sale con menos series, siempre se dice.
-  const cut = same.kind === 'light' && !said.some((r) => /menos|suave|pocas|corta|ligera|descarga|puesta a punto/i.test(r));
+  // La rutina es tuya: si hoy sale con menos series, se dice. Nunca en lugar de lo que duele y la clase («no ruedes»).
+  const mat = matWithPain(pains);
+  const cut = same.kind === 'light' && !(mat && said.includes(mat)) && !said.some((r) => /menos|suave|pocas|corta|ligera|descarga|puesta a punto/i.test(r));
   const option: DayOption = { kind: same.kind, focus, title: next.name, reasons: cut ? [...said.slice(0, 1), 'Hoy, tu rutina con menos series.'] : said, template: next.id, ...(same.whole ? { ownWhole: true as const } : {}), ...(same.grow ? { grow: true as const } : {}), ...(same.trim ? { trim: same.trim } : {}), ...(same.care ? { care: same.care } : {}) };
   const rest = options.filter((o) => !o.focus);
   return options[0]!.focus ? [option, ...rest] : [...rest, option];

@@ -274,7 +274,7 @@ export function planSummary(p: PlanAnswers): { title: string; lines: string[] } 
   if (size && p.minutes) fit.push(`${capitalize(COUNT[size] ?? String(size))} ejercicios por sesión, para ${p.minutes} minutos`);
   if (p.experience === 'new') fit.push('solo ejercicios fáciles de aprender');
   if (p.place === 'dumbbells') fit.push('con mancuernas o con tu peso');
-  if (p.place === 'bodyweight') fit.push('solo con tu peso');
+  if (p.place === 'bodyweight') fit.push('con tu peso, una liga y una barra para colgarte');
   if (fit.length) lines.push(`${capitalize(fit.join('; '))}.`);
 
   if (p.pains.length) {

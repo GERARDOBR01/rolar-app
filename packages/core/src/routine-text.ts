@@ -269,7 +269,9 @@ function toLines(text: string, unit: 'kg' | 'lb'): string[] {
   return out;
 }
 
-const WEEKDAY = /^(?:lunes|martes|mi[eé]rcoles|jueves|viernes|s[aá]bado|domingo)\b[\s:.,–—-]*/i;
+const DAY = '(?:lunes|martes|mi[eé]rcoles|jueves|viernes|s[aá]bado|domingo)(?![a-záéíóúñ])';
+// «Lunes y jueves: Torso», «Lunes/Jueves - Empuje»: se va la lista entera.
+const WEEKDAY = new RegExp(`^${DAY}(?:\\s*(?:[,/&+–—-]|\\by\\b|\\be\\b)\\s*${DAY})*[\\s:.,–—-]*`, 'i');
 /**
  * Sin el día de la semana en el nombre: las rutinas van en orden, así que si te saltas el martes, el jueves decía «Martes - Pierna». Si solo
  * decía el día, queda su número; si dos quedan iguales («Lunes - Torso» y «Jueves - Torso»), también.
@@ -278,7 +280,7 @@ function withoutWeekdays(list: ReadRoutine[]): ReadRoutine[] {
   const seen = new Map<string, number>();
   return list.map((r, k) => {
     if (!WEEKDAY.test(r.name)) return r;
-    const rest = r.name.replace(WEEKDAY, '').trim();
+    const rest = r.name.replace(WEEKDAY, '').trim().replace(/^\(([^()]*)\)$/, '$1').trim();
     const name = rest ? rest.charAt(0).toUpperCase() + rest.slice(1) : `Día ${k + 1}`;
     const times = (seen.get(name.toLowerCase()) ?? 0) + 1;
     seen.set(name.toLowerCase(), times);

@@ -50,6 +50,19 @@ describe('una rep más con el mismo peso', () => {
     expect(plan([on('2026-12-28', [{ exercise_id: 'bench_press', sets: limit }])], '2027-01-04').progression).toBeNull();
   });
 
+  it('después de un máximo no pide el doble', () => {
+    for (const top of [same(1, 1, 140), same(5, 1, 130), same(3, 2, 120)]) {
+      const h = [on('2026-12-21', [{ exercise_id: 'bench_press', sets: same(4, 5, 110) }]), on('2026-12-28', [{ exercise_id: 'bench_press', sets: top }])];
+      expect(plan(h, '2027-01-04').progression).toBeNull();
+      expect(plan(h, '2027-01-04', same(1, 1, 140)).progression).toBeNull();
+    }
+  });
+
+  it('hacer justo lo que pide tu rutina no es estancarte', () => {
+    const three = [0, 7, 14].map((d) => on(addDays('2026-12-14', d), [{ exercise_id: 'bench_press', sets: same(3, 10, 60) }]));
+    expect(plan(three, '2027-01-04', [{ reps: 10 }, { reps: 10 }, { reps: 10 }]).progression).toMatchObject({ kind: 'up', rep: true });
+  });
+
   it('con molestia ahí, o tras tres semanas sin hacerlo, no', () => {
     const h = [on('2026-12-28', [{ exercise_id: 'bench_press', sets: same(3, 6, 77.5) }])];
     expect(planWith({ history: h, intensity: 'train', pains: [{ joint: 'shoulder', level: 1, since: '2026-12-30' }], today: '2027-01-04' })('bench_press').progression).toBeNull();
@@ -59,7 +72,7 @@ describe('una rep más con el mismo peso', () => {
 
 describe('volver de una pausa', () => {
   const week = (start: string, rpe = 7) => [0, 2, 4].map((d) => on(addDays(start, d), [{ exercise_id: 'bench_press', sets: same(4, 8, 60) }], rpe));
-  const before = [0, 7, 14, 21, 28].flatMap((d) => week(addDays('2026-09-28', d)));
+  const before = [0, 7, 14, 21, 28, 35].flatMap((d) => week(addDays('2026-09-28', d)));
 
   it('a tu ritmo de antes no cuenta como un salto: la próxima sí es normal', () => {
     const back = [...before, ...week('2027-01-04'), ...week('2027-01-11')];
@@ -74,6 +87,11 @@ describe('volver de una pausa', () => {
     expect(loadSpike(wild, '2027-01-09')).toBe(true);
     const brutal = [...before, on('2027-01-04', [], 9), on('2027-01-05', [], 9)];
     expect(hardInARow(brutal, '2027-01-06')).toBe(true);
+  });
+
+  it('después de más de dos meses, lo de antes ya no es tu costumbre', () => {
+    const long = [...before, ...week('2027-04-05', 8), ...week('2027-04-12', 8)];
+    expect(loadSpike(long, '2027-04-17')).toBe(true);
   });
 
   it('sin pausa, igual que siempre', () => {
@@ -97,9 +115,22 @@ describe('tu rutina en Hoy', () => {
       }
   });
 
+  it('con dolor fuerte y clase hoy, «no ruedes» nunca se pierde', () => {
+    for (const ids of [['bench_press', 'overhead_press'], ['back_squat', 'bench_press'], ['lat_pulldown', 'barbell_row']])
+      for (const activities of [[PUSH_DAY(4)], [PUSH_DAY(1)], [bjj(1, 'sparring', 9)]])
+        for (const joint of ['knee', 'wrist', 'neck'] as const) {
+          const pains = [{ joint, level: 3 as const, since: addDays(TODAY, -1) }];
+          const base = recommend({ ...ctx, activities, pains, nextBjj: { date: TODAY, kind: 'sparring' } });
+          const warned = base.find((x) => x.focus)?.reasons.some((r) => r.includes('no ruedes'));
+          const o = withPlan(base, t(ids), pains).find((x) => x.template);
+          if (warned && o) expect(o.reasons.join(' ')).toContain('no ruedes');
+        }
+  });
+
   it('al pegarla, el día de la semana no se queda en el nombre', () => {
     const names = (text: string) => readRoutineText(text).map((r) => r.name);
     expect(names('Lunes - Pecho\nPress banca 4x8\nMARTES - PIERNA\nSentadilla 4x8\nMiércoles:\nRemo con barra 4x8')).toEqual(['Pecho', 'PIERNA', 'Día 3']);
+    expect(names('Lunes y jueves: Torso\nPress banca 4x8\nMartes/Viernes - Empuje\nRemo con barra 4x8\nDomingo (Pecho)\nPress banca 4x8')).toEqual(['Torso', 'Empuje', 'Pecho']);
     expect(names('Lunes: Torso\nPress banca 4x8\nJueves: Torso\nRemo con barra 4x8')).toEqual(['Torso', 'Torso 2']);
   });
 });

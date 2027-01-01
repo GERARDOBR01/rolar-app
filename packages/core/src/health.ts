@@ -51,8 +51,9 @@ function effort(a: Activity): number | undefined {
 const MIN_HISTORY_DAYS = 28;
 const GYM_MINUTES = 60;
 
-/** Desde cuántos días sin nada es una pausa. Lo mismo que COMEBACK_DAYS en recommend.ts, que importa de aquí. */
+/** Desde cuántos días sin nada es una pausa (lo mismo que COMEBACK_DAYS en recommend.ts, que importa de aquí), y hasta cuántos lo de antes sigue siendo tu costumbre. */
 const PAUSE_DAYS = 14;
+const LONG_PAUSE_DAYS = 62;
 
 /** Lo mismo, con las pausas quitadas: lo de antes se recorre para quedar a un día de lo que siguió. */
 function withoutPauses(activities: Activity[], today: string): Activity[] {
@@ -62,7 +63,7 @@ function withoutPauses(activities: Activity[], today: string): Activity[] {
     const date = dateOf(a);
     const gap = daysBetween(date, later);
     // Lo que va de la última vez a hoy no se toca: esa pausa todavía no termina.
-    if (k && gap >= PAUSE_DAYS) shift += gap - 1;
+    if (k && gap >= PAUSE_DAYS && gap <= LONG_PAUSE_DAYS) shift += gap - 1;
     later = date;
     return shift ? { ...a, at: new Date(Date.parse(a.at) + shift * 86_400_000).toISOString() } : a;
   });

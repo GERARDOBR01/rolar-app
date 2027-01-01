@@ -242,7 +242,8 @@ export function oneMoreRep(last: GymSet[], planned: GymSet[], before?: GymSet[],
   const [, high] = range ?? repRange(now.work[0]!.reps!);
   const least = Math.min(...now.work.map((s) => s.reps!));
   const next = least + 1;
-  if (next > high || today.work.every((s) => s.reps! >= next)) return null;
+  // De una o dos reps es un máximo o casi: ahí no se pide más.
+  if (least < 3 || next > high || today.work.every((s) => s.reps! >= next)) return null;
   if (feelOf(last) === 'limit' && !now.work.at(-1)!.to_failure) {
     const prior = before ? steadyLoad(before) : null;
     if (!(prior && prior.weight === now.weight && prior.unit === now.unit && prior.work.every((s) => s.reps! >= least))) return null;
