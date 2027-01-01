@@ -1347,7 +1347,9 @@ const pruebas = {
       await page.goto(sitio);
       await toca(page, 'Ver la hoja');
       await espera(page, 'Salió como en la hoja');
-      await empieza(page);
+      // La versión de antes puede no tener «Iniciar entreno»: ahí empezar era moverle algo.
+      if (/Iniciar entreno/.test(await texto(page))) await empieza(page);
+      else await mueve(page);
       await page.waitForTimeout(1000);
       await page.goto(`${sitio}/jiu-jitsu`);
       await page.getByLabel('Nota').last().fill('Clase de antes');

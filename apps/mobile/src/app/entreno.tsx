@@ -968,7 +968,8 @@ const useStyles = makeStyles(({ color }) => ({
   under: { paddingHorizontal: 0 },
   sheetRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   begin: { minHeight: 54 },
-  sheetButton: { flex: 1, minHeight: 54, paddingHorizontal: space.sm },
+  // Angosto: con letra muy grande, «Salió como en la hoja» apenas cabe en dos renglones.
+  sheetButton: { flex: 1, minHeight: 54, paddingHorizontal: space.xs },
   clock: { ...type.small, color: color.muted },
   heard: { ...type.sub, color: color.muted, flex: 1 },
 }));
