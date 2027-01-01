@@ -335,26 +335,25 @@ const backAt = (sessions: GymActivity[], strong: number): number =>
   sessions.findIndex((s, k) => k < strong && daysBetween(localDate(new Date(sessions[k + 1]!.at)), localDate(new Date(s.at))) >= RUSTY_DAYS);
 
 /**
- * Tus series de la última vez fuerte, con el peso con que volviste. Las que la hoja suave quitó (en una pirámide, las pesadas) salen de las de
- * antes con 10% menos, más o menos según volviste con más o con menos que eso.
+ * Tus series de la última vez fuerte, con el peso con que volviste. Las que la hoja suave quitó son como la última que hiciste si antes iban al
+ * mismo peso; si no (las pesadas de una pirámide), las de antes con 10% menos, o menos si volviste con menos. Nunca más que antes.
  */
 function resumed(id: string, strong: GymSet[], back: GymSet[]): GymSet[] {
-  const did = back.filter((s) => isWork(s) && s.set_type !== 'drop');
   const was = strong.filter(isWork);
-  const at = did.length - 1;
-  const [ref, like] = [did[at]!, was[Math.min(at, was.length - 1)]!];
-  const same = ref.weight && like.weight && (ref.unit ?? 'kg') === (like.unit ?? 'kg') && !!ref.per_side === !!like.per_side;
-  const share = same ? ref.weight! / eased(like, id).weight! : 1;
+  const did = back.filter((s) => isWork(s) && s.set_type !== 'drop').slice(-was.length);
+  const [ref, like] = [did.at(-1)!, was[did.length - 1]!];
+  const alike = (a: GymSet, b: GymSet) => (a.unit ?? 'kg') === (b.unit ?? 'kg') && !!a.per_side === !!b.per_side;
+  const share = ref.weight && like.weight && alike(ref, like) ? Math.min(1, ref.weight / eased(like, id).weight!) : 1;
   // Un máximo suelto al volver no dice con cuántas repeticiones sigues.
-  const single = (ref.reps ?? Infinity) < (like.reps ?? 0) * TRY_SHARE;
+  const single = did.length === 1 && (ref.reps ?? Infinity) <= TRY_REPS && ref.reps! < (like.reps ?? 0);
   const missing = was.slice(did.length).map((s): GymSet => {
-    if (single) return eased(s, id);
-    if (!same || !s.weight) return { ...ref };
-    const step = weightStep(id, s.unit ?? 'kg');
-    const weight = Math.max(Math.min(step, s.weight), Math.floor((eased(s, id).weight! * share) / step + 1e-9) * step);
-    return { ...s, weight, ...(s.reps === like.reps && ref.reps !== undefined ? { reps: ref.reps } : {}) };
+    if (!single && (s.weight ?? 0) === (like.weight ?? 0)) return { ...ref };
+    const less = eased(s, id);
+    if (!less.weight || share === 1) return less;
+    const step = weightStep(id, less.unit ?? 'kg');
+    return { ...less, weight: Math.max(Math.min(step, less.weight), Math.floor((less.weight * share) / step + 1e-9) * step) };
   });
-  return [...back.filter((s) => !isWork(s)), ...did.slice(0, was.length), ...missing];
+  return [...back.filter((s) => !isWork(s)), ...did, ...missing];
 }
 
 /** Si una sesión sirve para saber con cuánto volviste: trae series de trabajo y, si antes llevaba peso, lo dice. */

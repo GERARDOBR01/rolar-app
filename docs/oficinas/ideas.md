@@ -87,3 +87,4 @@ La pidió el dueño: primero que sea confiable, luego que te meta en el lugar. D
 | Cuerpo completo según los días que de verdad vas | Peón | pasa con condiciones | en espera | Cambiaba de formato de 7 a 10 veces en 26 semanas; con margen, de 2.5 a 4 | 2027-01-01 |
 | «Estoy de viaje»: sin equipo solo por hoy | Peón | pendiente | en espera | Después de «Sin equipo» | 2027-01-01 |
 | Falla: lo que agregas después de «Cambió algo» no se guarda | Peón | pasa con condiciones | elegida | Comprobada: seis ejercicios en la hoja, cinco guardados | 2027-01-01 |
+| Proponer subir también en pirámide | Alfil | pendiente | en espera | Con pesos mezclados la hoja nunca propone subir, y lo que subes a mano en un día suave no cuenta | 2027-01-01 |

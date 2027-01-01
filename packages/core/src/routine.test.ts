@@ -365,6 +365,27 @@ describe('volver y el campamento (decisión 0037)', () => {
     it('un máximo suelto al volver no se multiplica', () => {
       expect(next([...old, squat(3, 1, 95, 'light', 1)]).sets.map((s) => [s.reps, s.weight])).toEqual([[1, 95], [8, 90], [8, 90], [8, 90]]);
     });
+    it('lo que se rellena nunca pasa de lo que levantabas antes, con pesos chicos ni siendo menor', () => {
+      const load = (id: string, weights: number[], did: number[], young: boolean) => {
+        const day = (ago: number, w: number[], intensity: 'train' | 'light') => ({ ...gym(ago, [[id, w.map((weight) => ({ reps: 12, weight, unit: 'kg' as const }))]]), intensity });
+        return planWith({ history: [day(200, weights, 'train'), day(3, did, 'light')], intensity: 'train', pains: [], today: TODAY, fit: young ? { young: true } : {} })(id).sets.map((s) => s.weight!);
+      };
+      expect(load('lateral_raise', [2, 4, 6, 8], [2, 4], true)[3]).toBeLessThanOrEqual(8);
+      const over: string[] = [];
+      const steps = { lateral_raise: 2, dumbbell_curl: 2, triceps_pushdown: 5, bench_press: 2.5, back_squat: 5 };
+      for (const [id, step] of Object.entries(steps)) for (let a = 1; a <= 6; a++) for (let b = a; b <= 8; b++) for (let c = b; c <= 10; c++) for (let d = c; d <= 12; d++) {
+        const was = [a, b, c, d].map((n) => n * step);
+        const now = load(id, was, was.slice(0, 2), a % 2 === 0);
+        if (now.length !== 4 || now.some((w, k) => w > was[k]! || w <= 0)) over.push(`${id} ${was} -> ${now}`);
+      }
+      expect(over).toEqual([]);
+    });
+    it('volver con más series que antes se queda con las últimas, que son las pesadas', () => {
+      expect(load(next([squat(200, 2, 100), { ...gym(3, [['back_squat', [50, 70, 90].map((weight) => ({ reps: 5, weight, unit: 'kg' as const }))]]), intensity: 'light' as const }]))).toEqual([70, 90]);
+    });
+    it('volver flojo no es un máximo: siguen tus repeticiones de hoy', () => {
+      expect(next([...old, squat(3, 2, 70, 'light', 4)]).sets.map((s) => s.reps)).toEqual([4, 4, 4, 4]);
+    });
     it('y nunca sale como estancado por lo de antes de la pausa', () => {
       expect(next([...old, squat(3, 2, 90, 'light', 6)]).progression).toBeNull();
     });
