@@ -200,8 +200,11 @@ export default function Entreno() {
   // «Terminar y guardar» sale donde estaba el lápiz: el segundo toque de un doble toque guardaba un entreno que no hiciste.
   const penciled = useRef(0);
   // Se cuenta desde que la lista ya se ve, no desde el toque: en un teléfono lento pintarla tarda más que la espera.
+  // Abrir directo en la lista no cuenta.
+  const wasSheet = useRef(onSheet);
   useEffect(() => {
-    if (!onSheet) penciled.current = Date.now();
+    if (wasSheet.current && !onSheet) penciled.current = Date.now();
+    wasSheet.current = onSheet;
   }, [onSheet]);
   // El reloj del entreno: avanza solo, cada medio minuto.
   const [now, setNow] = useState(() => Date.now());
