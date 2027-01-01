@@ -12,6 +12,7 @@ Las reglas viven en `tools/oficinas/seguridad`; los ataques a la base, en `packa
 | Quien te manda un enlace | Meterte en su cuenta para leer lo que anotes, o robarte la tuya | PKCE: el enlace del correo solo sirve en el teléfono que lo pidió |
 | Un paquete o una acción de otros | Robar los tokens de Supabase o Expo al compilar | SHA y versiones fijas, sello de cada paquete, secretos solo en su paso |
 | Un sitio que cargamos | Leer la contraseña en la página de borrar la cuenta | Sin código de terceros y con CSP cerrada |
+| Quien se meta en la herramienta que publica | Mandar su código a todos los teléfonos con el token de Expo | `tools/eas`: cada paquete fijo y sellado, sin correr nada al instalarse |
 | Un descuido nuestro | Subir una llave, un correo o un audio al repo público | Las reglas «secretos» y «personal», en cada cambio |
 
 ## Las reglas
@@ -19,7 +20,7 @@ Las reglas viven en `tools/oficinas/seguridad`; los ataques a la base, en `packa
 | Regla | Qué revisa |
 |---|---|
 | `secretos` · `personal` · `autores` | Nada privado en un repo público |
-| `flujos` · `acciones-fijas` | Lo que corre en GitHub: permisos, secretos, versiones, artefactos |
+| `flujos` · `acciones-fijas` | Lo que corre en GitHub: permisos, secretos, versiones, artefactos, que checkout no deje el token del repo a la mano y que nada sin sello corra junto a un secreto |
 | `paquetes` · `vulnerabilidades` | De dónde viene cada paquete y qué fallas se le conocen, también en las herramientas: corren junto a los secretos |
 | `sesion` · `telefono` · `llaves-de-la-app` | Cómo se entra, qué permisos se piden y qué va dentro de la app |
 | `funciones` · `paginas` | Quién puede llamar a la nube y qué cargan las páginas públicas |
@@ -36,6 +37,13 @@ El registro de Actions es público: ahí, una falla de la nube dice qué regla f
 3. Que `npm audit` diga cero no basta: `npm ls --all` sin errores, y la huella nativa (`expo-updates fingerprint:generate`) igual que
    antes, o el arreglo no llega como actualización.
 4. Aceptarla en `aceptado.mjs` es lo último, con fecha.
+
+## El paquete de Google Play
+
+`tools/prueba/aab-real.sh` lo revisa al compilarlo (`play.yml`): que hable con la nube de verdad, que no traiga los dobles, que no vaya firmado
+con la llave de pruebas y que no lleve un permiso fuera de la lista. Una librería puede sumar el suyo al compilar, y `app.json` no se entera.
+
+Para subir `eas-cli`: cambiar la versión en `tools/eas/package.json` y correr ahí `npm install --package-lock-only --ignore-scripts`.
 
 ## A las otras oficinas
 
@@ -66,6 +74,10 @@ Ninguna app es impenetrable. Esto se sabe y se acepta:
   y la siguiente ya no entra.
 - **Los avisos de error se pueden llenar.** Caben 200 distintos al día entre todos, y una sola cuenta puede gastarlos. La Vigilancia
   lo dice en rojo. Un tope por cuenta obligaría a guardar quién mandó avisos, y se prometió que no (decisión 0039).
+- **Las actualizaciones sin APK** no van firmadas por nosotros: Expo solo lo da en sus planes de pago. Quien entre a la cuenta de Expo, o tenga
+  su token, puede mandar código a todos. Por eso ahí importa más que en ningún lado el segundo factor.
+- **Lo de cómo entrenas** (también si te enfermaste y tus datos de atleta) va en la cuenta, y Supabase lo copia dentro del pase de sesión. Ese
+  pase solo viaja cifrado a Supabase y dura una hora: nunca se pega en un aviso ni se manda a otro servicio.
 - **El APK de pruebas** va firmado con una llave pública. No se reparte: lo que reciban otros sale de Google Play.
 
 ## Revisión a mano

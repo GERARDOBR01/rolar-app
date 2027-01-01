@@ -8,6 +8,11 @@
  */
 export const PAQUETES = {};
 
+/** Lo mismo en la herramienta que publica a los teléfonos (tools/eas). */
+export const PAQUETES_EAS = {
+  tar: { hasta: '2027-04-01', porque: 'sus fallas son al abrir un .tar de otro; `eas update` no abre ninguno, y la versión corregida cambia de serie. Se quita al subir eas-cli.' },
+};
+
 /** Los únicos paquetes que pueden correr código al instalarse. */
 export const CON_SCRIPT = {
   esbuild: { hasta: '2027-06-26', porque: 'al instalarse baja su programa ya compilado, de npm y con sello; arma las funciones de la nube.' },

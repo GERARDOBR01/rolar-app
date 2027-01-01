@@ -74,6 +74,7 @@ export function evaluarAuth(c) {
   const h = [];
   if (!(c.password_min_length >= 8)) h.push(falla('Authentication > Email: el mínimo de la contraseña debe ser 8'));
   if (c.mailer_autoconfirm) h.push(falla('se puede crear una cuenta con el correo de otro: prende «Confirm email»'));
+  if (c.mailer_secure_email_change_enabled === false) h.push(falla('con una sesión robada se cambia el correo sin que el dueño se entere: prende «Secure email change»'));
   if (c.external_anonymous_users_enabled) h.push(falla('las cuentas anónimas están prendidas: cada una estrena topes nuevos'));
   if (c.refresh_token_rotation_enabled === false) h.push(falla('sin rotación, un token robado sirve para siempre'));
   if (c.jwt_exp > 3600) h.push(falla('las sesiones robadas duran más de una hora'));
