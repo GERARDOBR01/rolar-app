@@ -14,7 +14,7 @@ La página: https://gerardobr01.github.io/rolar/
 ## WhatsApp, tu academia
 
 > Hice una app de gym para los que también rodamos. Le dices qué días entrenas jiu jitsu y te acomoda el gym: el día antes de rolar
-> no te pone pierna pesada ni agarre, y si te duele algo cambia la rutina.
+> te baja series de pierna y espalda, sin llegar al fallo, y si te duele algo cambia la rutina.
 >
 > Es gratis. Para subirla a Google Play necesito 12 personas con Android que la usen 14 días. Si le entras, mándame el correo con el
 > que bajas tus apps.
@@ -37,15 +37,15 @@ La página: https://gerardobr01.github.io/rolar/
 
 > Tu gym no sabe que peleas. Rolar sí.
 >
-> Mañana ruedas: hoy no toca pierna. Te duele el hombro: el día cambia. Gratis, para Android, en pruebas. Escríbeme «rolar» si quieres
+> Mañana ruedas: hoy, menos series y sin fallo. Te duele el hombro: el día cambia. Gratis, para Android, en pruebas. Escríbeme «rolar» si quieres
 > ser de las primeras 12 personas.
 
 ## Reddit, en inglés
 
 > **I built a gym app that plans lifting around your mat days. Looking for feedback on the rules**
 >
-> Most lifting apps don't know you're sparring tomorrow. Mine asks which days you train, then keeps heavy legs and grip work away from
-> them, tapers before a tournament, and swaps exercises when a joint hurts.
+> Most lifting apps don't know you're sparring tomorrow. Mine asks which days you train, then cuts leg and back sets and stays short of failure
+> the day before, tapers before a tournament, and swaps exercises when a joint hurts.
 >
 > It's free, Android, and Spanish only for now, so I'm mostly after opinions: how do you place your heavy days around hard rounds?
 > The rules are readable here: https://github.com/GERARDOBR01/rolar-app
@@ -64,7 +64,7 @@ La página: https://gerardobr01.github.io/rolar/
 > que te duele.
 >
 > MAÑANA RUEDAS
-> El día antes del tapete no hay pierna pesada ni agarre.
+> El día antes de rolar, la pierna y la espalda van con menos series y sin llegar al fallo.
 >
 > TE DUELE ALGO
 > Márcalo y sale de tu rutina lo que carga esa zona.
@@ -73,7 +73,7 @@ La página: https://gerardobr01.github.io/rolar/
 > El día entero de un vistazo. Al terminar, un toque lo guarda. También puedes ir serie por serie o contarlo con la voz.
 >
 > TU TAPETE
-> Anota tu clase, tus rolas y en qué quieres trabajar. Te lo recuerda antes de la siguiente.
+> Anota tu clase, tus rolas y en qué quieres trabajar. El día de tu siguiente clase, Rolar te lo pone enfrente.
 >
 > TUS RUTINAS
 > Ármalas, pega la de tu entrenador o toma un programa del libro. Más de 150 ejercicios con cómo se hacen.

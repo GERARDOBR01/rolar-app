@@ -4,9 +4,10 @@
 // packages/nube/src/ataques.test.ts, y la regla «ataques» cuida que nadie las quite.
 import { execFile } from 'node:child_process';
 import { createHash, createPublicKey } from 'node:crypto';
+import path from 'node:path';
 
 import { aviso, diasPara, falla, git, RAIZ, sinRevisar } from '../oficina.mjs';
-import { BLOQUEADOS, CON_SCRIPT, CORREOS, CORREOS_AJENOS, DESTINOS, FECHAS, PAQUETES, PERMISOS, TELEFONOS } from './aceptado.mjs';
+import { BLOQUEADOS, CON_SCRIPT, CORREOS, CORREOS_AJENOS, DESTINOS, FECHAS, PAQUETES, PAQUETES_EAS, PERMISOS, TELEFONOS } from './aceptado.mjs';
 import { pasos } from './flujos.mjs';
 import { reglasDeLaNube } from './nube.mjs';
 import { reglasDeOficinas } from './oficinas.mjs';
@@ -15,6 +16,11 @@ const TEXTO = /\.(tsx?|[cm]?jsx?|json|ya?ml|sql|md|html|css|sh|toml|txt|svg|exam
 const CODIGO_APP = /^apps\/mobile\/src\/.*\.tsx?$/;
 const esPrueba = (f) => /\.test\.\w+$/.test(f);
 const FLUJOS = /^\.github\/workflows\/.*\.ya?ml$/;
+/** Los dos candados de paquetes: el de la app con sus herramientas, y el de la que publica a los teléfonos. */
+const LOCKS = ['package-lock.json', 'tools/eas/package-lock.json'];
+/** Instalar paquetes, y también correr uno que no está: npx, npm exec y los de otros gestores. */
+const INSTALA = /\bnpm\s+(?:-\S+\s+)*(?:ci|i|in|ins|install|add|clean-install|install-clean|ic|isntall)\b|\b(?:pnpm|yarn|bun)\b/;
+const BAJA = new RegExp(`\\bnpx\\b|\\bbunx\\b|\\bnpm\\s+(?:-\\S+\\s+)*(?:exec|x|init|create)\\b|${INSTALA.source}`);
 const linea = (s, i) => s.slice(0, i).split('\n').length;
 
 const SECRETOS = {
@@ -56,7 +62,7 @@ export const reglasDelRepo = [
       const h = [];
       for (const f of ctx.archivos(/\.(m4a|ogg|mp3|wav|webm|aac|flac|jks|p12|p8|key|sqlite3?|db|csv|rolar|apk|aab)$/i)) h.push(falla(`${f}: ese tipo de archivo no va en un repo público`));
       for (const f of ctx.archivos(TEXTO)) {
-        if (f === 'package-lock.json') continue;
+        if (LOCKS.includes(f)) continue;
         const s = ctx.leer(f);
         const ajenos = Object.hasOwn(CORREOS_AJENOS, f) ? CORREOS_AJENOS[f].correos : [];
         for (const m of s.matchAll(/[\w.%+-]+@[a-z\d-]+(?:\.[a-z\d-]+)*\.[a-z]{2,}\b/gi)) if (!CORREOS.test(m[0]) && !ajenos.includes(createHash('sha256').update(m[0].toLowerCase()).digest('hex').slice(0, 16))) h.push(falla(`un correo en ${f}:${linea(s, m.index)}`));
@@ -83,6 +89,8 @@ export const reglasDelRepo = [
         if (/permissions:\s*write-all/.test(s)) h.push(falla(`${f}: permiso para todo`));
         if (/^\s*(pull_request_target|workflow_run|issue_comment):/m.test(s)) h.push(falla(`${f}: lo puede disparar un extraño con nuestros secretos a la mano`));
         const lista = pasos(s);
+        // Sin esto, checkout deja el token del repo en .git/config y cualquier paquete que corra después puede subir código con él.
+        for (const p of pasos(s.replace(/(^|\s)#.*$/gm, ''))) if (/actions\/checkout@/.test(p) && !/^\s*persist-credentials:\s*false\s*$/m.test(p)) h.push(falla(`${f}: checkout sin «persist-credentials: false»`));
         const fuera = lista.reduce((t, p) => t.replace(p, ''), s);
         if (/\$\{\{\s*secrets\.(?!SUPABASE_PROJECT_REF)/.test(fuera.replace(/^\s*#.*$/gm, ''))) h.push(falla(`${f}: un secreto a la vista de todo el flujo; va solo en el paso que lo usa`));
         for (const p of lista) {
@@ -105,6 +113,12 @@ export const reglasDelRepo = [
         const s = ctx.leer(f);
         for (const m of s.matchAll(/uses:\s*(\S+)/g)) if (!m[1].startsWith('./') && !/@[0-9a-f]{40}$/.test(m[1])) h.push(falla(`${f}:${linea(s, m.index)}: ${m[1]} va con su SHA de 40`));
         for (const m of s.matchAll(/npx -y (\S+)/g)) if (!/@\d+\.\d+\.\d+$/.test(m[1])) h.push(falla(`${f}: ${m[1]} va con su versión exacta`));
+        // La versión exacta fija ese paquete y no los cientos que trae: nada se baja junto a un secreto (sin terminal, npx ni pregunta). Lo que
+        // publica va instalado antes y sellado (tools/eas), sin correr lo que sus paquetes traigan para instalarse.
+        for (const p of pasos(s.replace(/(^|\s)#.*$/gm, ''))) {
+          if (/secrets\./.test(p) && BAJA.test(p)) h.push(falla(`${f}: se bajan paquetes con un secreto a la vista`));
+          if (/tools\/eas/.test(p) && INSTALA.test(p) && !/^\s*(?:- )?run: npm ci --ignore-scripts\b[^\n;&|]*$/m.test(p)) h.push(falla(`${f}: tools/eas se instala solo con «npm ci --ignore-scripts»`));
+        }
         if (/version:\s*latest\b/.test(s)) h.push(falla(`${f}: «latest» cambia sin avisar`));
       }
       if (!ctx.existe('.github/dependabot.yml')) h.push(falla('sin dependabot.yml nadie avisa cuando una acción fija tiene un arreglo'));
@@ -117,12 +131,13 @@ export const reglasDelRepo = [
     donde: 'repo',
     revisar(ctx) {
       const h = [];
-      for (const [k, v] of Object.entries(JSON.parse(ctx.leer('package-lock.json')).packages)) {
+      for (const f of LOCKS) for (const [k, v] of Object.entries(JSON.parse(ctx.leer(f)).packages)) {
         const nombre = k.split('node_modules/').at(-1);
         if (v.link || !k.includes('node_modules/')) continue;
         if (!v.resolved?.startsWith('https://registry.npmjs.org/')) h.push(falla(`${nombre} no viene de npm`));
         if (!v.integrity?.startsWith('sha512-')) h.push(falla(`${nombre} no trae sello sha512`));
-        if (v.hasInstallScript && !(nombre in CON_SCRIPT)) h.push(falla(`${nombre} corre código al instalarse: míralo y, si está bien, va en aceptado.mjs`));
+        // Los de tools/eas se instalan sin correr nada: lo cuida «acciones-fijas».
+        if (f === 'package-lock.json' && v.hasInstallScript && !(nombre in CON_SCRIPT)) h.push(falla(`${nombre} corre código al instalarse: míralo y, si está bien, va en aceptado.mjs`));
       }
       return h;
     },
@@ -132,15 +147,19 @@ export const reglasDelRepo = [
     que: 'ninguna vulnerabilidad conocida sin revisar en lo que lleva la app ni en las herramientas',
     donde: 'internet',
     async revisar(ctx) {
-      const crudo = await new Promise((ok) => execFile('npm', AUDIT, { cwd: RAIZ, maxBuffer: 1 << 26, timeout: 90_000 }, (_e, out) => ok(out)));
-      let r;
-      try {
-        r = JSON.parse(crudo);
-      } catch {
-        r = {};
-      }
-      if (!r.vulnerabilities) throw sinRevisar('npm audit no respondió');
-      return evaluarAudit(r, ctx);
+      const [app, eas] = await Promise.all(LOCKS.map(async (f) => {
+        const cwd = path.join(RAIZ, path.dirname(f));
+        const crudo = await new Promise((ok) => execFile('npm', AUDIT, { cwd, maxBuffer: 1 << 26, timeout: 90_000 }, (_e, out) => ok(out)));
+        let r;
+        try {
+          r = JSON.parse(crudo);
+        } catch {
+          r = {};
+        }
+        if (!r.vulnerabilities) throw sinRevisar('npm audit no respondió');
+        return r;
+      }));
+      return [...evaluarAudit(app, ctx), ...evaluarEas(eas, ctx.hoy)];
     },
   },
   {
@@ -344,6 +363,21 @@ export function evaluarAudit({ vulnerabilities }, ctx, aceptados = PAQUETES) {
     h.push((grave ? falla : aviso)(`${via.name}: ${via.title} (${via.id}, ${via.severity}${via.herramienta ? ', solo herramienta' : ''})`));
   }
   return h;
+}
+
+/**
+ * La herramienta que publica (tools/eas) no va en la app y solo lee lo nuestro: una falla moderada ahí no es noticia. Lo grave avisa, y un
+ * paquete robado es falla: corre junto al token que llega a todos los teléfonos.
+ */
+export function evaluarEas({ vulnerabilities }, hoy, aceptados = PAQUETES_EAS) {
+  const h = new Map();
+  for (const v of Object.values(vulnerabilities)) for (const via of v.via) {
+    if (typeof via !== 'object') continue;
+    const ok = aceptados[via.name];
+    if (via.cwe?.includes('CWE-506')) h.set(`${via.name} robado`, falla(`tools/eas: ${via.name}: ${via.title}`));
+    else if (via.severity === 'critical' || (via.severity === 'high' && !(ok && diasPara(ok.hasta, hoy) > 0))) h.set(via.name, aviso(`tools/eas: ${via.name} tiene una falla grave conocida; sube eas-cli`));
+  }
+  return [...h.values()];
 }
 
 export const reglas = [...reglasDelRepo, ...reglasDeOficinas, ...reglasDeLaNube];

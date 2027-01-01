@@ -19,6 +19,8 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
@@ -33,6 +35,9 @@ jobs:
       - run: git fetch --depth=1 origin +main:refs/remotes/origin/main
       - run: node --test tools/oficinas/*.test.mjs tools/oficinas/*/*.test.mjs
       - run: node tools/oficinas/revisar.mjs todas --codigo
+      # La herramienta que publica (tools/eas): si su candado se rompe, se sabe aquí y no al querer volver atrás.
+      - run: npm ci --ignore-scripts --no-audit --no-fund --prefix tools/eas
+      - run: tools/eas/node_modules/.bin/eas --version
       # Edge Functions: el bundle del parser se arma y Deno revisa los tipos, como al desplegar.
       - run: npm run fn:build
       - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2

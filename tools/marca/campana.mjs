@@ -66,7 +66,7 @@ h1{position:absolute;left:84px;right:84px;top:110px;font-size:112px}
 </style></head><body><div class="grano"></div>
 <h1>Tu gym,<br><span class="sol">acomodado<br>a tu tapete.</span></h1>
 <div class="fila">${dias.map(([d, p]) => `<div class="dia">${d}${disco(p)}</div>`).join('')}</div>
-<p class="nota">El día antes de rolar, nada pesado de pierna ni de agarre. El día después, te pregunta cómo te fue.</p>
+<p class="nota">El día antes de rolar, menos series de pierna y espalda, sin llegar al fallo. El día después, te pregunta cómo te fue.</p>
 ${marca()}</body></html>`;
 }
 
