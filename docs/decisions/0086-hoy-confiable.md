@@ -1,6 +1,6 @@
 # 0086. Hoy, la hoja y «Tu cuerpo» dicen lo mismo
 
-**Fecha:** 2027-01-01. **Estado:** hecha en la rama; se aplica al mergear. La pidió el dueño: «es la cara A de la app, debe ser muy
+**Fecha:** 2027-01-01. **Estado:** hecha y auditada en la rama; se aplica al mergear. La pidió el dueño: «es la cara A de la app, debe ser muy
 confiable». Amplía la [0035](0035-subir-antes-de-rolar.md), la [0072](0072-como-un-preparador.md) y la [0085](0085-senales-de-alarma-y-edad.md). Los números son de 91 semanas
 de atletas inventados, 12 semanas cada una; falta uso real.
 
@@ -42,3 +42,5 @@ de cuerpo completo dejaba de serlo y el hueco se llenaba de cuello. Lo atraparon
 - El teléfono guarda 40 sesiones de gym y 30 clases. De las más viejas no se sabe qué hubo antes: ahí, dos series no cuentan como medida.
 - El tiempo es una cuenta (40 segundos por serie más su descanso), sin calentar.
 - «Cargado» es como estaba al abrir la hoja: en la noche puede haber cambiado.
+- Un intento de máximo queda como tu última sesión fuerte: después de un 1x1 a 140, la hoja pide 1x1 a 140 hasta que hagas otra sesión larga.
+- En una cuenta nueva, 2x3 con la parte cargada se queda en dos series: sin nada antes, no se distingue de un intento.

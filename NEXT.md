@@ -31,6 +31,7 @@ cuidarse y cómo le ayuda al tapete. Se afina lo que ya hay antes de sumar panta
 - [ ] Probar el APK 140 (28 de diciembre) una semana, también el logo del puño con mancuerna.
 - [ ] Llamar a la Línea de la Vida (800 911 2000) y confirmar que es gratis y a toda hora: la app lo dice (decisión 0085).
 - [ ] **Lo primero (quedó para el 1 de enero):** decir qué nombre y domicilio van como responsable en la política. También, qué hacer con cuentas sin uso y audios descartados.
+- [ ] En la política, decir que la señal de alarma del día también se guarda solo en el teléfono (`web/legal/index.html`, «Solo en tu teléfono»).
 - [ ] **Antes de mergear lo de Barrio:** publicar la política. Ya está lista, sin el responsable, en la rama `claude/awesome-bell-jzlylo` de `GERARDOBR01/rolar`;
       falta juntarla con su main. Ese merge no cambia la base: solo vuelve a publicar el entrenador (`coach`). Si algo sale mal, el flujo «Volver atrás».
 - [ ] Pegar las dos plantillas de correo (`supabase/templates`) en Supabase > Authentication > Email Templates.

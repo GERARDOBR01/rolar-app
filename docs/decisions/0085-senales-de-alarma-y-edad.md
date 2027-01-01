@@ -16,7 +16,8 @@ Comida decían cosas distintas.
   Tras una señal, lo escrito ya no se manda a la IA aunque digas que no era: se lee en el teléfono. El golpe en la cabeza no lo borra otra respuesta.
 - **Un filtro no calla algo grave.** Lo de hacerse daño no se descarta por una palabra suelta ni por una fecha: solo por la broma pegada a la
   frase, y con duda se pregunta. Preguntar por tu peso en pecho y las agujetas no son una señal.
-- **Se guarda qué señal fue y qué día**, solo en el teléfono. Nunca lo que escribiste.
+- **Si la encuentra el teléfono, se guarda qué señal fue y qué día**, solo ahí. Nunca lo que escribiste. Si se le escapa y la encuentra la IA, lo que le
+  contaste al entrenador y la señal quedan en `coach_turns`, como cualquier otra plática con él (corregido el 1 de enero de 2027).
 - **Dolores** (`core/painwords.ts`): varias zonas, negaciones, «ya no», «me dolía», intensidad y faltas de ortografía.
 - **Demasiado dolor es descanso**: cinco zonas, tres fuertes, o ningún ejercicio que no las cargue. El límite es criterio nuestro.
 - **De 13 a 17** (y el año en que cumple 18, porque solo se sabe el año): 10 a 15 repeticiones, dos series para empezar, nunca al fallo,
