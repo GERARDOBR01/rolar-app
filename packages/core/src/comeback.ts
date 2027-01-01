@@ -16,6 +16,12 @@ export interface Comeback {
   done: number;
 }
 
+/**
+ * Apagado (decisión 0094): ofrecer ejercicios para volver de un dolor cuenta ante Google Play como rehabilitación, que es una categoría
+ * médica y pide cuenta de organización. Vuelve cuando lo revise un fisioterapeuta y la cuenta sea de organización.
+ */
+export const COMEBACK_OFFERED: boolean = false;
+
 export const BACK_DAYS = 14;
 /** Hechos hoy, descansan dos días en medio; si hoy no quieres, uno. */
 const AFTER_DONE = 3;

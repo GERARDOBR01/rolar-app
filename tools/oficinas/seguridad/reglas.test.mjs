@@ -10,7 +10,7 @@ import { as, newBase } from '../../../packages/nube/src/base.ts';
 import { OFICINAS } from '../lista.mjs';
 import { calificar, contexto, correr, correrOficina, falla, junta, RAIZ, reporte, sinRevisar } from '../oficina.mjs';
 import { CONTAR, DATOS, ESPACIO, evaluarAuth, evaluarBase, evaluarDatos, evaluarEspacio, LIMITES, PERMISOS } from './nube.mjs';
-import { AUDIT, evaluarAudit, evaluarAutores, reglas } from './reglas.mjs';
+import { AUDIT, evaluarAudit, evaluarAutores, evaluarEas, reglas } from './reglas.mjs';
 
 const HOY = new Date('2026-12-26T12:00:00Z');
 const regla = (id) => reglas.find((r) => r.id === id);
@@ -39,14 +39,21 @@ const ROTOS = [
   ['flujos', 'secreto junto a npm ci', { '.github/workflows/x.yml': 'permissions:\n  contents: read\njobs:\n  a:\n    steps:\n      - run: npm ci\n        env:\n          T: ${{ secrets.X }}\n' }],
   ['flujos', 'texto de fuera en un comando', { '.github/workflows/x.yml': 'permissions:\n  contents: read\njobs:\n  a:\n    steps:\n      - run: |\n          echo "${{ github.event.pull_request.title }}"\n' }],
   ['flujos', 'pull_request_target', { '.github/workflows/x.yml': 'on:\n  pull_request_target:\npermissions:\n  contents: read\n' }],
+  ['flujos', 'checkout que deja el token', cambiar(NUBE, 'persist-credentials: false', 'fetch-depth: 1')],
+  ['flujos', 'checkout que solo lo dice en un comentario', cambiar(NUBE, 'persist-credentials: false', 'fetch-depth: 1 # persist-credentials: false')],
   ['flujos', 'sin permisos', { '.github/workflows/x.yml': 'on: push\n' }],
   ['flujos', 'APK como artefacto', { '.github/workflows/x.yml': 'permissions:\n  contents: read\njobs:\n  a:\n    steps:\n      - uses: actions/upload-artifact@x\n        with:\n          path: rolar.apk\n' }],
   ['acciones-fijas', 'una etiqueta', cambiar(NUBE, /actions\/checkout@\w+/, 'actions/checkout@v4')],
   ['acciones-fijas', 'latest', cambiar(NUBE, 'version: 3.8.0', 'version: latest')],
-  ['acciones-fijas', 'eas-cli sin versión', cambiar('.github/workflows/ota.yml', 'eas-cli@28.5.0', 'eas-cli@28')],
+  ['acciones-fijas', 'eas-cli sin versión', { '.github/workflows/x.yml': 'jobs:\n  a:\n    steps:\n      - run: npx -y eas-cli@28 update\n' }],
+  ...['npx -y eas-cli@28.5.0 update', 'npx eas-cli@28.5.0 update', 'npx --package=eas-cli -y eas update', 'npm exec -y eas-cli -- update', 'npm i -g eas-cli && eas update', 'npm --silent install eas-cli', 'bunx eas-cli update']
+    .map((orden) => ['acciones-fijas', `con un secreto: ${orden}`, { '.github/workflows/x.yml': `jobs:\n  a:\n    steps:\n      - run: ${orden}\n        env:\n          T: \${{ secrets.X }}\n` }]),
+  ...['run: npm ci --prefix tools/eas', 'run: npm i --ignore-scripts --prefix tools/eas', 'run: cd tools/eas && npm ci', 'run: npm ci --ignore-scripts --prefix tools/eas && npm ci --prefix tools/eas', 'run: npm ci\n        working-directory: tools/eas']
+    .map((paso) => ['acciones-fijas', `tools/eas sin cuidado: ${paso}`, { '.github/workflows/x.yml': `jobs:\n  a:\n    steps:\n      - ${paso}\n` }]),
   ['acciones-fijas', 'sin dependabot', { '.github/dependabot.yml': null }],
   ['paquetes', 'otro origen', cambiar('package-lock.json', /"resolved": "https:\/\/registry\.npmjs\.org\//, '"resolved": "https://otro.sitio/')],
   ['paquetes', 'sin sello', cambiar('package-lock.json', /"integrity": "sha512-[^"]+",/, '')],
+  ['paquetes', 'sin sello en la que publica', cambiar('tools/eas/package-lock.json', /"integrity": "sha512-[^"]+",/, '')],
   ['paquetes', 'script nuevo', cambiar('package-lock.json', /"node_modules\/zod": \{/, '"node_modules/zod": {\n      "hasInstallScript": true,')],
   ['sesion', 'sin PKCE', cambiar('apps/mobile/src/lib/supabase.ts', "flowType: 'pkce'", "flowType: 'implicit'")],
   ['sesion', 'sin webcrypto', cambiar('apps/mobile/src/lib/supabase.ts', "import './webcrypto';", '')],
@@ -179,6 +186,16 @@ test('vulnerabilidades: aceptar un paquete no esconde a otro con el mismo aviso'
   for (const orden of [['a', 'b'], ['b', 'a']]) assert.deepEqual(nivel(evaluarAudit({ vulnerabilities: Object.fromEntries(orden.map((n) => [n, { via: [via(n)] }])) }, contexto({ hoy: HOY }), ACEPTADO)), ['falla']);
 });
 
+test('vulnerabilidades: en la herramienta que publica, lo grave avisa, lo aceptado vence y un paquete robado falla', () => {
+  const ver = (via, hoy = HOY) => nivel(evaluarEas({ vulnerabilities: { a: { via: [{ name: 'x', severity: 'high', title: 'x', ...via }, 'otro'] } } }, hoy, { tar: { hasta: '2027-04-01', porque: 'prueba' } }));
+  assert.deepEqual(ver({}), ['aviso']);
+  assert.deepEqual(ver({ severity: 'moderate' }), []);
+  assert.deepEqual(ver({ name: 'tar' }), []);
+  assert.deepEqual(ver({ name: 'tar', severity: 'critical' }), ['aviso']);
+  assert.deepEqual(ver({ name: 'tar' }, new Date('2027-04-02T00:00:00Z')), ['aviso']);
+  assert.deepEqual(ver({ name: 'tar', severity: 'low', cwe: ['CWE-506'] }), ['falla']);
+});
+
 test('nube: las consultas corren en la base de verdad y ven lo que está mal', async () => {
   const db = await newBase();
   const uno = async (q) => (await db.query(q)).rows[0];
@@ -203,7 +220,7 @@ test('nube: las consultas corren en la base de verdad y ven lo que está mal', a
 test('nube: la configuración de las cuentas', () => {
   const bien = { password_min_length: 8, mailer_autoconfirm: false, external_anonymous_users_enabled: false, refresh_token_rotation_enabled: true, jwt_exp: 3600, uri_allow_list: 'rolar://**,https://gerardobr01.github.io/rolar/**', security_captcha_enabled: true };
   assert.deepEqual(evaluarAuth(bien), []);
-  for (const mal of [{ password_min_length: 6 }, { mailer_autoconfirm: true }, { external_anonymous_users_enabled: true }, { refresh_token_rotation_enabled: false }, { jwt_exp: 86400 }, { uri_allow_list: 'https://**' }]) assert.deepEqual(nivel(evaluarAuth({ ...bien, ...mal })), ['falla'], JSON.stringify(mal));
+  for (const mal of [{ password_min_length: 6 }, { mailer_autoconfirm: true }, { external_anonymous_users_enabled: true }, { refresh_token_rotation_enabled: false }, { jwt_exp: 86400 }, { mailer_secure_email_change_enabled: false }, { uri_allow_list: 'https://**' }]) assert.deepEqual(nivel(evaluarAuth({ ...bien, ...mal })), ['falla'], JSON.stringify(mal));
   assert.deepEqual(nivel(evaluarAuth({ ...bien, security_captcha_enabled: false })), ['aviso']);
 });
 

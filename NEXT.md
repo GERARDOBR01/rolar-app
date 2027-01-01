@@ -11,7 +11,7 @@ cuidarse y cómo le ayuda al tapete. Se afina lo que ya hay antes de sumar panta
 |---|---|
 | Rutinas y decisiones | Hoy enseña los próximos días y reparte mejor el gym si ruedas seguido (decisión 0056); los pesos faltan de verse con uso real. Con uno o dos días de gym, o si ruedas dos veces o más, va cuerpo completo (0063, 0071, 0072), y a quien rueda mucho le toca una semana ligera cada seis (0072), sin peso también se progresa (0064), sugiere qué días ir (0060) y entiende gym y clase el mismo día (0059). Revisa tu plan y arma lo que le falta (0065), y cambia un ejercicio cuando ya no da más (0066). Con poco tiempo, tu rutina ya va en corto (decisión 0049). Falta usarla en el gym y ver si el cálculo de tiempo atina |
 | Entenderte | Tus rutinas viejas ya se pueden pegar desde Notion o una tabla (decisión 0053). El dueño no tiene historial que importar. El Diario dice qué tan parejo vas (0057) y qué hubo antes de un dolor (0062) |
-| Cuidarte | Hoy ya ofrece los ejercicios para volver de un dolor (decisión 0048) y afloja cuando te enfermas (0061). Falta que los revise un fisioterapeuta |
+| Cuidarte | Afloja cuando te enfermas (0061). Los ejercicios para volver de un dolor (0048) están apagados para Google Play (0094) hasta que los revise un fisioterapeuta |
 | Calentar y estirar | Ya respetan lo que duele (0047) y parten de lo que traes cargado (0052). Falta que lo revise un fisioterapeuta |
 | Jiu jitsu | El mapa trae 6 técnicas, con su nivel, y nada de defensa. Hay un borrador para que lo revise un profe: [`defensa-borrador.md`](docs/research/defensa-borrador.md) |
 
@@ -34,8 +34,6 @@ cuidarse y cómo le ayuda al tapete. Se afina lo que ya hay antes de sumar panta
 - [ ] Decir que sí al merge de esa rama a main, después de publicar la política.
 - [ ] Llamar a la Línea de la Vida (800 911 2000) y confirmar que es gratis y a toda hora: la app lo dice (decisión 0085).
 - [ ] **Lo primero (quedó para el 1 de enero):** decir qué nombre y domicilio van como responsable en la política. También, qué hacer con cuentas sin uso y audios descartados.
-- [ ] En la política, «Solo en tu teléfono», agregar: «si un día te decimos que busques ayuda médica, qué señal fue y qué día». Ya se guarda así
-      (decisión 0085) y la política no lo dice. Pide subir `POLICY_VERSION`.
 - [ ] **Antes de mergear:** publicar la política. Ya está lista, sin el responsable, en la rama `claude/awesome-bell-jzlylo` de `GERARDOBR01/rolar`;
       falta juntarla con su main. Ese merge no cambia la base: solo vuelve a publicar el entrenador (`coach`). Si algo sale mal, el flujo «Volver atrás».
 - [ ] Pegar las dos plantillas de correo (`supabase/templates`) en Supabase > Authentication > Email Templates.
@@ -72,7 +70,7 @@ cuidarse y cómo le ayuda al tapete. Se afina lo que ya hay antes de sumar panta
 - **El logo:** el puño con mancuerna, a prueba una semana ([decisión 0081](docs/decisions/0081-el-logo.md)). Cambiarlo es una línea y un APK nuevo.
 - **La voz:** el parser `gym-5` está sin medir en el Lab. No se despliega `parse-recording` sin medirlo.
 - Que un entrenador revise las variantes y los números de progresar sin peso (0064) y los límites con que se revisa tu plan (0065) y las seis semanas de la 0066.
-- Que un fisioterapeuta lea «Volver de un dolor» y las articulaciones de los ejercicios nuevos (decisión 0041).
+- Que un fisioterapeuta lea «Volver de un dolor» (apagado mientras, decisión 0094) y las articulaciones de los ejercicios nuevos (decisión 0041).
 
 ## Después de que la usen
 

@@ -36,7 +36,7 @@ Rolar no diagnostica. Si algo duele fuerte o dura más de una semana, que lo vea
 ## In English
 
 **Rolar is the gym app that knows when you roll.** It is Spanish only for now. A strength training app for BJJ and MMA athletes: every day
-it tells you what to train based on your week, how you feel and your mat schedule (no heavy legs or grip the day
+it tells you what to train based on your week, how you feel and your mat schedule (fewer leg and back sets, nothing to failure, the day
 before you spar), and if something hurts, one tap swaps the exercises that load it. It also keeps your jiu jitsu notes
 ("next time: escape mount") and reminds you before your next class. Android, works offline, reads sleep
 and resting heart rate from Health Connect (that data never leaves the phone).

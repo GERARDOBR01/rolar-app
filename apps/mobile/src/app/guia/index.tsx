@@ -1,5 +1,6 @@
 // La guía del gym (core/guide.ts): se abre desde Diario > Ejercicios. Cada tema en su pantalla, corto.
 import { PRINCIPLES } from '@rolar/catalog';
+import { COMEBACK_OFFERED } from '@rolar/core';
 import { router } from 'expo-router';
 import { ScrollView } from 'react-native';
 
@@ -19,7 +20,7 @@ export default function Guia() {
         <LinkRow label="Calentar" value="Según el día" onPress={open('calentar')} />
         <LinkRow label="Estirar" value="Para moverte mejor" onPress={open('estirar')} />
         <LinkRow label="Recuperarte" value="Qué sí ayuda" onPress={open('recuperar')} />
-        <LinkRow label="Volver de un dolor" value="Por zona" onPress={open('volver')} />
+        {COMEBACK_OFFERED && <LinkRow label="Volver de un dolor" value="Por zona" onPress={open('volver')} />}
       </Group>
       <Group title="Músculo y fuerza">
         {SHOWN.map((p) => (

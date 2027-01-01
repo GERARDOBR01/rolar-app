@@ -22,8 +22,8 @@ it('el permiso nombra cada dato de salud que se guarda', () => {
   for (const dato of ['me duele', 'me enfermo', 'cómo llego', 'entrenos', 'peso', 'medidas', 'como', 'voz', 'entrenador', 'datos de salud']) expect(CONSENT_TEXT).toContain(dato);
 });
 
-it('la política sigue en la 3 y los términos viven junto a ella', () => {
-  expect(POLICY_VERSION).toBe(3);
+it('la política va en la 4 y los términos viven junto a ella', () => {
+  expect(POLICY_VERSION).toBe(4);
   expect(TERMS_URL).toBe('https://gerardobr01.github.io/rolar/legal/terminos.html');
 });
 

@@ -16,6 +16,7 @@ import {
   BJJ_KIND_NAME,
   capitalize,
   closingLine,
+  COMEBACK_OFFERED,
   comebackDue,
   comebackSteps,
   dateOf,
@@ -279,7 +280,7 @@ export default function Hoy() {
 
   // Si uno ya bajó, sus ejercicios para volver (decisión 0048). Uno a la vez, y después de lo que haya que contestar.
   const { comebacks, lowered, answer: answerComeback } = useComebacks();
-  const back = ctx && !ill && !unsurePain && !askBjj ? comebackDue(comebacks, ctx.pains, today) : null;
+  const back = COMEBACK_OFFERED && ctx && !ill && !unsurePain && !askBjj ? comebackDue(comebacks, ctx.pains, today) : null;
   const backSteps = back && ctx ? comebackSteps(back.joint, ctx.pains).length : 0;
 
   /** Te enfermaste, o ya estás bien. Los avisos de gym callan mientras tanto. */
@@ -348,7 +349,8 @@ export default function Hoy() {
   // Sobre la escena, la hora va del color que más se lee en ella (`dark`, medido al generarla), también en
   // modo oscuro. Al salir, como siempre.
   const onDark = Boolean(lugares && light?.dark);
-  useStatusBar(!lugares ? null : onDark ? 'light' : 'dark');
+  // Sin escena todavía, como el teléfono: en oscuro, la hora no se pinta negra sobre el fondo oscuro.
+  useStatusBar(!scene ? null : onDark ? 'light' : 'dark');
 
   return (
     <View style={styles.screen}>
@@ -566,7 +568,7 @@ export default function Hoy() {
         }}
         onClose={() => setAheadOpen(false)}
       />
-      <StatusBand color={lugares ? (light?.top ?? sceneColors.paper) : color.bg} />
+      <StatusBand color={light?.top ?? (lugares ? color.cell : color.bg)} />
     </View>
   );
 }

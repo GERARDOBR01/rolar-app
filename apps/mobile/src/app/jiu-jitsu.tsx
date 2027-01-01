@@ -213,7 +213,7 @@ function Log() {
             onChange={(topics) => setLog((l) => ({ ...l, topics }))}
           />
           <Field
-            placeholder="Con quién (separa con comas)"
+            placeholder="Con quién, con comas"
             value={log.partners}
             onChangeText={(partners) => setLog((l) => ({ ...l, partners }))}
             autoCapitalize="words"
@@ -301,7 +301,7 @@ function Next() {
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
       <Stack.Screen options={{ title: 'Próximo jiu jitsu' }} />
       <Hero />
-      <Muted style={styles.lead}>Con esto, Rolar no te pone pierna ni agarre fuerte justo antes de rolar.</Muted>
+      <Muted style={styles.lead}>Con esto, antes de rolar Rolar baja series de pierna y espalda.</Muted>
       <Group title="Qué día">
         <GroupBox>
           <Choice label="Día" options={days.map((d) => ({ value: d, label: capitalize(futureDay(d, today)) }))} value={day} onChange={setDay} />

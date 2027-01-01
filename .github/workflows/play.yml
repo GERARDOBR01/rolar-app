@@ -48,6 +48,8 @@ jobs:
             [ -n "${!v}" ] || { echo "::error::Falta el secreto de la llave de subida ($v)."; exit 1; }
           done
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
@@ -90,22 +92,12 @@ jobs:
           ROLAR_UPLOAD_KEY_ALIAS: ${{ secrets.ROLAR_UPLOAD_KEY_ALIAS }}
           ROLAR_UPLOAD_KEY_PASSWORD: ${{ secrets.ROLAR_UPLOAD_KEY_PASSWORD }}
         run: ./gradlew bundleRelease -PreactNativeArchitectures=arm64-v8a,armeabi-v7a --max-workers=2
-      - name: Revisar la firma y los permisos
-        run: |
-          AAB=apps/mobile/android/app/build/outputs/bundle/release/app-release.aab
-          # Solo la huella: el registro es público, y el dueño del certificado puede llevar un nombre.
-          keytool -printcert -jarfile "$AAB" | grep -iE "^[[:space:]]*sha256:"
-          # La llave de pruebas de la plantilla la tiene cualquiera: con ella no sale nada a la tienda.
-          if keytool -printcert -jarfile "$AAB" | grep -q "CN=Android Debug"; then
-            echo "::error::El AAB quedó firmado con la llave de pruebas, no con la de subida."
-            exit 1
-          fi
-          unzip -p "$AAB" base/manifest/AndroidManifest.xml > /dev/null && echo "El AAB trae su manifiesto."
+      # Que hable con la nube de verdad, sin dobles, firmado con tu llave y sin un permiso que nadie pidió.
+      - name: Revisar que sea el paquete de verdad
+        run: tools/prueba/aab-real.sh apps/mobile/android/app/build/outputs/bundle/release/app-release.aab "$EXPO_PUBLIC_SUPABASE_URL"
       - run: rm -f "$RUNNER_TEMP/upload-key.jks"
         if: always()
-      # Lo mismo que se le pide al APK (apk.yml): que hable con la nube de verdad, y que la nube tenga lo que usa.
-      - name: Revisar que sea el paquete de verdad
-        run: tools/prueba/apk-real.sh apps/mobile/android/app/build/outputs/bundle/release/app-release.aab "$EXPO_PUBLIC_SUPABASE_URL"
+      # Y que la nube tenga lo que usa, como en apk.yml.
       - name: Contrato con la nube
         run: node tools/prueba/nube.mjs
       # Como el APK: en un repo público, un artefacto lo baja cualquiera; un borrador de release solo lo ve el dueño.
