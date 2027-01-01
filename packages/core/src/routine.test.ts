@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import { catalogItem, FOCI, type Focus } from './body';
 import { fitFor } from './profile';
-import { buildRoutine, candidates, lighter, remainingShare, similarExercises } from './routine';
+import { buildRoutine, candidates, lighter, planWith, remainingShare, similarExercises } from './routine';
 import { gym, PUSH_DAY, sets, TODAY } from './test-helpers';
 
 const muscles = (ids: string[]) => ids.map((id) => catalogItem(id)!.muscle);
@@ -158,9 +158,27 @@ describe('la rutina con lo que contestaste', () => {
     }
   });
 
-  it('lo que ya haces se queda aunque no quepa: si lo haces, lo puedes hacer', () => {
-    const r = buildRoutine({ focus: 'push', intensity: 'train', history: [PUSH_DAY(3)], pains: [], today: TODAY, fit: { equipment: ['bodyweight'] } });
+  it('lo que ya haces se queda aunque pida más técnica de la que dijiste: si lo haces, lo puedes hacer', () => {
+    const r = buildRoutine({ focus: 'legs', intensity: 'train', history: [gym(3, [['back_squat', sets(3, 8, 80)]])], pains: [], today: TODAY, fit: { level: 'beginner' } });
+    expect(r.exercises.map((e) => e.exercise_id)).toContain('back_squat');
+  });
+
+  it('en casa con mancuernas, lo tuyo también se queda: no hay cómo decir que tienes una barra', () => {
+    const r = buildRoutine({ focus: 'push', intensity: 'train', history: [PUSH_DAY(3)], pains: [], today: TODAY, fit: fitFor(null, 'dumbbells') });
     expect(r.exercises.map((e) => e.exercise_id)).toContain('bench_press');
+  });
+
+  it('sin equipo no sale nada con barra, aunque la usaras hace tres días; lo que hiciste sin peso, sí (decisión 0090)', () => {
+    const history = [PUSH_DAY(3), gym(3, [['back_squat', sets(3, 8, 80)], ['lunge', [{ reps: 12 }, { reps: 12 }]], ['lateral_raise', [{ reps: 15 }]]])];
+    const of = (focus: Focus, whole = false) => buildRoutine({ focus, whole, intensity: 'train', history, pains: [], today: TODAY, fit: fitFor(null, 'bodyweight') }).exercises;
+    for (const focus of FOCI) for (const e of [...of(focus), ...of(focus, true)]) {
+      const item = catalogItem(e.exercise_id)!;
+      expect(['bodyweight', 'band'].includes(item.equipment!) || e.exercise_id === 'lunge', e.exercise_id).toBe(true);
+    }
+    expect(of('legs').map((e) => e.exercise_id)).toContain('lunge');
+    // Y sin el peso de cuando sí tenías mancuernas.
+    history.unshift(gym(10, [['lunge', sets(3, 10, 20)]]));
+    expect(of('legs').find((e) => e.exercise_id === 'lunge')!.sets.every((x) => !x.weight)).toBe(true);
   });
 
   it('las repeticiones de partida salen de tu meta, y lo que va por tiempo empieza en segundos', () => {
@@ -294,6 +312,83 @@ describe('volver y el campamento (decisión 0037)', () => {
   });
   it('un mes o más: 10% menos, redondeado al disco', () => {
     expect(bench(plan(28)).sets.every((s) => s.weight === 70)).toBe(true);
+  });
+  describe('la segunda vez tras una pausa larga (decisión 0090)', () => {
+    const squat = (ago: number, n: number, weight: number, intensity: 'train' | 'light' = 'train', reps = 8) => ({ ...gym(ago, [['back_squat', sets(n, reps, weight)]]), intensity });
+    const old = [squat(206, 4, 100), squat(203, 4, 100), squat(200, 4, 100)];
+    const next = (history: ReturnType<typeof squat>[], grow = false, given?: ReturnType<typeof sets>) =>
+      planWith({ history, intensity: grow ? 'light' : 'train', grow, pains: [], today: TODAY })('back_squat', given);
+    const load = (e: ReturnType<typeof next>) => e.sets.map((s) => s.weight);
+
+    it('sigue el peso con que volviste, con todas tus series, y de ahí sube un escalón', () => {
+      const e = next([...old, squat(3, 2, 90, 'light')]);
+      expect(load(e)).toEqual([90, 90, 90, 90]);
+      expect(e.progression?.sets[0]?.weight).toBe(95);
+    });
+    it('también si lo último antes de la pausa fue un día suave', () => {
+      expect(load(next([...old, squat(197, 2, 100, 'light'), squat(3, 2, 90, 'light')]))).toEqual([90, 90, 90, 90]);
+    });
+    it('quien rueda diario y solo tiene días suaves no se queda congelado', () => {
+      const history = [...old, squat(42, 2, 90, 'light')];
+      for (let ago = 39; ago > 0; ago -= 3) {
+        const e = next([...history], true);
+        const now = e.progression?.sets ?? e.sets;
+        history.push(squat(ago, 2, now[0]!.weight!, 'light', 8));
+      }
+      expect(load(next(history))[0]).toBeGreaterThan(100);
+    });
+    it('el peso es el que levantaste al volver, no uno calculado', () => {
+      expect(load(next([...old, squat(3, 2, 70, 'light')]))).toEqual([70, 70, 70, 70]);
+      expect(load(next([...old, squat(3, 2, 100, 'light')]))).toEqual([100, 100, 100, 100]);
+    });
+    it('con dos pausas cuenta la última, y un mal día después de volver no te baja', () => {
+      const twice = [...old, squat(120, 2, 90, 'light'), squat(6, 2, 80, 'light')];
+      expect(load(next(twice))).toEqual([80, 80, 80, 80]);
+      expect(load(next([...twice, squat(3, 2, 60, 'light')]))).toEqual([80, 80, 80, 80]);
+    });
+    it('en una rutina tuya mandan tus series, con el peso de volver', () => {
+      const e = next([...old, squat(3, 2, 90, 'light')], false, sets(5, 5, 100));
+      expect(e.sets.map((s) => [s.reps, s.weight])).toEqual(Array(5).fill([5, 90]));
+    });
+    it('en pirámide vuelven tus series pesadas, aunque la hoja suave solo trajera las ligeras', () => {
+      const day = (ago: number, rows: [number, number][], intensity: 'train' | 'light') => ({ ...gym(ago, [['back_squat', rows.map(([reps, weight]) => ({ reps, weight, unit: 'kg' as const }))]]), intensity });
+      const history = [...[206, 203, 200].map((ago) => day(ago, [[10, 60], [8, 80], [5, 100], [5, 100]], 'train')), day(3, [[10, 50], [8, 70]], 'light')];
+      expect(next(history).sets.map((s) => [s.reps, s.weight])).toEqual([[10, 50], [8, 70], [5, 90], [5, 90]]);
+      expect(load(next(history, false, [{ reps: 10 }, { reps: 8 }, { reps: 5 }, { reps: 5 }]))).toEqual([50, 70, 90, 90]);
+    });
+    it('volver sin decir el peso no lo borra ni propone subir, y cuenta la primera vez que lo dices', () => {
+      const quiet = { ...gym(6, [['back_squat', [{ reps: 8 }, { reps: 8 }]]]), intensity: 'light' as const };
+      const e = next([...old, quiet]);
+      expect([load(e), e.progression]).toEqual([[90, 90, 90, 90], null]);
+      expect(load(next([...old, quiet, squat(3, 2, 95, 'light')]))).toEqual([95, 95, 95, 95]);
+    });
+    it('un máximo suelto al volver no se multiplica', () => {
+      expect(next([...old, squat(3, 1, 95, 'light', 1)]).sets.map((s) => [s.reps, s.weight])).toEqual([[1, 95], [8, 90], [8, 90], [8, 90]]);
+    });
+    it('lo que se rellena nunca pasa de lo que levantabas antes, con pesos chicos ni siendo menor', () => {
+      const load = (id: string, weights: number[], did: number[], young: boolean) => {
+        const day = (ago: number, w: number[], intensity: 'train' | 'light') => ({ ...gym(ago, [[id, w.map((weight) => ({ reps: 12, weight, unit: 'kg' as const }))]]), intensity });
+        return planWith({ history: [day(200, weights, 'train'), day(3, did, 'light')], intensity: 'train', pains: [], today: TODAY, fit: young ? { young: true } : {} })(id).sets.map((s) => s.weight!);
+      };
+      expect(load('lateral_raise', [2, 4, 6, 8], [2, 4], true)[3]).toBeLessThanOrEqual(8);
+      const over: string[] = [];
+      const steps = { lateral_raise: 2, dumbbell_curl: 2, triceps_pushdown: 5, bench_press: 2.5, back_squat: 5 };
+      for (const [id, step] of Object.entries(steps)) for (let a = 1; a <= 6; a++) for (let b = a; b <= 8; b++) for (let c = b; c <= 10; c++) for (let d = c; d <= 12; d++) {
+        const was = [a, b, c, d].map((n) => n * step);
+        const now = load(id, was, was.slice(0, 2), a % 2 === 0);
+        if (now.length !== 4 || now.some((w, k) => w > was[k]! || w <= 0)) over.push(`${id} ${was} -> ${now}`);
+      }
+      expect(over).toEqual([]);
+    });
+    it('volver con más series que antes se queda con las últimas, que son las pesadas', () => {
+      expect(load(next([squat(200, 2, 100), { ...gym(3, [['back_squat', [50, 70, 90].map((weight) => ({ reps: 5, weight, unit: 'kg' as const }))]]), intensity: 'light' as const }]))).toEqual([70, 90]);
+    });
+    it('volver flojo no es un máximo: siguen tus repeticiones de hoy', () => {
+      expect(next([...old, squat(3, 2, 70, 'light', 4)]).sets.map((s) => s.reps)).toEqual([4, 4, 4, 4]);
+    });
+    it('y nunca sale como estancado por lo de antes de la pausa', () => {
+      expect(next([...old, squat(3, 2, 90, 'light', 6)]).progression).toBeNull();
+    });
   });
   it('en el campamento se quita un tercio, y caben los ejercicios de siempre', () => {
     const camp = plan(3, { intensity: 'light', trim: 'third' }, 6);

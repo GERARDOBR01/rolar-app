@@ -35,8 +35,11 @@ export type TemplateSource = 'mine' | 'book' | 'coach';
 /** Cuántas se guardan como máximo. */
 export const MAX_TEMPLATES = 40;
 
+/** Si ya no cabe otra. */
+export const isFull = (list: Template[]): boolean => list.length >= MAX_TEMPLATES;
+
 /** Lo que se guarda de una serie: lo que se planea, no cómo salió (sin esfuerzo ni fallo). */
-function plain(s: GymSet): GymSet {
+export function plainSet(s: GymSet): GymSet {
   const { rpe: _r, rir: _i, to_failure: _f, ...rest } = s;
   return rest;
 }
@@ -53,7 +56,7 @@ export function templateFromLog(log: GymLog, opts: { id: string; focus: Focus | 
     .filter((e) => e.sets.length > 0)
     .map((e) => ({
       exercise_id: e.exercise_id,
-      sets: e.sets.map(plain),
+      sets: e.sets.map(plainSet),
       ...(e.superset_group !== undefined ? { superset_group: e.superset_group } : {}),
     }));
   if (exercises.length === 0) return null;
@@ -114,7 +117,7 @@ export const removeTemplate = (list: Template[], id: string): Template[] => list
  * El texto de un valor con las llaves en orden: la nube (jsonb) las guarda en otro, y lo idéntico debe seguir siéndolo.
  * Lo que vale undefined no cuenta (al subir y bajar se pierde).
  */
-const canonical = (v: unknown): string =>
+export const canonical = (v: unknown): string =>
   JSON.stringify(v, (_, x: unknown) =>
     x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) : x,
   );
@@ -265,7 +268,7 @@ export function routineFromTemplate(input: {
   const plan = planWith({ ...ctx, ...(exclude ? { exclude } : {}), ...(fit ? { fit } : {}), taken: new Set(template.exercises.map((e) => e.exercise_id)) });
   const avoid = avoidedJoints(ctx.pains);
   const inRoutine = template.exercises.map((e) => e.exercise_id);
-  const exercises = template.exercises.flatMap((e) => {
+  const exercises = template.exercises.flatMap((e, place) => {
     let id = e.exercise_id;
     // Lo que no te gusta o lo que carga algo que duele se cambia por un parecido que sí se pueda; si no hay, sale hoy.
     if (exclude?.has(id) || loads(id, avoid) || tooYoungFor(catalogItem(id), fit)) {
@@ -276,11 +279,11 @@ export function routineFromTemplate(input: {
     }
     // Las series guardadas eran de otro ejercicio: el cambio empieza con las suyas.
     const planned = plan(id, id === e.exercise_id ? e.sets : undefined);
-    return [{ ...planned, ...(e.superset_group !== undefined ? { superset_group: e.superset_group } : {}) }];
+    return [{ ...planned, place, ...(e.superset_group !== undefined ? { superset_group: e.superset_group } : {}) }];
   });
   // Las de tu entrenador no dicen su día: se deduce de lo que trae (para la persona y el color de Hoy).
   const hints = withoutTwins(exercises);
-  const routine: Routine = { focus: template.focus ?? sessionFocus(template.exercises), intensity: ctx.intensity, exercises: exercises.map((e, k) => ({ ...e, progression: hints[k]!.progression })) };
+  const routine: Routine = { focus: template.focus ?? sessionFocus(template.exercises), intensity: ctx.intensity, base: template.exercises, exercises: exercises.map((e, k) => ({ ...e, progression: hints[k]!.progression })) };
   return size ? shorten(routine, size) : routine;
 }
 

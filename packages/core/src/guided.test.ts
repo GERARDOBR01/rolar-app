@@ -9,12 +9,14 @@ import {
   draftApplyHint,
   draftFromRoutine,
   draftFromSession,
+  draftMove,
   draftRemoveExercise,
   draftRemoveSet,
   draftReplaceExercise,
   draftSetFeel,
   draftSwap,
   draftSwapOut,
+  draftToggleSuperset,
   draftToLog,
   markAllDone,
   elapsedMinutes,
@@ -22,6 +24,11 @@ import {
   draftUpdateSet,
   emptyDraft,
   feelAt,
+  hintOf,
+  spareSet,
+  startCorrecting,
+  stopCorrecting,
+  corrected,
   intensityOf,
   nextPending,
   progressOf,
@@ -284,7 +291,7 @@ describe('cambiar un ejercicio de tu rutina', () => {
     expect(d.done).toEqual([[false]]);
   });
 
-  it.each([['una serie marcada', toggleDone(start, 0, 0), [true, false], 1], ['todo hecho (la hoja, «Cambió algo»)', markAllDone(start), [true, true], 2]] as const)('con %s, lo hecho se queda y se guarda con el nombre nuevo', (_, before, done, sets) => {
+  it.each([['una serie marcada', toggleDone(start, 0, 0), [true, false], 1], ['todo marcado a media sesión', markAllDone(start), [true, true], 2]] as const)('con %s, lo hecho se queda y se guarda con el nombre nuevo', (_, before, done, sets) => {
     const d = draftSwap(before, 0, planned);
     expect(d.done).toEqual([done]);
     const log = draftToLog(d, Date.parse(START) + 3_600_000);
@@ -316,5 +323,117 @@ describe('«Me duele» a medio ejercicio', () => {
   it('sin nada hecho, se cambia o se quita entero', () => {
     expect(ids(draftSwapOut(start, 0, con('lat_pulldown', 3)))).toEqual([['lat_pulldown', 3], ['squat', 2]]);
     expect(ids(draftSwapOut(start, 0, null))).toEqual([['squat', 2]]);
+  });
+});
+
+describe('después de «Cambió algo»', () => {
+  const curl = { exercise_id: 'barbell_curl', sets: [{ reps: 10, weight: 30, unit: 'kg' as const }, { reps: 10, weight: 30, unit: 'kg' as const }], last: null, progression: null };
+  const hoja = draftFromRoutine(routine, 's1', START);
+  const listo = startCorrecting(hoja);
+  const guardado = (d: Draft) => {
+    const r = draftToLog(d, NOW);
+    return r.ok ? r.log.exercises.map((e) => [e.exercise_id, e.sets.length, e.sets[0]!.weight]) : r.problems;
+  };
+  const antes = guardado(listo) as unknown[][];
+
+  it('lo que agregas ya lo hiciste: se guarda con su peso', () => {
+    expect(guardado(draftAddPlanned(listo, curl))).toEqual([...antes, ['barbell_curl', 2, 30]]);
+    const otra = guardado(draftAddSet(listo, 0)) as unknown[][];
+    expect(otra[0]![1]).toBe((antes[0]![1] as number) + 1);
+  });
+  it('«Cambiar» trae el peso del nuevo, no el del que se fue', () => {
+    expect((guardado(draftSwap(listo, 0, curl)) as unknown[][])[0]).toEqual(['barbell_curl', 2, 30]);
+  });
+  it('a media sesión guiada sigue naciendo sin marcar', () => {
+    const media = toggleDone(hoja, 0, 0);
+    expect(draftAddPlanned(media, curl).done.at(-1)).toEqual([false, false]);
+    expect(draftAddSet(media, 0).done[0]!.at(-1)).toBe(false);
+    expect(draftSwap(media, 0, curl).done[0]![0]).toBe(true);
+    expect(draftSwap(media, 1, curl).done[1]).toEqual([false, false]);
+  });
+  it('«Me duele» y «No me gusta» no meten ni sacan nada', () => {
+    for (const planned of [curl, null]) {
+      const d = draftSwapOut(listo, 0, planned);
+      expect(d.log).toEqual(listo.log);
+      expect(d.done).toEqual(listo.done);
+    }
+  });
+  it('encenderlo otra vez no vuelve a marcar lo que desmarcaste', () => {
+    const d = toggleDone(listo, 0, 0);
+    expect(startCorrecting(d)).toBe(d);
+  });
+  it('se puede regresar a la hoja mientras no corrijas nada, con sus marcas', () => {
+    const marcada = toggleDone(hoja, 0, 0);
+    expect(stopCorrecting(startCorrecting(marcada))).toEqual(marcada);
+    // También al reabrir la app, y después de anotar un dolor.
+    const d = JSON.parse(JSON.stringify(startCorrecting(marcada))) as Draft;
+    expect(stopCorrecting(d)).toEqual(marcada);
+    const duele = stopCorrecting(corrected(d, draftSwapOut(d, 0, null)))!;
+    expect([duele.done, duele.correcting, duele.log]).toEqual([marcada.done, undefined, marcada.log]);
+    expect(draftSwapOut(stopCorrecting(listo)!, 0, curl).log.exercises[0]!.exercise_id).toBe('barbell_curl');
+    for (const cambio of [toggleDone(d, 0, 0), draftAddSet(d, 0), draftSwap(d, 0, curl)]) expect(stopCorrecting(corrected(d, cambio))).toBeNull();
+    expect(stopCorrecting(hoja)).toBeNull();
+  });
+  it('en lo que ya hiciste no se sugiere subir, tampoco en lo que ya estaba', () => {
+    const sube = { text: 'sube', sets: [{ reps: 6, weight: 85, unit: 'kg' as const }] };
+    const con = { ...hoja, hints: hoja.hints!.map(() => sube) };
+    expect(hintOf(con, 0)).toBe(sube);
+    expect(hintOf(startCorrecting(con), 0)).toBeNull();
+    expect(hintOf(toggleDone(startCorrecting(con), 0, 0), 0)).toBeNull();
+    const d = draftAddPlanned(startCorrecting(con), { ...curl, progression: sube });
+    expect(hintOf(d, d.log.exercises.length - 1)).toBeNull();
+    // Guiado: terminado tampoco, a medias sí.
+    expect(hintOf(con.done[0]!.reduce((n, _, j) => toggleDone(n, 0, j), con as Draft), 0)).toBeNull();
+    expect(hintOf(toggleDone(con, 0, 0), 0)).toBe(sube);
+  });
+});
+
+describe('«Acomodar»', () => {
+  const ids = (d: Draft) => d.log.exercises.map((e) => e.exercise_id);
+  const grupos = (d: Draft) => d.log.exercises.map((e) => e.superset_group ?? null);
+  const uno = (exercise_id: string, n = 2) => ({ exercise_id, sets: sets(n, 8, 60), last: exercise_id, progression: { text: exercise_id, sets: [] } });
+  const A = 'bench_press', B = 'overhead_press', C = 'dips', D = 'plank';
+  const start = draftFromRoutine({ focus: 'push', intensity: 'train', exercises: [A, B, C, D].map((id) => uno(id)) }, 's1', START);
+  const trio = draftToggleSuperset(draftToggleSuperset(start, 0), 1);
+
+  it('mover lleva juntos las marcas, la última vez, la sugerencia y su lugar', () => {
+    const { draft: d, at } = draftMove(toggleDone(start, 2, 1), 2, -1);
+    expect(at).toBe(1);
+    expect(ids(d)).toEqual([A, C, B, D]);
+    expect(d.done).toEqual([[false, false], [false, true], [false, false], [false, false]]);
+    expect(d.last).toEqual([A, C, B, D]);
+    expect(d.hints!.map((h) => h?.text)).toEqual([A, C, B, D]);
+    expect(d.from).toEqual([0, 2, 1, 3]);
+    expect(draftMove(d, 1, 1).draft).toEqual(toggleDone(start, 2, 1));
+  });
+  it('en las orillas no hace nada', () => {
+    expect(draftMove(start, 0, -1)).toEqual({ draft: start, at: 0 });
+    expect(draftMove(start, 3, 1)).toEqual({ draft: start, at: 3 });
+  });
+  it('el de en medio de una superserie cambia con su pareja y sigue en ella', () => {
+    const { draft: d } = draftMove(trio, 1, 1);
+    expect(ids(d)).toEqual([A, C, B, D]);
+    expect(grupos(d)).toEqual([1, 1, 1, null]);
+  });
+  it('salir de la superserie lo deja solo, y uno de fuera la salta entera', () => {
+    const sale = draftMove(trio, 2, 1).draft;
+    expect([ids(sale), grupos(sale)]).toEqual([[A, B, D, C], [1, 1, null, null]]);
+    const salta = draftMove(trio, 3, -1);
+    expect([salta.at, ids(salta.draft), grupos(salta.draft)]).toEqual([0, [D, A, B, C], [null, 1, 1, 1]]);
+  });
+  it('la serie de más no copia «al fallo», y el fallo se queda al final', () => {
+    const fallo = draftUpdateSet(start, 0, 1, { to_failure: true });
+    expect(draftAddSet(fallo, 0).log.exercises[0]!.sets.map((s) => !!s.to_failure)).toEqual([false, false, true]);
+    const hecho = draftAddSet(startCorrecting(fallo), 0);
+    expect(hecho.log.exercises[0]!.sets.map((s) => !!s.to_failure)).toEqual([false, true, false]);
+    expect(hecho.done[0]).toEqual([true, true, true]);
+  });
+  it('con una sola serie no hay «menos», ni a media sesión si ya las hiciste todas', () => {
+    expect(spareSet(start, 0)).toBe(1);
+    expect(spareSet(draftRemoveSet(start, 0, 0), 0)).toBeNull();
+    expect(spareSet(draftUpdateSet(start, 0, 0, { set_type: 'warmup' }), 0)).toBeNull();
+    expect(spareSet(toggleDone(start, 0, 1), 0)).toBe(0);
+    expect(spareSet(markAllDone(start), 0)).toBeNull();
+    expect(spareSet(startCorrecting(start), 0)).toBe(1);
   });
 });

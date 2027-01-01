@@ -14,6 +14,8 @@ export interface MenuItem {
   help?: string;
   icon?: IconName;
   danger?: boolean;
+  /** No se puede ahora. Se queda en su lugar, apagada, para que las demás no se muevan bajo el dedo. */
+  disabled?: boolean;
   onPress: () => void;
 }
 
@@ -95,9 +97,9 @@ export function Menu({
           {top ? <View style={styles.top}>{top}</View> : null}
           {note ? <Text style={styles.note}>{note}</Text> : null}
           {items.map((i) => {
-            const ink = i.danger ? color.danger : color.text;
+            const ink = i.disabled ? color.faint : i.danger ? color.danger : color.text;
             return (
-              <Pressable key={i.label} accessibilityRole="button" onPress={i.onPress} style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}>
+              <Pressable key={i.label} accessibilityRole="button" disabled={!!i.disabled} accessibilityState={{ disabled: !!i.disabled }} onPress={i.onPress} style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}>
                 {i.icon && <Icon name={i.icon} color={ink} size={23} width={1.9} />}
                 <View style={styles.text}>
                   <Text style={[styles.label, { color: ink }]}>{i.label}</Text>

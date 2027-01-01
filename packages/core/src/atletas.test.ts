@@ -130,12 +130,12 @@ describe(`${SEMANAS.length} semanas distintas de gym y tapete, ${N} semanas cada
 describe('cuando la vida se atraviesa', () => {
   const base: Atleta = { nombre: 'base', gym: [1, 2, 4, 5], tapete: [2, 4], clase: 'mixed' };
 
-  it('con un dolor largo no propone un día que ya casi no existe', () => {
-    for (const joint of ['shoulder', 'knee', 'lower_back', 'elbow', 'hip'] as const)
-      for (const lugar of ['gym', 'dumbbells', 'bodyweight'] as const) {
-        const dias = entrenar({ ...base, lugar, dolor: { joint, level: 2, de: 2, a: 9 } }, N);
-        expect(dias.filter((d) => d.rutina && d.rutina.exercises.length < 3).map((d) => `${joint}, ${lugar}, ${d.hoy}: ${d.opcion.title}`)).toEqual([]);
-      }
+  // Uno por zona: juntas rozaban el límite de tiempo en un servidor ocupado.
+  it.each(['shoulder', 'knee', 'lower_back', 'elbow', 'hip'] as const)('con un dolor largo no propone un día que ya casi no existe (%s)', (joint) => {
+    for (const lugar of ['gym', 'dumbbells', 'bodyweight'] as const) {
+      const dias = entrenar({ ...base, lugar, dolor: { joint, level: 2, de: 2, a: 9 } }, N);
+      expect(dias.filter((d) => d.rutina && d.rutina.exercises.length < 3).map((d) => `${joint}, ${lugar}, ${d.hoy}: ${d.opcion.title}`)).toEqual([]);
+    }
   });
 
   it('la sesión cabe en el tiempo que dijiste', () => {
