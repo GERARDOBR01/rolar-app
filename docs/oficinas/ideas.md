@@ -82,5 +82,8 @@ La pidió el dueño: primero que sea confiable, luego que te meta en el lugar. D
 | Recordarte volver cuando llevas días sin gym | El dueño | pendiente | en espera | Sin culpa (docs/ESENCIA.md): con permiso y una sola vez por ausencia | 2027-01-01 |
 | Rutinas según tu vida: días, tiempo, equipo y gusto | El dueño | pendiente | en espera | Recaudar primero | 2027-01-01 |
 | Editar tu rutina desde la hoja | El dueño | pendiente | en espera | Recaudar primero | 2027-01-01 |
-| Falla: tras una pausa larga, la segunda vez pide el peso de antes y hasta propone subir | Peón | pendiente | elegida | Comprobada: 200 días sin ir, 90 kg y luego 100 con «sube a 105» | 2027-01-01 |
-| Falla: lo que agregas después de «Cambió algo» no se guarda | Peón | pendiente | elegida | Comprobada: seis ejercicios en la hoja, cinco guardados | 2027-01-01 |
+| Falla: tras una pausa larga, la segunda vez pide el peso de antes y hasta propone subir | Peón | pasa con condiciones | elegida | Decisión 0090 | 2027-01-01 |
+| «Sin equipo» de verdad, en la hoja de Rolar | Peón | pasa con condiciones | elegida | Decisión 0090. Falta en las rutinas tuyas, con el porqué de cada cambio | 2027-01-01 |
+| Cuerpo completo según los días que de verdad vas | Peón | pasa con condiciones | en espera | Cambiaba de formato de 7 a 10 veces en 26 semanas; con margen, de 2.5 a 4 | 2027-01-01 |
+| «Estoy de viaje»: sin equipo solo por hoy | Peón | pendiente | en espera | Después de «Sin equipo» | 2027-01-01 |
+| Falla: lo que agregas después de «Cambió algo» no se guarda | Peón | pasa con condiciones | elegida | Comprobada: seis ejercicios en la hoja, cinco guardados | 2027-01-01 |
