@@ -12,6 +12,10 @@ OUT=${OUT:-capturas}
 mkdir -p "$OUT"
 n=0
 
+# En GitHub, el emulador a veces no termina de apagarse por su crashpad_handler y el trabajo se cancela al llegar a su tope
+# aunque todo haya salido bien (ReactiveCircus/android-emulator-runner#385). Se le pide que salga antes de apagar.
+if [ -n "${GITHUB_ACTIONS:-}" ]; then trap 'pkill -TERM -f crashpad_handler || true' EXIT; fi
+
 foto() { n=$((n + 1)); adb exec-out screencap -p > "$OUT/$(printf '%02d' $n)-$1.png"; }
 leer() { adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1 || true; adb pull /sdcard/ui.xml ui.xml > /dev/null; }
 viva() { adb shell pidof $PKG > /dev/null || { echo "::error::La app se cerró ($1)."; foto "cerrada"; exit 1; }; }
