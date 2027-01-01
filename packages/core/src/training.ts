@@ -231,7 +231,7 @@ export function progressionFor(last: GymSet[], exerciseId?: string, before?: Gym
 }
 
 /**
- * Lo que sigue si todavía no toca subir el peso: una rep más con el mismo, hasta lo alto del rango (decisión 0091). Sin esto, quien hace justo
+ * Lo que sigue si todavía no toca subir el peso: una rep más con el mismo, hasta lo alto del rango (decisión 0092). Sin esto, quien hace justo
  * lo que dice la hoja no avanzaba nunca, y a las tres veces se le proponía bajar. `planned` son las series de hoy, ya con lo de un día suave.
  * Al límite espera una vez, como al subir el peso.
  */

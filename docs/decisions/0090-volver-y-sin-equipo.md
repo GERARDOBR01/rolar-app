@@ -15,5 +15,5 @@ segundo ya pedía 100 y proponía 105. Y quien dice que entrena sin equipo recib
 - «En casa, con mancuernas» no cambia: quien tiene una barra en casa no tiene cómo decirlo, y se la quitaríamos cada día (decisión 0018).
 
 **Lo que cuesta.** Recuperar el peso de antes toma varias sesiones. Con pirámide la hoja no propone subir, ni antes ni ahora: tras la pausa se queda
-cerca del 90% hasta que hagas tu pirámide completa en un día fuerte. Lo que subas a mano en un día suave no cuenta ahí. Las rutinas tuyas todavía no se adaptan a «Sin equipo». Y «Sin equipo» (hoy «Sin pesas», 0091) aún
+cerca del 90% hasta que hagas tu pirámide completa en un día fuerte. Lo que subas a mano en un día suave no cuenta ahí. Las rutinas tuyas todavía no se adaptan a «Sin equipo». Y «Sin equipo» (hoy «Sin pesas», 0092) aún
 puede pedir barra de dominadas, paralelas o ligas: quitarlas deja casi vacío el día de espalda.

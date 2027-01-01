@@ -1,4 +1,4 @@
-# 0091. Lo que salió al usarla como otra persona
+# 0092. Lo que salió al usarla como otra persona
 
 **Fecha:** 1 de enero de 2027. **Estado:** hecha en la rama; se aplica al mergear.
 

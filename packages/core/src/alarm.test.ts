@@ -187,7 +187,7 @@ describe('lo que dice', () => {
   const kinds = Object.keys(NOW) as AlarmKind[];
   it('siempre da el 911; para hacerse daño, primero la Línea de la Vida', () => {
     for (const k of kinds) expect(alarmText(k).calls.at(-1)!.tel).toBe('911');
-    expect(alarmText('self_harm').calls[0]!.tel).toBe('8009112000');
+    expect(alarmText('self_harm').calls[0]!.tel).toBe('8009212000');
     expect(alarmText('self_harm').lines.join(' ')).toContain('800 911 2000');
     expect(alarmText('self_harm').lines.join(' ')).not.toMatch(/entren/i);
   });

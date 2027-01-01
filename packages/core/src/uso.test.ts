@@ -1,4 +1,4 @@
-// Lo que encontró la revisión de experiencia (decisión 0091): usar la app semanas seguidas, como la usaría alguien.
+// Lo que encontró la revisión de experiencia (decisión 0092): usar la app semanas seguidas, como la usaría alguien.
 import type { GymSet } from '@rolar/catalog';
 import { describe, expect, it } from 'vitest';
 

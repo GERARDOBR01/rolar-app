@@ -72,7 +72,7 @@ function withoutPauses(activities: Activity[], today: string): Activity[] {
 /** La última semana cargó mucho más que tu costumbre (1.5 veces el promedio de 28 días). Es una señal para aflojar, no un riesgo de lesión: eso no lo predice. */
 export function loadSpike(activities: Activity[], today: string): boolean {
   // Una pausa de dos semanas o más no es tu costumbre: se salta, y la semana de regreso se compara con las de antes. Si no, volver a lo de
-  // siempre contaba como un salto y salían dos semanas suaves, con «La próxima, normal» por delante (decisión 0091).
+  // siempre contaba como un salto y salían dos semanas suaves, con «La próxima, normal» por delante (decisión 0092).
   const moved = withoutPauses(activities, today);
   if (!moved.some((a) => daysBetween(dateOf(a), today) >= MIN_HISTORY_DAYS)) return false;
   const days = moved.map((a) => {
