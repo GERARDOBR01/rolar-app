@@ -143,7 +143,8 @@ describe('un menor de edad no baja de peso para competir (decisión 0075)', () =
     expect(foodPlan({ ...args, profile: who })!.targets).toEqual(foodPlan({ ...args, profile: { ...who, weight_goal: 'keep' } })!.targets);
   });
 
-  it('el año más reciente que se acepta asegura los 13 cumplidos', () => {
-    expect(lastBornYear('2026-01-01')).toBe(2012);
+  it('el año más reciente que se acepta asegura la edad mínima cumplida', () => {
+    expect(lastBornYear('2026-01-01')).toBe(2007);
+    expect(lastBornYear('2026-01-01', 13)).toBe(2012);
   });
 });

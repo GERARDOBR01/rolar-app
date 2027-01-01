@@ -24,6 +24,7 @@ const DEBE_DECIR = [
   ['tus cuatro derechos (art. 15-V)', /Acceso:.*Rectificación:.*Cancelación:.*Oposición:/],
   ['los plazos: 20 días hábiles y 15 más (art. 31)', /20 días hábiles.*15 días hábiles/],
   ['que pedirlo es gratis (art. 34)', /pedir, gratis/],
+  ['quién responde por los datos (art. 15-I)', /El responsable de tus datos es /],
   ['a dónde escribir', /escribe a palestra\.dev@gmail\.com/],
   ['cuáles datos son sensibles (art. 15-II)', /Tus entrenos y cómo estás \(sensible\).*Tu cuerpo y lo que comes, si lo anotas \(sensible\).*Tu voz, si la usas \(sensible\).*Lo que le cuentas al entrenador \(sensible\)/],
   ['cómo retirar el permiso (art. 7)', /Tu permiso y cómo retirarlo/],
@@ -111,11 +112,14 @@ export const reglas = [
       const edad = /MIN_AGE = (\d+)/.exec(c.leer('packages/core/src/athlete.ts'))?.[1];
       if (!edad) return [falla('no encuentro MIN_AGE en packages/core')];
       const h = [];
-      for (const f of [POLITICA, TERMINOS, 'apps/mobile/src/app/permiso.tsx']) {
-        const dichas = [...leido(c.leer(f)).matchAll(/menores de (\d+) años|(\d+) años o más|[Dd]e (?:los )?(\d+) a (?:los )?17/g)].map((m) => m[1] ?? m[2] ?? m[3]);
+      const ficha = /\*\*Descripción completa:\*\*([\s\S]*?)\n\*\*/.exec(c.leer(FICHA))?.[1] ?? '';
+      for (const [f, texto] of [[POLITICA, c.leer(POLITICA)], [TERMINOS, c.leer(TERMINOS)], ['la descripción de la ficha', ficha.replace(/\n> ?/g, ' ')]]) {
+        const dichas = [...leido(texto).matchAll(/menores de (\d+) años|(\d+) años o más|[Dd]e (?:los )?(\d+) a (?:los )?17/g)].map((m) => m[1] ?? m[2] ?? m[3]);
         if (!dichas.length) h.push(falla(`${f} no dice desde qué edad`));
         for (const x of new Set(dichas)) if (x !== edad) h.push(falla(`${f} dice ${x} años y la app pide ${edad}`));
       }
+      // La app no escribe la edad: la toma de MIN_AGE, para que haya un solo lugar donde cambiarla.
+      if (!c.leer('apps/mobile/src/app/permiso.tsx').includes('tiene {MIN_AGE} años o más')) h.push(falla('permiso.tsx no toma la edad de MIN_AGE'));
       return h;
     },
   },

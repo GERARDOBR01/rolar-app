@@ -63,6 +63,8 @@ La página: https://gerardobr01.github.io/rolar/
 > Rolar es la app de gym para quien entrena jiu jitsu o MMA. Cada día te dice qué toca y por qué, según cuándo ruedas, cómo llegas y lo
 > que te duele.
 >
+> Es para quien tiene 18 años o más.
+>
 > MAÑANA RUEDAS
 > El día antes de rolar, la pierna y la espalda van con menos series y sin llegar al fallo.
 >
@@ -155,8 +157,10 @@ El enlace de privacidad de la ventana de Health Connect abre la política desde 
 
 ### Edades y contenido
 
-- **Público objetivo:** 13 a 15, 16 y 17, y 18 o más. Ninguno menor de 13. **¿Atrae a niños sin querer?** No (opinión: hay un gato y
-  pixeles, pero es un gym).
+- **Público objetivo:** solo 18 o más ([decisión 0097](decisions/0097-solo-mayores-de-18.md)). **¿Atrae a niños sin querer?** No
+  (opinión: hay un gato y pixeles, pero es un gym).
+- **«Restringir el acceso a menores»:** déjalo sin marcar. Es opcional, Google no dice si se puede quitar después, y la app ya pide el
+  año ([ayuda](https://support.google.com/googleplay/android-developer/answer/9867159)).
 - **Anuncios:** no. **Id de publicidad:** no. **Noticias, gobierno, funciones financieras:** no.
 - **Clasificación (IARC):** categoría de utilidad, no juego. Violencia, sexo, lenguaje, drogas, apuestas y compras: no. Las personas no se
   hablan ni ven lo de otras. No comparte la ubicación.
@@ -168,14 +172,28 @@ confirmado, y con datos inventados. **El correo y la contraseña van en Play Con
 
 > All features require an account. Use the email and password provided above; no verification code is needed.
 > 1. Open the app and tap "Ya tengo cuenta" (I already have an account). Enter the credentials and tap "Entrar".
-> 2. If "Antes de seguir" appears, enter the birth year 1995 if asked, tick the health data consent box and tap "Seguir".
+> 2. The app is for adults (18+). If "Antes de seguir" appears, enter the birth year 1995 if asked, tick the health data consent box and
+>    tap "Seguir".
 > 3. If the welcome questions appear, they can all be skipped.
 > 4. Health Connect is optional: "Tú" tab > "Usar Health Connect".
 > 5. Privacy policy, data export and account deletion: "Tú" tab > "Cuenta". Please do not delete this account.
 > The app is in Spanish only. There are no payments or ads.
 
+## El hueco del responsable
+
+La política dice `[NOMBRE Y DOMICILIO DEL RESPONSABLE]` hasta que el dueño dé los datos. Al llenarlo, en un solo cambio:
+
+1. `web/legal/index.html`: el nombre y el domicilio en lugar del hueco, y «Vigente desde el …» con el día en que se publica.
+2. `apps/mobile/src/lib/consent.ts`: los mismos datos en `RESPONSABLE` (el aviso corto junto a la casilla).
+3. `tools/oficinas/leyes/aceptado.mjs`: la fecha y la huella nuevas de la política (la saca la oficina de Leyes). Si la versión 5
+   ya se publicó, además sube `POLICY_VERSION`.
+4. En `GERARDOBR01/rolar`: copiar `web/legal/index.html` y `terminos.html` a `legal/`.
+
+Después lo revisa Seguridad, porque esos datos quedan públicos. Los datos no se escriben en ningún otro lado.
+
 ## Antes de publicar
 
+- [ ] El hueco del responsable, lleno.
 - [ ] El cambio mergeado, y la página nueva en línea.
 - [ ] Los cuatro secretos `ROLAR_UPLOAD_*` y el paquete de `play.yml` arriba en la prueba cerrada.
 - [ ] Una cuenta nueva, creada con otro correo, llega hasta su primer entreno.

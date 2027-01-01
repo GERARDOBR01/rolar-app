@@ -171,6 +171,10 @@ describe('juntar días: lo viejo no se vuelve a subir', () => {
 
 describe('en qué año naciste', () => {
   const read = (x: string | number | null) => readBornYear(x, '2026-12-26');
-  it.each([['2007', 'adult'], ['2008', 'minor'], ['2012', 'minor'], ['2013', 'young'], ['2026', 'young'], ['1950', 'adult'], [1998, 'adult'], [' 1998 ', 'adult']] as const)('%s: %s', (x, what) => expect(read(x)).toBe(what));
+  // Con 18 de mínimo (decisión 0097) no hay menores: quien aún no asegura los 18 no entra.
+  it.each([['2007', 'adult'], ['2008', 'young'], ['2012', 'young'], ['2026', 'young'], ['1950', 'adult'], [1998, 'adult'], [' 1998 ', 'adult']] as const)('%s: %s', (x, what) => expect(read(x)).toBe(what));
+  // El camino del permiso de quien cuida se sigue probando: es el que vuelve si la edad mínima baja a 13.
+  it.each([['2007', 'adult'], ['2008', 'minor'], ['2012', 'minor'], ['2013', 'young']] as const)('con 13 de mínimo, %s: %s', (x, what) =>
+    expect(readBornYear(x, '2026-12-26', 13)).toBe(what));
   it.each(['', null, '98', '19988', '2027', '1900', 'mil', '19.8'])('%s no es un año', (x) => expect(read(x)).toBe('empty'));
 });

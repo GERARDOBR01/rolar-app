@@ -320,10 +320,13 @@ export function weeklyRate(points: TrendPoint[], days = 14): number | null {
 
 // ── Lo demás ──────────────────────────────────────────────────────────────────────────────────────────────────────
 
-/** Rolar no es para menores de 13 (web/legal): la misma edad aquí y allá. */
-export const MIN_AGE = 13;
-/** El año más reciente que se acepta: con solo el año, el único que asegura los 13 cumplidos. */
-export const lastBornYear = (today: string) => Number(today.slice(0, 4)) - MIN_AGE - 1;
+/**
+ * La edad mínima para usar Rolar: 18 (decisión 0097). Se cambia solo aquí; la regla `misma-edad` de Leyes falla hasta que la
+ * política, los términos y la ficha de Play digan lo mismo. Bajo 18 vuelve solo el permiso de quien cuida a un menor.
+ */
+export const MIN_AGE = 18;
+/** El año más reciente que se acepta: con solo el año, el único que asegura la edad mínima cumplida. */
+export const lastBornYear = (today: string, minAge = MIN_AGE) => Number(today.slice(0, 4)) - minAge - 1;
 /** Hasta esta edad Rolar no pide comer menos, ni para una categoría (decisión 0075). */
 export const ADULT_AGE = 18;
 /**
@@ -372,12 +375,12 @@ export const asksBornYear = (before: number | null, after: number, today: string
  * Lo que contestaste a «¿En qué año naciste?» (decisión 0076): `young` aún no puede usar Rolar, `minor` necesita el permiso de su mamá,
  * papá o tutor, y `empty` no es un año.
  */
-export function readBornYear(answer: string | number | null, today: string): 'empty' | 'young' | 'minor' | 'adult' {
+export function readBornYear(answer: string | number | null, today: string, minAge = MIN_AGE): 'empty' | 'young' | 'minor' | 'adult' {
   const text = String(answer ?? '').trim();
   const year = Number(text);
   const now = Number(today.slice(0, 4));
   if (!/^\d{4}$/.test(text) || year > now || year < now - 100) return 'empty';
-  if (year > lastBornYear(today)) return 'young';
+  if (year > lastBornYear(today, minAge)) return 'young';
   return mayLose(year, today) === 'yes' ? 'adult' : 'minor';
 }
 

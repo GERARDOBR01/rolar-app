@@ -30,7 +30,7 @@ alguien; hay que firmar, registrar o publicar un nombre o un domicilio; o el due
 | `politica-completa` | La política dice tus derechos y plazos, qué es sensible, cómo retirar el permiso, cuánto se guarda, quién está fuera de México, qué pasa si algo se filtra y cómo se avisan los cambios |
 | `terminos` | Los términos tienen fecha, dicen que no es un médico y se enlazan desde la política y al crear la cuenta |
 | `descargo` | La descripción de la ficha dice que no es un dispositivo médico y que consultes a un profesional |
-| `misma-edad` | La política, los términos y la app dicen la edad mínima de `packages/core` |
+| `misma-edad` | La política, los términos y la ficha dicen la edad mínima de `packages/core`, y la app la toma de ahí |
 | `color` | Las páginas legales solo usan colores de `theme.ts` |
 | `voz-se-borra` | Borrar una sesión contada con la voz se lleva su audio ([decisión 0082](../decisions/0082-borrar-tambien-el-audio.md)) |
 | `terceros` | Todo paquete y toda letra tiene una licencia que nos deja usarlo |
