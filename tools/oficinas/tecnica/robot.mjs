@@ -680,6 +680,52 @@ const pruebas = {
     await context.close();
     return [...mal, ...errores];
   },
+  async 'tocar el micrófono de la hoja y regresar no pierde lo agregado'(b) {
+    const mal = [];
+    const { context, page, errores, foto } = await abrir(b, { ruta: '/rutinas', mundo: { __SIN_RED: true } });
+    await espera(page, 'Un programa del libro');
+    await page.evaluate(() => {
+      globalThis.__TABLAS.user_routines.push({ templates: [{ id: 'dia-a', name: 'Día A', focus: 'push', in_plan: true, exercises: [{ exercise_id: 'bench_press', sets: [{ reps: 8 }, { reps: 8 }] }], saved_at: '2026-12-01T10:00:00Z' }], updated_at: '2026-12-01T10:00:00Z' });
+      globalThis.__SIN_RED = false;
+    });
+    await context.addInitScript(() => {
+      globalThis.__SIN_RED = false;
+      // Un micrófono que suena: un tono, sin la voz de nadie.
+      Object.defineProperty(navigator, 'mediaDevices', { value: { getUserMedia: async () => { const a = new AudioContext(), o = a.createOscillator(), d = a.createMediaStreamDestination(); o.connect(d); o.start(); return d.stream; }, enumerateDevices: async () => [], addEventListener() {}, removeEventListener() {} } });
+    });
+    await espera(page, 'Día A', 25_000);
+    await page.goto(`${url}/entreno?rutina=dia-a&focus=push&suave=0`);
+    await espera(page, 'Salió como en la hoja');
+    await toca(page, '+ Agregar ejercicio');
+    await elige(page, 'Curl con barra');
+    const igual = async (cuando) => {
+      await espera(page, 'Salió como en la hoja').catch(() => mal.push(`${cuando}, no regresa a la hoja`));
+      if (!/Curl con barra/.test(await texto(page))) mal.push(`${cuando}, se perdió el ejercicio que agregaste`);
+    };
+    await toca(page, 'Contarlo con la voz');
+    await espera(page, /Cuéntalo como a un amigo/);
+    await page.goBack();
+    await igual('al regresar sin grabar');
+    // En el navegador no hay dónde guardar el audio: graba y dice que no se pudo. La hoja tiene que seguir ahí.
+    await toca(page, 'Contarlo con la voz');
+    await toca(page, 'Empezar a grabar');
+    await toca(page, 'Aceptar');
+    await page.getByLabel('Terminar de grabar').waitFor({ timeout: 8000 }).catch(() => mal.push('no empezó a grabar'));
+    await page.waitForTimeout(3500);
+    await toca(page, 'Terminar de grabar').catch(() => {});
+    await page.waitForTimeout(1000);
+    if (/Enviar igual/.test(await texto(page))) await toca(page, 'Enviar igual');
+    await espera(page, 'No se pudo guardar el audio').catch(() => mal.push('no dice que el audio no se guardó'));
+    await foto('voz-sin-guardar');
+    await page.goto(`${url}/entreno`);
+    await igual('si el audio no se guardó');
+    await page.goto(`${url}/rutinas/dia-a`);
+    await page.waitForTimeout(1500);
+    const usada = await page.evaluate(() => globalThis.__TABLAS.user_routines.flatMap((r) => r.templates).some((t) => t.used_at));
+    if (usada) mal.push('tu plan avanzó sin que entrenaras');
+    await context.close();
+    return [...mal, ...errores.filter((e) => !/audio|File|recorder/i.test(e))];
+  },
   async 'lo que llega de la nube a medio pintar no se pierde'(b) {
     // Atleta abierta de golpe (un aviso, un enlace) con la nube contestando antes, durante y después de que se pinta.
     const mal = await Promise.all([0, 40, 60, 90, 200, 900].map(async (ms) => {

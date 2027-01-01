@@ -498,12 +498,9 @@ export default function Entreno() {
     setOpen(nextPending(sheet));
   }
 
-  /** La hoja: mejor contarlo con la voz, como cualquier sesión. El borrador ya no hace falta. */
+  /** La hoja: mejor contarlo con la voz, como cualquier sesión. La hoja se cierra cuando el audio ya quedó en el teléfono (lib/told.ts). */
   function tellIt() {
-    // Contarlo con la voz también es hacerla: tu plan sigue con la siguiente.
-    if (draft?.template && !draft.editing) markTemplateUsed(userId, draft.template, draft.started_at);
-    clearDraft(userId);
-    router.replace('/grabar');
+    router.push({ pathname: '/grabar', params: { hoja: draft!.id } });
   }
 
   /** Guarda los ejercicios de esta sesión (con sus series y superseries) para repetirla desde Hoy. */
