@@ -19,7 +19,8 @@ nada. «Suave» quería decir dos cosas: la mitad de las series (cansado, descar
 - **Un renglón antes del botón:** «6 ejercicios, unos 35 min». Lo dice la misma función que arma la hoja (`sheetFor`).
 - **Un día cuidado no es tu medida.** Se recalcula qué venía cargado el día de cada sesión (`markCared`), con lo que entrenaste antes de ella.
   Si venía cargado y fueron dos series o menos, se trata como un día suave: lo que ganaste se queda y las series vuelven a las de siempre. No
-  se guarda nada nuevo. Un intento de máximo no cuenta como cuidado. Antes se adivinaba por peso y repeticiones, y fallaba con pirámides, con
+  se guarda nada nuevo. Un intento de máximo (mucho más peso que
+  la vez anterior, o muchas menos repeticiones) no cuenta como cuidado. Antes se adivinaba por peso y repeticiones, y fallaba con pirámides, con
   varios cuidados seguidos y con quien empieza.
 
 | | Antes | Ahora |

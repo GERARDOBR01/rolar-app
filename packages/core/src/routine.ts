@@ -302,11 +302,20 @@ function least(sets: GymSet[]): GymSet[] {
   return sets.filter((s) => !isWork(s) || ++n <= CARE_SETS);
 }
 
-/** Un intento de máximo: muchas menos reps que tu última sesión larga o, sin ninguna, tres o menos. Ese sí es como lo hiciste. */
+/**
+ * Un intento de máximo, que sí es como lo hiciste: mucho más peso que la vez anterior (lo recortado lleva el mismo o un escalón o dos más),
+ * muchas menos reps que tu última sesión larga o, sin nada antes, tres o menos.
+ */
 const TRY_REPS = 3;
 const TRY_SHARE = 0.6;
+const TRY_STEPS = 2;
 const fewest = (sets: GymSet[]) => Math.min(...sets.filter(isWork).map((s) => s.reps ?? Infinity));
-function isTry(sets: GymSet[], older: GymSet[][]): boolean {
+/** La serie de trabajo más pesada: máximo contra máximo, para no confundir una pirámide. */
+const heaviest = (sets: GymSet[]) => sets.filter((s) => isWork(s) && s.weight).sort((a, b) => b.weight! - a.weight!)[0];
+function isTry(id: string, sets: GymSet[], older: GymSet[][]): boolean {
+  const now = heaviest(sets);
+  const was = older[0] && heaviest(older[0]);
+  if (now && was && (now.unit ?? 'kg') === (was.unit ?? 'kg') && !!now.per_side === !!was.per_side && now.weight! - was.weight! > TRY_STEPS * weightStep(id, now.unit ?? 'kg') + 1e-9) return true;
   const long = older.find((x) => x.filter(isWork).length > CARE_SETS);
   return long ? fewest(sets) < fewest(long) * TRY_SHARE : fewest(sets) <= TRY_REPS;
 }
@@ -315,8 +324,8 @@ function isTry(sets: GymSet[], older: GymSet[][]): boolean {
  * Si ese día el ejercicio fue recortado porque su parte venía cargada (`GymActivity.cared`). Se trata como un día suave: lo que ganaste se
  * queda, pero no es tu medida. Sin esto, cada día cuidado dejaba dos series para siempre (decisiones 0034 y 0086).
  */
-const trimmedDay = (cared: readonly Part[] | undefined, part: Part | null, sets: GymSet[], older: GymSet[][]): boolean =>
-  !!part && !!cared?.includes(part) && sets.filter(isWork).length <= CARE_SETS && !isTry(sets, older);
+const trimmedDay = (id: string, cared: readonly Part[] | undefined, part: Part | null, sets: GymSet[], older: GymSet[][]): boolean =>
+  !!part && !!cared?.includes(part) && sets.filter(isWork).length <= CARE_SETS && !isTry(id, sets, older);
 
 function planFresh(id: string, { newest, intensity, grow, trim, pains, today, style: wanted, goal, exclude, fit, taken }: PlanContext, given?: GymSet[], swap = true): PlannedExercise {
   const young = !!fit?.young;
@@ -325,7 +334,7 @@ function planFresh(id: string, { newest, intensity, grow, trim, pains, today, st
   const setsIn = (s: GymActivity) => s.exercises.filter((x) => x.exercise_id === id).flatMap((x) => x.sets);
   const sessions = newest.filter((s) => setsIn(s).length > 0);
   const part = partOf(id);
-  const strong = sessions.filter((s, k) => s.intensity !== 'light' && !trimmedDay(s.cared, part, setsIn(s), sessions.slice(k + 1).map(setsIn)));
+  const strong = sessions.filter((s, k) => s.intensity !== 'light' && !trimmedDay(id, s.cared, part, setsIn(s), sessions.slice(k + 1).map(setsIn)));
   // Lo que se enseña es tu última vez, haya sido como haya sido; lo que se planea sale de la última fuerte.
   const session = sessions[0];
   const strongSets = strong[0] ? setsIn(strong[0]) : null;

@@ -6,8 +6,9 @@ import type { Activity, GymActivity } from './activity';
 import { entrenar, SEMANAS } from './atletas';
 import { catalogItem } from './body';
 import { draftFromRoutine, draftSwapOut, tiredNote } from './guided';
+import { WINDOW } from './people';
 import { missesText, missOf, withMisses } from './misses';
-import { bodyParts, markCared, PARTS, partOf, partsOf, type Part } from './panel';
+import { bodyParts, markCared, ON_PHONE, PARTS, partOf, partsOf, type Part } from './panel';
 import { dayLabel, effortOf, recommend, type DayContext, type DayOption } from './recommend';
 import { buildRoutine, planWith } from './routine';
 import { routineFromTemplate, withPlan, type Template } from './templates';
@@ -110,6 +111,7 @@ describe('la hoja', () => {
     expect(work(despues([corto()]).sets)).toBeGreaterThanOrEqual(3);
     expect(work(despues([corto(), corto()]).sets)).toBeGreaterThanOrEqual(3);
   });
+  it('sabe cuánto historial trae el teléfono: lo mismo que WINDOW, que la oficina técnica compara con la app', () => expect(ON_PHONE).toEqual(WINDOW));
   it('si haces dos series sin venir cargado, esa es tu medida', () => {
     expect(work(despues([normal, { series: igual(2, 8, 100) }]).sets)).toBe(2);
   });
@@ -124,6 +126,13 @@ describe('la hoja', () => {
       expect(despues([normal, { series: igual(2, 3, 120), cuidado }]).sets).toHaveLength(2);
     }
     expect(despues([normal, { series: [[5, 110]] }]).sets).toHaveLength(1);
+  });
+  it('una serie mucho más pesada con la pierna cargada tampoco se multiplica; el escalón que propone Rolar, sí', () => {
+    const casos: [Serie[], Serie[], number][] = [
+      [igual(5, 5, 100), igual(2, 3, 120), 2], [igual(5, 5, 100), [[3, 125]], 1], [igual(4, 8, 100), [[5, 120]], 1], [igual(4, 6, 110), [[4, 125]], 1],
+      [igual(5, 5, 100), igual(2, 3, 105), 5], [igual(5, 3, 120), igual(2, 3, 125), 5],
+    ];
+    for (const [antes, hoy, n] of casos) expect(work(despues([{ series: antes }, { series: hoy, cuidado: true }]).sets), JSON.stringify(hoy)).toBe(n);
   });
   it('subir de peso en un día cuidado se queda, y no termina en «baja»', () => {
     for (const [cuidados, peso] of [[[corto(6, 105)], 105], [[corto(7, 105), corto(7, 105)], 105], [[corto(8, 105), corto(8, 110), corto(8, 115)], 115]] as const) {
