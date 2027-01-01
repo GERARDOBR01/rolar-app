@@ -39,6 +39,7 @@ import {
   linkedToNext,
   localDate,
   lockScreen,
+  keepSession,
   markAllDone,
   marksSets,
   nextPending,
@@ -58,14 +59,13 @@ import {
   setPerSide,
   setUnit,
   summarizeSets,
-  sameRoutine,
   startCorrecting,
-  templateFromLog,
   tiredNote,
   toggleDone,
   trainsYoung,
   YOUNG_LINE,
   type Draft,
+  type FullSets,
   type GymActivity,
 } from '@rolar/core';
 import type { Joint } from '@rolar/catalog';
@@ -432,6 +432,12 @@ export default function Entreno() {
     });
   }
 
+  /** Las series completas de cada ejercicio, como en un día fuerte: a tu rutina no entran las recortadas de hoy (core/keep.ts). */
+  function fullSets(d: Draft): FullSets {
+    const plan = planWith({ history: gymHistory(), intensity: 'train', pains: [], today: localDate(new Date()), ...routineProfile(prefs, gymHistory()) });
+    return Object.fromEntries(d.log.exercises.map((e) => [e.exercise_id, plan(e.exercise_id).sets]));
+  }
+
   /** Tus sesiones de gym que están en el teléfono, con lo que aún no sube. */
   const gymHistory = (): GymActivity[] => gymOnPhone(userId, outbox.entries);
 
@@ -451,14 +457,16 @@ export default function Entreno() {
     router.replace('/grabar');
   }
 
-  /** Guarda los ejercicios de este entreno (con sus series y superseries) para repetirlo desde Hoy. */
+  /** Guarda los ejercicios de esta sesión (con sus series y superseries) para repetirla desde Hoy. */
   function saveRoutine() {
-    const t = templateFromLog(draft!.log, { id: randomUUID(), focus: draft!.focus, savedAt: new Date().toISOString() });
-    if (!t) return setProblems(['Agrega al menos un ejercicio con una serie para guardarlo como rutina.']);
-    // Si ya la tenías (mismos ejercicios, mismo orden), se actualiza esa: no se duplica ni sale de tu plan.
-    const had = sameRoutine(routines.templates, t);
-    routines.save(t);
-    setSavedAs(had ? `Ya la tenías como «${had.name}»: quedó con estas series.` : `Guardada como «${t.name}». La encuentras en Tus rutinas.`);
+    const d = draft!;
+    const full = fullSets(d);
+    const opts = { id: randomUUID(), savedAt: new Date().toISOString() };
+    const r = keepSession(routines.templates, d, full, opts);
+    if (!r) return setProblems(['Agrega al menos un ejercicio con una serie para guardarlo como rutina.']);
+    routines.change((list) => keepSession(list, d, full, opts)?.list ?? list);
+    const had = d.source === 'manual' ? `Ya la tenías como «${r.saved.name}»: quedó con estas series.` : `Ya la tienes como «${r.saved.name}».`;
+    setSavedAs(r.had ? had : `Guardada como «${r.saved.name}». La encuentras en Tus rutinas.`);
   }
 
   function discard() {

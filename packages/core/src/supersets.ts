@@ -7,7 +7,7 @@ import type { Draft } from './guided';
 type Exercises = GymLog['exercises'];
 
 /** Los ejercicios vecinos que comparten superserie con el i, en orden (él incluido). Sin superserie, solo él. */
-export function groupOf(exercises: Exercises, i: number): number[] {
+export function groupOf(exercises: readonly { superset_group?: number | undefined }[], i: number): number[] {
   const g = exercises[i]?.superset_group;
   if (g === undefined) return [i];
   let a = i;

@@ -25,6 +25,8 @@ export interface PlannedExercise {
   superset_group?: number;
   /** Es fuerza para el tapete (matwork.ts) y qué trabaja. */
   mat?: 'grip' | 'neck' | 'hip' | 'trunk';
+  /** Su lugar en la rutina tuya de donde salió (keep.ts). */
+  place?: number;
 }
 
 export interface Routine {
@@ -38,6 +40,8 @@ export interface Routine {
   care?: Part[];
   /** Lo que hoy no entró por falta de tiempo (una rutina tuya, en corto). */
   cut?: string[];
+  /** La rutina tuya de donde salió, entera (keep.ts). */
+  base?: { exercise_id: string; sets: GymSet[]; superset_group?: number }[];
 }
 
 const SIZE: Record<Intensity, number> = { train: 5, light: 4 };

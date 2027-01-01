@@ -1,7 +1,7 @@
 // Tus rutinas: se guardan en el teléfono, por cuenta, y se respaldan en la nube (decisiones 0018 y 0020). El teléfono
 // manda: cada cambio se guarda aquí al momento y el buzón sube la lista entera. Al abrir la app se lee la de la nube
 // y gana la más reciente (syncRoutines en core): así un teléfono nuevo o reinstalado recupera tus rutinas.
-import { addTemplates, adoptProgram, moveTemplate, putTemplate, removeTemplate, saveTemplate, syncRoutines, type Template } from '@rolar/core';
+import { addTemplates, adoptProgram, moveTemplate, putTemplate, removeTemplate, syncRoutines, type Template } from '@rolar/core';
 import { useCallback, useEffect, useRef } from 'react';
 
 import { readCache, useSaved, writeCache } from './cache';
@@ -87,8 +87,8 @@ export function useRoutinesSync() {
 
 export interface TemplatesState {
   templates: Template[];
-  /** «Guardar como rutina» al terminar un entreno: va primero y reemplaza la idéntica. */
-  save: (t: Template) => void;
+  /** Un cambio sobre la lista como está en ese momento (core/keep.ts). */
+  change: (f: (list: Template[]) => Template[]) => void;
   /** Desde el editor: se queda en su lugar, o va al final si es nueva. */
   put: (t: Template) => void;
   /** Varias nuevas (del libro o de tu entrenador). */
@@ -112,7 +112,7 @@ export function useTemplates(): TemplatesState {
   );
   return {
     templates,
-    save: useCallback((t: Template) => change((list) => saveTemplate(list, t)), [change]),
+    change,
     put: useCallback((t: Template) => change((list) => putTemplate(list, t)), [change]),
     add: useCallback((ts: Template[]) => change((list) => addTemplates(list, ts)), [change]),
     adopt: useCallback((ts: Template[]) => change((list) => adoptProgram(list, ts)), [change]),

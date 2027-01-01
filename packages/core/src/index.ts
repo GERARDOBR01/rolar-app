@@ -24,6 +24,7 @@ export * from './sets';
 export * from './plates';
 export * from './supersets';
 export * from './templates';
+export * from './keep';
 export * from './plan-review';
 export * from './routines-sync';
 export * from './camp';

@@ -9,12 +9,14 @@ import {
   draftApplyHint,
   draftFromRoutine,
   draftFromSession,
+  draftMove,
   draftRemoveExercise,
   draftRemoveSet,
   draftReplaceExercise,
   draftSetFeel,
   draftSwap,
   draftSwapOut,
+  draftToggleSuperset,
   draftToLog,
   markAllDone,
   elapsedMinutes,
@@ -23,6 +25,7 @@ import {
   emptyDraft,
   feelAt,
   hintOf,
+  spareSet,
   startCorrecting,
   intensityOf,
   nextPending,
@@ -368,5 +371,55 @@ describe('después de «Cambió algo»', () => {
     // Guiado: terminado tampoco, a medias sí.
     expect(hintOf(con.done[0]!.reduce((n, _, j) => toggleDone(n, 0, j), con as Draft), 0)).toBeNull();
     expect(hintOf(toggleDone(con, 0, 0), 0)).toBe(sube);
+  });
+});
+
+describe('«Acomodar»', () => {
+  const ids = (d: Draft) => d.log.exercises.map((e) => e.exercise_id);
+  const grupos = (d: Draft) => d.log.exercises.map((e) => e.superset_group ?? null);
+  const uno = (exercise_id: string, n = 2) => ({ exercise_id, sets: sets(n, 8, 60), last: exercise_id, progression: { text: exercise_id, sets: [] } });
+  const A = 'bench_press', B = 'overhead_press', C = 'dips', D = 'plank';
+  const start = draftFromRoutine({ focus: 'push', intensity: 'train', exercises: [A, B, C, D].map((id) => uno(id)) }, 's1', START);
+  const trio = draftToggleSuperset(draftToggleSuperset(start, 0), 1);
+
+  it('mover lleva juntos las marcas, la última vez, la sugerencia y su lugar', () => {
+    const { draft: d, at } = draftMove(toggleDone(start, 2, 1), 2, -1);
+    expect(at).toBe(1);
+    expect(ids(d)).toEqual([A, C, B, D]);
+    expect(d.done).toEqual([[false, false], [false, true], [false, false], [false, false]]);
+    expect(d.last).toEqual([A, C, B, D]);
+    expect(d.hints!.map((h) => h?.text)).toEqual([A, C, B, D]);
+    expect(d.from).toEqual([0, 2, 1, 3]);
+    expect(draftMove(d, 1, 1).draft).toEqual(toggleDone(start, 2, 1));
+  });
+  it('en las orillas no hace nada', () => {
+    expect(draftMove(start, 0, -1)).toEqual({ draft: start, at: 0 });
+    expect(draftMove(start, 3, 1)).toEqual({ draft: start, at: 3 });
+  });
+  it('el de en medio de una superserie cambia con su pareja y sigue en ella', () => {
+    const { draft: d } = draftMove(trio, 1, 1);
+    expect(ids(d)).toEqual([A, C, B, D]);
+    expect(grupos(d)).toEqual([1, 1, 1, null]);
+  });
+  it('salir de la superserie lo deja solo, y uno de fuera la salta entera', () => {
+    const sale = draftMove(trio, 2, 1).draft;
+    expect([ids(sale), grupos(sale)]).toEqual([[A, B, D, C], [1, 1, null, null]]);
+    const salta = draftMove(trio, 3, -1);
+    expect([salta.at, ids(salta.draft), grupos(salta.draft)]).toEqual([0, [D, A, B, C], [null, 1, 1, 1]]);
+  });
+  it('la serie de más no copia «al fallo», y el fallo se queda al final', () => {
+    const fallo = draftUpdateSet(start, 0, 1, { to_failure: true });
+    expect(draftAddSet(fallo, 0).log.exercises[0]!.sets.map((s) => !!s.to_failure)).toEqual([false, false, true]);
+    const hecho = draftAddSet(startCorrecting(fallo), 0);
+    expect(hecho.log.exercises[0]!.sets.map((s) => !!s.to_failure)).toEqual([false, true, false]);
+    expect(hecho.done[0]).toEqual([true, true, true]);
+  });
+  it('con una sola serie no hay «menos», ni a media sesión si ya las hiciste todas', () => {
+    expect(spareSet(start, 0)).toBe(1);
+    expect(spareSet(draftRemoveSet(start, 0, 0), 0)).toBeNull();
+    expect(spareSet(draftUpdateSet(start, 0, 0, { set_type: 'warmup' }), 0)).toBeNull();
+    expect(spareSet(toggleDone(start, 0, 1), 0)).toBe(0);
+    expect(spareSet(markAllDone(start), 0)).toBeNull();
+    expect(spareSet(startCorrecting(start), 0)).toBe(1);
   });
 });
