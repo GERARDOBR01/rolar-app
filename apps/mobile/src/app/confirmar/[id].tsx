@@ -70,6 +70,8 @@ export default function Revisar() {
   const [problems, setProblems] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
 
+  const [attempt, setAttempt] = useState(0);
+
   useEffect(() => {
     supabase
       .from('parses')
@@ -85,9 +87,22 @@ export default function Revisar() {
         setRow(r);
         setLog(r.confirmed_json ?? r.log_json ?? emptyLog());
       });
-  }, [id]);
+  }, [id, attempt]);
 
-  if (loadError) return <Centered><Text style={styles.error}>{loadError}</Text></Centered>;
+  if (loadError)
+    return (
+      <Centered>
+        <Text style={styles.error}>{loadError}</Text>
+        <Button
+          variant="secondary"
+          label="Reintentar"
+          onPress={() => {
+            setLoadError(null);
+            setAttempt((n) => n + 1);
+          }}
+        />
+      </Centered>
+    );
   if (!row) return <Centered><ActivityIndicator color={color.accent} /></Centered>;
 
   const questions = questionsFor(log);
@@ -320,7 +335,7 @@ function Centered({ children }: { children: React.ReactNode }) {
 
 const useStyles = makeStyles(({ color }) => ({
   screen: { flex: 1, backgroundColor: color.grouped },
-  centered: { justifyContent: 'center', alignItems: 'center', padding: space.xl },
+  centered: { justifyContent: 'center', alignItems: 'center', padding: space.xl, gap: space.lg },
   content: { paddingHorizontal: space.lg, paddingTop: space.xs, paddingBottom: space.xxl, gap: space.lg },
   date: { ...type.title, color: color.text, paddingHorizontal: space.xs },
   notice: { gap: space.xs, paddingHorizontal: space.xs },

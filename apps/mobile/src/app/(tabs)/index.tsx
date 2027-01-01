@@ -349,7 +349,8 @@ export default function Hoy() {
   // Sobre la escena, la hora va del color que más se lee en ella (`dark`, medido al generarla), también en
   // modo oscuro. Al salir, como siempre.
   const onDark = Boolean(lugares && light?.dark);
-  useStatusBar(!lugares ? null : onDark ? 'light' : 'dark');
+  // Sin escena todavía, como el teléfono: en oscuro, la hora no se pinta negra sobre el fondo oscuro.
+  useStatusBar(!scene ? null : onDark ? 'light' : 'dark');
 
   return (
     <View style={styles.screen}>
@@ -567,7 +568,7 @@ export default function Hoy() {
         }}
         onClose={() => setAheadOpen(false)}
       />
-      <StatusBand color={lugares ? (light?.top ?? sceneColors.paper) : color.bg} />
+      <StatusBand color={light?.top ?? (lugares ? color.cell : color.bg)} />
     </View>
   );
 }
