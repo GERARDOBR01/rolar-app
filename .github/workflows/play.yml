@@ -95,9 +95,19 @@ jobs:
           AAB=apps/mobile/android/app/build/outputs/bundle/release/app-release.aab
           # Solo la huella: el registro es público, y el dueño del certificado puede llevar un nombre.
           keytool -printcert -jarfile "$AAB" | grep -iE "^[[:space:]]*sha256:"
+          # La llave de pruebas de la plantilla la tiene cualquiera: con ella no sale nada a la tienda.
+          if keytool -printcert -jarfile "$AAB" | grep -q "CN=Android Debug"; then
+            echo "::error::El AAB quedó firmado con la llave de pruebas, no con la de subida."
+            exit 1
+          fi
           unzip -p "$AAB" base/manifest/AndroidManifest.xml > /dev/null && echo "El AAB trae su manifiesto."
       - run: rm -f "$RUNNER_TEMP/upload-key.jks"
         if: always()
+      # Lo mismo que se le pide al APK (apk.yml): que hable con la nube de verdad, y que la nube tenga lo que usa.
+      - name: Revisar que sea el paquete de verdad
+        run: tools/prueba/apk-real.sh apps/mobile/android/app/build/outputs/bundle/release/app-release.aab "$EXPO_PUBLIC_SUPABASE_URL"
+      - name: Contrato con la nube
+        run: node tools/prueba/nube.mjs
       # Como el APK: en un repo público, un artefacto lo baja cualquiera; un borrador de release solo lo ve el dueño.
       - name: Borrador de release (solo lo ve el dueño)
         env:

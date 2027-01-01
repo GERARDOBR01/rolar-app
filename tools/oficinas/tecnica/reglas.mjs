@@ -185,7 +185,7 @@ export const reglas = [
     donde: 'repo',
     revisar(c) {
       const PODERES = { peon: ['Read', 'Grep', 'Glob', 'WebSearch', 'WebFetch'], alfil: ['Read', 'Grep', 'Glob', 'Bash'], caballo: ['Read', 'Grep', 'Glob', 'Edit', 'Write', 'Bash'] };
-      const MENTE = { peon: 'sonnet medium', alfil: 'opus high', caballo: 'opus medium' };
+      const MENTE = { peon: 'sonnet medium', alfil: 'opus high', caballo: 'sonnet medium' };
       const archivos = c.archivos(/^\.claude\/agents\//);
       const faltan = Object.keys(PODERES).filter((p) => !archivos.includes(`.claude/agents/${p}.md`)).map((p) => falla(`.claude/agents/${p}.md: no existe`));
       return [...faltan, ...archivos.flatMap((f) => {
