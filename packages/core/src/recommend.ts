@@ -215,6 +215,14 @@ export function recommend(ctx: DayContext): DayOption[] {
   return decide(ctx, care).map((o) => (o.focus && care.length ? { ...o, care } : o));
 }
 
+const fociLeft = (avoid: ReturnType<typeof avoidedJoints>) => FOCI.filter((f) => remainingShare(f, avoid) > 0);
+
+/** Si lo que duele para el día entero: ni gym ni tapete. Lo usan Hoy y el aviso de gym, para que no digan cosas distintas. */
+export function painStops(pains: Pain[]): boolean {
+  const avoid = avoidedJoints(pains);
+  return !fociLeft(avoid).length || avoid.size >= TOO_MANY_PAINS || pains.filter((p) => p.level === 3).length >= TOO_MANY_STRONG;
+}
+
 function decide(ctx: DayContext, care: Part[]): DayOption[] {
   const { now, today, activities, nextBjj, energy, pains } = ctx;
   const newest = newestFirst(activities.filter((a) => Date.parse(a.at) <= now));
@@ -224,8 +232,8 @@ function decide(ctx: DayContext, care: Part[]): DayOption[] {
   const fatigue = fatigueAt(newest, now);
   const avoid = avoidedJoints(pains);
   // Un día del que no queda ningún ejercicio no se ofrece: abría una hoja vacía (decisión 0085).
-  const foci = FOCI.filter((f) => remainingShare(f, avoid) > 0);
-  if (!foci.length || avoid.size >= TOO_MANY_PAINS || pains.filter((p) => p.level === 3).length >= TOO_MANY_STRONG) return [painRest(pains)];
+  const foci = fociLeft(avoid);
+  if (painStops(pains)) return [painRest(pains)];
   const until = nextBjj ? daysBetween(today, nextBjj.date) : null;
   const bjjKind = nextBjj?.kind ?? null;
   const streak = streakDays(newest, today);

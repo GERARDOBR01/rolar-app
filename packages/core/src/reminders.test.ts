@@ -131,13 +131,34 @@ describe('cuándo calla', () => {
   it('enfermo o con un dolor fuerte, ninguno; al sanar, tres otra vez', () => {
     const first = gymReminders(null, base(MON));
     const later = base('2027-02-02');
-    for (const bad of [{ sick: { since: MON, until: null } }, { pains: [{ level: 1 as const }, { level: 3 as const }] }]) {
+    const ways: Partial<ReminderInput>[] = [{ sick: { since: MON, until: null } }, { pains: [{ joint: 'knee', level: 1, since: MON }, { joint: 'knee', level: 3, since: MON }] }];
+    for (const bad of ways) {
       const ill = gymReminders(first, { ...base('2027-01-05'), ...bad });
       expect(ill.notices).toEqual([]);
       expect(gymReminders(ill, { ...later, ...bad }).notices).toEqual([]);
       expect(shown(gymReminders(ill, later))).toEqual(['2027-02-03 7', '2027-02-05 7', '2027-02-08 7 último']);
     }
-    expect(gymReminders(null, { ...base(MON), pains: [{ level: 2 }] }).notices).toHaveLength(3);
+    expect(gymReminders(null, { ...base(MON), pains: [{ joint: 'knee', level: 2, since: MON }] }).notices).toHaveLength(3);
+  });
+
+  it('con cinco zonas que duelen Hoy para el día, y el aviso calla; con cuatro, no', () => {
+    const pains = (['shoulder', 'elbow', 'knee', 'neck', 'ankle'] as const).map((joint) => ({ joint, level: 2 as const, since: MON }));
+    expect(gymReminders(null, { ...base(MON), pains }).notices).toEqual([]);
+    expect(gymReminders(null, { ...base(MON), pains: pains.slice(0, 4) }).notices).toHaveLength(3);
+  });
+
+  it('si ya sonaron los tres, enfermas y sanas, vienen tres nuevos', () => {
+    const p = phone();
+    p.open(base(MON));
+    expect(next(p.open(base('2027-01-20')), t('2027-01-20'))).toEqual([]);
+    p.open({ ...base('2027-01-21'), sick: { since: '2027-01-21', until: null } });
+    expect(next(p.open({ ...base('2027-01-23'), sick: { since: '2027-01-21', until: '2027-01-23' } }), t('2027-01-23'))).toHaveLength(3);
+  });
+
+  it('el día del torneo y los de antes no suena: Hoy manda a descansar', () => {
+    const s = gymReminders(null, { ...base(MON), gymDays: [1, 3, 5, 6], tournamentOn: '2027-01-09' });
+    expect(shown(s).some((d) => /01-0[89]/.test(d))).toBe(false);
+    for (const n of s.notices) expect(recommend({ now: n.at, today: localDate(new Date(n.at)), activities: [], nextBjj: null, energy: null, pains: [], tournamentOn: '2027-01-09' })[0]!.reasons.join()).not.toContain('torneo: descansa');
   });
 
   it('con una señal de alarma, ninguno ese día; después sigue la cuenta que llevaba', () => {

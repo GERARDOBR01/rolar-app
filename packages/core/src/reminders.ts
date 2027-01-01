@@ -3,9 +3,10 @@
 // teléfono solo los programa (apps/mobile/src/lib/gym-reminder.ts). Puro: fechas locales y la hora que le pasen.
 import { dateOf, type Activity } from './activity';
 import type { DayAlarm } from './alarm';
+import { campFor } from './camp';
 import { addDays, localDate, weekday } from './dates';
 import type { Pain } from './health';
-import { gymWeekDone } from './recommend';
+import { gymWeekDone, painStops } from './recommend';
 import type { Sick } from './sick';
 
 /** Después de tantos sin que anotes gym, silencio. */
@@ -38,7 +39,7 @@ export interface ReminderInput {
   gymDays: number[] | null;
   /** Lo anotado, también lo que espera en el buzón. */
   activities: Activity[];
-  pains: Pick<Pain, 'level'>[];
+  pains: Pain[];
   sick?: Sick | null;
   alarm?: DayAlarm | null;
   tournamentOn?: string | null;
@@ -58,7 +59,7 @@ const atHour = (day: string, hour: number): number => {
 export function gymReminders(before: ReminderState | null, i: ReminderInput): ReminderState {
   const { now, hour, activities } = i;
   const days = [...new Set(i.gymDays ?? [])].sort();
-  const ill = !!(i.sick && i.sick.until === null) || i.pains.some((p) => p.level >= 3);
+  const ill = !!(i.sick && i.sick.until === null) || i.pains.some((p) => p.level >= 3) || painStops(i.pains);
   if (hour === null || !days.length) return { plan: null, since: now, ill, notices: [] };
 
   const plan = `${hour}|${days.join()}`;
@@ -83,6 +84,8 @@ export function gymReminders(before: ReminderState | null, i: ReminderInput): Re
     if (k === 0 && i.startedToday) continue;
     // Si Hoy va a decir que ya cumpliste la semana, no se contradice.
     if (gymWeekDone(activities, day, days, i.tournamentOn)) continue;
+    // El día del torneo y los de antes, Hoy manda a descansar del gym.
+    if (campFor(day, i.tournamentOn)?.phase === 'fight') continue;
     const last = notices.length === MAX_REMINDERS - 1;
     // Quien rodó ayer no se ha ido: «vuelve» espera al siguiente día de gym.
     if (last && mat.has(addDays(day, -1))) continue;

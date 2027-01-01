@@ -10,7 +10,7 @@ import { dayKey, draftKey } from './draft';
 import { syncGymReminders } from './notify';
 import { useOutbox } from './outbox';
 import { usePrefs, type Prefs } from './prefs';
-import { activitiesOf, withPending, type DayData, type OutboxEntry } from './rows';
+import { activitiesOf, painsOf, withPending, type DayData, type OutboxEntry } from './rows';
 import { useSession } from './session';
 import { useUploads } from './uploads';
 
@@ -39,7 +39,7 @@ export function refreshGymReminders(userId: string, { prefs, day, entries, draft
     hour: prefs.reminder,
     gymDays: prefs.gymDays,
     activities: activitiesOf(data),
-    pains: data.pains,
+    pains: painsOf(data),
     sick: prefs.sick,
     alarm: prefs.alarm,
     tournamentOn: data.tournamentOn ?? null,
@@ -54,14 +54,15 @@ export function useGymReminders(): void {
   const userId = useSession().session?.user.id;
   const [prefs] = usePrefs();
   const day = useSaved<DayData>(userId ? dayKey(userId) : null);
-  const draft = useSaved<Draft>(userId ? draftKey(userId) : null);
+  // Solo cuándo se abrió: escribir en la hoja no vuelve a poner los avisos.
+  const startedAt = useSaved<Draft>(userId ? draftKey(userId) : null)?.started_at;
   const { entries } = useOutbox();
   const { pending: audios } = useUploads();
   useEffect(() => {
     // Sin cuenta, ninguno: ni los semanales de una versión anterior.
     const run = () => {
       try {
-        if (userId) refreshGymReminders(userId, { prefs, day, entries, draft, audios });
+        if (userId) refreshGymReminders(userId, { prefs, day, entries, draft: startedAt ? { started_at: startedAt } : null, audios });
         else syncGymReminders([]);
       } catch {
         // Sin espacio para recordar la cuenta, mejor callar que repetir.
@@ -71,5 +72,5 @@ export function useGymReminders(): void {
     run();
     const sub = AppState.addEventListener('change', (s) => s === 'active' && run());
     return () => sub.remove();
-  }, [userId, prefs, day, draft, entries, audios]);
+  }, [userId, prefs, day, startedAt, entries, audios]);
 }

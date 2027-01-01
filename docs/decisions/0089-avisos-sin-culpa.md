@@ -1,6 +1,6 @@
 # 0089. Avisos sin culpa
 
-**Fecha:** 2027-01-01. **Estado:** construida; falta la revisión del alfil y verla en un teléfono.
+**Fecha:** 2027-01-01. **Estado:** construida y auditada; falta verla en un teléfono.
 
 **El problema.** El aviso de gym se repetía cada semana para siempre, aunque ya hubieras entrenado o llevaras meses sin ir.
 
@@ -9,9 +9,9 @@
   Solo si tú lo encendiste.
 - **Se cuentan desde un ancla:** lo más reciente entre tu último gym y cuando lo encendiste, cambiaste días u hora, sanaste o instalaste esta
   versión. Abrir la app no los rearma. El ancla y los que ya sonaron se guardan solo en el teléfono.
-- **Calla** si estás enfermo, con un dolor fuerte o, ese día, con una señal de alarma.
+- **Calla** si estás enfermo, con un dolor fuerte, con tantas zonas que Hoy para el día (`painStops`) o, ese día, con una señal de alarma.
 - **No contradice a Hoy** ([0086](0086-hoy-confiable.md)): si ya cumpliste tus días de la semana, esos se saltan (`gymWeekDone`, la misma
-  cuenta). Si ya hay gym hoy, abriste la hoja o contaste la sesión con la voz, el de hoy se quita, también sin señal.
+  cuenta), igual que los del torneo. Si ya hay gym hoy, abriste la hoja o contaste la sesión con la voz, el de hoy se quita, también sin señal.
 - **Si rodaste ayer**, el último espera a tu siguiente día de gym.
 - **Nunca dice** cuántos días llevas ni nada de salud: se lee con el teléfono bloqueado.
 - **Un solo lugar** lo recalcula (`lib/gym-reminder.ts`; la cuenta, en `core/reminders.ts`). Nunca pide permiso: eso lo hacen Tú y la bienvenida.
