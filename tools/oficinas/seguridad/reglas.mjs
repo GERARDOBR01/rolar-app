@@ -187,6 +187,7 @@ export const reglasDelRepo = [
       if (android.allowBackup !== false) h.push(falla('allowBackup debe ser false: la sesión y tus datos irían a la copia de Google'));
       for (const p of android.permissions ?? []) if (!PERMISOS.includes(p)) h.push(falla(`permiso nuevo ${p}: política, ficha de Play y aceptado.mjs`));
       for (const p of BLOQUEADOS) if (!android.blockedPermissions?.includes(p)) h.push(falla(`${p} debe seguir bloqueado`));
+      if (!plugins.includes('./plugins/with-no-device-transfer')) h.push(falla('sin with-no-device-transfer, algunos teléfonos copian la sesión y tus datos al estrenar otro'));
       if (/usesCleartextTraffic"?\s*:\s*true/.test(JSON.stringify(plugins))) h.push(falla('usesCleartextTraffic: la app hablaría sin cifrar'));
       return h;
     },
