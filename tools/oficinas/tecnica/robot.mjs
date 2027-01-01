@@ -673,6 +673,57 @@ const pruebas = {
     await context.close();
     return mal;
   },
+  async 'la escena se encoge al abrir la hoja, y nunca estorba'(b) {
+    const mal = [];
+    const esGrande = () => [...document.querySelectorAll('[aria-hidden="true"] img[alt^="Lugar:"]')].some((e) => e.getBoundingClientRect().width > 110);
+    // Dura medio segundo: se anota desde adentro, cuadro por cuadro, cuánto llegó a medir.
+    const abre = async (page) => {
+      await espera(page, 'Ver la hoja');
+      await page.evaluate(() => {
+        globalThis.__GRANDE = 0;
+        const mide = () => {
+          for (const e of document.querySelectorAll('[aria-hidden="true"] img[alt^="Lugar:"]')) globalThis.__GRANDE = Math.max(globalThis.__GRANDE, e.getBoundingClientRect().width);
+          // Y quién recibiría un toque sobre «Volver a Hoy» mientras tanto.
+          const boton = document.querySelector('[aria-label="Volver a Hoy"]'), c = boton?.getBoundingClientRect();
+          if (c?.width && !boton.contains(document.elementFromPoint(c.x + c.width / 2, c.y + c.height / 2))) globalThis.__TAPADO = true;
+          requestAnimationFrame(mide);
+        };
+        mide();
+      });
+      await toca(page, 'Ver la hoja');
+      await page.getByLabel('Volver a Hoy').waitFor();
+    };
+    const { context, page, errores } = await abrir(b);
+    await abre(page);
+    if (!(await page.waitForFunction(() => globalThis.__GRANDE > innerWidth * 0.9, null, { timeout: 3000 }).then(() => true, () => false))) mal.push('desde Hoy, la escena no empieza grande');
+    if (await page.evaluate(() => globalThis.__TAPADO)) mal.push('la escena tapa «Volver a Hoy» mientras se encoge');
+    // Enseguida, sin esperar: «Volver a Hoy» contesta.
+    await page.getByLabel('Volver a Hoy').click({ timeout: 2000 });
+    if (!(await espera(page, 'Entreno en curso', 5000).then(() => true, () => false))) mal.push('«Volver a Hoy» no contesta mientras se encoge');
+    // Seguir ese entreno no la repite.
+    await page.evaluate(() => { globalThis.__GRANDE = 0; });
+    await page.getByText(/^(Seguir|Volver a la hoja|Seguir entreno)$/).filter({ visible: true }).last().click({ timeout: 5000 });
+    await espera(page, 'Salió como en la hoja');
+    await page.waitForTimeout(600);
+    if (await page.evaluate(() => globalThis.__GRANDE)) mal.push('al seguir un entreno, la escena se vuelve a encoger');
+    mal.push(...errores);
+    await context.close();
+    // Un ejercicio, tocado enseguida, abre su menú; y la escena no se queda encima.
+    const otro = await abrir(b);
+    await abre(otro.page);
+    await otro.page.getByText('Press banca').filter({ visible: true }).last().click({ timeout: 3000 });
+    if (!(await espera(otro.page, 'Cómo se sintió', 5000).then(() => true, () => false))) mal.push('un ejercicio tocado enseguida no abre su menú');
+    await otro.page.waitForTimeout(800);
+    if (await otro.page.evaluate(esGrande)) mal.push('la escena grande se queda encima');
+    await otro.context.close();
+    // Con menos movimiento, nada.
+    const quieto = await abrir(b, { pantalla: { reducedMotion: 'reduce' } });
+    await abre(quieto.page);
+    await quieto.page.waitForTimeout(600);
+    if (await quieto.page.evaluate(() => globalThis.__GRANDE)) mal.push('con movimiento reducido, la escena se mueve igual');
+    await quieto.context.close();
+    return mal;
+  },
   async 'con la hoja abierta y una señal de alarma, tu Atleta descansa'(b) {
     const mal = [];
     const { context, page, errores, foto } = await abrir(b);

@@ -748,7 +748,7 @@ function Today({
               onPress={() =>
                 router.push({
                   pathname: '/entreno',
-                  params: sessionParams(option),
+                  params: { ...sessionParams(option), desde: 'hoy' },
                 })
               }
             />

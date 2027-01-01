@@ -76,13 +76,15 @@ import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import { router, useLocalSearchParams } from 'expo-router';
 import { setStatusBarStyle } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
-import { ScrollView, Text, View } from 'react-native';
+import { ScrollView, Text, View, type LayoutRectangle } from 'react-native';
+import { useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Cartel } from '@/components/Cartel';
 import { ExerciseActions, type ExerciseAction } from '@/components/ExerciseActions';
 import { ExercisePicker } from '@/components/ExercisePicker';
 import { FocusSet } from '@/components/FocusSet';
+import { FromToday } from '@/components/FromToday';
 import type { Anchor } from '@/components/Menu';
 import { Persona } from '@/components/Persona';
 import { Plates } from '@/components/PlateBar';
@@ -113,7 +115,7 @@ type Picking = { kind: 'add' } | { kind: 'replace'; exercise: number } | null;
 /** Palabras que ayudan al dictado a acertar. Fuera del componente: si cambiara en cada render, la escucha se reiniciaría. */
 const SET_WORDS = ['kilos', 'libras', 'repeticiones', 'segundos', 'al fallo', 'igual', 'saltar', 'deshacer', 'con', 'por'];
 
-type Params = SheetParams & { modo?: string; sesion?: string };
+type Params = SheetParams & { modo?: string; sesion?: string; desde?: string };
 
 /** El entreno con que abre la pantalla. Null si se pidió corregir una sesión que no está en el teléfono, o si no queda ningún ejercicio. */
 function initialDraft(userId: string, params: Params, entries: OutboxEntry[]): Draft | null {
@@ -153,6 +155,10 @@ export default function Entreno() {
   // Con letra grande, la escena se encoge para dejarle lugar al título.
   const userId = useSession().session!.user.id;
   const outbox = useOutbox();
+  // La escena se encoge a la hoja una vez, al abrirla desde Hoy. Seguir un entreno no trae `desde`.
+  const still = useReducedMotion();
+  const [fromToday, setFromToday] = useState(() => params.desde === 'hoy' && readPrefs(userId).look === 'lugares');
+  const [thumb, setThumb] = useState<LayoutRectangle | null>(null);
   // Se arma una vez, al abrir. Lo de la nube viene de lo último que leyeron Hoy y Diario, con el buzón encima:
   // así funciona sin señal. Lo que cambie después en el buzón no rehace el entreno.
   const [draft, setDraft] = useState<Draft | null>(() => initialDraft(userId, params, outbox.entries));
@@ -483,7 +489,17 @@ export default function Entreno() {
     <View style={styles.screen}>
       {sheet ? (
         <Cartel tone={tone} style={[styles.sheetHead, { paddingTop: insets.top + space.md }]}>
-          <Persona pose={draft.focus ?? 'push'} bearing={bearing} tone={tone} width={104} />
+          <View
+            // Hasta saber dónde quedó no se pinta: si no, sale chica, luego grande y otra vez chica.
+            style={fromToday && !still && !thumb && { opacity: 0 }}
+            onLayout={(e) => {
+              const at = e.nativeEvent.layout;
+              setThumb((t) => t ?? at);
+            }}
+          >
+            <Persona pose={draft.focus ?? 'push'} bearing={bearing} tone={tone} width={104} />
+          </View>
+          {fromToday && !still && thumb ? <FromToday to={thumb} pose={draft.focus ?? 'push'} bearing={bearing} tone={tone} onDone={() => setFromToday(false)} /> : null}
           <View style={styles.sheetTitles}>
             <Text accessibilityRole="header" maxFontSizeMultiplier={1.15} style={styles.sheetTitle}>
               {draft.focus ? title : (sessionTitle(draft.log.exercises) ?? title)}
