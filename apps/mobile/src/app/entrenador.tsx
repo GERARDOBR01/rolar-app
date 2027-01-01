@@ -31,7 +31,6 @@ import { useSession } from '@/lib/session';
 import { supabase, timeoutSignal } from '@/lib/supabase';
 import { readTemplates } from '@/lib/templates';
 import { useTimeToday } from '@/lib/time-today';
-import { scheduleGymReminders } from '@/lib/notify';
 import { makeStyles, space, type } from '@/theme';
 
 const MAX = 600;
@@ -127,7 +126,6 @@ export default function Entrenador() {
     // «Me enfermé»: no hay nada que acomodar. Hoy lo dice y pregunta cuándo estés bien.
     if (saysSick(text)) {
       changePrefs({ sick: { since: today, until: null } });
-      scheduleGymReminders(null, null);
       setBusy(false);
       home();
       return;

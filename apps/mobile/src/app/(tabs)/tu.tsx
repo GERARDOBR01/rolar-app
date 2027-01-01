@@ -25,7 +25,7 @@ import { useExercisePrefs } from '@/lib/exercise-prefs';
 import { activitiesOf, dayContext, fetchDay, fetchHistory, historyWithPending, withPending } from '@/lib/history';
 import { PRIVACY_URL } from '@/lib/links';
 import { useNotice } from '@/lib/notice';
-import { scheduleGymReminders } from '@/lib/notify';
+import { askGymPermission } from '@/lib/notify';
 import { useOutbox } from '@/lib/outbox';
 import { useBuddy } from '@/lib/buddy';
 import { usePrefs, type Prefs } from '@/lib/prefs';
@@ -245,11 +245,7 @@ export default function Tu() {
                 gymDays={prefs.gymDays ?? []}
                 bjjDays={prefs.bjj?.days ?? []}
                 bjjKind={prefs.bjj?.kind ?? 'mixed'}
-                onChange={(gymDays, days) => {
-                  change({ gymDays, bjj: days.length ? { kind: prefs.bjj?.kind ?? 'mixed', days } : null });
-                  // El aviso sigue a tus días: si cambian, se vuelve a programar.
-                  if (prefs.reminder !== null) scheduleGymReminders(gymDays, prefs.reminder);
-                }}
+                onChange={(gymDays, days) => change({ gymDays, bjj: days.length ? { kind: prefs.bjj?.kind ?? 'mixed', days } : null })}
               />
             </GroupBox>
             {prefs.bjj ? <SelectRow label="Qué haces en jiu jitsu" options={BJJ_KINDS} value={prefs.bjj.kind} onChange={(kind) => change({ bjj: { ...prefs.bjj!, kind } })} /> : null}
@@ -269,9 +265,9 @@ export default function Tu() {
               value={prefs.reminder ?? 0}
               onChange={(h) => {
                 change({ reminder: h || null });
-                scheduleGymReminders(prefs.gymDays, h || null);
+                if (h) void askGymPermission();
               }}
-              help="Un aviso los días que vas al gym, a esa hora. Sin servidor: lo programa tu teléfono."
+              help="Un aviso los días que vas al gym, a esa hora. Si dejas de ir, se calla al tercero. Sin servidor: lo programa tu teléfono."
             />
             <LinkRow label="Tus rutinas" value="Crear, pegar o editar" onPress={() => router.push('/rutinas')} />
             <LinkRow label="Contestar otra vez" value="" onPress={() => router.push('/bienvenida')} />
