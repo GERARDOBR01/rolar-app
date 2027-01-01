@@ -564,8 +564,13 @@ const pruebas = {
     const { context, page, errores, foto } = await abrir(b);
     await espera(page, 'Ver la hoja');
     await page.goto(`${url}/entreno?focus=push&suave=0`);
-    await toca(page, 'Cambió algo');
-    await espera(page, /^Todo quedó como hecho/).catch(() => mal.push('no dice que marcó todo'));
+    // Un doble toque en el lápiz cae en «Terminar y guardar», que sale ahí mismo: no debe guardar.
+    const caja = await page.getByLabel('Cambió algo').filter({ visible: true }).first().boundingBox();
+    const [x, y] = [caja.x + caja.width / 2, caja.y + caja.height / 2];
+    await page.mouse.click(x, y);
+    await page.waitForTimeout(250);
+    await page.mouse.click(x, y);
+    await espera(page, /^Todo quedó como hecho/).catch(() => mal.push('no dice que marcó todo, o el doble toque guardó'));
     await foto('lapiz');
     // También al cerrar y abrir la app.
     await page.goto(`${url}/entreno`);

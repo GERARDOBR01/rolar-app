@@ -80,7 +80,7 @@ import * as Haptics from 'expo-haptics';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import { router, useLocalSearchParams } from 'expo-router';
 import { setStatusBarStyle } from 'expo-status-bar';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -169,6 +169,8 @@ export default function Entreno() {
   // Con la hoja (Tú > Cómo entrenas): el día entero de un vistazo, sin marcar series. «Cambió algo» pasa a la lista, y ahí se queda
   // aunque cierres la app: volver a la hoja marcaría otra vez lo que desmarcaste.
   const [onSheet, setOnSheet] = useState(() => !!draft && marksSets(draft) && !draft.correcting && readPrefs(userId).mode === 'sheet');
+  // «Terminar y guardar» sale donde estaba el lápiz: el segundo toque de un doble toque guardaba un entreno que no hiciste.
+  const penciled = useRef(0);
   // El reloj del entreno: avanza solo, cada medio minuto.
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -470,6 +472,7 @@ export default function Entreno() {
 
   /** La hoja: cambió algo. Todo queda hecho y se corrige solo lo distinto, en la lista. */
   function changeSomething() {
+    penciled.current = Date.now();
     edit(startCorrecting(draft!));
     setOnSheet(false);
     setFocused(false);
@@ -740,7 +743,7 @@ export default function Entreno() {
           <Button
             variant={inFocus && nextSet(draft) ? 'secondary' : 'primary'}
             label={draft.editing ? 'Guardar cambios' : 'Terminar y guardar'}
-            onPress={() => save()}
+            onPress={() => Date.now() - penciled.current > 600 && save()}
             tone={tone}
           />
         )}
