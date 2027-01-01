@@ -16,6 +16,7 @@ import {
   BJJ_KIND_NAME,
   capitalize,
   closingLine,
+  COMEBACK_OFFERED,
   comebackDue,
   comebackSteps,
   dateOf,
@@ -279,7 +280,7 @@ export default function Hoy() {
 
   // Si uno ya bajó, sus ejercicios para volver (decisión 0048). Uno a la vez, y después de lo que haya que contestar.
   const { comebacks, lowered, answer: answerComeback } = useComebacks();
-  const back = ctx && !ill && !unsurePain && !askBjj ? comebackDue(comebacks, ctx.pains, today) : null;
+  const back = COMEBACK_OFFERED && ctx && !ill && !unsurePain && !askBjj ? comebackDue(comebacks, ctx.pains, today) : null;
   const backSteps = back && ctx ? comebackSteps(back.joint, ctx.pains).length : 0;
 
   /** Te enfermaste, o ya estás bien. Los avisos de gym callan mientras tanto. */
