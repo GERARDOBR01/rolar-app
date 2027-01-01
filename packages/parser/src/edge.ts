@@ -148,7 +148,8 @@ async function handle(req: Request, deps: EdgeDeps): Promise<Response> {
   // La IA no contestó: no se da por procesado, para que el teléfono no borre su copia y lo intente después.
   if (result.down) {
     logInternal('parse-recording, la IA no contestó', result.errors.join(' | '));
-    if (result.down === 'ear') await settle(-cost);
+    // Solo regresa lo que es seguro que no se gastó: si no, un archivo que tumba al oído se repetiría sin límite.
+    if (result.unspent) await settle(result.down === 'ear' ? -cost : -COST_BRAIN);
     return fail(503, 'La voz no está disponible en este momento. Tu audio sigue guardado y se vuelve a intentar.');
   }
   const row = await deps.insertParse(toParseRow(result, { recordingId: rec.id, userId: user.id }));

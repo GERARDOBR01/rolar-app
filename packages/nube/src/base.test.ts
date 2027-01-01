@@ -173,6 +173,11 @@ describe('el tope de la IA', () => {
       await settle(NUEVA(4), 2400);
       expect(await spend(NUEVA(4), 1)).toBe(false);
     });
+    it('las funciones de antes, que no dicen cuánto cuesta, siguen dando sus 12 audios o sus 20 preguntas', async () => {
+      await db.exec('delete from interno.ai_day; delete from public.ai_uses');
+      for (let n = 0; n < 12; n++) expect(await take(NUEVA(1), 12)).toBe(true);
+      for (let n = 0; n < 20; n++) expect(await take(NUEVA(2), 20, 'coach')).toBe(true);
+    });
     it('nadie los mueve desde la app', async () => {
       for (const sql of [`select public.settle_ai_turn('${ANA}', 'voice', -9)`, 'select * from interno.ai_day', `select public.take_ai_turn('${ANA}', 'voice', 1, 1)`])
         for (const who of [ANA, null]) await expect(as(db, who, sql)).rejects.toThrow(/permission denied/);

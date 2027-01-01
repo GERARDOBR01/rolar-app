@@ -99,3 +99,4 @@ La pidió el dueño: primero que sea confiable, luego que te meta en el lugar. D
 | El mismo dolor marcado en dos teléfonos sale como «la nube no lo aceptó» | Seguridad | pendiente | en espera | Juntarlos en vez de avisar | 2027-01-01 |
 | La bienvenida se salta una pregunta si tocas dos opciones muy rápido, y un peso absurdo ahí se ignora sin decirlo | Seguridad | pendiente | en espera | Lo vio la revisión en frío | 2027-01-01 |
 | Revisar lo de la voz: «atrás» pierde tus correcciones sin preguntar | Seguridad | pendiente | en espera | El editor de rutinas sí pregunta | 2027-01-01 |
+| Con el cerebro caído, cada reintento vuelve a oír el mismo audio | Alfil | pendiente | en espera | Guardar lo que ya se oyó y repetir solo el cerebro. Hasta 12 veces; lo frena el tope del día ([decisión 0099](../decisions/0099-la-voz-por-minutos.md)) | 2027-01-01 |

@@ -1,7 +1,7 @@
 import type { GymLog } from '@rolar/catalog';
 
 import { looksDegenerate } from './json';
-import type { GymParser, ParseContext } from './types';
+import { type GymParser, type ParseContext, unspent } from './types';
 import { validateGymLog } from './validate';
 
 export interface ParseAttempt {
@@ -30,6 +30,8 @@ export type ParseOutcome =
       reason: string;
       /** Ninguno contestó (sin cuota, caído, lento): más tarde puede salir. Falso si alguno contestó algo que no sirve. */
       down: boolean;
+      /** Todos dijeron que no antes de trabajar: no gastó cuota. */
+      unspent: boolean;
     };
 
 export interface FallbackOptions {
@@ -63,6 +65,7 @@ export async function parseWithFallback(brains: GymParser[], transcript: string,
   const plan = brains.flatMap((b, i) => Array.from({ length: i === 0 ? (opts.firstBrainTries ?? 2) : 1 }, () => b));
   const attempts: ParseAttempt[] = [];
   let answered = false;
+  let spent = false;
   for (const brain of plan) {
     const started = Date.now();
     const fail = (error: string) => attempts.push({ brain: brain.name, ms: Date.now() - started, error });
@@ -71,6 +74,7 @@ export async function parseWithFallback(brains: GymParser[], transcript: string,
       raw = await withTimeout(brain.parseText(transcript, opts.context), timeoutMs);
     } catch (e) {
       fail(errText(e));
+      spent ||= !unspent(e);
       continue;
     }
     answered = true;
@@ -98,6 +102,7 @@ export async function parseWithFallback(brains: GymParser[], transcript: string,
   return {
     ok: false,
     down: !answered,
+    unspent: !answered && !spent,
     attempts,
     reason: attempts.length ? attempts.map((a) => `${a.brain}: ${a.error}`).join(' · ') : 'No hay cerebros configurados',
   };

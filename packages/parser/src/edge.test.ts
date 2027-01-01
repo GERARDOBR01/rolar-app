@@ -220,6 +220,18 @@ describe('cuando la IA no contesta', () => {
     expect(r).toMatchObject({ status: 503, rows: 0, settled: [] });
   });
 
+  it('sin cuota en el cerebro regresa solo su parte', async () => {
+    const r = await call({ brains: [{ name: 'cerebro', parseText: async () => Promise.reject(new ProviderError('sin cuota', 429)) }] });
+    expect(r).toMatchObject({ status: 503, rows: 0, settled: [-voiceCost(0)] });
+  });
+
+  it.each([new ProviderError('tardó', 504), new Error('se cortó')])('un oído que truena a medias se cobra, para que no se repita sin límite (%s)', async (e) => {
+    const malo = { name: 'malo', transcribe: async () => Promise.reject(e) };
+    expect(await call({ ears: [malo] })).toMatchObject({ status: 503, rows: 0, settled: [] });
+    // Basta con que uno haya trabajado.
+    expect(await call({ ears: [sinCuota, malo] })).toMatchObject({ status: 503, settled: [] });
+  });
+
   it('un audio que el oído rechaza no se intenta para siempre', async () => {
     const r = await call({ ears: [{ name: 'oido', transcribe: async () => Promise.reject(new ProviderError('audio inválido', 400)) }] });
     expect(r).toMatchObject({ status: 201, rows: 1, settled: [] });

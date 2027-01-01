@@ -1,4 +1,4 @@
--- Antes de abrir Rolar a testers (decisión 0099). No cambia ni borra nada de lo guardado.
+-- Antes de abrir Rolar a testers (decisión 0099). No borra nada; de lo guardado solo cambia fechas que estén en el futuro.
 --
 -- 1. El tope de la IA era solo por persona, y una cuenta podía gastar casi toda la cuota gratis del día, que es de todos. Además se
 --    reiniciaba borrando la cuenta y haciéndola otra vez. Ahora cada turno aparta lo que va a costar, contra un tope por persona y uno de todos.
@@ -16,7 +16,8 @@ revoke all on interno.ai_day from public, anon, authenticated;
 
 alter table public.ai_uses add column cost integer not null default 0;
 
--- Con `p_cost` opcional, las funciones ya desplegadas siguen sirviendo: se les cuenta lo más que puede costar.
+-- Con `p_cost` opcional, las funciones ya desplegadas siguen sirviendo: se les cuenta lo que cuesta un audio normal, para que nadie
+-- pierda turnos mientras se despliegan las nuevas.
 drop function public.take_ai_turn(uuid, text, integer);
 create function public.take_ai_turn(p_user uuid, p_kind text, p_max integer, p_cost integer default null)
 returns boolean
@@ -26,7 +27,7 @@ set search_path = ''
 as $$
 declare
   v_day constant date := (now() at time zone 'utc')::date;
-  v_cost constant integer := greatest(1, coalesce(p_cost, case p_kind when 'voice' then 430 else 130 end));
+  v_cost constant integer := greatest(1, coalesce(p_cost, case p_kind when 'voice' then 180 else 125 end));
   c_persona constant integer := 2500;
   c_todos constant integer := 9000;
 begin
@@ -90,6 +91,10 @@ begin
 end;
 $$;
 revoke execute on function interno.hora_de_verdad() from public, anon, authenticated;
+
+-- Las que ya quedaron en el futuro no dejan entrar ningún cambio desde un teléfono con la hora bien.
+update public.user_routines set updated_at = now() where updated_at > now();
+update public.athlete_days set updated_at = now() where updated_at > now();
 
 create trigger hora_de_verdad before insert or update on public.user_routines for each row execute function interno.hora_de_verdad();
 create trigger hora_de_verdad before insert or update on public.athlete_days for each row execute function interno.hora_de_verdad();

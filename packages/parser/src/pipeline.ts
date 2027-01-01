@@ -6,7 +6,7 @@ import { CATALOG_VERSION, type GymLog } from '@rolar/catalog';
 import { parseWithFallback, type ParseAttempt } from './fallback';
 import { groundLog } from './ground';
 import { PARSER_VERSION, speechPrompt } from './prompt';
-import { ProviderError, type GymParser, type SpeechToText, type UserAlias } from './types';
+import { ProviderError, unspent, type GymParser, type SpeechToText, type UserAlias } from './types';
 
 export interface ProcessInput {
   audio: Uint8Array;
@@ -50,6 +50,8 @@ export interface ProcessResult {
   fallbackReason: string | null;
   /** Quién no contestó por su lado (sin cuota, caído). Más tarde puede salir: el audio no se da por procesado. */
   down: 'ear' | 'brain' | null;
+  /** Con `down`: dijo que no antes de trabajar, así que eso no gastó cuota. */
+  unspent: boolean;
   /** Los segundos que contó el oído, si los dijo. */
   heardSeconds: number | null;
   ms: number;
@@ -82,6 +84,7 @@ export async function processRecording(input: ProcessInput): Promise<ProcessResu
     attempts: [],
     fallbackReason: null,
     down: null,
+    unspent: false,
     heardSeconds: null,
   };
   const done = (r: Omit<ProcessResult, 'ms'>): ProcessResult => ({ ...r, ms: Date.now() - started });
@@ -97,6 +100,7 @@ export async function processRecording(input: ProcessInput): Promise<ProcessResu
   const earErrors: string[] = [];
   let transcript: string | null = null;
   let earDown = false;
+  let earSpent = false;
   for (const ear of input.ears) {
     try {
       const heard = await ear.transcribe(input.audio, input.mime, opts);
@@ -107,11 +111,12 @@ export async function processRecording(input: ProcessInput): Promise<ProcessResu
     } catch (e) {
       earErrors.push(`${ear.name}: ${errText(e)}`);
       if (!refused(e)) earDown = true;
+      if (!unspent(e)) earSpent = true;
     }
   }
   base.sttFallbackReason = earErrors[0] ?? null;
   if (transcript === null) {
-    return done({ ...base, down: earDown ? 'ear' : null, transcript: null, errors: [`Ningún oído respondió. ${earErrors.join(' · ')}`] });
+    return done({ ...base, down: earDown ? 'ear' : null, unspent: !earSpent, transcript: null, errors: [`Ningún oído respondió. ${earErrors.join(' · ')}`] });
   }
 
   if (isSilence(transcript)) {
@@ -120,7 +125,7 @@ export async function processRecording(input: ProcessInput): Promise<ProcessResu
 
   const r = await parseWithFallback(input.brains, transcript, { timeoutMs: input.timeoutMs ?? 20_000, context: { aliases } });
   if (!r.ok) {
-    return done({ ...base, down: r.down ? 'brain' : null, transcript, attempts: r.attempts, errors: [`Ningún cerebro dio un registro válido: ${r.reason}`] });
+    return done({ ...base, down: r.down ? 'brain' : null, unspent: r.unspent, transcript, attempts: r.attempts, errors: [`Ningún cerebro dio un registro válido: ${r.reason}`] });
   }
   const grounded = groundLog(r.log, transcript, aliases);
   return done({

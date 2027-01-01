@@ -61,3 +61,6 @@ export class ProviderError extends Error {
     super(message);
   }
 }
+
+/** Dijo que no antes de trabajar (sin cuota o sin permiso): eso no gastó. De un error del servidor o una espera larga no se sabe. */
+export const unspent = (e: unknown) => e instanceof ProviderError && [401, 403, 429].includes(e.status);
