@@ -37,11 +37,11 @@ export default function NuevaClave() {
   const [message, setMessage] = useState<string | null>(null);
 
   useEffect(() => {
-    const { code } = link;
+    const { code, flowId } = link;
     if (!code || used.has(code)) return;
     used.add(code);
     supabase.auth
-      .exchangeCodeForSession(code)
+      .exchangeCodeForSession(code, flowId ? { flowId } : undefined)
       .then(({ error }) => {
         if (error) setMessage('Ese enlace no sirve aquí. Ábrelo en el teléfono donde lo pediste, o pide otro.');
       })

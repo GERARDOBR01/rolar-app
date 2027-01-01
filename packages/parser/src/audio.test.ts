@@ -30,6 +30,10 @@ describe('cuánto dura un audio', () => {
     expect(seconds({ stsz: 2 }), 'dos listas de cuadros').toBeNull();
     expect(seconds({ codec: 'Opus' }), 'otro códec').toBeNull();
     expect(seconds({ rateIndex: 15 }), 'una velocidad escrita a mano').toBeNull();
+    expect(seconds({ before: 'fLaC' }), 'otro códec antes').toBeNull();
+    expect(seconds({ object: 0x6b }), 'MP3 con nombre de AAC').toBeNull();
+    expect(seconds({ bytes: 1537 }), 'varios cuadros pegados').toBeNull();
+    expect(seconds({ bytes: 1536 })).toBe(seconds());
   });
 
   it('un archivo que pide tocar lo mismo muchas veces tampoco', () => {

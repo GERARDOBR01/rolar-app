@@ -12,9 +12,9 @@ import { errorMessage, supabase, timeoutSignal } from './supabase';
 export async function deleteAccount(userId: string): Promise<string | null> {
   try {
     const { error } = await supabase.functions.invoke('delete-account', { body: { confirm: 'borrar' }, signal: timeoutSignal(30_000) });
-    if (error) return await errorMessage(error);
+    if (error && !(await gone())) return await errorMessage(error);
   } catch (e) {
-    return await errorMessage(e);
+    if (!(await gone())) return await errorMessage(e);
   }
   forgetLocal(userId);
   await signOut().catch(() => undefined);
@@ -22,6 +22,13 @@ export async function deleteAccount(userId: string): Promise<string | null> {
   forgetLocal(userId);
   return null;
 }
+
+/** La cuenta ya no existe: un intento de antes sí la borró y se perdió la respuesta. Lo del teléfono también se tiene que ir. */
+const gone = () =>
+  supabase.auth.getUser().then(
+    ({ error }) => error?.code === 'user_not_found',
+    () => false,
+  );
 
 /** Lo tuyo en el teléfono: los audios que esperaban subir, el buzón y todo lo guardado con tu id (`…:<id>`). */
 export function forgetLocal(userId: string) {

@@ -144,6 +144,9 @@ export function setUnit(log: GymLog, i: number, unit: 'kg' | 'lb'): GymLog {
   return mapExercise(log, i, (ex) => ({ ...ex, sets: ex.sets.map((s) => (s.weight !== undefined ? { ...s, unit } : s)) }));
 }
 
+/** Lo más que cabe en una serie. Más que esto es un dedazo: la nube lo rechaza, o queda como tu récord para siempre. */
+export const MAX_SET = { reps: 999, weight: 2000, duration_s: 7200 } as const;
+
 export type StepField = 'reps' | 'weight' | 'duration_s';
 
 /** Cuánto sube o baja un toque de ±: una rep, un disco chico (2.5 kg o 5 lb) o cinco segundos. */
@@ -181,7 +184,8 @@ export function resolveUnknown(log: GymLog, k: number, exerciseId: string): { lo
   if (!mention) return { log, alias: null };
   const next = { ...addExercise(log, exerciseId), unknown: log.unknown.filter((_, n) => n !== k) };
   const term = normalizeTerm(mention.text).replace(/\s+/g, ' ');
-  return { log: next, alias: term ? { term, exercise_id: exerciseId } : null };
+  // Una frase larga no es cómo le dices a un ejercicio, y la nube no la acepta (80 letras): se resuelve igual, sin aprenderla.
+  return { log: next, alias: term && term.length <= 80 ? { term, exercise_id: exerciseId } : null };
 }
 
 export function dismissUnknown(log: GymLog, k: number): GymLog {
@@ -210,6 +214,7 @@ export function prepareConfirmation(log: GymLog): Prepared {
     }
     ex.sets.forEach((s, j) => {
       if (s.weight !== undefined && !s.unit) problems.push(`${exerciseName(ex.exercise_id)}, serie ${j + 1}: falta la unidad del peso.`);
+      for (const k of ['reps', 'weight', 'duration_s'] as const) if ((s[k] ?? 0) > MAX_SET[k]) problems.push(`${exerciseName(ex.exercise_id)}, serie ${j + 1}: revisa ${{ reps: 'las reps', weight: 'el peso', duration_s: 'los segundos' }[k]}, parece de más.`);
     });
   });
   if (problems.length) return { ok: false, problems };

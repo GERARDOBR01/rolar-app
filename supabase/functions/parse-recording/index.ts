@@ -71,10 +71,14 @@ Deno.serve((req) =>
     ears: ears(env),
     brains: brains(env),
     // El tope por persona, en un contador que nadie puede borrar (decisión 0069). La cuota gratis de la IA es de todos.
-    async takeTurn(userId: string, max: number) {
-      const { data, error } = await admin.rpc('take_ai_turn', { p_user: userId, p_kind: 'voice', p_max: max });
+    async takeTurn(userId: string, max: number, cost: number) {
+      const { data, error } = await admin.rpc('take_ai_turn', { p_user: userId, p_kind: 'voice', p_max: max, p_cost: cost });
       if (error) throw error;
       return data === true;
+    },
+    async settleTurn(userId: string, extra: number) {
+      const { error } = await admin.rpc('settle_ai_turn', { p_user: userId, p_kind: 'voice', p_extra: extra });
+      if (error) throw error;
     },
   })),
 );

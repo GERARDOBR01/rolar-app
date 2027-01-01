@@ -88,3 +88,24 @@ test('un respaldo de antes vuelve a una base con columnas nuevas', async () => {
   await db.exec(restaurar(copia));
   assert.deepEqual(new Set((await rows(db)('select nueva from public.pains')).map((r) => r.nueva)), new Set(['así']));
 });
+
+test('si alguien guarda o se borra a media copia, se copia otra vez; si nunca cuadra, lo dice', async () => {
+  const db = await conDatos();
+  let veces = 0;
+  // Entre los ejercicios y las series: la sesión queda a medias. Solo la primera vez.
+  const conGente = (q) => {
+    if (/public\."gym_sets"/.test(q) && veces++ === 0)
+      return as(db, ANA, `select public.save_gym_session($1, '{"exercises":[{"exercise_id":"bench_press","sets":[{"reps":8}]}]}', now(), 'guided')`, [id(70)]).then(() => rows(db)(q));
+    return rows(db)(q);
+  };
+  const copia = JSON.parse(JSON.stringify(await leer(conGente)));
+  assert.equal(veces, 2);
+  await (await nueva()).exec(restaurar(copia));
+
+  // Una fila que sale en dos páginas.
+  const doble = async (q) => (/public\."pains"/.test(q) ? [...(await rows(db)(q)), ...(await rows(db)(q))] : rows(db)(q));
+  await assert.rejects(leer(doble), /repetidas en pains/);
+  // Una cuenta que se borra antes de copiar las cuentas.
+  const sinBeto = async (q) => (/from auth\.users/.test(q) ? (await rows(db)(q)).filter((a) => a.id !== BETO) : rows(db)(q));
+  await assert.rejects(leer(sinBeto), (e) => /cuelgan de auth\.users/.test(e.message) && !e.message.includes(BETO));
+});

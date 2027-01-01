@@ -39,6 +39,12 @@ describe('cómo entrenas, en tu cuenta', () => {
     expect(syncAction({ value: mine, savedAt: 30 }, { prefs: other, at: 20 })).toBe('push');
   });
 
+  it('lo que subió un teléfono con la hora adelantada no gana para siempre', () => {
+    const other = { prefs: { ...mine, gymDays: [2, 4] }, at: Date.parse('2099-01-01') };
+    expect(syncAction({ value: mine, savedAt: Date.now() }, other)).toBe('push');
+    expect(syncAction(null, other)).toBe('pull');
+  });
+
   it('iguales aunque la cuenta cambie el orden de las llaves: no se sube otra vez', () => {
     const reordered = { welcome: 2, belt: 'white' as const, gymDays: [1, 3], onboarded: true, goal: 'strength' as const };
     expect(sameCloudPrefs(mine, reordered)).toBe(true);

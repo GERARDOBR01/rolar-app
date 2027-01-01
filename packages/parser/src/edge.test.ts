@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 
 import { aac } from './audio-de-prueba';
 import { INTERNAL } from './http';
-import { handleParseRecording, MAX_AUDIO_BYTES, MAX_AUDIO_SECONDS, MAX_PARSES_PER_DAY, PARSER_VERSION, type EdgeDeps, type ParseRow } from './edge';
+import { ProviderError } from './types';
+import { handleParseRecording, MAX_AUDIO_BYTES, MAX_AUDIO_SECONDS, MAX_PARSES_PER_DAY, PARSER_VERSION, voiceCost, type EdgeDeps, type ParseRow } from './edge';
 
 const GOOD = { exercises: [{ exercise_id: 'bench_press', sets: [{ reps: 8, weight: 80, unit: 'kg' }] }] };
 const REC = '6f1c2a3b-4d5e-4f60-8a71-92b3c4d5e6f7';
@@ -188,7 +189,7 @@ describe('el tope diario por persona', () => {
     // 201: una fila nueva, como siempre.
     expect((await handleParseRecording(post({ recording_id: REC }), d)).status).toBe(201);
     expect(d.inserted).toHaveLength(1);
-    expect(asked).toEqual([['user-1', MAX_PARSES_PER_DAY]]);
+    expect(asked).toEqual([['user-1', MAX_PARSES_PER_DAY, voiceCost(1.16)]]);
   });
 
   it('un audio vacío no gasta turno', async () => {
@@ -196,6 +197,42 @@ describe('el tope diario por persona', () => {
     const d = deps({ takeTurn: async () => (taken++, true), download: async () => new Uint8Array() });
     expect((await handleParseRecording(post({ recording_id: REC }), d)).status).toBe(422);
     expect(taken).toBe(0);
+  });
+});
+
+describe('cuando la IA no contesta', () => {
+  const sinCuota = { name: 'oido', transcribe: async () => Promise.reject(new ProviderError('you have used up your daily free allocation', 429)) };
+  const call = async (over: Partial<EdgeDeps>) => {
+    const settled: number[] = [];
+    const d = deps({ takeTurn: async () => true, settleTurn: async (_u, n) => void settled.push(n), ...over });
+    const res = await handleParseRecording(post({ recording_id: REC }), d);
+    return { status: res.status, body: JSON.stringify(await res.json()), rows: d.inserted.length, settled };
+  };
+
+  it('sin cuota en el oído: no se da por procesado, el turno regresa y el motivo no se enseña', async () => {
+    const r = await call({ ears: [sinCuota] });
+    expect(r).toMatchObject({ status: 503, rows: 0, settled: [-voiceCost(1.16)] });
+    expect(r.body).not.toMatch(/allocation/);
+  });
+
+  it('el cerebro caído tampoco lo da por procesado, pero el oído sí se cobró', async () => {
+    const r = await call({ brains: [{ name: 'cerebro', parseText: async () => Promise.reject(new Error('HTTP 500')) }] });
+    expect(r).toMatchObject({ status: 503, rows: 0, settled: [] });
+  });
+
+  it('un audio que el oído rechaza no se intenta para siempre', async () => {
+    const r = await call({ ears: [{ name: 'oido', transcribe: async () => Promise.reject(new ProviderError('audio inválido', 400)) }] });
+    expect(r).toMatchObject({ status: 201, rows: 1, settled: [] });
+  });
+
+  it('lo que el oído contó de más se cobra', async () => {
+    const heard = (seconds: number) => [{ name: 'oido', transcribe: async () => ({ text: 'press banca 80 kilos por 8', seconds }) }];
+    expect((await call({ ears: heard(3600) })).settled).toEqual([voiceCost(3600) - voiceCost(1.16)]);
+    expect((await call({ ears: heard(2) })).settled).toEqual([]);
+  });
+
+  it('si no se puede corregir el turno, la respuesta sale igual', async () => {
+    expect((await call({ ears: [sinCuota], settleTurn: async () => Promise.reject(new Error('x')) })).status).toBe(503);
   });
 });
 

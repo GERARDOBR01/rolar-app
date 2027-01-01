@@ -1,6 +1,6 @@
 # La nube sin PC: aplica las migraciones y despliega las Edge Functions de Supabase desde GitHub.
 #
-# Necesita un secreto (Settings > Secrets and variables > Actions > pestaña Secrets), y dos opcionales:
+# Necesita un secreto en el environment «publicar» (Settings > Environments; docs/oficinas/secretos.md), y dos opcionales:
 #   SUPABASE_ACCESS_TOKEN   supabase.com > Account > Access Tokens
 #   SUPABASE_PROJECT_REF    opcional: el id del proyecto (si falta, el de Rolar, que no es secreto)
 #   SUPABASE_DB_PASSWORD    opcional: la contraseña de la base (Project Settings > Database)
@@ -73,9 +73,9 @@ jobs:
         run: |
           if [ -z "$SUPABASE_ACCESS_TOKEN" ]; then
             if [ "$TOKEN_EN_VARIABLES" = "true" ]; then
-              echo "::error::SUPABASE_ACCESS_TOKEN está en Variables y debe ir en Secrets (Settings > Secrets and variables > Actions > pestaña Secrets). Bórralo de Variables."
+              echo "::error::SUPABASE_ACCESS_TOKEN está en Variables y debe ir en Settings > Environments > publicar, como secreto. Bórralo de Variables."
             else
-              echo "::error::Falta el secreto SUPABASE_ACCESS_TOKEN en Settings > Secrets and variables > Actions > pestaña Secrets (no Variables, no Codespaces ni Dependabot)."
+              echo "::error::Falta el secreto SUPABASE_ACCESS_TOKEN en Settings > Environments > publicar, como secreto. Cómo: docs/oficinas/secretos.md."
             fi
             echo "ok=false" >> "$GITHUB_OUTPUT"
             # A mano sí falla: así se ve en rojo que no se desplegó nada.

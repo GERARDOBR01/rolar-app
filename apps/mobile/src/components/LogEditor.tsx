@@ -2,7 +2,7 @@
 // escrito a mano). Cada ejercicio es una línea; al tocarla se abre con sus series, que se ajustan con ±.
 // En la rutina guiada, el número de cada serie es también su marca de hecha.
 import type { GymExerciseEntry, GymSet } from '@rolar/catalog';
-import { barPlates, canSplitLoad, exerciseName, LOAD_NAME, loadMode, nextSetKind, SET_KIND_MARK, SET_KIND_NAME, setKind, setKindPatch, stepFor, summarizeSets, totalLine } from '@rolar/core';
+import { barPlates, canSplitLoad, exerciseName, LOAD_NAME, loadMode, MAX_SET, nextSetKind, SET_KIND_MARK, SET_KIND_NAME, setKind, setKindPatch, stepFor, summarizeSets, totalLine } from '@rolar/core';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, Text, useWindowDimensions, View } from 'react-native';
@@ -246,11 +246,12 @@ export function ExerciseLine({
                     width={fit.reps}
                     button={fit.button}
                     step={stepFor('duration_s')}
+                    max={MAX_SET.duration_s}
                     value={s.duration_s}
                     onChange={(v) => change(j, { duration_s: v })}
                   />
                 ) : (
-                  <NumField label={`reps, serie ${j + 1}`} showLabel={false} int width={fit.reps} button={fit.button} step={stepFor('reps')} value={s.reps} onChange={(v) => change(j, { reps: v })} />
+                  <NumField label={`reps, serie ${j + 1}`} showLabel={false} int width={fit.reps} button={fit.button} step={stepFor('reps')} max={MAX_SET.reps} value={s.reps} onChange={(v) => change(j, { reps: v })} />
                 )}
                 <NumField
                   label={`peso, serie ${j + 1}`}
@@ -258,6 +259,7 @@ export function ExerciseLine({
                   width={fit.weight}
                   button={fit.button}
                   step={stepFor('weight', s.unit ?? unit)}
+                  max={MAX_SET.weight}
                   value={s.weight}
                   onChange={(v) => change(j, { weight: v })}
                 />

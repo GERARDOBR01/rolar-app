@@ -44,6 +44,9 @@ const ROTOS = [
   ['flujos', 'secretos fuera del environment', cambiar(NUBE, '    environment: publicar\n', '')],
   ['flujos', 'el environment de otro trabajo no cuenta', { '.github/workflows/x.yml': 'permissions:\n  contents: read\njobs:\n  a:\n    environment: publicar\n    steps:\n      - run: ls\n  b:\n    steps:\n      - run: ls\n        env:\n          T: ${{ secrets.X }}\n' }],
   ['flujos', 'todos los secretos de un jalón', { '.github/workflows/x.yml': "permissions:\n  contents: read\njobs:\n  b:\n    steps:\n      - run: ls\n        env:\n          T: ${{ secrets['X'] }}\n" }],
+  ...[['mayúscula', '  b:', '${{ Secrets.X }}'], ['dentro de una función', '  b:', "${{ format('{0}', secrets.X) }}"], ['nombre entre comillas', '  "b":', '${{ secrets.X }}'], ['escape', '  b:', '"${{ \\x73ecrets.X }}"']]
+    .map(([que, b, v]) => ['flujos', `un secreto sin environment: ${que}`, { '.github/workflows/x.yml': `permissions:\n  contents: read\njobs:\n  a:\n    steps:\n      - run: ls\n${b}\n    steps:\n      - run: ls\n        env:\n          T: ${v}\n` }]),
+  ['flujos', 'trabajos con otra sangría', { '.github/workflows/x.yml': 'permissions:\n  contents: read\njobs:\n    b:\n        steps:\n            - run: ls\n' }],
   ['flujos', 'heredar los secretos', { '.github/workflows/x.yml': 'permissions:\n  contents: read\njobs:\n  b:\n    uses: ./.github/workflows/y.yml\n    secrets: inherit\n' }],
   ['flujos', 'sin permisos', { '.github/workflows/x.yml': 'on: push\n' }],
   ['flujos', 'APK como artefacto', { '.github/workflows/x.yml': 'permissions:\n  contents: read\njobs:\n  a:\n    steps:\n      - uses: actions/upload-artifact@x\n        with:\n          path: rolar.apk\n' }],

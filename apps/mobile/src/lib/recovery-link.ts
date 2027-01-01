@@ -6,6 +6,8 @@
 // lee. Y si otra app interceptaba el enlace, se quedaba con tu cuenta. Con el código, ni lo uno ni lo otro.
 export interface RecoveryLink {
   code: string | null;
+  /** De cuál de los correos que pediste es: así un código inventado no echa a perder el bueno. */
+  flowId?: string;
   /** Llegó de un correo (sirva o no), en vez de abrirse desde Tú. */
   fromMail: boolean;
   expired: boolean;
@@ -19,8 +21,9 @@ export function readRecoveryLink(url: string | null | undefined): RecoveryLink {
   const query = new URLSearchParams(beforeHash.split('?')[1] ?? '');
   const fragment = new URLSearchParams(hash);
   const code = query.get('code');
+  const flow = query.get('sb_flow_id');
   const error = query.has('error') || fragment.has('error');
   // Un enlace de una versión anterior trae la sesión en el fragmento: no se usa, se pide otro.
   const old = fragment.has('access_token');
-  return { code: !error && code && CODE.test(code) ? code : null, fromMail: !!code || error || old, expired: error || old };
+  return { code: !error && code && CODE.test(code) ? code : null, ...(flow ? { flowId: flow } : {}), fromMail: !!code || error || old, expired: error || old };
 }

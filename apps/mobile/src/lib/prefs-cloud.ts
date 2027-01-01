@@ -73,6 +73,7 @@ export const sameCloudPrefs = (a: CloudPrefs, b: CloudPrefs) => canonical(a) ===
 export function syncAction(
   local: { value: Partial<Prefs>; savedAt: number } | null,
   cloud: CloudCopy | null,
+  now = Date.now(),
 ): 'pull' | 'push' | 'none' {
   if (!local) return cloud ? 'pull' : 'none';
   // Un teléfono que nunca pasó por la bienvenida no tiene nada que valga subir sobre lo de la cuenta.
@@ -80,7 +81,9 @@ export function syncAction(
   if (sameCloudPrefs(cloudPart(local.value), cloud.prefs)) return 'none';
   // Sin la bienvenida contestada en ningún lado, gana lo más nuevo: el año que dijiste sin señal no se pide otra vez.
   if (!local.value.onboarded && cloud.prefs.onboarded) return 'pull';
-  return cloud.at > local.savedAt ? 'pull' : 'push';
+  // Una fecha del futuro la puso un teléfono con la hora mal: si ganara, todo cambio de después se perdería.
+  const at = cloud.at > now + 600_000 ? 0 : cloud.at;
+  return at > local.savedAt ? 'pull' : 'push';
 }
 
 /** Lo de la cuenta sobre lo de este teléfono, sin tocar lo que solo es de aquí (foto, nombre, avisos). */

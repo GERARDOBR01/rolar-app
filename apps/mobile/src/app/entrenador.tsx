@@ -25,7 +25,7 @@ import { dayKey } from '@/lib/draft';
 import { fetchDay, withPending, type PainRow } from '@/lib/history';
 import { readMisses, useMisses } from '@/lib/misses';
 import { useOutbox } from '@/lib/outbox';
-import { endDay, withCheck } from '@/lib/pains';
+import { endDay, putPain, withCheck } from '@/lib/pains';
 import { readPrefs, usePrefs } from '@/lib/prefs';
 import { ENERGY } from '@/lib/profile-options';
 import { useSession } from '@/lib/session';
@@ -165,7 +165,7 @@ export default function Entrenador() {
         lowered(open, op.level, today);
         if (op.level === 0) {
           // Como en Hoy y en Dolores: si hacía días que no decías que seguía, se quita el último día que se supo.
-          if (open) outbox.put('pain', `pain:${open.id}`, { ...open, ended_on: endDay(open, checks, today) });
+          if (open) putPain(outbox.put, open, op.joint, 0, today, endDay(open, checks, today));
         } else {
           // Contar que sigue doliendo también es decir que sigue.
           if (open) changePrefs({ painChecks: withCheck(checks, open.id, today, (data?.pains ?? []).map((p) => p.id)) });

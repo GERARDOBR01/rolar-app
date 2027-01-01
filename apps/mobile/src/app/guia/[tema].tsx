@@ -37,6 +37,9 @@ import { useComebacks } from '@/lib/comebacks';
 import { useBodyNow } from '@/lib/body-now';
 import { makeStyles, space, type, useTheme } from '@/theme';
 
+/** Las series como las manda la hoja. Otra app puede abrir esta pantalla con cualquier texto, y saldría como consejo de Rolar. */
+const SETS = /^\d{1,3} con \d{1,4}(\.\d+)? (kg|lb)(, \d{1,3} con \d{1,4}(\.\d+)? (kg|lb))*\.$/;
+
 type Day = Focus | 'bjj';
 const DAYS: { value: Day; label: string }[] = [...FOCI.map((f) => ({ value: f as Day, label: capitalize(FOCUS[f].short) })), { value: 'bjj', label: 'Jiu jitsu' }];
 const ZONES = (Object.keys(JOINT) as Joint[]).map((j) => ({ value: j, label: capitalize(JOINT[j].name) }));
@@ -44,7 +47,7 @@ const ZONES = (Object.keys(JOINT) as Joint[]).map((j) => ({ value: j, label: cap
 export default function Tema() {
   const { pains, loaded } = useBodyNow();
   const { tema, dia, zona, ejercicio, series } = useLocalSearchParams<{ tema: string; dia?: string; zona?: string; ejercicio?: string; series?: string }>();
-  if (tema === 'calentar') return <Warm from={DAYS.find((d) => d.value === dia)?.value ?? 'push'} exercise={ejercicio} sets={series} pains={pains} loaded={loaded} />;
+  if (tema === 'calentar') return <Warm from={DAYS.find((d) => d.value === dia)?.value ?? 'push'} exercise={ejercicio} sets={series && SETS.test(series) ? series : undefined} pains={pains} loaded={loaded} />;
   // Si algo ya te duele, abre en eso.
   if (tema === 'volver' && COMEBACK_OFFERED) return <Back from={ZONES.find((z) => z.value === zona)?.value ?? pains[0]?.joint ?? null} pains={pains} />;
   if (tema === 'estirar') return <Stretch from={DAYS.find((d) => d.value === dia)?.value ?? null} pains={pains} loaded={loaded} />;

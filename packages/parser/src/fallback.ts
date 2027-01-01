@@ -24,7 +24,13 @@ export type ParseOutcome =
       /** Por qué no respondió el primero a la primera. Null si no hizo falta. */
       fallbackReason: string | null;
     }
-  | { ok: false; attempts: ParseAttempt[]; reason: string };
+  | {
+      ok: false;
+      attempts: ParseAttempt[];
+      reason: string;
+      /** Ninguno contestó (sin cuota, caído, lento): más tarde puede salir. Falso si alguno contestó algo que no sirve. */
+      down: boolean;
+    };
 
 export interface FallbackOptions {
   /** Tiempo máximo por intento. Pasado eso se da por perdido (la llamada sigue, pero ya no se espera). */
@@ -56,6 +62,7 @@ export async function parseWithFallback(brains: GymParser[], transcript: string,
   const timeoutMs = opts.timeoutMs ?? 15_000;
   const plan = brains.flatMap((b, i) => Array.from({ length: i === 0 ? (opts.firstBrainTries ?? 2) : 1 }, () => b));
   const attempts: ParseAttempt[] = [];
+  let answered = false;
   for (const brain of plan) {
     const started = Date.now();
     const fail = (error: string) => attempts.push({ brain: brain.name, ms: Date.now() - started, error });
@@ -66,6 +73,7 @@ export async function parseWithFallback(brains: GymParser[], transcript: string,
       fail(errText(e));
       continue;
     }
+    answered = true;
     const v = validateGymLog(raw);
     if (!v.ok) {
       fail(`registro inválido: ${v.errors.slice(0, 3).join('; ')}`);
@@ -89,6 +97,7 @@ export async function parseWithFallback(brains: GymParser[], transcript: string,
   }
   return {
     ok: false,
+    down: !answered,
     attempts,
     reason: attempts.length ? attempts.map((a) => `${a.brain}: ${a.error}`).join(' · ') : 'No hay cerebros configurados',
   };

@@ -14,6 +14,7 @@ import {
   removeExercise,
   removeSet,
   replaceExercise,
+  MAX_SET,
   resolveUnknown,
   searchExercises,
   setPerSide,
@@ -104,6 +105,13 @@ describe('edición', () => {
     expect(alias).toEqual({ term: 'la polea rara', exercise_id: 'lat_pulldown' });
   });
 
+  it('una frase larga se resuelve igual, pero no se aprende: la nube no acepta más de 80 letras', () => {
+    const long = { ...LOG, unknown: [{ text: 'luego hice una cosa en la maquina esa que esta junto a la ventana y que casi nadie usa los lunes' }] } as GymLog;
+    const r = resolveUnknown(long, 0, 'lat_pulldown');
+    expect(r.log.exercises.at(-1)?.exercise_id).toBe('lat_pulldown');
+    expect(r.alias).toBeNull();
+  });
+
   it('descartar algo no entendido lo quita', () => {
     expect(dismissUnknown(LOG, 0).unknown).toEqual([]);
   });
@@ -141,6 +149,12 @@ describe('prepareConfirmation', () => {
     const log: GymLog = { exercises: [{ exercise_id: 'back_squat', sets: [{ reps: 5, weight: 100 }] }], unknown: [] };
     const r = prepareConfirmation(log);
     expect(!r.ok && r.problems[0]).toMatch(/unidad/);
+  });
+
+  it('un dedazo enorme se dice, y lo más que cabe pasa', () => {
+    const one = (set: object) => prepareConfirmation({ exercises: [{ exercise_id: 'back_squat', sets: [set] }], unknown: [] });
+    expect(one({ reps: MAX_SET.reps, weight: MAX_SET.weight, unit: 'lb' }).ok).toBe(true);
+    for (const set of [{ reps: 1000 }, { reps: 5, weight: 2001, unit: 'kg' }, { duration_s: 7201 }]) expect(one(set)).toMatchObject({ ok: false, problems: [expect.stringMatching(/serie 1: revisa/)] });
   });
 
   it('no deja confirmar un registro vacío ni ids inventados', () => {

@@ -142,6 +142,42 @@ describe('el tope de la IA', () => {
     expect(await take(ANA, 1)).toBe(true);
     expect((await db.query(`select 1 from public.ai_uses where user_id = '${ANA}'`)).rows).toHaveLength(1);
   });
+  describe('la cuota es de todos', () => {
+    const NUEVA = (n: number) => `00000000-0000-4000-8000-0000000001${String(n).padStart(2, '0')}`;
+    const run = (sql: string, args: unknown[]) => db.transaction(async (tx) => (await tx.exec('set local role service_role'), (await tx.query<{ x: unknown }>(sql, args)).rows[0]?.x));
+    const spend = (user: string, cost: number, kind = 'voice') => run('select public.take_ai_turn($1, $2, 99, $3) as x', [user, kind, cost]);
+    const settle = (user: string, extra: number) => run(`select public.settle_ai_turn($1, 'voice', $2) as x`, [user, extra]);
+    const total = async () => (await db.query<{ cost: number }>('select cost from interno.ai_day')).rows[0]?.cost;
+    beforeAll(async () => {
+      await db.exec('delete from interno.ai_day; delete from public.ai_uses');
+      for (let n = 0; n < 6; n++) await db.query('insert into auth.users (id) values ($1)', [NUEVA(n)]);
+    });
+
+    it('una cuenta no se la acaba, tampoco juntando voz y entrenador, ni borrándose y volviendo', async () => {
+      expect([await spend(NUEVA(0), 1500), await spend(NUEVA(0), 1000, 'coach'), await spend(NUEVA(0), 1), await spend(NUEVA(0), 1, 'coach')]).toEqual([true, true, false, false]);
+      expect(await total()).toBe(2500);
+      await db.query('delete from auth.users where id = $1', [NUEVA(0)]);
+      expect(await total()).toBe(2500);
+    });
+    it('entre todas tampoco pasan del tope, y lo negado no cuenta', async () => {
+      for (const n of [1, 2]) expect(await spend(NUEVA(n), 2500)).toBe(true);
+      expect(await spend(NUEVA(3), 1501)).toBe(false);
+      expect(await spend(NUEVA(3), 1500)).toBe(true);
+      expect(await spend(NUEVA(4), 1)).toBe(false);
+      expect(await total()).toBe(9000);
+    });
+    it('un turno devuelto sirve otra vez; lo que costó de más se cobra', async () => {
+      await settle(NUEVA(3), -1500);
+      expect(await total()).toBe(7500);
+      expect(await spend(NUEVA(4), 100)).toBe(true);
+      await settle(NUEVA(4), 2400);
+      expect(await spend(NUEVA(4), 1)).toBe(false);
+    });
+    it('nadie los mueve desde la app', async () => {
+      for (const sql of [`select public.settle_ai_turn('${ANA}', 'voice', -9)`, 'select * from interno.ai_day', `select public.take_ai_turn('${ANA}', 'voice', 1, 1)`])
+        for (const who of [ANA, null]) await expect(as(db, who, sql)).rejects.toThrow(/permission denied/);
+    });
+  });
 });
 
 describe('las grabaciones', () => {
@@ -168,5 +204,12 @@ describe('dos teléfonos', () => {
     await send('2026-12-23T11:00:00.123Z', '{"n":1}');
     await send('2026-12-23T12:00:00Z', '{"n":2}');
     expect(await now()).toEqual({ n: 2 });
+  });
+  it('con la hora adelantada no se congela: lo de después sí entra', async () => {
+    const now = async () => (await as<{ food: unknown }>(db, ANA, 'select food from public.athlete_days'))[0]?.food;
+    await send('2099-01-01T00:00:00Z', '{"n":3}');
+    expect(await now()).toEqual({ n: 3 });
+    await send(new Date(Date.now() + 1000).toISOString(), '{"n":4}');
+    expect(await now()).toEqual({ n: 4 });
   });
 });

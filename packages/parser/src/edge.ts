@@ -44,10 +44,12 @@ export interface EdgeDeps {
   ears: SpeechToText[];
   brains: GymParser[];
   /**
-   * Aparta uno de los `max` audios de hoy (UTC) de este usuario; false si ya no le quedan. La cuota gratis de la IA es de
-   * todos (decisiones 0019 y 0069). Sin esto, no hay tope.
+   * Aparta uno de los `max` audios de hoy (UTC) de este usuario, con lo que va a costar; false si a esta persona o a todos ya no les
+   * queda. La cuota gratis de la IA es de todos (decisiones 0019, 0069 y 0099). Sin esto, no hay tope.
    */
-  takeTurn?(userId: string, max: number): Promise<boolean>;
+  takeTurn?(userId: string, max: number, cost: number): Promise<boolean>;
+  /** Corrige lo apartado: negativo devuelve el turno (la IA no llegó a contestar); positivo cobra lo que costó de más. */
+  settleTurn?(userId: string, extra: number): Promise<void>;
 }
 
 /** Cuántos audios se procesan al día por usuario. Lo ya procesado (lo que devuelve `existingParse`) no cuenta. */
@@ -58,6 +60,11 @@ export const MAX_AUDIO_SECONDS = 6 * 60;
 
 /** Cinco minutos a 64 kbps pesan 2.4 MB; a 128, 4.8. Más que eso no salió de la app. */
 export const MAX_AUDIO_BYTES = 6 * 1024 * 1024;
+
+/** Lo que cuesta, en las unidades de Cloudflare (10 000 gratis al día, docs/research/voz.md): un minuto de oído y una lectura del cerebro. */
+const COST_PER_MINUTE = 47;
+const COST_BRAIN = 150;
+export const voiceCost = (seconds: number) => COST_BRAIN + Math.ceil((seconds / 60) * COST_PER_MINUTE);
 
 const CORS = {
   'access-control-allow-origin': '*',
@@ -126,13 +133,24 @@ async function handle(req: Request, deps: EdgeDeps): Promise<Response> {
   if (seconds > MAX_AUDIO_SECONDS) return fail(413, `El audio pasa de ${MAX_AUDIO_SECONDS / 60} minutos. Cuéntalo en partes.`);
 
   // Al final, ya con un audio que sirve: lo que no llega a la IA no gasta turno.
-  if (deps.takeTurn && !(await deps.takeTurn(user.id, MAX_PARSES_PER_DAY))) {
-    return fail(429, `Ya contaste ${MAX_PARSES_PER_DAY} sesiones con la voz hoy. Mañana se puede otra vez; mientras, anótala a mano.`);
+  const cost = voiceCost(seconds);
+  if (deps.takeTurn && !(await deps.takeTurn(user.id, MAX_PARSES_PER_DAY, cost))) {
+    return fail(429, 'Por hoy ya no alcanza la voz. Tu audio sigue en el teléfono: reinténtalo mañana, o anótala a mano.');
   }
 
   // Sin alias se procesa igual: son una ayuda, no un requisito.
   const aliases = await deps.aliases(user.id).catch(() => []);
   const result = await processRecording({ audio, mime: rec.mime, ears: deps.ears, brains: deps.brains, aliases });
+  const settle = (extra: number) => deps.settleTurn?.(user.id, extra).catch((e: unknown) => void logInternal('parse-recording, corregir el turno', e));
+  // Un archivo hecho a mano puede traer más sonido del que declara (decisión 0099): lo que el oído contó de más se cobra, y a quien lo mandó
+  // ya no le alcanza para otro hoy.
+  if (result.heardSeconds !== null && result.heardSeconds > seconds + 60) await settle(voiceCost(result.heardSeconds) - cost);
+  // La IA no contestó: no se da por procesado, para que el teléfono no borre su copia y lo intente después.
+  if (result.down) {
+    logInternal('parse-recording, la IA no contestó', result.errors.join(' | '));
+    if (result.down === 'ear') await settle(-cost);
+    return fail(503, 'La voz no está disponible en este momento. Tu audio sigue guardado y se vuelve a intentar.');
+  }
   const row = await deps.insertParse(toParseRow(result, { recordingId: rec.id, userId: user.id }));
   return json(row, 201);
 }

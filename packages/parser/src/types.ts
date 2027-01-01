@@ -42,7 +42,13 @@ export interface TranscribeOptions {
 /** El "oído": convierte audio en texto. */
 export interface SpeechToText {
   name: string;
-  transcribe(audio: Uint8Array, mime: string, opts: TranscribeOptions): Promise<string>;
+  transcribe(audio: Uint8Array, mime: string, opts: TranscribeOptions): Promise<string | Heard>;
+}
+
+/** Lo que se oyó y, si el proveedor lo dice, cuántos segundos contó: es lo que cobra de la cuota. */
+export interface Heard {
+  text: string;
+  seconds?: number;
 }
 
 export class ProviderError extends Error {

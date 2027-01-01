@@ -106,7 +106,7 @@ export function ExercisePicker({
           </View>
         ) : (
           <>
-            <Field placeholder="Busca: sentadilla, jalón, curl…" autoFocus={!similarTo} value={query} onChangeText={setQuery} autoCorrect={false} />
+            <Field placeholder="Busca: sentadilla, jalón, curl…" autoFocus={!similarTo} value={query} onChangeText={setQuery} autoCorrect={false} maxLength={60} />
             {similar.length > 0 && <Muted>Parecidos, por si hoy no puedes con el tuyo. O busca otro.</Muted>}
             {lately.length > 0 && <Muted>Primero, los que hiciste hace poco.</Muted>}
             <FlatList

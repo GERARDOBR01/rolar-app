@@ -7,6 +7,9 @@ describe('el enlace de «Olvidé mi contraseña»', () => {
     expect(readRecoveryLink('rolar://nueva-clave?code=0f3c1a52-1b7e-4a53-9d3e-6b1f7f8f9a00')).toEqual({ code: '0f3c1a52-1b7e-4a53-9d3e-6b1f7f8f9a00', fromMail: true, expired: false });
     expect(readRecoveryLink('exp://192.168.0.2:8081/--/nueva-clave?code=abcdefgh').code).toBe('abcdefgh');
   });
+  it('dice de cuál correo es, para que un código inventado no eche a perder el bueno', () => {
+    expect(readRecoveryLink('rolar://nueva-clave?code=abcdefgh&sb_flow_id=f1').flowId).toBe('f1');
+  });
   it('una sesión metida en el enlace no se abre: así te meterían en la cuenta de otro', () => {
     const l = readRecoveryLink('rolar://nueva-clave#access_token=eyJ.a.b&refresh_token=x&type=recovery');
     expect(l).toEqual({ code: null, fromMail: true, expired: true });

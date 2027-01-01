@@ -11,7 +11,7 @@ import type { OutboxDeps, OutboxItem, OutboxKind } from './outbox-steps';
 import { useQueueRunner } from './queue-runner';
 import { isPermanentPgCode, PermanentError, withTimeout } from './retry';
 import { settleDelivered, settleHistory, type DayData, type HistoryData, type OutboxEntry, type OutboxPayloads } from './rows';
-import { supabase } from './supabase';
+import { storedSession, supabase } from './supabase';
 import { deleteVoiceSession } from './voice-delete';
 
 const itemsFor = (userId: string) => db.getAllSync<OutboxItem>('select * from outbox where user_id = ? order by created_at', [userId]);
@@ -53,6 +53,9 @@ function depsFor(userId: string): OutboxDeps {
   const now = () => new Date().toISOString();
   return {
     async send(kind, payload, signal) {
+      // Si entró otra cuenta mientras esto esperaba su turno, se queda en el buzón de quien lo anotó: con la sesión de ahora se guardaría como
+      // de la otra persona.
+      if (storedSession()?.user.id !== userId) throw new Error('Ya no es tu sesión.');
       const p = payload as OutboxPayloads[typeof kind];
       switch (kind) {
         case 'gym_session':

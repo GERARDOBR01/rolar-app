@@ -58,18 +58,22 @@ export default function JiuJitsu() {
   return modo === 'proximo' ? <Next /> : <Log />;
 }
 
+const inRange = (s: string | undefined, max: number) => (s && Number(s) > 0 && Number(s) <= max ? Number(s) : undefined);
+
 function Log() {
   const styles = useStyles();
   const { scheme } = useTheme();
   const outbox = useOutbox();
-  const params = useLocalSearchParams<{ id?: string; kind?: string; at?: string; minutes?: string; rpe?: string; note?: string }>();
+  const given = useLocalSearchParams<{ id?: string; kind?: string; at?: string; minutes?: string; rpe?: string; note?: string }>();
+  // Otra app puede abrir esta pantalla con lo que sea: una fecha que no es fecha tumbaba Diario.
+  const params = { ...given, at: given.at && Number.isFinite(Date.parse(given.at)) ? given.at : undefined, minutes: inRange(given.minutes, 600), rpe: inRange(given.rpe, 10) };
   const editing = !!params.id;
   const today = localDate(new Date());
   const originalDay = params.at ? localDate(new Date(params.at)) : null;
   const [kind, setKind] = useState<BjjKind>(isKind(params.kind) ? params.kind : 'mixed');
   const [day, setDay] = useState<string>(originalDay ?? today);
-  const [minutes, setMinutes] = useState<number | undefined>(params.minutes ? Number(params.minutes) : bjjDefaults(kind).minutes);
-  const [rpe, setRpe] = useState<number | undefined>(params.rpe ? Number(params.rpe) : bjjDefaults(kind).rpe);
+  const [minutes, setMinutes] = useState<number | undefined>(params.minutes ?? bjjDefaults(kind).minutes);
+  const [rpe, setRpe] = useState<number | undefined>(params.rpe ?? bjjDefaults(kind).rpe);
   const [touched, setTouched] = useState(editing);
   // La bitácora: qué se trabajó, con quién y una nota (core/bjjlog.ts). Va en la nota de la sesión.
   // El id se pone una vez: tocar Guardar dos veces no anota dos clases.
@@ -227,7 +231,7 @@ function Log() {
               value={log.text}
               onChangeText={(text) => setLog((l) => ({ ...l, text }))}
               multiline
-              maxLength={3000}
+              maxLength={2500}
               accessibilityLabel="Nota"
               style={styles.note}
             />

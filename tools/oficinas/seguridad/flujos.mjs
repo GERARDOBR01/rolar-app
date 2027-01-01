@@ -16,11 +16,13 @@ export function pasos(yml) {
   return out.map((p) => p.texto);
 }
 
-/** Los trabajos de un flujo, sin comentarios: { nombre, texto }. */
+/** Los trabajos de un flujo, sin comentarios: { nombre, texto }. Null si está escrito de una forma que aquí no se sabe leer. */
 export function trabajos(yml) {
   const s = yml.replace(/(^|\s)#.*$/gm, '');
   const desde = s.search(/^jobs:\s*$/m);
-  if (desde < 0) return [];
+  if (desde < 0 || /\\[xuU][0-9a-f]/i.test(s)) return null;
+  const nombres = s.slice(desde).split('\n').slice(1).filter((l) => /^ {0,3}\S/.test(l));
+  if (!nombres.length || nombres.some((l) => !/^ {2}[\w-]+:\s*$/.test(l))) return null;
   return s.slice(desde).split(/^(?= {2}[\w-]+:\s*$)/m).slice(1).map((texto) => ({ nombre: texto.trim().split(':')[0], texto }));
 }
 

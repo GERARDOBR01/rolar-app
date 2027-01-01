@@ -134,7 +134,8 @@ for (const clip of clips) {
     const t0 = Date.now();
     let transcript: string;
     try {
-      transcript = await withRetry(() => ear.transcribe(audio, clip.mime, { language: 'es', prompt }));
+      const heard = await withRetry(() => ear.transcribe(audio, clip.mime, { language: 'es', prompt }));
+      transcript = typeof heard === 'string' ? heard : heard.text;
     } catch (e) {
       clipDetail[ear.name] = { error: errText(e) };
       continue;

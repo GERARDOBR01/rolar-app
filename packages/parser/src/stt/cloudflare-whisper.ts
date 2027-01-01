@@ -17,11 +17,12 @@ export function cloudflareWhisper(opts: { accountId: string; apiToken: string })
           ...(prompt ? { initial_prompt: prompt } : {}),
         }),
       });
-      const body = (await res.json()) as { success?: boolean; errors?: { message: string }[]; result?: { text?: string } };
+      const body = (await res.json()) as { success?: boolean; errors?: { message: string }[]; result?: { text?: string; transcription_info?: { duration?: unknown } } };
       if (!res.ok || !body.success) {
         throw new ProviderError(body.errors?.map((e) => e.message).join('; ') || `HTTP ${res.status}`, res.status);
       }
-      return (body.result?.text ?? '').trim();
+      const seconds = body.result?.transcription_info?.duration;
+      return { text: (body.result?.text ?? '').trim(), ...(typeof seconds === 'number' ? { seconds } : {}) };
     },
   };
 }

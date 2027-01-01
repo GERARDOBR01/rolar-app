@@ -21,7 +21,7 @@ const LOCKS = ['package-lock.json', 'tools/eas/package-lock.json'];
 /** Instalar paquetes, y también correr uno que no está: npx, npm exec y los de otros gestores. */
 const INSTALA = /\bnpm\s+(?:-\S+\s+(?:[^-\s]\S*\s+)??)*?(?:ci|i|in|ins|install|add|clean-install|install-clean|ic|isntall|rebuild|rb)\b|\b(?:pnpm|yarn|bun)\b/;
 /** Un secreto de verdad: el token del flujo lo pone GitHub y el id del proyecto es público. */
-const SECRETO = /\$\{\{[^}]*\bsecrets\b(?!\.(?:GITHUB_TOKEN|SUPABASE_PROJECT_REF)\b)|^\s*secrets:/m;
+const SECRETO = /\$\{\{(?:(?!\}\})[\s\S])*\bsecrets\b(?!\.(?:GITHUB_TOKEN|SUPABASE_PROJECT_REF)\b)|^\s*secrets:/im;
 const BAJA = new RegExp(`\\bnpx\\b|\\bbunx\\b|\\bnpm\\s+(?:-\\S+\\s+(?:[^-\\s]\\S*\\s+)??)*?(?:exec|x|init|create)\\b|${INSTALA.source}`);
 const linea = (s, i) => s.slice(0, i).split('\n').length;
 
@@ -94,7 +94,9 @@ export const reglasDelRepo = [
         // Sin esto, checkout deja el token del repo en .git/config y cualquier paquete que corra después puede subir código con él.
         for (const p of pasos(s.replace(/(^|\s)#.*$/gm, ''))) if (/actions\/checkout@/.test(p) && !/^\s*persist-credentials:\s*false\s*$/m.test(p)) h.push(falla(`${f}: checkout sin «persist-credentials: false»`));
         // Lo que publica solo se abre desde main: si no, cualquier rama podría cambiar un flujo y llevárselo.
-        for (const t of trabajos(s)) if (SECRETO.test(t.texto) && !/^ {4}environment: publicar$/m.test(t.texto)) h.push(falla(`${f}: «${t.nombre}» usa secretos sin «environment: publicar»`));
+        const lineas = trabajos(s);
+        if (!lineas) h.push(falla(`${f}: no se entienden sus trabajos; van con dos espacios y sin comillas`));
+        for (const t of lineas ?? []) if (SECRETO.test(t.texto) && !/^ {4}environment:(?: publicar|\n {6}name: publicar)$/m.test(t.texto)) h.push(falla(`${f}: «${t.nombre}» usa secretos sin «environment: publicar»`));
         const fuera = lista.reduce((t, p) => t.replace(p, ''), s);
         if (/\$\{\{\s*secrets\.(?!SUPABASE_PROJECT_REF)/.test(fuera.replace(/^\s*#.*$/gm, ''))) h.push(falla(`${f}: un secreto a la vista de todo el flujo; va solo en el paso que lo usa`));
         for (const p of lista) {
