@@ -10,6 +10,7 @@ export * from './health';
 export * from './comeback';
 export * from './routine';
 export * from './recommend';
+export * from './look';
 export * from './guided';
 export * from './training';
 export * from './records';

@@ -142,6 +142,16 @@ export function painRest(pains: Pain[]): DayOption {
 /** Cómo termina la frase de lo cargado: en la hoja de Rolar y en una rutina tuya. */
 export const CARE_END = ': de eso, pocas series.';
 export const CARE_OWN = ': ahí, lejos del fallo.';
+/** De lo que viene cargado, lo que sí lleva gym ese día (agarre, cuello, tronco y brazo van con el tapete). Lo dice la razón y lo enseña tu Atleta (look.ts). */
+export const trainedCare = (care: readonly Part[], foci: readonly Focus[]): Part[] =>
+  care.filter((p) => p !== 'grip' && p !== 'core' && p !== 'neck' && p !== 'arm' && foci.some((f) => FOCUS[f].muscles.slice(0, 2).some((m) => partOfMuscle(m) === p)));
+/** Días duros seguidos, o una semana con mucho más que tu costumbre: «Vienes de días duros». */
+export const hardDays = (activities: Activity[], today: string): boolean => hardInARow(activities, today) || loadSpike(activities, today);
+/** Empuje, espalda y pierna, los tres cargados: no queda qué entrenar descansado. */
+export const allLoaded = (activities: Activity[], now: number): boolean => {
+  const fatigue = fatigueAt(activities, now);
+  return FOCI.every((f) => focusFatigue(fatigue, f) >= LOADED);
+};
 /** Para concordar: «la pierna viene cargada», «el pecho viene cargado». */
 const CARGADA = new Set<Part>(['legs', 'back']);
 const HARD_BJJ: BjjKind[] = ['sparring', 'competition'];
@@ -221,7 +231,7 @@ function decide(ctx: DayContext, care: Part[]): DayOption[] {
   const deload = deloadDue(newest, today);
   // Quien rueda mucho casi no tiene días fuertes de gym y nunca le tocaba aflojar (decisión 0072). Cerca de un torneo ya se baja.
   const easyWeek = deload === null && !campRules(today, ctx.tournamentOn) && easyWeekDue(newest, today);
-  const tough = hardInARow(newest, today) || loadSpike(newest, today) || deload !== null || easyWeek;
+  const tough = hardDays(newest, today) || deload !== null || easyWeek;
   // Puesta a punto: de 3 a 14 días antes de competir se baja el volumen. Los dos últimos días ya los cuidan las reglas de abajo.
   // Vale con tu próximo jiu jitsu marcado como competencia o con tu torneo de Tú > Tu plan.
   const camp = campFor(today, ctx.tournamentOn);
@@ -290,7 +300,7 @@ function decide(ctx: DayContext, care: Part[]): DayOption[] {
 
   // Causa y efecto: qué viene cargado y qué le hace a la hoja. Solo lo que de verdad lleva gym (agarre y cuello van con el tapete).
   const careFor = (foci: readonly Focus[]): string | null => {
-    const held = care.filter((p) => p !== 'grip' && p !== 'core' && p !== 'neck' && p !== 'arm' && foci.some((f) => FOCUS[f].muscles.slice(0, 2).some((m) => partOfMuscle(m) === p)));
+    const held = trainedCare(care, foci);
     return held.length ? `${capitalize(joinParts(held.map((p) => PART_NAME[p].toLowerCase())))} ${held.length > 1 ? (held.every((p) => CARGADA.has(p)) ? 'vienen cargadas' : 'vienen cargados') : CARGADA.has(held[0]!) ? 'viene cargada' : 'viene cargado'}${CARE_END}` : null;
   };
   const careLine = careFor(FOCI);
@@ -387,7 +397,7 @@ function decide(ctx: DayContext, care: Part[]): DayOption[] {
   }
   else if (until === 0) restWhy.push(ill ? 'Hoy hay jiu jitsu: vienes de enfermarte, mejor técnica y sin rolas duras.' : (matWithPain(pains) ?? 'Hoy hay jiu jitsu: llega fresco.'));
   if (streak >= 6) restWhy.push(`${streak} días seguidos: hoy, descanso.`);
-  if (FOCI.every((f) => focusFatigue(fatigue, f) >= LOADED)) restWhy.push('Todo viene cargado: hoy, descanso o movilidad.');
+  if (allLoaded(newest, now)) restWhy.push('Todo viene cargado: hoy, descanso o movilidad.');
   if (energy === 'low' && streak >= 2) restWhy.push(`Llegas con poca energía después de ${streak} días seguidos.`);
 
   // Tu semana: si ya hiciste tus días de gym, descanso; si hoy no es de gym, también, salvo que te haya quedado uno pendiente.
@@ -436,7 +446,9 @@ function decide(ctx: DayContext, care: Part[]): DayOption[] {
       const first = gym[0]!;
       const pending = 'Te quedó un día de gym pendiente de esta semana.';
       const pain = first.reasons.filter((r) => r.startsWith('Sin ejercicios que carguen'));
-      gym[0] = { ...first, reasons: [...pain, pending, ...first.reasons.filter((r) => !pain.includes(r))].slice(0, 2) };
+      // Si algo viene cargado, eso es lo que cambió la hoja: va antes que «es tu día fuerte», que solo lo callaba (decisión 0087).
+      const cared = first.reasons.filter((r) => r.endsWith(CARE_END));
+      gym[0] = { ...first, reasons: [...pain, pending, ...cared, ...first.reasons.filter((r) => !pain.includes(r) && !cared.includes(r))].slice(0, 2) };
     } else {
       // No es tu día: descanso primero, pero el gym sigue a un toque, con su intensidad de siempre.
       const rest: DayOption = { kind: 'rest', focus: null, title: 'Descanso', reasons: [`Tu ${dayName(weekday(today))} es de descanso.`] };
