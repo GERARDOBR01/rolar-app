@@ -49,9 +49,9 @@ export const hasConsent = (user: Pick<User, 'user_metadata'> | null | undefined)
   typeof user?.user_metadata?.health_consent_at === 'string' && Number(user.user_metadata.health_consent_version ?? 1) >= CONSENT_VERSION;
 
 /** La política de privacidad de ahora (web/legal). Súbela si cambia: la app lo avisa una vez a quien ya tenía cuenta. */
-export const POLICY_VERSION = 3;
+export const POLICY_VERSION = 4;
 export const POLICY_NEWS =
-  'Dice qué datos son de salud, para qué es cada uno, quién los procesa y cómo pedirlos, corregirlos o borrarlos. También, que el aspecto de tu Atleta se queda en tu teléfono.';
+  'Dice qué datos son de salud, para qué es cada uno, quién los procesa y cómo pedirlos, corregirlos o borrarlos. También, qué se queda solo en tu teléfono, como el aspecto de tu Atleta o una señal de alarma.';
 
 /** Los términos de uso (web/legal/terminos.html). Se enlazan al crear la cuenta. */
 export const TERMS_URL = `${PRIVACY_URL}terminos.html`;
