@@ -7,7 +7,7 @@ import { entrenar, SEMANAS } from './atletas';
 import { catalogItem } from './body';
 import { draftFromRoutine, draftSwapOut, tiredNote } from './guided';
 import { missesText, missOf, withMisses } from './misses';
-import { bodyParts, PARTS, partOf, partsOf, type Part } from './panel';
+import { bodyParts, markCared, PARTS, partOf, partsOf, type Part } from './panel';
 import { dayLabel, effortOf, recommend, type DayContext, type DayOption } from './recommend';
 import { buildRoutine, planWith } from './routine';
 import { routineFromTemplate, withPlan, type Template } from './templates';
@@ -86,32 +86,53 @@ describe('la hoja', () => {
           }
   });
 
-  it('un día cuidado no es tu medida: 4 series, 2 cuidadas, y de vuelta a 4', () => {
-    const plan = (history: GymActivity[], care: Part[] = []) => planWith({ history, intensity: 'train', pains: [], today: TODAY, care })('back_squat');
-    const antes = gym(6, 'back_squat', 4);
-    expect(work(plan([antes], ['legs']).sets)).toBe(2);
-    expect(work(plan([gym(3, 'back_squat', 2), antes]).sets)).toBe(4);
-    expect(work(plan([gym(2, 'back_squat', 2), gym(4, 'back_squat', 2), antes]).sets)).toBe(4);
-    // Y si te quedas en dos a propósito, a las cinco veces ya es lo tuyo.
-    expect(work(plan([1, 3, 5, 7, 9].map((d) => gym(d, 'back_squat', 2)).concat(gym(11, 'back_squat', 4))).sets)).toBe(2);
-  });
+  // Una clase dura la noche antes de cada día marcado: así esa pierna venía cargada de verdad, no porque lo diga la prueba.
+  type Serie = [reps: number, weight: number];
+  const sesion = (ago: number, series: Serie[]): GymActivity => ({ ...gym(ago, 'back_squat', 1), exercises: [{ exercise_id: 'back_squat', sets: series.map(([reps, weight]) => ({ reps, weight, unit: 'kg' as const })) }] });
+  const rodar = (ago: number): Activity => ({ type: 'bjj', at: at(daysAgo(ago), 20), kind: 'sparring', rpe: 9, minutes: 120 });
+  const igual = (n: number, reps: number, weight: number): Serie[] => Array.from({ length: n }, () => [reps, weight]);
+  /** Del más viejo al más nuevo, cada cuatro días; `cuidado` es si rodaste la noche antes. */
+  const despues = (dias: { series: Serie[]; cuidado?: boolean }[], care: Part[] = []) => {
+    const acts = dias.flatMap(({ series, cuidado }, k): Activity[] => {
+      const ago = 4 * (dias.length - k);
+      return [...(cuidado ? [rodar(ago + 1)] : []), sesion(ago, series)];
+    });
+    return planWith({ history: markCared(acts), intensity: 'train', pains: [], today: TODAY, care })('back_squat');
+  };
+  const normal = { series: igual(4, 8, 100) };
+  const corto = (reps = 8, weight = 100) => ({ series: igual(2, reps, weight), cuidado: true });
 
-  const con = (ago: number, n: number, reps: number, weight: number): GymActivity => ({ ...gym(ago, 'back_squat', n), exercises: [{ exercise_id: 'back_squat', sets: Array.from({ length: n }, () => ({ reps, weight, unit: 'kg' as const })) }] });
-  it('un intento de máximo no es un día cuidado: no se rellena con más series', () => {
-    const plan = (history: GymActivity[]) => planWith({ history, intensity: 'train', pains: [], today: TODAY })('back_squat').sets;
-    expect(plan([con(3, 1, 1, 140), con(10, 4, 8, 100)])).toMatchObject([{ reps: 1, weight: 140 }]);
-    expect(plan([con(3, 2, 3, 120), con(10, 5, 5, 100)])).toHaveLength(2);
+  it('un día cuidado no es tu medida: 4 series, 2 cuidadas, y de vuelta a 4, también con cinco seguidos', () => {
+    expect(work(despues([normal], ['legs']).sets)).toBe(2);
+    for (const n of [1, 2, 5, 8]) expect(work(despues([normal, ...Array.from({ length: n }, () => corto())]).sets), `${n} cuidados`).toBe(4);
+  });
+  it('quien empieza con un día cuidado no se queda en dos series', () => {
+    expect(work(despues([corto()]).sets)).toBeGreaterThanOrEqual(3);
+    expect(work(despues([corto(), corto()]).sets)).toBeGreaterThanOrEqual(3);
+  });
+  it('si haces dos series sin venir cargado, esa es tu medida', () => {
+    expect(work(despues([normal, { series: igual(2, 8, 100) }]).sets)).toBe(2);
+  });
+  it('una pirámide no pierde sus series más pesadas, suba o baje', () => {
+    for (const p of [[[12, 60], [10, 80], [8, 100], [6, 110]], [[6, 110], [8, 100], [10, 80]]] as Serie[][])
+      expect(despues([{ series: p }, { series: p.slice(0, 2), cuidado: true }]).sets.map((s) => s.weight)).toEqual(p.map(([, w]) => w));
+  });
+  it('un intento de máximo no es un día cuidado: no se rellena con más series, vinieras cargado o no', () => {
+    for (const cuidado of [true, false]) {
+      expect(despues([normal, { series: [[1, 140]], cuidado }]).sets).toMatchObject([{ reps: 1, weight: 140 }]);
+      expect(despues([{ series: [[1, 140]], cuidado }]).sets).toHaveLength(1);
+      expect(despues([normal, { series: igual(2, 3, 120), cuidado }]).sets).toHaveLength(2);
+    }
+    expect(despues([normal, { series: [[5, 110]] }]).sets).toHaveLength(1);
   });
   it('subir de peso en un día cuidado se queda, y no termina en «baja»', () => {
-    const igual = [con(6, 4, 8, 100), con(9, 4, 8, 100), con(12, 4, 8, 100)];
-    for (const cuidados of [[con(3, 2, 6, 105)], [con(2, 2, 7, 105), con(4, 2, 7, 105)]]) {
-      const p = planWith({ history: [...cuidados, ...igual], intensity: 'train', pains: [], today: TODAY })('back_squat');
+    for (const [cuidados, peso] of [[[corto(6, 105)], 105], [[corto(7, 105), corto(7, 105)], 105], [[corto(8, 105), corto(8, 110), corto(8, 115)], 115]] as const) {
+      const p = despues([normal, normal, normal, ...cuidados]);
       expect(work(p.sets)).toBe(4);
-      expect(p.sets[0]!.weight).toBe(105);
+      expect(p.sets[0]!.weight).toBe(peso);
       expect(p.progression?.kind ?? 'up').toBe('up');
     }
   });
-
   it('lo que cargó el gym no sube; si fue el tapete, puede, con pocas series. Lo que solo ayuda, igual', () => {
     const top = (ago: number, id: string): GymActivity => ({ ...gym(ago, id, 9), exercises: [{ exercise_id: id, sets: Array.from({ length: 9 }, () => ({ reps: 12, weight: 60, unit: 'kg' as const })) }] });
     const plan = (ago: number, id: string, care: Part[]) => planWith({ history: [top(ago, id)], intensity: 'train', pains: [], today: TODAY, care })(id);

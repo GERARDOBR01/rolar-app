@@ -17,13 +17,15 @@ nada. «Suave» quería decir dos cosas: la mitad de las series (cansado, descar
 - **Fuerte, normal y suave** (`effortOf`). Normal es un tercio menos solo por el tapete. Lo guardado no cambia: sigue siendo `train` o `light`.
 - **El porqué es causa y efecto:** «Ayer fue jiu jitsu, esfuerzo 7. Pierna viene cargada: de eso, pocas series.»
 - **Un renglón antes del botón:** «6 ejercicios, unos 35 min». Lo dice la misma función que arma la hoja (`sheetFor`).
-- **Un día cuidado no es tu medida.** Se trata como un día suave: lo que ganaste se queda y las series vuelven a las de siempre. Solo si se parece
-  a tu sesión normal: un intento de máximo no es un día cuidado.
+- **Un día cuidado no es tu medida.** Se recalcula qué venía cargado el día de cada sesión (`markCared`), con lo que entrenaste antes de ella.
+  Si venía cargado y fueron dos series o menos, se trata como un día suave: lo que ganaste se queda y las series vuelven a las de siempre. No
+  se guarda nada nuevo. Un intento de máximo no cuenta como cuidado. Antes se adivinaba por peso y repeticiones, y fallaba con pirámides, con
+  varios cuidados seguidos y con quien empieza.
 
 | | Antes | Ahora |
 |---|---|---|
 | Días con algo cargado sin cuidar | 24% | 0% |
-| Subidas de peso, quien rueda dos veces o más | 2,199 | 2,048 |
+| Subidas de peso, quien rueda dos veces o más | 2,199 | 2,045 |
 | Lo más que esperó una parte, con tapete dos veces o más | 8 días | 8 días |
 
 **Lo que se probó y no.** Sacar del día lo cargado, y dejar que lo demás tomara su lugar: la espalda bajaba de cuatro series por semana, el día
@@ -35,6 +37,7 @@ de cuerpo completo dejaba de serlo y el hueco se llenaba de cuello. Lo atraparon
 - **Cuatro semanas pasan de ahí**, y la prueba las lista por nombre. Con una sesión de gym y cinco de tapete, la pierna baja de tres series
   por semana a dos. Sin días fijos y con cinco de tapete, las subidas bajan de 18 a 10 en doce semanas. Sin días fijos y con tres de sparring,
   la pierna baja de 10 a 6 series. Que lo lea un entrenador, junto con el día fuerte para quien rueda diario.
-- Quien se quede a propósito en dos series verá las de antes cuatro veces más.
+- Quien haga dos series a propósito, y siempre con esa parte cargada, verá las de un día normal. Si no venía cargada, dos es su medida.
+- El teléfono guarda 40 sesiones de gym y 30 clases. De las más viejas no se sabe qué hubo antes: ahí, dos series no cuentan como medida.
 - El tiempo es una cuenta (40 segundos por serie más su descanso), sin calentar.
 - «Cargado» es como estaba al abrir la hoja: en la noche puede haber cambiado.

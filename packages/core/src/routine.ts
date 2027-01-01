@@ -58,11 +58,6 @@ const USUAL_DAYS = 60;
 const REST_DAYS = 42;
 /** Las series de trabajo de algo que viene cargado: lo mínimo para no perder el paso. */
 const CARE_SETS = 2;
-/** Cuántas veces atrás se busca cómo era antes de recortarlo. */
-const CARE_MEMORY = 4;
-/** Qué tan parecida tiene que ser: las reps, al menos esta parte (al subir de peso se vuelve a la parte baja del rango); el peso, a estos escalones. */
-const CARE_REPS = 0.6;
-const CARE_STEPS = 2;
 /** Cuánta técnica pide cada nivel del libro, para compararlos. */
 const LEVEL_RANK = { beginner: 0, intermediate: 1, advanced: 2 } as const;
 
@@ -307,25 +302,21 @@ function least(sets: GymSet[]): GymSet[] {
   return sets.filter((s) => !isWork(s) || ++n <= CARE_SETS);
 }
 
-/** Si una sesión corta es la misma de siempre con menos series: peso parecido y reps parecidas. Un intento de máximo no lo es. */
-function shortOf(short: GymSet[], long: GymSet[], id: string): boolean {
-  const [a, b] = [short.filter(isWork), long.filter(isWork)];
-  const first = a[0];
-  const was = b[0];
-  if (!first || !was || a.length > CARE_SETS || b.length <= CARE_SETS) return false;
-  const least = (x: GymSet[]) => Math.min(...x.map((s) => s.reps ?? s.duration_s ?? 0));
-  if (least(a) < least(b) * CARE_REPS) return false;
-  if (!first.weight || !was.weight) return !first.weight && !was.weight;
-  const room = CARE_STEPS * weightStep(id, was.unit ?? 'kg');
-  return first.unit === was.unit && a.every((s) => Math.abs((s.weight ?? 0) - was.weight!) <= room + 1e-9);
+/** Un intento de máximo: muchas menos reps que tu última sesión larga o, sin ninguna, tres o menos. Ese sí es como lo hiciste. */
+const TRY_REPS = 3;
+const TRY_SHARE = 0.6;
+const fewest = (sets: GymSet[]) => Math.min(...sets.filter(isWork).map((s) => s.reps ?? Infinity));
+function isTry(sets: GymSet[], older: GymSet[][]): boolean {
+  const long = older.find((x) => x.filter(isWork).length > CARE_SETS);
+  return long ? fewest(sets) < fewest(long) * TRY_SHARE : fewest(sets) <= TRY_REPS;
 }
 
 /**
- * Cuáles de tus días fuertes (lo más nuevo primero) fueron recortados porque esa parte venía cargada. Se tratan como un día suave: lo
- * que ganaste se queda, pero no son tu medida ni cuentan para estancado. Sin esto, cada día cuidado dejaba dos series para siempre
- * (decisiones 0034 y 0086). Si te quedas en dos a propósito, a la quinta vez ya es lo tuyo. No se guarda nada: se ve en el historial.
+ * Si ese día el ejercicio fue recortado porque su parte venía cargada (`GymActivity.cared`). Se trata como un día suave: lo que ganaste se
+ * queda, pero no es tu medida. Sin esto, cada día cuidado dejaba dos series para siempre (decisiones 0034 y 0086).
  */
-const trimmedDay = (days: GymSet[][], k: number, id: string): boolean => days.slice(k + 1, k + 1 + CARE_MEMORY).some((long) => shortOf(days[k]!, long, id));
+const trimmedDay = (cared: readonly Part[] | undefined, part: Part | null, sets: GymSet[], older: GymSet[][]): boolean =>
+  !!part && !!cared?.includes(part) && sets.filter(isWork).length <= CARE_SETS && !isTry(sets, older);
 
 function planFresh(id: string, { newest, intensity, grow, trim, pains, today, style: wanted, goal, exclude, fit, taken }: PlanContext, given?: GymSet[], swap = true): PlannedExercise {
   const young = !!fit?.young;
@@ -333,9 +324,8 @@ function planFresh(id: string, { newest, intensity, grow, trim, pains, today, st
   const item = catalogItem(id);
   const setsIn = (s: GymActivity) => s.exercises.filter((x) => x.exercise_id === id).flatMap((x) => x.sets);
   const sessions = newest.filter((s) => setsIn(s).length > 0);
-  const loud = sessions.filter((s) => s.intensity !== 'light');
-  const loudSets = loud.map(setsIn);
-  const strong = loud.filter((_, k) => !trimmedDay(loudSets, k, id));
+  const part = partOf(id);
+  const strong = sessions.filter((s, k) => s.intensity !== 'light' && !trimmedDay(s.cared, part, setsIn(s), sessions.slice(k + 1).map(setsIn)));
   // Lo que se enseña es tu última vez, haya sido como haya sido; lo que se planea sale de la última fuerte.
   const session = sessions[0];
   const strongSets = strong[0] ? setsIn(strong[0]) : null;

@@ -3,6 +3,7 @@ import type { GymSet } from '@rolar/catalog';
 
 import { sessionTitle } from './body';
 import { addDays, daysBetween, localDate, shortDay } from './dates';
+import type { Part } from './panel';
 
 export type BjjKind = 'technique' | 'sparring' | 'mixed' | 'competition';
 
@@ -29,6 +30,8 @@ export interface GymActivity {
    * Un día suave no es tu medida: ni las series de la próxima vez ni las semanas fuertes salen de él (decisión 0034).
    */
   intensity?: Intensity;
+  /** Qué venía cargado ese día. No se guarda: lo calcula `markCared` (panel.ts) y lo lee el planeador. */
+  cared?: readonly Part[];
 }
 
 export interface BjjActivity {

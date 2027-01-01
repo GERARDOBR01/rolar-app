@@ -8,6 +8,7 @@ import { withTime } from './coach';
 import { addDays, daysBetween, weekday } from './dates';
 import type { Pain } from './health';
 import { withMatWork } from './matwork';
+import { markCared } from './panel';
 import { fitFor, sizeForMinutes, type Experience, type Place, type TrainingGoal, type TrainingStyle } from './profile';
 import { recommend, type DayContext, type DayOption, type Energy } from './recommend';
 import { buildRoutine, type Routine } from './routine';
@@ -86,7 +87,7 @@ export function entrenar(a: Atleta, semanas = 16): Jornada[] {
         grow: !!opcion.grow,
         ...(opcion.trim ? { trim: opcion.trim } : {}),
         ...(opcion.care ? { care: opcion.care } : {}),
-        history: acts.filter((x): x is GymActivity => x.type === 'gym'),
+        history: a.sinCuidar ? acts.filter((x): x is GymActivity => x.type === 'gym') : markCared(acts),
         pains: dolores,
         today: hoy,
         ...(size ? { size } : {}),

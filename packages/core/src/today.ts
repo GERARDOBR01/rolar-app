@@ -1,12 +1,13 @@
 // Lo que toca hoy, en un solo lugar (decisión 0085). Hoy, Comida y el entrenador preguntan aquí: antes Hoy decía «cuerpo completo» y Comida,
 // «Descanso», el mismo día. Junta las reglas (recommend), tu plan, lo que dijiste con «No me tocaba» y tu tiempo. Puro.
-import type { Activity, GymActivity } from './activity';
+import type { Activity } from './activity';
 import { withTime } from './coach';
 import { localDate, weekday } from './dates';
 import { avoidedJoints, type Pain } from './health';
 import { isMatDay } from './mat';
 import { withMisses, type Miss } from './misses';
 import { trainingFor, type DayTraining } from './nutrition';
+import { markCared } from './panel';
 import { sizeForMinutes, type Fit, type TrainingGoal, type TrainingStyle } from './profile';
 import { painRest, recommend, type DayContext, type DayOption, type NextBjj } from './recommend';
 import { withMatWork } from './matwork';
@@ -28,7 +29,7 @@ export interface TodayInput {
 /** Las opciones de hoy; la primera es la que toca. Ninguna abre una hoja vacía. */
 export function dayOptions({ ctx, templates = [], misses = [], minutes = null, sheet = {} }: TodayInput): DayOption[] {
   const { pains, today } = ctx;
-  const history = ctx.activities.filter((a): a is GymActivity => a.type === 'gym');
+  const history = markCared(ctx.activities);
   const routine = nextInPlan(templates, pains);
   const options = withTime(withMisses(withPlan(recommend(ctx), routine, pains), misses, today), minutes, routine);
   const some = options.filter((o) => {
@@ -74,7 +75,7 @@ export interface SheetInput {
 
 /** La hoja de una opción. Hoy la anuncia y Entreno la abre con esta misma función: no pueden decir cosas distintas (decisión 0086). */
 export function sheetFor({ option, template, activities, pains, today, now, nextBjj, minutes, nudge = 0, exclude, ...mine }: SheetInput): Routine | null {
-  const history = activities.filter((a): a is GymActivity => a.type === 'gym');
+  const history = markCared(activities);
   const care = option.care?.length ? { care: option.care } : {};
   const how = { intensity: option.kind === 'light' ? ('light' as const) : ('train' as const), grow: !!option.grow, ...(option.trim ? { trim: option.trim } : {}), ...care, history, pains, today, ...(exclude ? { exclude } : {}) };
   // Tu rutina va entera, salvo que hoy tengas poco tiempo.

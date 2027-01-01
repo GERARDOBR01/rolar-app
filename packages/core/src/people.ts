@@ -6,6 +6,7 @@ import type { GymSet, Joint } from '@rolar/catalog';
 import type { Activity, BjjKind, GymActivity } from './activity';
 import { addDays, daysBetween, weekday } from './dates';
 import type { Pain } from './health';
+import { markCared } from './panel';
 import { EXPERIENCES, fitFor, GOALS, PLACES, scheduledBjj, sizeForMinutes, styleFor, type Experience, type Place, type TrainingGoal } from './profile';
 import { recommend, type DayOption, type Energy } from './recommend';
 import { buildRoutine, type Routine } from './routine';
@@ -124,7 +125,7 @@ export function live(p: Person, days: number, own = false): Day[] {
       const size = sizeForMinutes(p.minutes);
       const intensity = option.kind === 'light' ? 'light' : 'train';
       routine = buildRoutine({
-        focus: option.focus, whole: !!option.whole, intensity, grow: !!option.grow, ...(option.trim ? { trim: option.trim } : {}), ...(option.care ? { care: option.care } : {}), history, pains, today: date, goal: p.goal,
+        focus: option.focus, whole: !!option.whole, intensity, grow: !!option.grow, ...(option.trim ? { trim: option.trim } : {}), ...(option.care ? { care: option.care } : {}), history: markCared(known), pains, today: date, goal: p.goal,
         style: styleFor(p.goal, p.gymDays.length), fit: fitFor(p.experience, p.place), ...(size ? { size } : {}),
       });
     }

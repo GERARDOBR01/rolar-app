@@ -4,7 +4,7 @@
 // - El día de rolar y el anterior, nada que canse agarre, cuello ni aductores: solo tronco y puente.
 // - El cuello en isométrico cansa poco: si llevas una semana sin él, también entra el día antes (decisión 0058).
 // - En un día suave, uno solo y nada más si es suave por el jiu jitsu; cansado o en descarga, nada. Ni que cargue lo que te duele, no te guste o no puedas hacer donde entrenas.
-import { partOf, type Part } from './panel';
+import { markCared, partOf, type Part } from './panel';
 import type { CatalogItem, Joint } from '@rolar/catalog';
 
 import { dateOf, type Activity, type GymActivity } from './activity';
@@ -90,6 +90,6 @@ export function withMatWork(routine: Routine, ctx: MatWorkContext): Routine {
   if (ctx.size && ctx.size <= 3 && routine.intensity !== 'light') return routine;
   const work = matWork(routine, ctx, routine.exercises.length > 4 && routine.intensity !== 'light' ? 2 : 1);
   if (!work.length) return routine;
-  const plan = planWith({ history: ctx.activities.filter((a): a is GymActivity => a.type === 'gym'), intensity: routine.intensity, pains: ctx.pains, today: ctx.today, style: 'athlete', ...(ctx.fit ? { fit: ctx.fit } : {}) });
+  const plan = planWith({ history: markCared(ctx.activities), intensity: routine.intensity, pains: ctx.pains, today: ctx.today, style: 'athlete', ...(ctx.fit ? { fit: ctx.fit } : {}) });
   return { ...routine, exercises: [...routine.exercises, ...work.map(({ id, need }) => ({ ...plan(id), mat: need }))] };
 }

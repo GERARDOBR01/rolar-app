@@ -1,6 +1,6 @@
 // Lo que toca hoy, igual en Hoy, en Comida y en el entrenador (decisión 0085): junta lo de la nube con tus preferencias y le pregunta a las
 // reglas una sola vez, de una sola forma (core/today.ts). Sin React, para usarlo también al tocar un botón.
-import { dayOptions, excludedIds, localDate, type DayContext, type DayOption, type Energy, type GymActivity, type Miss, type Template } from '@rolar/core';
+import { dayOptions, excludedIds, localDate, markCared, type DayContext, type DayOption, type Energy, type GymActivity, type Miss, type Template } from '@rolar/core';
 
 import { readCache } from './cache';
 import { dayKey } from './draft';
@@ -24,8 +24,8 @@ export const sheetOf = (userId: string, prefs: Prefs, ctx: DayContext) => ({ ...
 export const optionsOf = (userId: string, prefs: Prefs, ctx: DayContext, mine: { templates: Template[]; misses: Miss[]; minutes?: number | null }): DayOption[] =>
   dayOptions({ ctx, ...mine, sheet: sheetOf(userId, prefs, ctx) });
 
-/** Tus sesiones de gym que están en el teléfono, con lo que aún no sube. */
+/** Tus sesiones de gym que están en el teléfono, con lo que aún no sube y lo que venía cargado en cada una. */
 export function gymOnPhone(userId: string, entries: OutboxEntry[]): GymActivity[] {
   const day = readCache<DayData>(dayKey(userId))?.value;
-  return day ? activitiesOf(withPending(day, entries)).filter((a): a is GymActivity => a.type === 'gym') : [];
+  return day ? markCared(activitiesOf(withPending(day, entries))) : [];
 }

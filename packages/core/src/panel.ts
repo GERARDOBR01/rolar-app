@@ -78,6 +78,7 @@ export function partLoad(a: Activity): Record<Part, number> {
 }
 
 const left = (load: number, at: string, part: Part, now: number) => {
+  if (!load) return 0;
   const hours = (now - Date.parse(at)) / 3_600_000;
   return hours < 0 ? 0 : load * 0.5 ** (hours / HALF_LIFE_H[part]);
 };
@@ -131,7 +132,7 @@ export interface PartState {
 }
 
 export function bodyParts(activities: Activity[], now: number, pains: Pick<Pain, 'joint'>[] = []): PartState[] {
-  const loads = activities.map((a) => ({ at: a.at, load: partLoad(a) }));
+  const loads = activities.map((a) => ({ at: a.at, load: loadOf(a) }));
   return PARTS.map((part) => {
     const fatigue = loads.reduce((n, a) => n + left(a.load[part], a.at, part, now), 0);
     return { part, name: PART_NAME[part], level: levelOf(fatigue), state: zoneState(fatigue), hurts: pains.some((p) => PART_JOINTS[part].includes(p.joint)) };
@@ -227,3 +228,46 @@ export function strengthNow(activities: Activity[], today: string): Strength[] {
 
 /** «En tu mejor marca», «Cerca de tu mejor marca» o «Volviendo». */
 export const strengthWord = (ratio: number): string => (ratio >= 0.985 ? 'En tu mejor marca' : ratio >= 0.9 ? 'Cerca de tu mejor marca' : 'Volviendo a tu nivel');
+
+// ============ QUÉ VENÍA CARGADO CUANDO ENTRENASTE ============
+
+/** Cuánto antes pudiste abrir la hoja: lo que venía cargado en la mañana cuenta aunque entrenes en la tarde. */
+const OPENED_BEFORE_H = 8;
+/** Cuántas sesiones y clases trae el teléfono. Si vienen completas, de las más viejas ya no se sabe qué hubo antes. */
+const ON_PHONE = { gym: 40, bjj: 30 } as const;
+
+/** La carga de una sesión no cambia: se calcula una vez. */
+const LOADS = new WeakMap<Activity, Record<Part, number>>();
+function loadOf(a: Activity): Record<Part, number> {
+  const known = LOADS.get(a);
+  if (known) return known;
+  const load = partLoad(a);
+  LOADS.set(a, load);
+  return load;
+}
+
+/**
+ * Tus sesiones de gym, cada una con las partes que venían cargadas ese día (`cared`). Se recalcula con lo que entrenaste antes de ella, así no
+ * hay nada nuevo que guardar y vale también para lo de antes (decisión 0086). De lo que ya no se sabe, se supone que sí.
+ */
+export function markCared(activities: Activity[]): GymActivity[] {
+  const all = activities.map((a) => ({ a, t: Date.parse(a.at) })).sort((x, y) => x.t - y.t);
+  const since = (type: 'gym' | 'bjj') => {
+    const own = all.filter(({ a }) => a.type === type);
+    return own.length >= ON_PHONE[type] ? own[0]!.t + 48 * 3_600_000 : -Infinity;
+  };
+  const known = Math.max(since('gym'), since('bjj'));
+  const tired = (before: typeof all, now: number) => PARTS.filter((p) => before.reduce((n, { a }) => n + left(loadOf(a)[p], a.at, p, now), 0) >= LOADED);
+  const cared = new Map<Activity, Part[]>();
+  all.forEach(({ a, t }, k) => {
+    if (a.type !== 'gym') return;
+    // Lo de hace más de diez días ya no pesa.
+    const before = all.slice(0, k).filter((x) => t - x.t < 240 * 3_600_000);
+    cared.set(a, t < known ? [...PARTS] : [...new Set([...tired(before, t), ...tired(before, t - OPENED_BEFORE_H * 3_600_000)])]);
+  });
+  return activities.flatMap((a) => {
+    if (a.type !== 'gym') return [];
+    const parts = cared.get(a)!;
+    return [parts.length ? { ...a, cared: parts } : a];
+  });
+}

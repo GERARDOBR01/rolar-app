@@ -1,11 +1,12 @@
 // Lo que viene (decisión 0056): los próximos días, con las mismas reglas que deciden Hoy. Se vive cada día por adelantado
 // como si hicieras lo que toca, y el siguiente se decide con eso. Es una idea y no una promesa: lo que hagas, cómo llegues
 // y lo que te duela lo acomodan. Puro: la pantalla solo pinta esto.
-import { dateOf, type Activity, type GymActivity } from './activity';
+import { dateOf, type Activity } from './activity';
 import { FOCUS, type Focus } from './body';
 import { campFor } from './camp';
 import { bjjDefaults } from './fatigue';
 import { addDays, capitalize, daysBetween, futureDay } from './dates';
+import { markCared } from './panel';
 import { scheduledBjj, type BjjSchedule } from './profile';
 import { effortOf, recommend, type DayContext, type DayOption, type NextBjj } from './recommend';
 import { buildRoutine } from './routine';
@@ -51,7 +52,7 @@ export function daysAhead({ ctx, marked, schedule, todayOption, templates, days 
   function doGym(o: DayOption, date: string) {
     if (!o.focus) return;
     const intensity = o.kind === 'light' ? ('light' as const) : ('train' as const);
-    const history = acts.filter((a): a is GymActivity => a.type === 'gym');
+    const history = markCared(acts);
     const template = plan.find((t) => t.id === o.template);
     const how = { intensity, grow: !!o.grow, ...(o.trim ? { trim: o.trim } : {}), ...(o.care ? { care: o.care } : {}), history, pains, today: date };
     const routine = template ? routineFromTemplate({ template, ...how }) : buildRoutine({ focus: o.focus, whole: !!o.whole, ...how });
