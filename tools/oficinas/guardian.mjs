@@ -7,7 +7,8 @@
 import { execFileSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 
-import { contexto, correr, git } from './oficina.mjs';
+import { cargar, OFICINAS } from './lista.mjs';
+import { contexto, correrOficina, git } from './oficina.mjs';
 
 const REPO = 'GERARDOBR01/rolar-app';
 /** Lo que tiene que haber pasado en GitHub, y con qué archivos hace falta. El recorrido es el emulador de Android. */
@@ -29,9 +30,26 @@ export function dudas(cambios) {
   toca(/^(web\/legal\/|LICENCIA\.md$)/, 'cambia lo que se le promete a la gente');
   toca(/^apps\/mobile\/(app\.json|eas\.json|plugins\/)/, 'cambia la app nativa: los teléfonos de ahora necesitan un APK nuevo');
   nuevas(/(^|\/)package\.json$/, /^\s*"(@?[\w./-]+)":\s*"([~^]?\d|https?:|git|file:)/);
-  toca(/^tools\/oficinas\/seguridad\/aceptado\.mjs$/, 'se aceptó un riesgo, o cambió uno aceptado');
+  toca(/^tools\/oficinas\/[^/]+\/aceptado\.mjs$/, 'se aceptó un riesgo, o cambió uno aceptado');
   nuevas(/^\.github\/workflows\//, /^\s*(contents|actions|packages|id-token|pull-requests|deployments|secrets):\s*(write|inherit)|pull_request_target|\$\{\{\s*secrets\./);
   toca(/(^|\/)CLAUDE\.md$/, 'cambian las reglas del proyecto');
+  // Con qué se decide: si cambia quien revisa, no basta con que él mismo diga que está bien.
+  toca(/^tools\/oficinas\/((guardian|oficina|revisar)\.mjs|seguridad\/(oficinas|flujos)\.mjs)$/, 'cambia con qué se revisa todo lo demás');
+  nuevas(/^tools\/oficinas\/.*(?<!\.test)\.mjs$/, /\bdonde: *(?!'repo')\S|\bdonde['"]?\]?\s*=/);
+  // La lista: agregar una oficina es de todos los días; cualquier otra cosa puede esconder una regla.
+  nuevas(/^tools\/oficinas\/lista\.mjs$/, /^(?!\s*(\/\/|\/\*\*|export const OFICINAS = \[[^\]]*\];\s*$)).*\S/);
+  // Con qué corren las pruebas de la app: un `"test": "true"` las apaga en verde.
+  nuevas(/(^|\/)package\.json$/, /^\s*"(pre|post)?(test|typecheck|lint)":/);
+  toca(/(^|\/)(vitest|vite|eslint)\.config\.\w+$|(^|\/)tsconfig[\w.]*\.json$/, 'cambia cómo se revisa el código');
+  nuevas(/^\.github\/workflows\//, /continue-on-error|^\s*(- )?(if|shell|paths-ignore|branches-ignore):|\|\|\s*true|\bset \+e\b|\bexit 0\b/);
+  nuevas(/^tools\/prueba\//, /\|\|\s*(true|:)|\bset \+e\b|\bexit 0\b|\bmal=0\b/);
+  const quitados = (re, sin) => cambios.filter((c) => re.test(c.archivo)).forEach((c) => {
+    const n = c.menos.filter((l) => l.trim() && !/^\s*(#|\/\/)/.test(l) && !sin.test(l) && !c.mas.includes(l)).length;
+    if (n) d.push(`${c.archivo}: se quitan o cambian ${n} líneas de lo que se prueba`);
+  });
+  quitados(/^\.github\/workflows\//, /^\s*(- )?uses:/);
+  quitados(/^tools\/prueba\/.*\.(sh|py|mjs)$/, /^$/);
+  quitados(/^tools\/oficinas\/(seguridad\/mutantes\.test|tecnica\/robot)\.mjs$/, /^\s*(await page\.waitForTimeout|async ')/);
 
   // Pruebas: que no desaparezcan sin que alguien lo diga. Un archivo que se mueve sale como quitado y agregado: se compensa.
   const PRUEBA = /\b(it|test|describe)(\.each)?\(/;
@@ -41,11 +59,32 @@ export function dudas(cambios) {
   for (const c of cambios.filter((x) => x.estado === 'D' && /\.test\./.test(x.archivo))) d.push(`${c.archivo}: se borró un archivo de pruebas`);
   nuevas(/\.(test\.(ts|tsx|mjs)|test-d\.ts)$/, /^\s*(it|test|describe)\.(skip|only|todo)\(/);
 
+  // Las reglas y las oficinas: el guardián corre las de la rama, así que una que se quita no reclama. Lo dice él.
+  const reglasDe = (k) => new Set(cambios.filter((c) => /^tools\/oficinas\/.*(?<!\.test)\.mjs$/.test(c.archivo)).flatMap((c) => {
+    const o = c.archivo.split('/')[2];
+    return c[k].flatMap((l) => (o === 'lista.mjs' ? (/OFICINAS = \[(.*)\]/.exec(l)?.[1].match(/\w+/g) ?? []).map((x) => `la oficina «${x}»`) : [...l.matchAll(/^\s*(?:\{\s*)?id: '([a-z0-9-]+)'/g)].map((m) => `la regla «${m[1]}» de ${o}`)));
+  }));
+  const siguen = reglasDe('mas');
+  for (const x of reglasDe('menos')) if (!siguen.has(x)) d.push(`desaparece ${x}`);
+
   // Los ids del catálogo son permanentes: los registros de la gente los guardan.
   const ids = (k) => new Set(cambios.filter((c) => /^packages\/catalog\/src\//.test(c.archivo) && !/\.test\./.test(c.archivo)).flatMap((c) => c[k].flatMap((l) => [...l.matchAll(/\bid:\s*'([a-z0-9_]+)'/g)].map((m) => m[1]))));
   const quedan = ids('mas');
   for (const x of ids('menos')) if (!quedan.has(x)) d.push(`catálogo: desaparece el id «${x}», que puede estar en lo que ya anotó alguien`);
   return [...new Set(d)];
+}
+
+/** Lo que dice una oficina: { fallas, bien }. Una regla del repo que no se pudo revisar aquí es «no»; las que miran la red se nombran. */
+export function escuchar(nombre, resultados) {
+  const de = (e) => resultados.filter((x) => x.estado === e);
+  const ciegas = de('sin revisar').filter((x) => x.regla.donde === 'repo');
+  const fallas = [
+    ...de('falla').map((x) => `oficina de ${nombre}, ${x.regla.id}: ${x.hallazgos[0]?.texto ?? x.regla.que}`),
+    ...ciegas.map((x) => `oficina de ${nombre}, ${x.regla.id}: no se pudo revisar (${x.hallazgos[0]?.texto})`),
+  ];
+  const otras = de('sin revisar').filter((x) => !ciegas.includes(x)).map((x) => x.regla.id);
+  const bien = `oficina de ${nombre}: ${resultados.length - de('sin revisar').length} reglas sin fallas${otras.length ? `; aquí no se miran: ${otras.join(', ')}` : ''}`;
+  return { fallas, bien: fallas.length ? [] : [bien] };
 }
 
 /** De los resultados a una respuesta. `pruebas` son textos de lo que falta o falla. */
@@ -79,6 +118,9 @@ export function flujosQueFaltan(flujos, corridas, archivos) {
   });
 }
 
+/** Cuenta como recorrido el que pasó por todo: ni saltado, ni a mano con una sola parte (lo dice su título: run-name). */
+export const recorridoEntero = (c) => c.conclusion !== 'skipped' && !/solo letra grande/.test(c.display_title ?? '');
+
 async function principal() {
   const fallas = [];
   const bien = [];
@@ -94,19 +136,18 @@ async function principal() {
   const cambios = leerCambios(base, cabeza);
   const archivos = cambios.map((c) => c.archivo);
 
-  for (const nombre of ['seguridad', 'tecnica', 'diseno']) {
-    const { reglas } = await import(`./${nombre}/reglas.mjs`);
-    const r = await correr(reglas, contexto(), { codigo: true });
-    const mal = r.filter((x) => x.estado === 'falla');
-    for (const x of mal) fallas.push(`oficina de ${nombre}, ${x.regla.id}: ${x.hallazgos[0]?.texto ?? x.regla.que}`);
-    if (!mal.length) bien.push(`oficina de ${nombre}: ${r.filter((x) => x.estado !== 'sin revisar').length} reglas sin fallas`);
+  for (const nombre of OFICINAS) {
+    const r = escuchar(nombre, await correrOficina(() => cargar(nombre), contexto(), { codigo: true }));
+    fallas.push(...r.fallas);
+    bien.push(...r.bien);
   }
 
   try {
     const corridas = {};
     for (const f of FLUJOS) corridas[f.archivo] = (await api(`repos/${REPO}/actions/workflows/${f.archivo}/runs?head_sha=${cabeza}&per_page=5`)).workflow_runs;
     // Un push sin la palabra [recorrido] deja una corrida con todo saltado: no probó nada, así que no cuenta.
-    corridas['recorrido.yml'] = corridas['recorrido.yml'].filter((c) => c.conclusion !== 'skipped');
+    // Tampoco la que solo pasó por la letra grande.
+    corridas['recorrido.yml'] = corridas['recorrido.yml'].filter(recorridoEntero);
     const faltan = flujosQueFaltan(FLUJOS, corridas, archivos);
     fallas.push(...faltan);
     if (!faltan.length) bien.push('en GitHub, todo en verde sobre este commit');

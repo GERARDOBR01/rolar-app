@@ -87,6 +87,6 @@ export function withMatWork(routine: Routine, ctx: MatWorkContext): Routine {
   if (ctx.size && ctx.size <= 3 && routine.intensity !== 'light') return routine;
   const work = matWork(routine, ctx, routine.exercises.length > 4 && routine.intensity !== 'light' ? 2 : 1);
   if (!work.length) return routine;
-  const plan = planWith({ history: ctx.activities.filter((a): a is GymActivity => a.type === 'gym'), intensity: routine.intensity, pains: ctx.pains, today: ctx.today, style: 'athlete' });
+  const plan = planWith({ history: ctx.activities.filter((a): a is GymActivity => a.type === 'gym'), intensity: routine.intensity, pains: ctx.pains, today: ctx.today, style: 'athlete', ...(ctx.fit ? { fit: ctx.fit } : {}) });
   return { ...routine, exercises: [...routine.exercises, ...work.map(({ id, need }) => ({ ...plan(id), mat: need }))] };
 }

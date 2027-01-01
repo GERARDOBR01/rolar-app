@@ -6,7 +6,7 @@ import { divisionAbove, foodPlan, weighInLines, weighInPlan } from './weigh-in';
 
 const TODAY = '2026-12-06';
 const flat = (kg: number, n = 21) => weightTrend(Array.from({ length: n }, (_, i) => ({ day: addDays(TODAY, i - n + 1), kg })), TODAY);
-const ME: AthleteProfile = { ...EMPTY_ATHLETE, born_year: 1996, sex: 'male', division: 'gi_m_ligero' };
+const ME: AthleteProfile = { ...EMPTY_ATHLETE, height_cm: 178, born_year: 1996, sex: 'male', division: 'gi_m_ligero' };
 const plan = (trendKg: number, daysAhead: number, profile = ME) =>
   weighInPlan({ profile, trend: flat(trendKg), tournamentOn: addDays(TODAY, daysAhead), today: TODAY, energy: 2800 });
 
@@ -28,8 +28,8 @@ describe('llegar a tu peso', () => {
     expect(p.status).toBe('easy');
     expect(p.toLose).toBe(2);
     expect(p.weeklyNeeded).toBe(0.3);
-    expect(p.deficit).toBeGreaterThan(300);
-    expect(p.deficit).toBeLessThan(500);
+    // 2 kg en 8 semanas: 0.25 por semana, sin redondear a 0.3.
+    expect(p.deficit).toBe(280);
   });
 
   it('más de 1 % por semana no se planea: dice la categoría de arriba', () => {

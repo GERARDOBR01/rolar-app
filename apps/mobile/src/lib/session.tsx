@@ -3,10 +3,12 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from '
 
 import { clearExports } from './export';
 import { forgetNotifications, restoreGymReminders } from './notify';
+import { forgetPlace } from './place';
 import { readPrefs, syncPrefs } from './prefs';
 import { reminderOf } from './prefs-cloud';
 import { stopAlarm } from './rest-timer';
-import { supabase } from './supabase';
+import { openSession } from './stored-session';
+import { storedSession, supabase } from './supabase';
 
 interface SessionState {
   session: Session | null;
@@ -30,18 +32,23 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       setState({ session, loading: false });
     };
     let restored: string | undefined;
-    supabase.auth.getSession().then(({ data }) => set(data.session));
+    openSession(supabase.auth, storedSession, set).catch(() => set(storedSession()));
     const { data } = supabase.auth.onAuthStateChange((event, session) => {
-      // Al salir, al vencer la sesión o al borrar la cuenta: sus avisos se van con ella.
+      // Al abrir sin señal contesta que no hay sesión aunque sí la hay: de abrir se encarga openSession.
+      if (event === 'INITIAL_SESSION' && !session) return;
+      // Al salir, al vencer la sesión o al borrar la cuenta: sus avisos y el color de su lugar se van con ella.
       if (event === 'SIGNED_OUT') {
         restored = undefined;
         clearExports();
         stopAlarm();
         forgetNotifications();
+        forgetPlace();
       }
       set(session);
       // Una vez por cuenta, entres como entres (con tu contraseña, con Google o por «Olvidé mi contraseña»).
       if (session && session.user.id !== restored) {
+        // Otra cuenta sin haber salido de la anterior (el enlace de «Olvidé mi contraseña»): su lugar no es el de esta.
+        if (restored) forgetPlace();
         restored = session.user.id;
         restoreGymReminders(reminderOf(readPrefs(restored)));
       }

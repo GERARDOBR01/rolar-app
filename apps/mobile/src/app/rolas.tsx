@@ -7,7 +7,7 @@ import { ScrollView, Text, View } from 'react-native';
 
 import { Button, Choice, Group, GroupBox, Muted } from '@/components/ui';
 import { useYear } from '@/lib/year';
-import { makeStyles, space, toneOf, type, useTheme } from '@/theme';
+import { kindTone, makeStyles, space, type, useTheme } from '@/theme';
 
 const PERIODS = [
   { value: 56, label: '8 semanas' },
@@ -65,7 +65,7 @@ export default function Rolas() {
       <Counts title="Lo que te sale" rows={s.subs} />
       <Counts title="Lo que te hacen" rows={s.tapped} />
       <Counts title="Lo que has trabajado" rows={s.topics} />
-      <Button label="Anotar jiu jitsu" tone={toneOf(1, scheme)} onPress={() => router.push({ pathname: '/jiu-jitsu', params: { modo: 'anotar' } })} />
+      <Button label="Anotar jiu jitsu" tone={kindTone('bjj', scheme)} onPress={() => router.push({ pathname: '/jiu-jitsu', params: { modo: 'anotar' } })} />
     </ScrollView>
   );
 }

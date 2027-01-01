@@ -30,6 +30,7 @@ export function ExerciseActions({
   exerciseId,
   anchor = null,
   preview,
+  plates = null,
   feel,
   onFeel,
   onAction,
@@ -41,6 +42,8 @@ export function ExerciseActions({
   anchor?: Anchor | null;
   /** La fila tocada, para verla levantada. */
   preview?: ReactNode;
+  /** Los discos de su peso, si va en barra (components/PlateBar.tsx). */
+  plates?: ReactNode;
   /** Cómo se sintió, si ya lo dijiste. */
   feel?: Feel | null;
   /** Sin esto no se ofrece (por tiempo, o sin series). */
@@ -102,10 +105,11 @@ export function ExerciseActions({
     });
   }
 
-  if (anchor) return <Menu visible={exerciseId !== null} anchor={anchor} items={items} preview={preview} {...(askJoint ? { note: ASK } : askFeel ? { note: ASK_FEEL } : {})} onClose={close} />;
+  if (anchor) return <Menu visible={exerciseId !== null} anchor={anchor} items={items} preview={preview} top={askJoint || askFeel ? null : plates} {...(askJoint ? { note: ASK } : askFeel ? { note: ASK_FEEL } : {})} onClose={close} />;
 
   return (
     <BottomSheet visible={exerciseId !== null} title={exerciseId ? exerciseName(exerciseId) : ''} onClose={close}>
+      {!askJoint && !askFeel && plates}
       {askJoint && <Muted style={styles.note}>{ASK}</Muted>}
       {askFeel && <Muted style={styles.note}>{ASK_FEEL}</Muted>}
       <Group inset={askJoint || askFeel ? space.lg : 56}>

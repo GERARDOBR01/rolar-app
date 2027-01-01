@@ -5,9 +5,9 @@
 // Las reglas deciden (packages/core): aquí solo se pintan. Funciona sin señal con lo último guardado y lo del buzón.
 import type { Joint } from '@rolar/catalog';
 import {
+  catDay,
   draftTitle,
   activityTitle,
-  addDays,
   bjjDefaults,
   bjjToConfirm,
   bodyParts,
@@ -23,21 +23,15 @@ import {
   foodPlan,
   healthNotice,
   isLeftOpen,
-  isMatDay,
   dayMonth,
   JOINT,
   localDate,
   longDate,
-  matDays,
-  energyFromBody,
   intentionIdeas,
   matIntention,
-  nearness,
   parseBjjNote,
-  nextInPlan,
   painToRecheck,
   progressOf,
-  recommend,
   relativeDay,
   sickPhase,
   sceneKind,
@@ -45,22 +39,21 @@ import {
   sessionFocus,
   techniqueOfWeek,
   thousands,
-  trainingFor,
+  matToday,
+  trainingToday,
+  trainsYoung,
   weekStamps,
   tomorrowShort,
   weighInLines,
   weighInsOf,
   weightTrend,
-  withMisses,
-  withPlan,
-  withTime,
   type Activity,
   type Belt,
   type DayOption,
   type DayStamp as Day,
   type Draft,
-  type Energy,
   painSign,
+  YOUNG_LINE,
 } from '@rolar/core';
 import { randomUUID } from 'expo-crypto';
 import { router, useFocusEffect } from 'expo-router';
@@ -84,23 +77,26 @@ import { scheduleGymReminders } from '@/lib/notify';
 import { endDay, putPain, withCheck } from '@/lib/pains';
 import { useAthleteDays } from '@/lib/athlete';
 import { useOnAwake } from '@/lib/awake';
+import { useBodyEnergy } from '@/lib/body-energy';
 import { useCached } from '@/lib/cache';
 import { useComebacks } from '@/lib/comebacks';
 import { clearDraft, dayKey, readDraft } from '@/lib/draft';
-import { dayContext, fetchDay, toLogged, withPending, type PainRow, type PendingParse } from '@/lib/history';
+import { contextOf, optionsOf } from '@/lib/day-plan';
+import { fetchDay, toLogged, withPending, type PainRow, type PendingParse } from '@/lib/history';
 import { useIntention } from '@/lib/intention';
-import { readBody } from '@/lib/health';
 import { useMisses } from '@/lib/misses';
 import { useTimeToday } from '@/lib/time-today';
+import { useDayPart, usePlaceOfToday } from '@/lib/place';
 import { useOutbox } from '@/lib/outbox';
 import { outboxName, type OutboxKind } from '@/lib/outbox-steps';
+import { useKeepsakes, useKeepsakesFrom } from '@/lib/keepsakes';
 import { readPrefs, useLook, usePrefs, WELCOME_VERSION } from '@/lib/prefs';
 import { sceneFor } from '@/lib/scenes';
 import { useSession } from '@/lib/session';
 import { useTemplates } from '@/lib/templates';
 import { describe, type Upload } from '@/lib/upload-steps';
 import { useUploads } from '@/lib/uploads';
-import { cartelColors, font, makeStyles, posterSize, radius, sceneColors, space, toneOf, type, useTheme, type Tone } from '@/theme';
+import { cartelColors, font, kindTone, makeStyles, posterSize, radius, sceneColors, space, type, useTheme, type Tone } from '@/theme';
 
 /** La hora de un día local como ISO, para anotar algo de ayer sin hora. */
 function atLocal(date: string, hour: number): string {
@@ -110,14 +106,16 @@ function atLocal(date: string, hour: number): string {
 
 export default function Hoy() {
   const styles = useStyles();
-  const { color, scheme } = useTheme();
+  const { color, scheme, tone } = useTheme();
   const insets = useSafeAreaInsets();
   const room = useTabRoom();
   const { fontScale } = useWindowDimensions();
   const screen = useScreen();
   // En los lugares (decisión 0029), la escena del día va arriba a todo lo ancho y el monito vive en ella.
   const lugares = useLook() === 'lugares';
-  const userId = useSession().session?.user.id;
+  const user = useSession().session?.user;
+  const userId = user?.id;
+  const since = user?.created_at;
   const { pending: queue, finished, retryNow, retry, discard } = useUploads();
   const outbox = useOutbox();
   const [refreshing, setRefreshing] = useState(false);
@@ -169,23 +167,14 @@ export default function Hoy() {
 
   const today = localDate(new Date(now));
   // Tu sueño y tu pulso (Health Connect), si lo conectaste en Tú: llenan «Cómo llegas» si no lo dijiste tú.
-  const [body, setBody] = useState<{ energy: Energy; reason: string } | null>(null);
-  useEffect(() => {
-    let off = false;
-    (mine.health ? readBody(today) : Promise.resolve(null)).then((b) => !off && setBody(b ? energyFromBody(b) : null));
-    return () => {
-      off = true;
-    };
-  }, [mine.health, today]);
+  const body = useBodyEnergy(today, !!mine.health);
   const data = useMemo(() => (day.data ? withPending(day.data, outbox.entries) : null), [day.data, outbox.entries]);
   // Tus días fijos de jiu jitsu cuentan como el próximo, salvo que marques otro a mano.
   const ctx = useMemo(() => {
     if (!data) return null;
     // Y tus días de gym (bienvenida o Tú): un día que no es de gym va a descanso.
-    const base = dayContext(data, new Date(now), { schedule: mine.bjj, answered: mine.bjjAnswered }, mine.painChecks);
-    // Lo que tú digas manda; si no dijiste nada, lo que dice tu cuerpo.
-    return { ...base, energy: base.energy ?? body?.energy ?? null, gymDays: mine.gymDays, sick: mine.sick };
-  }, [data, now, mine.bjj, mine.bjjAnswered, mine.gymDays, mine.painChecks, mine.sick, body]);
+    return contextOf(data, new Date(now), mine, since, body?.energy ?? null);
+  }, [data, now, mine, since, body]);
   // Enfermo no hay clase, ni días que planear, ni intención: solo recuperarte (decisión 0061).
   const ill = !!ctx && sickPhase(mine.sick, ctx.activities, today)?.phase === 'sick';
   const bodySays = body && !data?.energy[today] ? body : null;
@@ -194,14 +183,17 @@ export default function Hoy() {
   const { misses } = useMisses();
   const { minutes } = useTimeToday(today);
   const options = useMemo(() => {
-    if (!ctx) return [];
-    const routine = nextInPlan(routines.templates, ctx.pains);
-    return withTime(withMisses(withPlan(recommend(ctx), routine, ctx.pains), misses, today), minutes, routine);
-  }, [ctx, routines.templates, misses, today, minutes]);
+    if (!ctx || !userId) return [];
+    return optionsOf(userId, mine, ctx, { templates: routines.templates, misses, minutes });
+  }, [ctx, userId, mine, routines.templates, misses, minutes]);
+  // Una señal de alarma o dolor en demasiadas zonas: hoy ni gym ni clase, y nada que distraiga (decisión 0085).
+  const stop = !!options[0]?.stop;
+  const alarmed = mine.alarm?.day === today && mine.alarm.level === 'now';
   // Si cambia algo de tu día (también desde «Cambiar el día»), se vuelve a lo primero que propone. «Era mucho» o «Muy largo»
   // acomodan la opción que estabas viendo: esa se queda a la vista.
   const dayKeyNow = JSON.stringify([
     ill,
+    stop,
     data?.energy[today] ?? null,
     minutes,
     data?.pains.filter((p) => p.level >= 2).map((p) => p.joint) ?? [],
@@ -217,34 +209,27 @@ export default function Hoy() {
   const [aheadOpen, setAheadOpen] = useState(false);
   const firstOption = options[0] ?? null;
   const ahead = useMemo(
-    () => (ctx && !ill ? daysAhead({ ctx, marked: data?.nextBjj ?? null, schedule: mine.bjj, todayOption: firstOption, templates: routines.templates }) : []),
-    [ctx, ill, data?.nextBjj, mine.bjj, firstOption, routines.templates],
+    () => (ctx && !ill && !stop ? daysAhead({ ctx, marked: data?.nextBjj ?? null, schedule: mine.bjj, todayOption: firstOption, templates: routines.templates }) : []),
+    [ctx, ill, stop, data?.nextBjj, mine.bjj, firstOption, routines.templates],
   );
-  const notice = ctx && !ill ? healthNotice({ activities: ctx.activities, pains: ctx.pains, today }) : null;
-  const askBjj = ctx && !ill ? bjjToConfirm(ctx.askBjj ?? null, ctx.activities, today) : null;
+  const notice = ctx && !ill && !stop ? healthNotice({ activities: ctx.activities, pains: ctx.pains, today }) : null;
+  const askBjj = ctx && !ill && !stop ? bjjToConfirm(ctx.askBjj ?? null, ctx.activities, today) : null;
   const doneToday = ctx?.activities.filter((a) => dateOf(a) === today) ?? [];
   // Ya fuiste a jiu jitsu y quieres gym también: solo las opciones de gym (vienen suaves, ver recommend).
   const [alsoGym, setAlsoGym] = useState(false);
   const gymOptions = options.filter((o) => o.focus);
   const shownOptions = alsoGym ? gymOptions : options;
   const shown = shownOptions.length ? shownOptions[pick % shownOptions.length]! : null;
-  const matDay = !!ctx && !ill && isMatDay(ctx.nextBjj, ctx.activities, today);
+  const matDay = !!ctx && matToday(ctx, options);
   const toReview = data?.toReview ?? [];
   // Lo que toca comer hoy (decisión 0030): la misma cuenta que Comida, con lo que te toca entrenar. Sin peso, nada.
   const athlete = useAthleteDays();
   const weights = useMemo(() => weightTrend(weighInsOf(athlete.days), today), [athlete.days, today]);
   const food = useMemo(() => {
     if (!ctx) return null;
-    const training = trainingFor({
-      activities: ctx.activities,
-      day: today,
-      dateOf: (at) => localDate(new Date(at)),
-      matDay,
-      gymDays: ill ? null : mine.gymDays,
-      gymMinutes: mine.minutes,
-    });
+    const training = trainingToday(ctx, options, mine.minutes);
     return foodPlan({ profile: mine.athlete, trend: weights, today, training, tournamentOn: data?.tournamentOn ?? null });
-  }, [ctx, ill, today, matDay, mine.gymDays, mine.minutes, mine.athlete, weights, data?.tournamentOn]);
+  }, [ctx, options, today, mine.minutes, mine.athlete, weights, data?.tournamentOn]);
   // En campamento, la primera línea del plan del pesaje va bajo la comida.
   const campLine =
     food?.camp && data?.tournamentOn
@@ -252,11 +237,9 @@ export default function Hoy() {
       : null;
 
   const plan = { nextBjj: ctx?.nextBjj ?? null, schedule: mine.bjj };
-  const near = ctx ? nearness(today, matDays(ctx.activities, plan, today, addDays(today, -2), addDays(today, 2))) : 0.5;
-  const tone = toneOf(near, scheme);
   // Tu intención en el tapete, el día de tu clase y el día antes (core/intention.ts).
   const { chosen, choose } = useIntention();
-  const reminder = ctx && !ill ? matIntention(ctx.activities, plan, mine.belt, today, chosen, mine.techLevels) : null;
+  const reminder = ctx && !ill && !stop ? matIntention(ctx.activities, plan, mine.belt, today, chosen, mine.techLevels) : null;
 
   function answerBjj(went: boolean) {
     if (!askBjj) return;
@@ -312,7 +295,8 @@ export default function Hoy() {
     setPick(0);
   }
 
-  const finishedToday = !draft && doneToday.length > 0 && !!data && !alsoGym;
+  // Con una señal de alarma manda el aviso, aunque ya hayas entrenado (la orina oscura sale después) o haya una sesión abierta.
+  const finishedToday = !alarmed && !draft && doneToday.length > 0 && !!data && !alsoGym;
 
   // El monito de la escena: el del entreno en curso, el de lo que ya hiciste o el de cada opción del día.
   // Hiciste el gym y falta la clase: el día todavía no está listo (decisión 0059).
@@ -326,9 +310,14 @@ export default function Hoy() {
       : shownOptions.map((o) => poseOf(o, mat));
   const heroAt = draft || finishedToday || !shownOptions.length ? 0 : pick % shownOptions.length;
   const firstPose = heroPoses[0];
-  // Solo en los lugares y cuando ya se sabe qué toca: pedirla hace avanzar la vuelta de ese tipo de lugar.
-  const scene =
-    lugares && firstPose ? sceneFor(sceneKind({ mat: finishedToday ? !gymDone : mat, gym: firstPose !== 'rest' && firstPose !== 'bjj' }), today) : null;
+  // Cuando ya se sabe qué toca: pedirla hace avanzar la vuelta de ese tipo de lugar.
+  const place = firstPose ? sceneFor(sceneKind({ mat: finishedToday ? !gymDone : mat, gym: firstPose !== 'rest' && firstPose !== 'bjj' }), today) : null;
+  const keepsakes = useKeepsakes(userId);
+  useKeepsakesFrom(userId, ctx?.activities, today);
+  const part = useDayPart();
+  usePlaceOfToday(place?.id ?? null);
+  const scene = lugares ? place : null;
+  const light = scene?.at[part];
   // Entera si cabe; si no, se recorta el cielo para que el botón no quede tan abajo (nunca menos que la fecha y el monito).
   const fullScene = (screen.width * SCENE_BOX.height) / SCENE_BOX.width;
   // Con una pregunta arriba, la escena le hace lugar: si no, el botón principal quedaba detrás de la barra.
@@ -340,7 +329,7 @@ export default function Hoy() {
   const heroHeight = Math.round(Math.min(fullScene, Math.max(screen.height - room - (BELOW_SCENE + (asks || (reminder ? NOTE_ROOM : 0))) * fontScale, insets.top + MIN_SCENE)));
   // Sobre la escena, la hora va del color que más se lee en ella (`dark`, medido al generarla), también en
   // modo oscuro. Al salir, como siempre.
-  const onDark = Boolean(lugares && scene?.dark);
+  const onDark = Boolean(lugares && light?.dark);
   useFocusEffect(
     useCallback(() => {
       if (!lugares) return;
@@ -360,6 +349,8 @@ export default function Hoy() {
         {lugares ? (
           <SceneHero
             scene={scene}
+            keepsakes={keepsakes}
+            cat={catDay(today)}
             poses={heroPoses}
             at={heroAt}
             onAt={setPick}
@@ -460,7 +451,7 @@ export default function Hoy() {
                 <Text style={styles.cardTitle}>{capitalize(askBjj.question)}</Text>
                 <Muted>{capitalize(BJJ_KIND_NAME[askBjj.kind])}. Se anota con lo típico; lo corriges en Diario.</Muted>
                 <View style={styles.actions}>
-                  <Button label="Sí" tone={toneOf(1, scheme)} onPress={() => answerBjj(true)} style={styles.small} />
+                  <Button label="Sí" tone={kindTone('bjj', scheme)} onPress={() => answerBjj(true)} style={styles.small} />
                   <Button variant="secondary" label="No fui" onPress={() => answerBjj(false)} style={styles.small} />
                 </View>
               </Card>
@@ -468,7 +459,7 @@ export default function Hoy() {
           </View>
         )}
 
-        {draft ? (
+        {draft && !alarmed ? (
           <InProgress
             draft={draft}
             tone={tone}
@@ -506,7 +497,6 @@ export default function Hoy() {
             at={pick % shownOptions.length}
             onAt={setPick}
             matDay={matDay && !alsoGym}
-            near={near}
             belt={mine.belt}
             hero={!lugares}
             asking={asks > 0}
@@ -516,6 +506,8 @@ export default function Hoy() {
             ideas={reminder && ctx ? intentionIdeas(ctx.activities, mine.belt, today, mine.techLevels) : []}
             onIntention={choose}
             sheet={mine.mode === 'sheet'}
+            young={trainsYoung(mine.athlete.born_year, today)}
+            help={alarmed}
             bodyNote={bodySays?.reason ?? null}
             pains={data?.pains ?? []}
             onSick={ill ? null : () => setSick(true)}
@@ -567,7 +559,7 @@ export default function Hoy() {
         }}
         onClose={() => setAheadOpen(false)}
       />
-      <StatusBand color={lugares ? (scene?.top ?? sceneColors.paper) : color.bg} />
+      <StatusBand color={lugares ? (light?.top ?? sceneColors.paper) : color.bg} />
     </View>
   );
 }
@@ -621,7 +613,6 @@ function Today({
   at,
   onAt,
   matDay,
-  near,
   belt,
   hero,
   asking,
@@ -631,6 +622,8 @@ function Today({
   onIntention,
   bodyNote,
   sheet,
+  young,
+  help,
   pains,
   onPain,
   onSick,
@@ -639,7 +632,6 @@ function Today({
   at: number;
   onAt: (n: number) => void;
   matDay: boolean;
-  near: number;
   belt: Belt;
   /** El monito y su disco van aquí; en los lugares, la escena de arriba ya lo trae y el título va en letra de póster. */
   hero: boolean;
@@ -654,6 +646,10 @@ function Today({
   /** Lo que dice tu cuerpo (Health Connect), si no dijiste cómo llegas. */
   bodyNote: string | null;
   sheet: boolean;
+  /** Menor de edad: con quién entrenar. */
+  young: boolean;
+  /** Contaste una señal de alarma: a quién llamar queda a un toque. */
+  help: boolean;
   /** Lo que duele ahora (con el buzón encima). */
   pains: PainRow[];
   onPain: (joint: Joint, on: boolean) => void;
@@ -661,7 +657,8 @@ function Today({
   onSick: (() => void) | null;
 }) {
   const styles = useStyles();
-  const { scheme } = useTheme();
+  const { tone } = useTheme();
+  const { width } = useScreen();
   const size = useHero((reminder ? 52 : 0) + (bodyNote ? 52 : 0) + (asking ? 150 : 0));
   const pager = useRef<ComponentRef<typeof ScrollView>>(null);
   const [hurting, setHurting] = useState(false);
@@ -674,7 +671,6 @@ function Today({
   const hurtLabel = hurt.length > 1 ? `${hurt.length} zonas` : firstHurt ? capitalize(JOINT[firstHurt].name) : 'Me duele';
   const option = options[at]!;
   const pose = poseOf(option, matDay);
-  const tone = toneOf(near, scheme);
   const label = option.kind === 'rest' ? 'Hoy' : option.kind === 'light' ? 'Hoy toca, suave' : 'Hoy toca';
   const title = pose === 'bjj' ? 'Jiu jitsu' : option.title;
 
@@ -696,7 +692,7 @@ function Today({
         >
           {options.map((o) => (
             <View key={o.template ?? (o.whole ? 'todo' : o.focus) ?? 'descanso'} style={[styles.page, { width: size.page }]}>
-              <Persona moving pose={poseOf(o, matDay)} tone={o.kind === 'rest' && !matDay ? toneOf(near, scheme, 'rest') : tone} width={size.wide} belt={belt} />
+              <Persona moving pose={poseOf(o, matDay)} tone={tone} width={size.wide} belt={belt} />
             </View>
           ))}
         </ScrollView>
@@ -717,11 +713,12 @@ function Today({
           accessibilityRole="header"
           // Ya es enorme: con letra grande no crece más, para que el botón siga a la vista en un teléfono chico.
           maxFontSizeMultiplier={1}
-          style={[styles.poster, posterSize(title)]}
+          style={[styles.poster, posterSize(title, width - space.xl * 2)]}
         >
           {title}
         </Text>
         {option.reasons.length > 0 && <Text style={styles.reason}>{option.reasons.join(' ')}</Text>}
+        {young && option.focus && <Text style={styles.reason}>{YOUNG_LINE}</Text>}
         {notice && <Text style={styles.notice}>{notice}</Text>}
         {bodyNote && <MatNote label="Según Health Connect" text={bodyNote} />}
         {reminder && (
@@ -744,6 +741,8 @@ function Today({
                 })
               }
             />
+          ) : help ? (
+            <Button cartel label="A quién llamar" tone={tone} onPress={() => router.push('/entrenador')} />
           ) : pose === 'bjj' ? (
             <Button cartel label="Anotar jiu jitsu" tone={tone} onPress={() => router.push({ pathname: '/jiu-jitsu', params: { modo: 'anotar' } })} />
           ) : null}
@@ -935,6 +934,8 @@ function MatNote({ label, text, onPress }: { label: string; text: string; onPres
   return (
     <Pressable
       style={styles.matNote}
+      // Son dos renglones: solos no llegan a 44.
+      hitSlop={{ top: space.xs, bottom: space.xs }}
       disabled={!onPress}
       onPress={onPress}
       accessible
@@ -971,7 +972,7 @@ function Week({ days, onPress }: { days: Day[]; onPress: () => void }) {
     >
       {days.map((d) => (
         <View key={d.date} style={styles.weekDay}>
-          <Text style={[styles.letter, { color: d.today ? toneOf(d.planned ? 1 : d.near, scheme).text : color.muted }]}>{d.letter}</Text>
+          <Text style={[styles.letter, { color: d.today ? kindTone(d.planned ? 'bjj' : 'gym', scheme).text : color.muted }]}>{d.letter}</Text>
           <DayStamp day={d} size={40} />
         </View>
       ))}

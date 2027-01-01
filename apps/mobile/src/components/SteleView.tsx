@@ -34,7 +34,7 @@ const useStyles = makeStyles(({ color }) => ({
   dot: { width: 6, height: 6, borderRadius: 3 },
   rest: { backgroundColor: color.fill },
   gym: { backgroundColor: color.accent },
-  bjj: { backgroundColor: color.bodyMid },
+  bjj: { backgroundColor: color.mapMove },
   both: { backgroundColor: color.accent, borderWidth: 1, borderColor: color.text },
   off: { backgroundColor: color.clear },
 }));

@@ -5,6 +5,19 @@ export function unpackFrame(frame: string): string[] {
   return frame.split('/').map((row) => row.replace(/(\d+)~(.)/g, (_, n: string, c: string) => c.repeat(Number(n))));
 }
 
+/** Un cuadro con otro peinado (figures/hair.ts): solo cambian los tramos que dice, como «renglón:columna:letras». */
+export function applyPatch(rows: readonly string[], patch: string): string[] {
+  const out = [...rows];
+  if (!patch) return out;
+  for (const piece of patch.split('/')) {
+    const [y, x, packed] = piece.split(':') as [string, string, string];
+    const [letters] = unpackFrame(packed);
+    const row = out[Number(y)]!;
+    out[Number(y)] = row.slice(0, Number(x)) + letters! + row.slice(Number(x) + letters!.length);
+  }
+  return out;
+}
+
 /**
  * Un trazo por letra con todos sus pixeles, por tramos de fila: pocas figuras que pintar en vez de miles de cuadritos.
  * `bleed` hace cada tramo un poco más grande, para que no se vean rayitas cuando el pixel no cae entero en la pantalla.

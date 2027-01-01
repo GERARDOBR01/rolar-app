@@ -2,22 +2,28 @@
 // tendencia) y lo demás a un toque, como Oura. Con esto Rolar calcula lo que comes (/comida) y, si compites, cómo llegar
 // a tu peso. Lo de cada día va en lib/athlete.ts (teléfono primero, luego la nube); tus datos, con tus preferencias.
 import {
-  BJJ_MINUTES,
+  asksBornYear,
   bodyLimitOf,
   capitalize,
   currentTrend,
-  dayEnergy,
   dayMonth,
   divisionNow,
   divisionsFor,
+  foodPlan,
   kgIn,
   latestMeasures,
   LIMITS,
+  cutCheck,
+  FRESH_DAYS,
+  lastWeighDay,
+  weighAge,
   MEASURE_NAME,
   MEASURES,
   navyBodyFat,
+  oddWeight,
   RULESET_NAME,
   rulesetOf,
+  splitWeighIns,
   toKg,
   validWeight,
   weekday,
@@ -26,9 +32,7 @@ import {
   WEIGHT_GOAL_NAME,
   WEIGHT_GOALS,
   weighInLines,
-  weighInPlan,
   lastBornYear,
-  mayLose,
   weighInsOf,
   weightTrend,
   type AthleteProfile,
@@ -37,7 +41,7 @@ import {
   type Sex,
 } from '@rolar/core';
 import { router } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -93,6 +97,7 @@ export default function Atleta() {
   const trend = useMemo(() => weightTrend(weighInsOf(athlete.days), today), [athlete.days, today]);
   const now = currentTrend(trend);
   const rate = weeklyRate(trend);
+  const lastWeighed = lastWeighDay(trend);
   const todayEntry = athlete.days.find((d) => d.day === today);
   const measures = useMemo(() => latestMeasures(athlete.days), [athlete.days]);
   const navy = navyBodyFat(a.sex, { height_cm: a.height_cm, neck_cm: measures.neck_cm?.value, waist_cm: measures.waist_cm?.value, hips_cm: measures.hips_cm?.value });
@@ -100,14 +105,22 @@ export default function Atleta() {
 
   // Tu torneo (Tú > Tu plan) y lo que dice el campamento de tu peso.
   const day = useCached(userId ? dayKey(userId) : null, fetchDay);
+  // Si se abrió sin pasar por Hoy no hay nada guardado: se lee, para saber de tu torneo.
+  const { reload } = day;
+  const missing = day.data === null;
+  useEffect(() => {
+    if (missing) void reload();
+  }, [missing, reload]);
   const tournamentOn = useMemo(() => (day.data ? withPending(day.data, outbox.entries).tournamentOn : null), [day.data, outbox.entries]);
   const campLines = useMemo(() => {
     if (now === null || !tournamentOn) return [];
-    const energy = dayEnergy(now, a, today, [{ kind: 'bjj', minutes: BJJ_MINUTES }]);
-    const plan = weighInPlan({ profile: a, trend, tournamentOn, today, energy });
+    const plan = foodPlan({ profile: a, trend, tournamentOn, today, training: [] })?.camp;
     return plan ? weighInLines(plan, { unit, tournamentOn, today, ruleset: rulesetOf(a) }) : [];
   }, [now, tournamentOn, a, today, trend, unit]);
 
+  // Un peso que se sale de lo normal se pregunta antes de guardarlo (decisión 0084).
+  const round = (n: number) => Math.round(toKg(n, unit) * 100) / 100;
+  const odd = (n: number, on: string) => oddWeight(round(n), on, weighInsOf(athlete.days));
   const askWeight = (dayKey_: string, current: number | undefined) =>
     setAsking({
       title: dayKey_ === today ? 'Tu peso de hoy' : `Tu peso del ${dayMonth(dayKey_)}`,
@@ -116,11 +129,15 @@ export default function Atleta() {
       min: Math.round(kgIn(LIMITS.weight_kg[0], unit)),
       max: Math.round(kgIn(LIMITS.weight_kg[1], unit)),
       help: 'En ayunas y después del baño, para que cada día se parezca. Un día alto no mueve tu tendencia.',
-      onSave: (n) => {
-        const kg = Math.round(toKg(n, unit) * 100) / 100;
-        if (validWeight(kg)) athlete.putBody(dayKey_, { weight_kg: kg });
+      check: (n) => {
+        const near = odd(n, dayKey_);
+        return near && { title: `¿Seguro que ${n} ${unit}?`, message: `El ${dayMonth(near.day)} pesaste ${show(near.kg)}. Si fue el dedo, corrígelo.`, yes: 'Sí, guardar' };
       },
-      onRemove: () => athlete.putBody(dayKey_, { weight_kg: undefined }),
+      onSave: (n) => {
+        const kg = round(n);
+        if (validWeight(kg)) athlete.putBody(dayKey_, { weight_kg: kg, weight_sure: odd(n, dayKey_) ? 1 : undefined });
+      },
+      onRemove: () => athlete.putBody(dayKey_, { weight_kg: undefined, weight_sure: undefined }),
     });
 
   const askMeasure = (m: Measure) =>
@@ -137,6 +154,8 @@ export default function Atleta() {
 
   const shown = trend.slice(-span);
   const weighIns = weighInsOf(athlete.days).slice(-8).reverse();
+  // Los que se salen de lo normal y no confirmaste: no cuentan para tu tendencia.
+  const unsure = new Set(splitWeighIns(weighInsOf(athlete.days)).odd.map((w) => w.day));
   // Con tu tendencia de hoy, en tus reglas (si tu categoría es de la lista).
   const fallsIn = divisionNow(a, now);
   const divisionOptions =
@@ -156,7 +175,7 @@ export default function Atleta() {
             {now === null ? '—' : `${kgIn(now, unit)}`}
             <Text style={styles.bigUnit}> {unit}</Text>
           </Text>
-          <Muted>{rateText(rate, unit, now === null)}</Muted>
+          <Muted>{lastWeighed && weighAge(trend, today) > FRESH_DAYS ? `Tu último peso es del ${dayMonth(lastWeighed)}. Anota el de hoy.` : rateText(rate, unit, now === null)}</Muted>
         </View>
 
         {shown.length >= 2 && (
@@ -215,12 +234,16 @@ export default function Atleta() {
                 min: Number(today.slice(0, 4)) - 90,
                 max: lastBornYear(today),
                 int: true,
+                check: (n) =>
+                  asksBornYear(a.born_year, n, today)
+                    ? { title: `¿Naciste en ${n}?`, message: 'Con ese año Rolar te trata como mayor de edad, y cambian tu comida y tu plan de peso. Ponlo solo si es el tuyo.', yes: 'Sí, es mi año' }
+                    : null,
                 onSave: (n) => setAthlete({ born_year: n }),
               })
             }
           />
           <SelectRow label="Sexo" options={SEXES} value={a.sex ?? 'none'} onChange={(v) => setAthlete({ sex: v === 'none' ? null : v })} help="Cambia la fórmula de lo que gastas en reposo y tus categorías." />
-          <SelectRow label="Con tu peso" options={WEIGHT_GOALS.map((g) => ({ value: g, label: WEIGHT_GOAL_NAME[g] }))} value={a.weight_goal} onChange={(weight_goal) => setAthlete({ weight_goal })} help={WEIGHT_GOAL_HELP[mayLose(a.born_year, today)]} />
+          <SelectRow label="Con tu peso" options={WEIGHT_GOALS.map((g) => ({ value: g, label: WEIGHT_GOAL_NAME[g] }))} value={a.weight_goal} onChange={(weight_goal) => setAthlete({ weight_goal })} help={WEIGHT_GOAL_HELP[cutCheck(a, today, trend)]} />
         </Group>
 
         <Group title="Si compites" note="Los límites son los de IBJJF (adultos) y las reglas unificadas de MMA. Revisa el reglamento de tu torneo: cada uno puede cambiarlos.">
@@ -287,12 +310,12 @@ export default function Atleta() {
         </Group>
 
         {weighIns.length > 0 && (
-          <Group title="Tus pesajes" note="Toca uno para corregirlo o quitarlo.">
+          <Group title="Tus pesajes" note={`Toca uno para corregirlo o quitarlo.${weighIns.some((w) => unsure.has(w.day)) ? ' Los que están sin confirmar no mueven tu tendencia: tócalo y guárdalo si es de verdad.' : ''}`}>
             {weighIns.map((w) => (
               <LinkRow
                 key={w.day}
                 label={w.day === today ? 'Hoy' : `${capitalize(dayName(weekday(w.day))).slice(0, 3)} ${dayMonth(w.day)}`}
-                value={show(w.kg)}
+                value={unsure.has(w.day) ? `${show(w.kg)} · sin confirmar` : show(w.kg)}
                 onPress={() => askWeight(w.day, w.kg)}
               />
             ))}

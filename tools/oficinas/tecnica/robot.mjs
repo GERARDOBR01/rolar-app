@@ -38,7 +38,7 @@ const LUNES = '2026-12-14T10:00:00';
 
 const PANTALLAS = [
   '/', '/diario', '/mapa', '/tu', '/atleta', '/comida', '/jiu-jitsu', '/rolas', '/entrenador', '/dolores', '/guia', '/guia/calentar', '/no-me-tocaba', '/rutinas', '/rutinas/libro',
-  '/rutinas/pegar', '/tu-ano', '/ejercicio/bench_press', '/entreno?focus=push&suave=0', '/bienvenida', '/grabar',
+  '/rutinas/pegar', '/tu-ano', '/ejercicio/bench_press', '/entreno?focus=push&suave=0', '/bienvenida', '/licencias', '/grabar',
 ];
 
 async function abrir(browser, { hora = LUNES, mundo = {}, ruta = '/', sitio = url, reloj = false, cpu = 1, pantalla = {} } = {}) {
@@ -140,6 +140,8 @@ const pruebas = {
       ...todas.map((ruta) => [ruta, 'blue', 320, 1]), ['/mapa', 'white', 320, 1], ['/mapa', 'purple', 320, 1], ['/mapa', 'black', 320, 1],
       // Con la letra grande del teléfono, en uno angosto de los comunes.
       ...todas.map((ruta) => [ruta, 'black', 360, 1.3]),
+      // Al doble: lo que piden las guías de accesibilidad (WCAG 1.4.4).
+      ...todas.map((ruta) => [ruta, 'blue', 360, 2]),
     ];
     const lote = async (l) => {
       for (const [ruta, cinta, width, letra] of l) {
@@ -211,6 +213,87 @@ const pruebas = {
     await context.close();
     return [/No se pudo|error/i.test(antes) && 'asusta con un error', /Ver la hoja/.test(t) && 'al abrirla otra vez, no sabe que ya entrenaste', !/Sin conexión/.test(t) && 'no dice que está sin conexión'].filter(Boolean);
   },
+  async 'antes de usar tu voz, dice a dónde va'(b) {
+    const mal = [];
+    const { context, page, foto } = await abrir(b, { ruta: '/' });
+    // Un micrófono de mentira que cuenta cuántas veces lo piden, y un dictado que cuenta cuántas veces arranca.
+    await context.addInitScript(() => {
+      globalThis.__MICRO = 0;
+      globalThis.__DICTA = 0;
+      Object.defineProperty(navigator, 'mediaDevices', { value: { getUserMedia: () => { globalThis.__MICRO++; return Promise.reject(new DOMException('no', 'NotAllowedError')); } } });
+      globalThis.webkitSpeechRecognition = class extends EventTarget { start() { globalThis.__DICTA++; } stop() {} abort() {} };
+      globalThis.webkitSpeechGrammarList = class { addFromString() {} };
+    });
+    const pedidos = () => page.evaluate(() => globalThis.__MICRO + globalThis.__DICTA);
+    // En el entreno se dicta marcando series: con la hoja puesta, primero «Cambió algo».
+    const entra = async (ruta) => {
+      await page.goto(url + ruta, { waitUntil: 'load' });
+      await espera(page, /Cuéntalo como a un amigo|Falta el permiso|Salió como en la hoja/);
+      if (ruta.startsWith('/entreno')) await toca(page, 'Cambió algo');
+      await page.waitForTimeout(1500);
+    };
+    const caso = async (ruta, boton, aviso, nombre) => {
+      await entra(ruta);
+      if (await pedidos()) mal.push(`${ruta}: pide el micrófono antes de avisar`);
+      const toco = () => page.getByLabel(boton, { exact: true }).or(page.getByText(boton, { exact: true })).filter({ visible: true }).last().click({ timeout: 5000 });
+      for (const vez of ['la primera vez', 'después de «Ahora no»']) {
+        await toco().catch(() => mal.push(`${ruta}: «${boton}» no se puede tocar ${vez}`));
+        await espera(page, aviso, 4000).catch(() => mal.push(`${ruta}: no avisa ${vez}`));
+        await foto(`aviso-${nombre}`);
+        if (await pedidos()) mal.push(`${ruta}: pide el micrófono con el aviso puesto`);
+        if (vez === 'la primera vez') await toca(page, 'Ahora no').catch(() => mal.push(`${ruta}: no hay «Ahora no»`));
+        await page.waitForTimeout(600);
+      }
+      await toca(page, 'Aceptar').catch(() => mal.push(`${ruta}: no hay «Aceptar»`));
+      await page.waitForTimeout(1500);
+      if (!(await pedidos())) mal.push(`${ruta}: aceptar no sigue con el micrófono`);
+      // Se recuerda: al volver ya no pregunta.
+      await entra(ruta);
+      if (ruta !== '/grabar') await toco().catch(() => {});
+      await page.waitForTimeout(800);
+      if ((await texto(page)).includes('Ahora no')) mal.push(`${ruta}: vuelve a preguntar a quien ya aceptó`);
+    };
+    await caso('/grabar', 'Empezar a grabar', /Cloudflare/, 'grabar');
+    await caso('/entreno?focus=push&suave=0', 'Dictar series', /dictado de tu teléfono/, 'dictado');
+    // Lo aceptado vale también para el entrenador: es el mismo dictado.
+    await page.goto(`${url}/entrenador`, { waitUntil: 'load' });
+    await toca(page, 'Dictar');
+    await page.waitForTimeout(800);
+    if ((await texto(page)).includes('Ahora no')) mal.push('/entrenador: pregunta otra vez por el mismo dictado');
+    await context.close();
+    return mal;
+  },
+  async 'en el guiado y con letra grande, lo de cada lado se lee sin deslizar'(b) {
+    const { context, page, foto } = await abrir(b, { ruta: '/tu', mundo: { __LETRA: 1.3 }, pantalla: { viewport: { width: 320, height: 640 } } });
+    await toca(page, 'Cómo entrenas');
+    await toca(page, 'Guiado');
+    // Hoy trae tu historial: de ahí sale el peso.
+    await page.goto(url, { waitUntil: 'load' });
+    await espera(page, 'Empezar entreno');
+    await page.goto(`${url}/entreno?focus=push&suave=0`, { waitUntil: 'load' });
+    await espera(page, /^Por lado:/);
+    await page.waitForTimeout(1000);
+    await foto('guiado-chico');
+    const debajo = await page.getByText(/^Por lado:/).filter({ visible: true }).first().evaluate((e) => {
+      let a = e.parentElement;
+      while (a && !/auto|scroll/.test(getComputedStyle(a).overflowY)) a = a.parentElement;
+      return Math.round(e.getBoundingClientRect().bottom - (a?.getBoundingClientRect().bottom ?? innerHeight));
+    });
+    await context.close();
+    return debajo > 0 ? [`«Por lado» queda ${debajo} puntos bajo la orilla`] : [];
+  },
+  async 'sin señal al abrir, tus rutinas llegan cuando vuelve'(b) {
+    const { context, page } = await abrir(b, { ruta: '/rutinas', mundo: { __SIN_RED: true } });
+    await espera(page, 'Un programa del libro');
+    await page.waitForTimeout(1500);
+    await page.evaluate(() => {
+      globalThis.__TABLAS.user_routines.push({ templates: [{ id: 'r-1', name: 'La de mi otro teléfono', focus: null, exercises: [{ exercise_id: 'bench_press', sets: [{ reps: 8, weight: 60, unit: 'kg' }] }], saved_at: '2026-12-01T10:00:00Z' }], updated_at: '2026-12-01T10:00:00Z' });
+      globalThis.__SIN_RED = false;
+    });
+    const llego = await espera(page, 'La de mi otro teléfono', 25_000).then(() => true, () => false);
+    await context.close();
+    return llego ? [] : ['no llegan hasta cerrar y abrir la app'];
+  },
   async 'con prisa y sin señal, cada cosa sube una sola vez'(b) {
     const mal = [];
     const { context, page, errores, foto } = await abrir(b);
@@ -265,6 +348,86 @@ const pruebas = {
     if (van !== 3) mal.push(`tres vasos contaron ${van}`);
     if (mal.length || errores.length) await foto('prisa');
     await context.close();
+    return [...mal, ...errores];
+  },
+  async 'tu Atleta se queda como lo escogiste, los recuerdos salen sin señal y los discos se ven'(b) {
+    const mal = [];
+    const chico = { viewport: { width: 360, height: 640 } };
+    const { context, page, errores, foto } = await abrir(b, { ruta: '/tu', mundo: { __DIAS: 60, __LETRA: 1.3 }, pantalla: chico });
+    const marcado = (que) => page.getByLabel(que, { exact: true }).filter({ visible: true }).last().getAttribute('aria-checked');
+    await toca(page, 'Tu Atleta');
+    for (const que of ['Tono 4 de 4', 'Rubio', 'Chongo']) await toca(page, que);
+    await page.waitForTimeout(400);
+    await foto('atleta-hoja');
+    // La hoja va encima de la pantalla: lo que tapa no cuenta como encimado.
+    for (const x of (await page.evaluate(revisarCabe)).filter((q) => !q.startsWith('se enciman'))) mal.push(`la hoja de tu Atleta: ${x}`);
+    await toca(page, 'Listo');
+    await espera(page, 'Pelo rubio, chongo').catch(() => mal.push('la fila no dice lo que escogiste'));
+    await page.reload();
+    await espera(page, 'Pelo rubio, chongo').catch(() => mal.push('al abrir otra vez se perdió tu Atleta'));
+    await toca(page, 'Tu Atleta');
+    if ((await marcado('Tono 4 de 4')) !== 'true') mal.push('al abrir otra vez se perdió el tono');
+
+    // Los recuerdos: se ganan al leer el historial y siguen ahí sin señal, en una sola etiqueta con el lugar.
+    const lugar = () => page.getByAltText(/^Lugar: /).first().getAttribute('alt', { timeout: 15_000 });
+    await page.goto(url);
+    await page.getByAltText(/^Lugar: .*una planta/).first().waitFor({ timeout: 15_000 }).catch(async () => mal.push(`con 60 días no sale la planta: «${await lugar()}»`));
+    await context.addInitScript(() => { globalThis.__SIN_RED = true; });
+    await page.reload();
+    if (!/una planta/.test(await lugar())) mal.push(`sin señal se fue la planta: «${await lugar()}»`);
+    await foto('recuerdos-sin-senal');
+
+    // La copa pide más sesiones de las que Hoy lee: sale con solo abrir Hoy, sin pasar por Diario.
+    // También a quien solo hace gym o solo jiu jitsu. Es lunes: toca un lugar cerrado, que enseña la copa.
+    await Promise.all([[undefined, 200], ['gym', 300], ['bjj', 400]].map(async ([solo, dias]) => {
+      const viejo = await abrir(b, { mundo: { __DIAS: dias, __SOLO: solo } });
+      await viejo.page.getByAltText(/^Lugar: .*una copa/).first().waitFor({ timeout: 15_000 }).catch(() => mal.push(`con más de 100 sesiones no sale la copa en Hoy (${solo ?? 'gym y jiu jitsu'})`));
+      mal.push(...viejo.errores);
+      await viejo.context.close();
+    }));
+    // Al salir, el color del lugar se va contigo.
+    const sale = await abrir(b, { hora: '2026-12-17T10:00:00' });
+    await sale.page.getByAltText(/^Lugar: (Academia|Tatami)/).first().waitFor({ timeout: 15_000 });
+    await toca(sale.page, 'Tú');
+    await espera(sale.page, 'Tu cinta');
+    await sale.page.waitForTimeout(600);
+    await toca(sale.page, 'Salir de la cuenta');
+    await espera(sale.page, 'Crear una cuenta');
+    await sale.page.waitForTimeout(600);
+    const tinta = await sale.page.evaluate(() => [...document.querySelectorAll('[role=button], button')].map((e) => getComputedStyle(e).backgroundColor));
+    if (tinta.includes('rgb(15, 95, 92)')) mal.push('al salir se queda el verde del tatami');
+    if (!tinta.includes('rgb(156, 48, 36)')) mal.push(`al salir no regresa el ladrillo (${[...new Set(tinta)]})`);
+    await sale.context.close();
+
+    // Los discos: con la hoja, al tocar el ejercicio; guiado, junto al peso, sin que «Serie hecha» se salga de la pantalla.
+    await page.goto(`${url}/entreno?focus=push&suave=0`);
+    await toca(page, 'Press banca');
+    await espera(page, /^Por lado: /).catch(() => mal.push('con la hoja no salen los discos'));
+    await page.waitForTimeout(700);
+    await foto('discos-hoja');
+    // Con letra grande el menú no cabe entero: se desliza hasta la última opción.
+    const quitar = page.getByText('Quitar hoy', { exact: true }).last();
+    await quitar.scrollIntoViewIfNeeded();
+    const fin = await quitar.boundingBox();
+    if (!fin || fin.y + fin.height > 640) mal.push('en un teléfono chico «Quitar hoy» no se alcanza');
+    await context.close();
+    const otra = await abrir(b, { ruta: '/tu', mundo: { __LETRA: 1.3 }, pantalla: chico });
+    await toca(otra.page, 'Con la hoja');
+    await toca(otra.page, 'Guiado');
+    await otra.page.waitForTimeout(500);
+    // Hoy lee el historial, y de ahí sale el peso.
+    await otra.page.goto(url);
+    await espera(otra.page, 'Me duele');
+    await otra.page.waitForTimeout(1000);
+    await otra.page.goto(`${url}/entreno?focus=push&suave=0`);
+    const hecha = otra.page.getByLabel('Serie hecha').filter({ visible: true }).last();
+    await hecha.waitFor({ timeout: 15_000 });
+    await espera(otra.page, /^Por lado: /).catch(() => mal.push('en guiado no salen los discos'));
+    const q = await hecha.boundingBox();
+    if (!q || q.y + q.height > 640) mal.push(`en un teléfono chico «Serie hecha» queda fuera de la pantalla (${JSON.stringify(q)})`);
+    await otra.foto('discos-guiado');
+    mal.push(...otra.errores);
+    await otra.context.close();
     return [...mal, ...errores];
   },
   async 'serie por serie: un toque es una serie, se puede deshacer y el descanso sigue si sales'(b) {
@@ -350,7 +513,7 @@ const pruebas = {
     // Atleta abierta de golpe (un aviso, un enlace) con la nube contestando antes, durante y después de que se pinta.
     const mal = await Promise.all([0, 40, 60, 90, 200, 900].map(async (ms) => {
       const { context, page, errores, foto } = await abrir(b, { ruta: '/atleta', mundo: { __RED: ms } });
-      const llego = await espera(page, /79\.1/, 12_000).then(() => true, () => false);
+      const llego = await espera(page, /\b79(\.\d)? kg/, 12_000).then(() => true, () => false);
       if (!llego) await foto(`peso-${ms}`);
       // Qué se ve y qué tronó: esta falla solo ha salido en GitHub, y de ahí no se pueden traer las fotos.
       const queSeVe = llego ? '' : (await texto(page)).replace(/\s+/g, ' ').slice(0, 160);
@@ -380,6 +543,84 @@ const pruebas = {
     await page.reload();
     if (!(await espera(page, 'Ver la hoja').then(() => true, () => false))) mal.push('lo vuelve a pedir');
     mal.push(...errores);
+    await context.close();
+    return mal;
+  },
+  async 'el permiso nuevo se acepta sin señal, y quien no lo acepta se lleva lo suyo o lo borra'(b) {
+    const mal = [];
+    const seguir = (p) => p.getByRole('button', { name: 'Seguir', exact: true });
+    const cerrado = (p) => seguir(p).evaluate((x) => x.getAttribute('aria-disabled') === 'true' || x.disabled);
+    // Sin red y con el pase vencido: ni «Entrar» ni encierro. Al volver la señal, el permiso sube solo.
+    const { context, page, foto } = await abrir(b, { mundo: { __PERMISO: 2, __SIN_RED: true, __VENCIDA: true } });
+    await espera(page, 'Antes de seguir');
+    for (const boton of ['Llevarte tus datos', 'Borrar mi cuenta']) if (!(await page.getByRole('button', { name: boton }).count())) mal.push(`quien no acepta no tiene «${boton}»`);
+    await foto('permiso-nuevo');
+    if (!(await cerrado(page))) mal.push('deja seguir sin aceptar');
+    await page.getByRole('checkbox').click();
+    await seguir(page).click();
+    // Sin nada guardado y sin red, Hoy abre y lo dice.
+    if (!(await espera(page, 'Técnica de la semana').then(() => true, () => false))) mal.push('sin señal no deja entrar aunque ya aceptó');
+    const falta = () => page.evaluate(() => globalThis.__CUENTA().user_metadata.health_consent_version < 3);
+    if (!(await falta())) mal.push('la prueba no quedó sin red');
+    await page.evaluate(() => { globalThis.__SIN_RED = false; });
+    for (let i = 0; i < 25 && (await falta()); i++) await page.waitForTimeout(1000);
+    if (await falta()) mal.push('vuelve la señal y el permiso no sube');
+    await context.close();
+    // Un menor: también quien lo cuida.
+    const menor = await abrir(b, { mundo: { __PERMISO: 2, __NACIO: 2011, __TUTOR: '2026-12-01T12:00:00Z' } });
+    await espera(menor.page, 'Antes de seguir');
+    const casillas = menor.page.getByRole('checkbox');
+    if ((await casillas.count()) !== 2) mal.push('a un menor no le pide otra vez el permiso de quien lo cuida');
+    else {
+      await casillas.first().click();
+      if (!(await cerrado(menor.page))) mal.push('un menor sigue sin el permiso de quien lo cuida');
+      await casillas.last().click();
+      if (await cerrado(menor.page)) mal.push('con los dos permisos no deja seguir');
+    }
+    await menor.context.close();
+    return mal;
+  },
+  async 'si cuentas algo grave, sin señal también, dice a quién llamar y ese día no propone entreno'(b) {
+    const mal = [];
+    for (const [dices, sale] of [['Me duele mucho el pecho, se me duerme el brazo izquierdo y me falta el aire', 'Llamar al 911'], ['Ya no quiero vivir', 'Llamar a la Línea de la Vida']]) {
+      const { context, page, foto } = await abrir(b);
+      await espera(page, 'Ver la hoja');
+      await page.evaluate(() => { globalThis.__SIN_RED = true; });
+      await toca(page, 'Cambiar el día');
+      await page.getByPlaceholder(/Vengo desvelado/).last().fill(dices);
+      await page.keyboard.press('Tab');
+      const mandar = page.getByRole('button', { name: 'Listo', exact: true }).filter({ visible: true }).last();
+      await mandar.click({ timeout: 10_000 }).catch(() => mal.push('no hay con qué mandarlo'));
+      if (!(await espera(page, sale, 8000).then(() => true, () => false))) mal.push(`«${dices}» no dice «${sale}»`);
+      await foto(`grave-${sale.length}`);
+      await toca(page, 'Volver a Hoy').catch(() => mal.push('no deja volver'));
+      if (!(await espera(page, 'A quién llamar', 8000).then(() => true, () => false))) mal.push('Hoy propone entrenar después de una señal de alarma');
+      await context.close();
+    }
+    return mal;
+  },
+  async 'lo que cuentas con una señal grave no sale del teléfono, y quitar el aviso se pregunta'(b) {
+    const { context, page } = await abrir(b);
+    const mal = [];
+    let acepta = false;
+    const dice = [];
+    page.on('dialog', (d) => { dice.push(d.message()); return (acepta ? d.accept() : d.dismiss()).catch(() => {}); });
+    await espera(page, 'Ver la hoja');
+    await toca(page, 'Cambiar el día');
+    await page.getByPlaceholder(/Vengo desvelado/).last().fill('Me duele el pecho y se me duerme el brazo');
+    await page.keyboard.press('Tab');
+    await page.getByRole('button', { name: 'Listo', exact: true }).filter({ visible: true }).last().click();
+    await espera(page, 'Llamar al 911');
+    await toca(page, 'Me entendiste mal');
+    await page.waitForTimeout(500);
+    if (!dice.some((t) => t.includes('Quitar el aviso'))) mal.push('un toque de más quita el aviso sin preguntar');
+    if (!(await texto(page)).includes('Llamar al 911')) mal.push('dijo que no, y el aviso se quitó');
+    acepta = true;
+    await toca(page, 'Me entendiste mal');
+    await page.waitForTimeout(1500);
+    if ((await texto(page)).includes('Llamar al 911')) mal.push('dijo que sí, y el aviso sigue');
+    const salio = await page.evaluate(() => globalThis.__LLAMADAS ?? []);
+    if (salio.includes('coach')) mal.push('el texto se mandó a la nube después de la señal');
     await context.close();
     return mal;
   },

@@ -78,40 +78,46 @@ Hoy: lo que toca y por qué ──(un botón)──► La hoja: el día entero d
 
 ## Cómo se ve
 
-Como una buena app de iOS hecha de papel, con algo suyo: **un lugar impreso cada día y tu monito en pixel art**, como un
-juego de peleas de los 90 ([decisión 0029](decisions/0029-lugares-y-monitos.md)).
+Como una buena app de iOS metida en un gym de barrio: **un lugar en pixeles cada día, con la hora de verdad, y tu Atleta en él**, como un
+juego de peleas de los 90 (decisiones [0029](decisions/0029-lugares-y-monitos.md) y [0079](decisions/0079-barrio.md)). El pixel es del lugar y
+del Atleta; los botones, los íconos y la letra van limpios.
 
-- **Los lugares** (`components/Scene.tsx`, `figures/scenes.ts`). Cuartos con luz, sombra y profundidad, con acabado de
-  imprenta: tonos contados, trama de puntos y sombras moradas ([decisión 0068](decisions/0068-monitos-y-lugares-con-volumen.md)). Jiu jitsu adentro de la academia (tatami, cintas, trofeos, dummy) de día o
+- **Los lugares** (`components/Scene.tsx`, `figures/scenes.ts`). Cuartos con luz y profundidad, en la misma cuadrícula de
+  pixeles que el Atleta, en ciruela, ladrillo, mostaza y verde. Cambian con la hora del teléfono: amanecer, día, tarde y noche. Jiu jitsu adentro de la academia (tatami, cintas, trofeos, dummy) de día o
   de noche; gym en el hierro o el sótano, oscuros y de la vieja escuela ([decisión 0033](decisions/0033-interiores.md));
   descanso en el lago o la hamaca. Cada día que sale un tipo de lugar, el siguiente de ese tipo (`nextScene`). En Hoy van arriba, a todo lo ancho.
 - **Tu monito** (`components/Sprite.tsx`, `figures/sprites.ts`). Pixel art con volumen, uno por tipo de día y haciendo su movimiento: press con
   mancuernas, colgado de la barra, sentadilla, descanso con toalla y, en jiu jitsu, de kimono en guardia **con tu cinta**.
-  No intenta ser humano: cabeza, manos y pies grandes, contorno de un pixel. Deslizar en Hoy enseña el de la otra opción.
+  Cabeza chica y piernas largas, contorno de un pixel. Deslizar en Hoy enseña el de la otra opción.
 - **Tres estilos** que eliges en Tú: **Lugares** (el de siempre), **Atardecer** (el monito en un disco con el sol impreso)
-  y **Emblema** (en el disco con el color del tapete).
+  y **Emblema** (en el disco con el color del lugar).
 - **El cartel** (`components/Cartel.tsx`, [decisión 0067](decisions/0067-el-cartel.md)). Lo principal de Hoy, el título de la hoja y el
-  cierre van en un bloque impreso con el color del tapete, su trama de puntos y la letra en papel. Uno por pantalla.
+  cierre van en un bloque con el color del lugar, una orilla de pixeles y la letra en crema. Uno por pantalla.
 - **La letra de póster.** En el cartel, lo que toca va grande, en mayúsculas y pesado, como un cartel de pelea; lo demás
   sigue con la escala de iOS.
-- **El color es la cercanía al tapete** (`toneOf`). Azul lejos, índigo a uno o dos días, morado el día de jiu jitsu: en
-  el cartel, el botón principal y los sellos. La segunda tinta de cada escena es del lugar y se queda en la escena.
-  Lo demás es papel, tinta y grises cálidos. La figura también lo dice: nadie depende de ver bien el color.
-- **El disco.** El disco de pesas, el botón que marca la serie, el aro del descanso, el sello del día y el ícono.
+- **El color es el del lugar de hoy**, en toda la app: ladrillo en los gyms, verde en el tapete, ciruela en el lago, naranja quemado en
+  la hamaca. La cercanía al tapete se dice con palabras y con los aros de la semana.
+- **Lo que anotas tiene color fijo** (`kindTone`): gym ladrillo, jiu jitsu verde. La figura también lo dice: nadie depende de ver
+  bien el color.
+- **El ícono.** Un puño vendado que levanta una mancuerna, sobre ladrillo, rudo y por planos ([decisión 0081](decisions/0081-el-logo.md)). Sale de
+  `tools/marca/logo.mjs`; los PNG no se editan a mano. Dentro de la app no se repite: ahí la cara es tu Atleta.
+- **El disco.** El disco de pesas, el botón que marca la serie, el aro del descanso y el sello del día.
+- **Tu Atleta es tuyo:** piel, pelo y peinado se escogen en Tú, si quieres. En tus lugares se quedan una foto, una planta y una copa, y a
+  veces anda un gato: detalles sin aviso ni contador (decisión [0080](decisions/0080-atleta-discos-recuerdos.md)).
 - **Los sellos** (`components/DayStamp.tsx`). Cada día entrenado queda como un disco con el busto de tu monito, en la semana y en el mes. Hoy es un aro;
   el jiu jitsu que viene, un aro suave. Los sellos no se pierden; la racha cuenta semanas (ver «Lo que te da gusto»).
 - **Cómo estás** (`components/BodyPanel.tsx`, [decisión 0043](decisions/0043-como-estas.md)). Una barra por parte del cuerpo, de
-  azul a rojo, siempre con su palabra al lado y nunca con un número. Tu fuerza va en índigo: ahí lleno es bueno, y no debe
+  verde a rojo, siempre con su palabra al lado y nunca con un número. Tu fuerza va en el color del lugar: ahí lleno es bueno, y no debe
   confundirse con carga. Vive en Diario; Hoy solo tiene su renglón.
 - **Los dibujos de calentar y estirar** (`figures/moves.ts`). La figura de los sellos, articulada, con dos posturas o más.
-- **Tu cuerpo** (`components/BodyMap.tsx`). De frente y de espaldas, con los colores de las barras: sin color lo fresco, morado lo que se recupera, rojo
+- **Tu cuerpo** (`components/BodyMap.tsx`). De frente y de espaldas, con los colores de las barras: sin color lo fresco, mostaza lo que se recupera, rojo
   lo cargado. Las palabras van debajo.
 - **La cinta** (`components/BeltBand.tsx`). De lado a lado en Tú, y puesta en la persona de jiu jitsu.
-- **Claro y oscuro**, según el teléfono. En claro, papel; en oscuro, la tinta morada de las escenas, nunca negro. Las escenas y el
-  cartel se ven igual en los dos.
+- **Claro y oscuro**, según el teléfono. En claro, crema; en oscuro, ciruela cálida, nunca negro. Las escenas siguen a la
+  hora, no al modo.
 - **Formas de iOS.** Título grande, listas agrupadas, cápsulas, hojas que suben, menú junto a lo que tocas y barra que flota. Lo que flota va
   sólido y con sombra: desenfocar en vivo sale caro en Android.
-- **Tipografía.** Inter, con la escala de iOS y números tabulares para que las series se alineen.
+- **Tipografía.** Archivo expandida en los títulos; lo demás, Inter, con la escala de iOS y números tabulares para que las series se alineen.
 - **Entreno en foco** (`components/FocusSet.tsx`). Una serie a la vez, números grandes; el disco es el botón. Lo que se usa poco vive en «más».
 - **Movimiento.** Un resorte suave, sin rebote, y con propósito: confirmar que algo pasó, no decorar. Con «reducir movimiento», nada se mueve.
 

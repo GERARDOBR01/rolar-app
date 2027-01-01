@@ -28,6 +28,11 @@ cuidarse y cómo le ayuda al tapete. Se afina lo que ya hay antes de sumar panta
 
 - [ ] Decidir la idea de los golpes en la cabeza ([`ideas.md`](docs/oficinas/ideas.md)): es un dato de salud nuevo y sus textos los tiene que leer alguien de salud.
 - [ ] Que un entrenador lea las dos ideas en espera para avanzados: un día fuerte para quien rueda diario y dar prioridad a un músculo.
+- [ ] Probar el APK 140 (28 de diciembre) una semana, también el logo del puño con mancuerna.
+- [ ] Llamar a la Línea de la Vida (800 911 2000) y confirmar que es gratis y a toda hora: la app lo dice (decisión 0085).
+- [ ] Decidir quién aparece como responsable en la política, y qué hacer con cuentas sin uso y audios descartados.
+- [ ] **Antes de mergear lo de Barrio:** publicar `web/legal` y la página en `GERARDOBR01/rolar`; después, instalar el APK nuevo.
+- [ ] Pegar las dos plantillas de correo (`supabase/templates`) en Supabase > Authentication > Email Templates.
 - [ ] Abrir la cuenta para donaciones y poner su enlace en `DONAR` (`tools/marca/sitio.mjs`) y en `.github/FUNDING.yml`.
 - [ ] GitHub > Settings > Advanced Security: revisar que estén prendidos secret scanning y push protection (Dependabot ya avisa).
 - [ ] Al mergear, correr «Nube» a mano con «voz» marcada, cuando `gym-5` esté medido: mientras, el tope de la voz sigue siendo el de antes (decisión 0069).
@@ -46,7 +51,9 @@ cuidarse y cómo le ayuda al tapete. Se afina lo que ya hay antes de sumar panta
 
 - **El respaldo semanal** guarda, cifrados, datos de todas las cuentas en GitHub (decisión 0045). La política ya lo dice en
   `web/legal`; al mergear hay que copiarla a `GERARDOBR01/rolar`. Falta decidir si se vuelve a pedir el permiso (`CONSENT_VERSION`).
-- **El diseño:** el cartel y los colores nuevos ([decisión 0067](docs/decisions/0067-el-cartel.md)), y los monitos y lugares con volumen ([0068](docs/decisions/0068-monitos-y-lugares-con-volumen.md)). Falta verlo en el teléfono.
+- **Leyes:** la política, los términos y el permiso 3 están escritos y cotejados con la ley ([oficina](docs/oficinas/leyes.md)). Falta el nombre y el domicilio
+  del responsable, y lo que toca a un abogado: [`docs/research/leyes.md`](docs/research/leyes.md).
+- **El logo:** el puño con mancuerna, a prueba una semana ([decisión 0081](docs/decisions/0081-el-logo.md)). Cambiarlo es una línea y un APK nuevo.
 - **La voz:** el parser `gym-5` está sin medir en el Lab. No se despliega `parse-recording` sin medirlo.
 - Que un entrenador revise las variantes y los números de progresar sin peso (0064) y los límites con que se revisa tu plan (0065) y las seis semanas de la 0066.
 - Que un fisioterapeuta lea «Volver de un dolor» y las articulaciones de los ejercicios nuevos (decisión 0041).

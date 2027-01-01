@@ -1,4 +1,5 @@
 // Recompensas (decisión 0022): la racha de semanas, las insignias y el momento al terminar un entreno.
+// (Los recuerdos de tus lugares sí se guardan: keepsakes.ts, decisión 0080.)
 // Todo sale de tu historial: no se guarda nada aparte, se calcula cada vez (como los récords). Así nunca se desincroniza
 // y, si borras una sesión, lo que dependía de ella se recalcula solo.
 //

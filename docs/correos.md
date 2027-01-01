@@ -18,4 +18,8 @@ pegan a mano, una vez:
 Las plantillas usan `{{ .ConfirmationURL }}`: el enlace lleva a donde la app pidió (la página de «cuenta confirmada» o
 `rolar://nueva-clave`), así que no cambia nada del flujo.
 
+**Los colores** son los de Barrio, copiados de `theme.ts` porque un correo no puede leerlos; la oficina de diseño revisa que sigan siendo esos.
+Van en tablas, con estilos en línea y sin imágenes, que es lo que Gmail respeta. **Si cambia una plantilla, hay que pegarla otra vez en el
+panel:** desde el 27 de diciembre de 2026 hay unas nuevas (antes eran moradas).
+
 No uses `supabase config push` para esto: sube todo `config.toml`, y la `site_url` de ahí es la local.

@@ -38,7 +38,7 @@ import { readIntention } from '@/lib/intention';
 import { useOutbox } from '@/lib/outbox';
 import { readPrefs } from '@/lib/prefs';
 import { useSession } from '@/lib/session';
-import { makeStyles, space, toneOf, type, useTheme } from '@/theme';
+import { kindTone, makeStyles, space, type, useTheme } from '@/theme';
 
 const KINDS = (Object.keys(BJJ_KIND_NAME) as BjjKind[]).map((k) => ({ value: k, label: capitalize(BJJ_KIND_NAME[k]) }));
 const GI = [
@@ -166,6 +166,7 @@ function Log() {
         <GroupBox style={styles.row}>
           <NumField
             label="minutos"
+            gap={space.xl}
             int
             width={56}
             step={15}
@@ -178,6 +179,7 @@ function Log() {
           />
           <NumField
             label="esfuerzo 1-10"
+            gap={space.xl}
             width={48}
             step={1}
             max={10}
@@ -192,7 +194,7 @@ function Log() {
       <Group title="Tus rolas" note={showRolls ? undefined : 'Cuántas, qué te salió y qué te hicieron. Es opcional.'}>
         {showRolls ? (
           <GroupBox style={styles.rolls}>
-            <NumField label="rolas" int width={56} step={1} max={50} value={log.rolls ?? undefined} onChange={(v) => setLog((l) => ({ ...l, rolls: v || null }))} />
+            <NumField label="rolas" gap={space.xl} int width={56} step={1} max={50} value={log.rolls ?? undefined} onChange={(v) => setLog((l) => ({ ...l, rolls: v || null }))} />
             <Muted>Con qué finalizaste</Muted>
             <Toggles label="Con qué finalizaste" options={SUBS} value={log.subs} onChange={(subs) => setLog((l) => ({ ...l, subs }))} />
             <Muted>Con qué te finalizaron</Muted>
@@ -245,7 +247,7 @@ function Log() {
         </GroupBox>
       </Group>
       <View style={styles.actions}>
-        <Button label="Guardar" tone={toneOf(1, scheme)} onPress={save} />
+        <Button label="Guardar" tone={kindTone('bjj', scheme)} onPress={save} />
         {editing && (
           <Button
             variant="danger"
@@ -268,7 +270,7 @@ function Hero() {
   const styles = useStyles();
   const { scheme } = useTheme();
   const userId = useSession().session?.user.id;
-  return <Persona moving pose="bjj" tone={toneOf(1, scheme)} width={220} belt={readPrefs(userId).belt} style={styles.hero} />;
+  return <Persona moving pose="bjj" tone={kindTone('bjj', scheme)} width={220} belt={readPrefs(userId).belt} style={styles.hero} />;
 }
 
 function Next() {
@@ -311,7 +313,7 @@ function Next() {
         </GroupBox>
       </Group>
       <View style={styles.actions}>
-        <Button label="Guardar" tone={toneOf(1, scheme)} onPress={save} disabled={!day} />
+        <Button label="Guardar" tone={kindTone('bjj', scheme)} onPress={save} disabled={!day} />
         {current && <Button variant="ghost" label="Quitar, no sé cuándo" onPress={clear} />}
       </View>
     </ScrollView>

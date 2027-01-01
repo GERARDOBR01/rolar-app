@@ -1,0 +1,4 @@
+import fs from 'node:fs';import {hoja,R,SK,HA} from './monhoja.mjs';const A={};
+for(const h of ['copete','corto','chongo','chino']){const j=JSON.parse(fs.readFileSync(`mon/atleta-${h}.json`));for(const k of ['push','legs','rest','bjj'])A[h+'_'+k]=await hoja(j[k])}
+const RP={piel:SK,tono:HA,cinta:{blanca:['#6E6A78','#A39C9C','#CFC7BC','#F1EADB','#FFF9EE','#FFFFFF'],azul:R.belt,morada:['#2E1658','#4A2A85','#59349C','#6A3FB5','#8C66D1','#B596EA'],cafe_c:['#35200F','#4E2E18','#643C20','#7A4A2A','#9A6740','#C08C60'],negra:['#07070A','#121216','#1B1B21','#26262C','#44444E','#6E6E7C']}};
+fs.mkdirSync('barrio',{recursive:true});fs.writeFileSync('barrio/index.html',fs.readFileSync('barrio.html','utf8').replace('/*A*/null',()=>JSON.stringify(A)).replace('/*R*/null',()=>JSON.stringify(RP)).replace('/*L*/null',()=>fs.readFileSync('lugares.json','utf8')));console.log(fs.statSync('barrio/index.html').size>>10,'KB');

@@ -54,7 +54,7 @@ export function AudioReplay({ storagePath }: { storagePath: string }) {
 
 const useStyles = makeStyles(({ color }) => ({
   box: { flexDirection: 'row', alignItems: 'center', gap: space.md, flexWrap: 'wrap', marginTop: space.xs },
-  button: { minHeight: 40, paddingHorizontal: space.md },
+  button: { minHeight: 44, paddingHorizontal: space.md },
   time: { ...type.small, color: color.muted, fontVariant: ['tabular-nums'] },
   error: { ...type.small, color: color.danger },
 }));

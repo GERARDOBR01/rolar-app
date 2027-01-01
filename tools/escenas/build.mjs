@@ -1,11 +1,11 @@
 // Genera las escenas de Rolar (decisiones 0029 y 0068): cada lugar es un cuarto en 3D (interiores.mjs, lugares.mjs) que Chrome
 // pinta rayo por rayo con el motor de luz.mjs, al triple de tamaño (para pantallas de 3x), y se guarda en WebP en
-// apps/mobile/assets/escenas/. Escribe también apps/mobile/src/figures/scenes.ts con lo que la app necesita de cada una: tipo
-// de día, dónde pisa el monito y su imagen. Sin tarjeta de video tarda varios minutos.
+// tools/escenas/base/. Sin tarjeta de video tarda varios minutos. La app no usa estas: barrio.mjs las viste de pixeles, les pone la
+// hora y escribe lo de la app (decisión 0079). Después de este, corre aquel.
 //
-//   node tools/escenas/build.mjs                  imágenes y scenes.ts
+//   node tools/escenas/build.mjs                  las imágenes
 //   node tools/escenas/build.mjs --ver            además, tools/escenas/escenas.html con cada escena y su monito
-//   node tools/escenas/build.mjs --ver --rapido   solo para revisar: en borrador, sin tocar la app
+//   node tools/escenas/build.mjs --ver --rapido   solo para revisar: en borrador, sin guardar
 //
 // Necesita Playwright con su Chromium (en la PC: npx playwright install chromium).
 import fs from 'node:fs';
@@ -23,8 +23,7 @@ const SCENES = [...INTERIORS, ...OUTSIDE];
 
 const AQUI = path.dirname(fileURLToPath(import.meta.url));
 const RAIZ = path.resolve(AQUI, '../..');
-const ASSETS = path.join(RAIZ, 'apps/mobile/assets/escenas');
-const DATOS = path.join(RAIZ, 'apps/mobile/src/figures/scenes.ts');
+const ASSETS = path.join(AQUI, 'base');
 const FUENTE = fs.readFileSync(path.join(RAIZ, 'node_modules/@expo-google-fonts/inter/900Black/Inter_900Black.ttf')).toString('base64');
 const RAPIDO = process.argv.includes('--rapido');
 const ESCALA = RAPIDO ? 1 : 3;
@@ -92,42 +91,6 @@ const measured = new Map();
   sizes.push(`${scene.id} ${Math.round(file.length / 1024)} KB${dark ? ' (oscura)' : ''}`);
 });
 
-// Solo lo que la app necesita: los colores de las escenas viven en la imagen (menos la orilla de arriba, medida).
-const row = (s) => {
-  const { top, dark } = measured.get(s.id);
-  return `  { id: '${s.id}', kind: '${s.kind}', name: '${s.name}', ground: ${s.ground ?? SPOT.ground}, x: ${s.x ?? SPOT.x}, top: '${top}', dark: ${dark}, image: require('../../assets/escenas/${s.id}.webp') },`;
-};
-if (!RAPIDO) fs.writeFileSync(
-  DATOS,
-  `// Generado por tools/escenas/build.mjs: no se edita a mano (decisiones 0029 y 0068).
-// Los lugares de Hoy: escenas con luz y profundidad, sin personaje. El monito va encima, parado en \`ground\` y centrado en
-// \`x\`, medidos en la caja de la escena (SCENE_BOX). Cuál sale hoy lo decide lib/scenes.ts (nextScene, en packages/core).
-import type { SceneKind } from '@rolar/core';
-
-export interface Scene {
-  id: string;
-  kind: SceneKind;
-  name: string;
-  ground: number;
-  x: number;
-  /** El color de la orilla de arriba, medido en la imagen: la franja de la hora va de ese color. */
-  top: string;
-  /** Si el rincón donde Hoy escribe la fecha y el título es oscuro: el texto va claro. */
-  dark: boolean;
-  /** La imagen empaquetada en la app (lo que devuelve \`require\`). */
-  image: number;
-}
-
-export const SCENE_BOX = { width: ${W}, height: ${H} };
-
-export const SCENES: readonly Scene[] = [
-${SCENES.map(row).join('\n')}
-];
-
-/** El atardecer en un disco, para el estilo «Atardecer»: cuadrado de \`size\`. */
-export const SUNSET = { size: ${SUNSET.size}, ground: ${SUNSET.ground}, x: ${SUNSET.x}, image: require('../../assets/escenas/${SUNSET.id}.webp') as number };
-`,
-);
 console.log('escenas:', sizes.join(', '));
 
 if (process.argv.includes('--ver')) {

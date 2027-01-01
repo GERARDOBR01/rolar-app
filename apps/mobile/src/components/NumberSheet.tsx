@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { Text, View } from 'react-native';
 
-import { BottomSheet, Button, Field, Muted, numText, parseNum } from '@/components/ui';
+import { ask as confirm, BottomSheet, Button, Field, Muted, numText, parseNum } from '@/components/ui';
 import { makeStyles, space, type } from '@/theme';
 
 export interface NumberAsk {
@@ -15,6 +15,8 @@ export interface NumberAsk {
   max: number;
   int?: boolean;
   help?: string;
+  /** Lo que hay que confirmar antes de guardar ese número, o null. Con «No» la hoja sigue abierta para corregirlo. */
+  check?: (n: number) => { title: string; message: string; yes: string } | null;
   onSave: (n: number) => void;
   /** Si se puede quitar lo anotado. */
   onRemove?: () => void;
@@ -36,8 +38,13 @@ export function NumberSheet({ ask, onClose }: { ask: NumberAsk | null; onClose: 
     if (!ask) return;
     const n = parseNum(text, { int: ask.int });
     if (n === undefined || n < ask.min || n > ask.max) return setProblem(`Escribe un número entre ${ask.min} y ${ask.max}.`);
-    ask.onSave(n);
-    onClose();
+    const done = () => {
+      ask.onSave(n);
+      onClose();
+    };
+    const doubt = ask.check?.(n);
+    if (doubt) return confirm(doubt.title, doubt.message, doubt.yes, done);
+    done();
   }
 
   return (

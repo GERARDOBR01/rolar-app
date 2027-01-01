@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
 import { readCache, writeCache } from '@/lib/cache';
-import { makeStyles, radius, space, toneOf, type, useTheme } from '@/theme';
+import { kindTone, makeStyles, radius, space, type, useTheme } from '@/theme';
 
 import { Button, Muted } from './ui';
 
@@ -43,8 +43,8 @@ export function WeekPlan({
             <Text maxFontSizeMultiplier={1.15} style={styles.name} accessible={false}>
               {capitalize(dayName(d)).slice(0, 3)}
             </Text>
-            <Mark label="Gym" day={d} on={gym} near={0} onPress={() => onChange(toggle(gymDays, d), bjjDays)} />
-            <Mark label="Jiu jitsu" day={d} on={bjj} near={1} onPress={() => onChange(gymDays, toggle(bjjDays, d))} />
+            <Mark label="Gym" day={d} on={gym} kind="gym" onPress={() => onChange(toggle(gymDays, d), bjjDays)} />
+            <Mark label="Jiu jitsu" day={d} on={bjj} kind="bjj" onPress={() => onChange(gymDays, toggle(bjjDays, d))} />
           </View>
         );
       })}
@@ -71,8 +71,8 @@ export function WeekPlan({
   );
 }
 
-/** `near` da el color: el jiu jitsu en morado y el gym lejos, en azul, como en los sellos. */
-function Mark({ label, day, on, near, onPress }: { label: string; day: number; on: boolean; near: number; onPress: () => void }) {
+/** `kind` da el color, el mismo de los sellos: el gym ladrillo y el jiu jitsu verde. */
+function Mark({ label, day, on, kind, onPress }: { label: string; day: number; on: boolean; kind: 'gym' | 'bjj'; onPress: () => void }) {
   const styles = useStyles();
   const { scheme } = useTheme();
   return (
@@ -81,7 +81,7 @@ function Mark({ label, day, on, near, onPress }: { label: string; day: number; o
       accessibilityState={{ checked: on }}
       accessibilityLabel={`${label}, ${dayName(day)}`}
       onPress={onPress}
-      style={({ pressed }) => [styles.mark, on && { backgroundColor: toneOf(near, scheme).solid }, pressed && styles.pressed]}
+      style={({ pressed }) => [styles.mark, on && { backgroundColor: kindTone(kind, scheme).solid }, pressed && styles.pressed]}
     >
       <Text maxFontSizeMultiplier={1.15} numberOfLines={1} style={[styles.markText, on && styles.markTextOn]}>
         {label}

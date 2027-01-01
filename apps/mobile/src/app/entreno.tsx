@@ -6,6 +6,7 @@
 //   /entreno?sesion=<id>          corregir una ya guardada
 //   /entreno                      seguir la que está en curso
 import {
+  barPlates,
   hintOf,
   draftTitle,
   applySpoken,
@@ -65,7 +66,9 @@ import {
   sizeNudge,
   templateFromLog,
   toggleDone,
+  trainsYoung,
   withMatWork,
+  YOUNG_LINE,
   type Draft,
   type Focus,
   type GymActivity,
@@ -86,16 +89,17 @@ import { ExercisePicker } from '@/components/ExercisePicker';
 import { FocusSet } from '@/components/FocusSet';
 import type { Anchor } from '@/components/Menu';
 import { Persona } from '@/components/Persona';
+import { Plates } from '@/components/PlateBar';
 import { Sheet, SheetRow } from '@/components/Sheet';
 import { ExerciseLine, SessionFields } from '@/components/LogEditor';
 import { ask, askDelete, Button, Group, LinkRow, Muted, RoundButton, Rule, SectionTitle } from '@/components/ui';
 import { readCache } from '@/lib/cache';
 import { useDictation } from '@/lib/dictation';
+import { gymOnPhone } from '@/lib/day-plan';
 import { clearDraft, dayKey, historyKey, readDraft, saveDraft } from '@/lib/draft';
 import { activitiesOf, logOf, painsOf, withPending, type DayData, type HistoryData, type OutboxEntry, type PainRow } from '@/lib/history';
 import { useExerciseNotes } from '@/lib/exercise-notes';
 import { readExercisePrefs, useExercisePrefs } from '@/lib/exercise-prefs';
-import { nearToday } from '@/lib/near';
 import { hideWorkout, showWorkout } from '@/lib/notify';
 import { readMisses } from '@/lib/misses';
 import { useOutbox } from '@/lib/outbox';
@@ -104,7 +108,7 @@ import { readPrefs, routineProfile, usePrefs } from '@/lib/prefs';
 import { useRestTimer } from '@/lib/rest-timer';
 import { useSession } from '@/lib/session';
 import { markTemplateUsed, readTemplates, useTemplates } from '@/lib/templates';
-import { cartelColors, makeStyles, radius, space, toneOf, type, useTheme } from '@/theme';
+import { cartelColors, makeStyles, radius, space, type, useTheme } from '@/theme';
 
 type Picking = { kind: 'add' } | { kind: 'replace'; exercise: number } | null;
 
@@ -115,7 +119,7 @@ const SET_WORDS = ['kilos', 'libras', 'repeticiones', 'segundos', 'al fallo', 'i
 
 type Params = { focus?: string; todo?: string; suave?: string; sube?: string; quita?: string; tapete?: string; modo?: string; sesion?: string; n?: string; rutina?: string };
 
-/** El entreno con que abre la pantalla. Null si se pidió corregir una sesión que no está en el teléfono. */
+/** El entreno con que abre la pantalla. Null si se pidió corregir una sesión que no está en el teléfono, o si no queda ningún ejercicio. */
 function initialDraft(userId: string, params: Params, entries: OutboxEntry[]): Draft | null {
   const day = readCache<DayData>(dayKey(userId))?.value;
   const merged = day ? withPending(day, entries) : null;
@@ -145,10 +149,11 @@ function initialDraft(userId: string, params: Params, entries: OutboxEntry[]): D
       pains: merged ? painsOf(merged) : [],
       today: localDate(new Date()),
       exclude,
-      fit: routineProfile(readPrefs(userId)).fit,
+      fit: routineProfile(readPrefs(userId), history()).fit,
       // Solo si hoy tienes poco tiempo («Cambiar el día»).
       ...(Number(params.n) >= 1 ? { size: Number(params.n) } : {}),
     });
+    if (!routine.exercises.length) return null;
     // Recuerda de qué rutina salió: al guardar, tu plan sigue con la siguiente (si la descartas, no cuenta).
     d = { ...draftFromRoutine(routine, randomUUID(), new Date().toISOString()), template: template.id };
   }
@@ -169,9 +174,11 @@ function initialDraft(userId: string, params: Params, entries: OutboxEntry[]): D
       // «Muy largo» o «Muy corto» (No me tocaba). Si el entrenador dijo cuántos, manda él.
       nudge: Number(params.n) >= 1 ? 0 : sizeNudge(readMisses(userId), localDate(new Date()), params.focus as Focus),
       // Tu meta, tu experiencia y dónde entrenas (bienvenida o Tú).
-      ...routineProfile(prefs),
+      ...routineProfile(prefs, history()),
       exclude,
     });
+    // Con lo que duele no quedó nada: se dice, en vez de abrir una hoja vacía (decisión 0085).
+    if (!base.exercises.length) return null;
     // Si haces jiu jitsu, uno o dos para el tapete al final (core/matwork.ts).
     const activities = activitiesOf(merged ?? { gym: [], bjj: [] });
     const today = localDate(new Date());
@@ -184,7 +191,7 @@ function initialDraft(userId: string, params: Params, entries: OutboxEntry[]): D
       now: Date.now(),
       nextBjj: scheduledBjj(merged?.nextBjj ?? null, prefs.bjj, activities, today),
       exclude,
-      fit: routineProfile(prefs).fit,
+      fit: routineProfile(prefs, history()).fit,
     });
     d = draftFromRoutine(routine, randomUUID(), new Date().toISOString());
   }
@@ -195,7 +202,7 @@ function initialDraft(userId: string, params: Params, entries: OutboxEntry[]): D
 
 export default function Entreno() {
   const styles = useStyles();
-  const { scheme } = useTheme();
+  const { tone } = useTheme();
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<Params>();
   // Con letra grande, la escena se encoge para dejarle lugar al título.
@@ -226,9 +233,6 @@ export default function Entreno() {
   const [savedAs, setSavedAs] = useState<string | null>(null);
   // Tocar un ejercicio de la rutina de hoy: cuál, y dónde está su fila en la hoja (components/ExerciseActions.tsx).
   const [acting, setActing] = useState<{ i: number; anchor: Anchor | null } | null>(null);
-  // El color del día: qué tan cerca está el tapete.
-  const [tone0] = useState(() => nearToday(userId, outbox.entries));
-  const tone = toneOf(tone0, scheme);
   const exercisePrefs = useExercisePrefs();
   // La hoja lleva el cartel hasta arriba: ahí la hora va clara. Al salir, como siempre.
   const onCartel = onSheet && !!draft && marksSets(draft);
@@ -322,7 +326,17 @@ export default function Entreno() {
   if (!draft) {
     return (
       <View style={[styles.screen, styles.centered]}>
-        <Muted>No encontré esa sesión en el teléfono. Abre Diario con señal y vuelve a intentarlo.</Muted>
+        {params.sesion ? (
+          <Muted>No encontré esa sesión en el teléfono. Abre Diario con señal y vuelve a intentarlo.</Muted>
+        ) : (
+          <>
+            <Text accessibilityRole="header" style={styles.nothing}>
+              Hoy no queda qué entrenar
+            </Text>
+            <Muted>Con lo que te duele o lo que tienes para entrenar no sale ningún ejercicio. Descansa. Si no mejora en dos días, que te vea alguien de salud.</Muted>
+            <Button label="Volver" onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} />
+          </>
+        )}
       </View>
     );
   }
@@ -444,7 +458,7 @@ export default function Entreno() {
   function swapOne(d: Draft, k: number, avoid: Set<Joint>, exclude: Set<string>): Draft {
     const id = d.log.exercises[k]?.exercise_id;
     if (!id) return d;
-    const other = replacementFor(id, { avoid, exclude, inRoutine: d.log.exercises.map((e) => e.exercise_id), fit: routineProfile(prefs).fit });
+    const other = replacementFor(id, { avoid, exclude, inRoutine: d.log.exercises.map((e) => e.exercise_id), fit: routineProfile(prefs, gymHistory()).fit });
     return draftSwapOut(d, k, other ? planFor(d)(other) : null);
   }
 
@@ -459,15 +473,12 @@ export default function Entreno() {
       ...(params.quita === 'tercio' ? { trim: 'third' as const } : {}),
       pains: merged ? painsOf(merged) : [],
       today: localDate(new Date()),
-      ...routineProfile(prefs),
+      ...routineProfile(prefs, gymHistory()),
     });
   }
 
   /** Tus sesiones de gym que están en el teléfono, con lo que aún no sube. */
-  function gymHistory(): GymActivity[] {
-    const day = readCache<DayData>(dayKey(userId))?.value;
-    return day ? activitiesOf(withPending(day, outbox.entries)).filter((a): a is GymActivity => a.type === 'gym') : [];
-  }
+  const gymHistory = (): GymActivity[] => gymOnPhone(userId, outbox.entries);
 
   /** La hoja: cambió algo. Todo queda hecho y se corrige solo lo distinto, en la lista. */
   function changeSomething() {
@@ -514,6 +525,8 @@ export default function Entreno() {
       },
     });
   const touched = acting ? draft.log.exercises[acting.i] : undefined;
+  // Los de la serie que sigue; con la hoja, que no marca series, los de la primera.
+  const touchedPlates = touched && marks ? barPlates(touched.sets.find((_, j) => !draft.done[acting!.i]?.[j]) ?? touched.sets[0], touched.exercise_id, prefs.gear) : null;
 
   return (
     <View style={styles.screen}>
@@ -546,6 +559,7 @@ export default function Entreno() {
             <LinkRow label="Calentar" value={ramp ? 'Hasta tu primer peso' : 'Antes de empezar'} onPress={openWarmup} />
           </Group>
           {cut.length ? <Muted style={styles.help}>Va en corto. Hoy no entran: {cut.map(exerciseName).join(', ')}.</Muted> : null}
+          {trainsYoung(prefs.athlete.born_year, localDate(new Date())) && !draft.editing ? <Muted style={styles.help}>{YOUNG_LINE} Deja siempre un par de repeticiones sin hacer.</Muted> : null}
           <Sheet draft={draft} notes={notes} onApplyHint={(i) => edit(draftApplyHint(draft, i))} onExercise={(i, anchor) => setActing({ i, anchor })} />
           <Muted style={styles.help}>
             Entrena con la hoja. Toca un ejercicio si no te gusta, si te duele o para decir cómo se sintió. Al terminar, si salió como estaba, un toque lo guarda; si cambió algo, corriges solo eso.
@@ -720,6 +734,7 @@ export default function Entreno() {
         )}
       </View>
 
+      {dictation.notice}
       <ExercisePicker
         visible={picking !== null}
         title={picking?.kind === 'replace' ? 'Cambiar ejercicio' : 'Elige el ejercicio'}
@@ -732,6 +747,7 @@ export default function Entreno() {
       <ExerciseActions
         exerciseId={touched?.exercise_id ?? null}
         anchor={acting?.anchor ?? null}
+        plates={touchedPlates ? <Plates {...touchedPlates} /> : null}
         preview={touched ? <SheetRow ex={touched} light={!!draft.light} note={notes[touched.exercise_id]} /> : null}
         {...(touched && marks && canFeel(touched) ? { feel: feelOf(touched.sets), onFeel: (feel) => edit(draftSetFeel(draft, acting!.i, feel)) } : {})}
         onAction={onExerciseAction}
@@ -743,7 +759,8 @@ export default function Entreno() {
 
 const useStyles = makeStyles(({ color }) => ({
   screen: { flex: 1, backgroundColor: color.grouped },
-  centered: { justifyContent: 'center', alignItems: 'center', padding: space.xl },
+  centered: { justifyContent: 'center', alignItems: 'center', padding: space.xl, gap: space.md },
+  nothing: { ...type.title, color: color.text, textAlign: 'center' },
   sheetHead: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: space.lg, paddingBottom: space.lg, marginBottom: space.md, gap: space.md },
   sheetTitles: { flex: 1, gap: 2 },
   sheetTitle: { ...type.heading, color: cartelColors.paper },

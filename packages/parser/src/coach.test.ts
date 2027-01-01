@@ -28,7 +28,7 @@ describe('handleCoach', () => {
     const { turns, call } = setup([brain('a', { kind: 'checkin', energy: 'low', pains: [{ joint: 'rodilla', level: 2 }], minutes: null, wants: 'legs' })]);
     const res = await call({ text: 'Vengo desvelado y quiero pierna', today: '2026-11-16' });
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ read: { kind: 'checkin', energy: 'low', wants: 'legs' }, brain: 'a', version: 'coach-1' });
+    expect(await res.json()).toEqual({ read: { kind: 'checkin', energy: 'low', wants: 'legs' }, brain: 'a', version: 'coach-2' });
     expect(turns).toHaveLength(1);
     expect(turns[0]).toMatchObject({ user_id: 'u1', said: 'Vengo desvelado y quiero pierna', brain: 'a', errors: null });
   });

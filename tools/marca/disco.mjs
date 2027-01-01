@@ -2,13 +2,19 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+
+import { cargarTema } from './tema.mjs';
+
 const AQUI = path.dirname(fileURLToPath(import.meta.url));
 const { PICTOS, FLOOR } = JSON.parse(fs.readFileSync(path.join(AQUI, 'pictos.json'), 'utf8'));
+const { pictoColors, sceneColors, beltColors, themeOf, cartelColors } = await cargarTema();
+const noche = themeOf('sotano', 'dark').color;
 export const C = {
-  figure: '#FFFFFF', sky: ['#3B2BD9', '#C43AA8', '#FF8F45'], sun: ['#FFE3A3', '#FF7A59'], stripe: '#C43AA8',
-  night: '#14102B', nightSoft: '#2A2350', rim: '#FFD2A1', ember: '#FFB36B', grain: '#FFFFFF',
+  figure: pictoColors.figure, sky: pictoColors.sky, sun: [pictoColors.rim, sceneColors.sunHalo], stripe: pictoColors.sky[1],
+  night: noche.bg, nightSoft: noche.fill, rim: pictoColors.rim, ember: pictoColors.sky[2], grain: pictoColors.grain,
+  paper: cartelColors.paper, tapete: themeOf('tatami', 'light').tone.solid, gym: themeOf('sotano', 'light').tone.solid,
 };
-const BELT = { white: '#FBFBFD', blue: '#1F5FD0', purple: '#6A3FB5', brown: '#6F4426', black: '#17171A' };
+const BELT = Object.fromEntries(Object.entries(beltColors).map(([k, b]) => [k, b.cloth]));
 const RIM = [1.6, -1.6];
 
 let uid = 0;

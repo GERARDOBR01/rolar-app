@@ -1,4 +1,4 @@
-import { Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold, Inter_900Black } from '@expo-google-fonts/inter';
+import { Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold } from '@expo-google-fonts/inter';
 import { useFonts } from 'expo-font';
 import * as Notifications from 'expo-notifications';
 import { router, Stack } from 'expo-router';
@@ -11,31 +11,38 @@ import { Alert, AppState, Linking, Platform } from 'react-native';
 import { ErrorScreen } from '@/components/ErrorScreen';
 import { useToday } from '@/lib/awake';
 import { hasAge, hasConsent, POLICY_NEWS, POLICY_VERSION } from '@/lib/consent';
+import { usePendingConsent } from '@/lib/consent-pending';
 import { useErrorReports } from '@/lib/errors';
 import { clearExports } from '@/lib/export';
 import { PRIVACY_URL } from '@/lib/links';
 import { OutboxProvider } from '@/lib/outbox';
 import { usePrefs } from '@/lib/prefs';
+import { wakeReads } from '@/lib/retry';
 import { useRoutinesSync } from '@/lib/templates';
 import { useAthleteSync } from '@/lib/athlete';
+import { restorePlace } from '@/lib/place';
 import { UploadsProvider } from '@/lib/uploads';
 import { SessionProvider, useSession } from '@/lib/session';
-import { nativeBackground, type, useTheme } from '@/theme';
+import { type, useTheme } from '@/theme';
 
 // La pantalla de inicio se queda hasta que estén las fuentes y se sepa si hay sesión: así no parpadea nada.
 SplashScreen.preventAutoHideAsync();
+// Con los colores del último lugar desde el primer cuadro.
+restorePlace();
 
 // Si algo falla al pintarse, se ve qué pasó y un botón para seguir, no una pantalla en blanco.
 export { ErrorScreen as ErrorBoundary };
 
 export default function RootLayout() {
   // Con useFonts funcionan también en Expo Go. Si una fuente falla, la app sigue con la del sistema.
-  const [fontsLoaded, fontError] = useFonts({ Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold, Inter_900Black });
-  const { scheme } = useTheme();
+  const [fontsLoaded, fontError] = useFonts({
+    Archivo_900Black_Expanded: require('../../assets/fonts/Archivo_900Black_Expanded.ttf'),
+    Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold });
+  const { color } = useTheme();
   // Lo que se ve detrás de las pantallas mientras cambian: sin esto, en oscuro parpadea blanco.
   useEffect(() => {
-    SystemUI.setBackgroundColorAsync(nativeBackground[scheme]).catch(() => {});
-  }, [scheme]);
+    SystemUI.setBackgroundColorAsync(color.bg).catch(() => {});
+  }, [color.bg]);
   if (!fontsLoaded && !fontError) return null;
   return (
     <SessionProvider>
@@ -66,11 +73,19 @@ function Gate() {
   }, [session]);
   const [prefs, change] = usePrefs();
   const today = useToday();
-  const consented = hasConsent(session?.user) && hasAge(prefs, today);
+  const synced = hasConsent(session?.user);
+  // Aceptado sin señal también cuenta: se sube al volver (lib/consent-pending.ts).
+  const waiting = usePendingConsent(session?.user.id ?? null, synced);
+  const consented = (synced || waiting) && hasAge(prefs, today);
   // El archivo de tus datos no se queda en el teléfono de una vez a otra.
   useEffect(() => {
     clearExports('old');
     const sub = AppState.addEventListener('change', (s) => s === 'active' && clearExports('old'));
+    return () => sub.remove();
+  }, []);
+  // Al volver a la app, lo que no se pudo leer se lee otra vez, sin esperar su turno (lib/retry.ts).
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (s) => s === 'active' && wakeReads());
     return () => sub.remove();
   }, []);
   // La política cambió desde la última vez: se dice una vez, y qué cambió.
@@ -116,6 +131,7 @@ function Gate() {
             <Stack.Screen name="guia/[tema]" options={{ title: '' }} />
             <Stack.Screen name="guia/paso" options={{ title: '', presentation: 'modal', ...white }} />
             <Stack.Screen name="no-me-tocaba" options={{ title: 'Lo que no te tocaba' }} />
+            <Stack.Screen name="licencias" options={{ title: 'Licencias' }} />
             <Stack.Screen name="ejercicio/[id]" options={{ title: '' }} />
             <Stack.Screen name="bienvenida" options={{ title: '', headerShown: false }} />
             <Stack.Screen name="rutinas/index" options={{ title: 'Tus rutinas' }} />

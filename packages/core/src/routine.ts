@@ -70,8 +70,33 @@ export function candidates(focus: Focus, avoid: Set<Joint>, exclude: ReadonlySet
   );
 }
 
+/** Lo que un menor de edad no hace con Rolar, ni aunque ya lo haya hecho: nada de cuello, ni peso que lo cargue. */
+export const tooYoungFor = (e: CatalogItem | null, fit: Fit = {}): boolean =>
+  !!fit.young && !!e && (e.muscle === 'neck' || (e.tracking === 'weight' && (e.joints ?? []).includes('neck')));
+
+/**
+ * Las repeticiones de un menor de edad: un peso que se mueva de 10 a 15 veces sin llegar al fallo, y se sube al completar 15 (Dahab y McCambridge,
+ * 2009, PMC3445252; Lloyd y otros, 2014).
+ */
+const YOUNG_REPS: [number, number] = [10, 15];
+const YOUNG_START = { compound: 10, isolation: 12 };
+/** Lo menos que se le propone: lo que ya hace de 8 se queda en 8. */
+const YOUNG_LEAST = 8;
+
+/** Una serie pesada vuelta de 8: con el peso que daría para eso, redondeado hacia abajo al disco. */
+function youngSet(s: GymSet, id: string): GymSet {
+  if (s.reps === undefined || s.set_type === 'warmup') return s;
+  if (s.reps > YOUNG_REPS[1] && s.weight) return { ...s, reps: YOUNG_REPS[1] };
+  if (s.reps >= YOUNG_LEAST) return s;
+  if (!s.weight || !s.unit) return { ...s, reps: YOUNG_LEAST };
+  const step = weightStep(id, s.unit);
+  const weight = Math.floor((s.weight * (1 + s.reps / 30)) / (1 + YOUNG_LEAST / 30) / step) * step;
+  return { ...s, reps: YOUNG_LEAST, weight: weight > 0 ? weight : s.weight };
+}
+
 /** Si un ejercicio cabe en tu experiencia (tope de técnica) y en lo que tienes para entrenar. */
 export function fits(e: CatalogItem, fit: Fit): boolean {
+  if (tooYoungFor(e, fit) || (fit.first && e.muscle === 'neck')) return false;
   if (fit.level && e.level && LEVEL_RANK[e.level] > LEVEL_RANK[fit.level]) return false;
   if (fit.equipment && e.equipment && !fit.equipment.includes(e.equipment)) return false;
   return true;
@@ -123,7 +148,9 @@ const orderIndex = (focus: Focus, id: string) => {
  * Las series de partida de un ejercicio nuevo: 3 de 8 en los básicos (que mueven varias articulaciones), 3 de 12 en los
  * demás; o las de tu meta (`GOAL_REPS`). Lo que va por tiempo empieza en 30 segundos.
  */
-function startingSets(e: CatalogItem, goal?: TrainingGoal): GymSet[] {
+function startingSets(e: CatalogItem, goal?: TrainingGoal, young = false): GymSet[] {
+  // Siendo menor se empieza con dos series: es lo que piden las guías para quien empieza.
+  if (young) return Array.from({ length: 2 }, () => (e.tracking === 'time' ? { duration_s: 20 } : { reps: YOUNG_START[isCompound(e) ? 'compound' : 'isolation'] }));
   if (e.tracking === 'time') return [{ duration_s: 30 }, { duration_s: 30 }, { duration_s: 30 }];
   const reps = GOAL_REPS[goal ?? 'muscle'][isCompound(e) ? 'compound' : 'isolation'];
   return [{ reps }, { reps }, { reps }];
@@ -214,10 +241,10 @@ export function lighter(sets: GymSet[], trim?: 'third'): GymSet[] {
  * Las series completas de un ejercicio que solo has hecho en días suaves: las que hiciste, y las que faltan para llegar
  * a las de partida, iguales a la última.
  */
-function wholeAgain(light: GymSet[], item: CatalogItem | null, goal?: TrainingGoal): GymSet[] {
+function wholeAgain(light: GymSet[], item: CatalogItem | null, goal?: TrainingGoal, young = false): GymSet[] {
   const last = light.filter((s) => s.set_type !== 'warmup').at(-1);
   if (!item || !last) return light;
-  const missing = startingSets(item, goal).length - light.filter((s) => s.set_type !== 'warmup').length;
+  const missing = startingSets(item, goal, young).length - light.filter((s) => s.set_type !== 'warmup').length;
   return [...light, ...Array.from({ length: Math.max(0, missing) }, () => ({ ...last }))];
 }
 
@@ -235,7 +262,9 @@ const alternative = (id: string, pains: Pain[], exclude?: ReadonlySet<string>, f
  * te dejaría con la mitad de las series para siempre (decisión 0034). Lo que sí se queda es lo que ganaste en él: si
  * subiste el peso un día antes de rolar, de ahí se sigue (decisión 0035).
  */
-function planExercise(id: string, { newest, intensity, grow, trim, pains, today, style, goal, exclude, fit, taken }: PlanContext, given?: GymSet[], swap = true): PlannedExercise {
+function planExercise(id: string, { newest, intensity, grow, trim, pains, today, style: wanted, goal, exclude, fit, taken }: PlanContext, given?: GymSet[], swap = true): PlannedExercise {
+  const young = !!fit?.young;
+  const style = young && wanted === 'bodybuilding' ? 'athlete' : wanted;
   const item = catalogItem(id);
   const setsIn = (s: GymActivity) => s.exercises.filter((x) => x.exercise_id === id).flatMap((x) => x.sets);
   const sessions = newest.filter((s) => setsIn(s).length > 0);
@@ -256,15 +285,16 @@ function planExercise(id: string, { newest, intensity, grow, trim, pains, today,
   }
   // La vez anterior a esa, para saber si ya esperaste con el mismo peso.
   const before = from ? sessions[sessions.indexOf(from) + 1] : undefined;
-  const lastSets = gained ?? strongSets ?? (session ? wholeAgain(setsIn(session), item, goal) : []);
+  const done = gained ?? strongSets ?? (session ? wholeAgain(setsIn(session), item, goal, young) : []);
+  const lastSets = young ? done.map((s) => youngSet(s, id)) : done;
   // En una rutina tuya (`given`) mandan sus series y repeticiones; de tu última vez sale el peso. Sin rutina, lo de tu
   // última vez entero; sin nada, las de partida.
   const base = given?.length
-    ? given.map((s, k) => withLastWeight(plannedSet(s), lastSets[Math.min(k, lastSets.length - 1)]))
+    ? given.map((s, k) => withLastWeight(plannedSet(young ? youngSet(s, id) : s), lastSets[Math.min(k, lastSets.length - 1)]))
     : lastSets.length
       ? lastSets.map(plannedSet)
       : item
-        ? startingSets(item, goal)
+        ? startingSets(item, goal, young)
         : [{ reps: 10 }];
   // Lo que nunca has hecho no va al fallo: la primera vez se aprende el movimiento.
   // Tras un mes o más sin hacerlo se vuelve con un poco menos de peso, y no se propone subir si pasaron tres semanas.
@@ -276,16 +306,16 @@ function planExercise(id: string, { newest, intensity, grow, trim, pains, today,
   const sore = (item?.joints ?? []).some((j) => pains.some((p) => p.joint === j));
   // El rango: el de tu rutina si lo escribiste; si no, el que vienes siguiendo, también en tus días suaves (llevan las mismas reps).
   const written = given?.find((s) => s.set_type !== 'warmup')?.reps;
-  const range = written !== undefined ? repRange(written) : rangeOf(sessions.map((x) => ({ date: localDate(new Date(x.at)), sets: setsIn(x) })), id);
+  const range = young ? YOUNG_REPS : written !== undefined ? repRange(written) : rangeOf(sessions.map((x) => ({ date: localDate(new Date(x.at)), sets: setsIn(x) })), id);
   // Si toca subir; si no, si llevas tres veces igual (tus últimos tres días fuertes: uno suave trae menos reps a propósito).
   const recent = strong.slice(0, 3).map(setsIn);
-  const up = !sore && gap < STALE_DAYS && lastSets.length && (intensity === 'train' || grow) ? progressionFor(lastSets, id, before && setsIn(before), range) : null;
+  const up = !sore && gap < STALE_DAYS && lastSets.length && (intensity === 'train' || grow) ? progressionFor(lastSets, id, before && setsIn(before), range, young) : null;
   // Bajar por estancado, solo en un día fuerte, si no ganaste nada desde entonces y no se te hizo fácil.
   const stall = !sore && gap < STALE_DAYS && !up && !gained && intensity === 'train' && feelOf(lastSets) !== 'easy' ? stallFor(recent, id, range) : null;
   // Si ya topaste ahí por semanas, bajar otra vez da lo mismo: se cambia por uno parecido un tiempo (decisión 0066).
   const other = stall && swap && isPlateau(strong.map((s) => ({ date: localDate(new Date(s.at)), sets: setsIn(s) })), id) ? alternative(id, pains, exclude, fit, taken) : null;
   if (other) {
-    const fresh = planExercise(other.id, { newest, intensity, ...(grow ? { grow } : {}), ...(trim ? { trim } : {}), pains, today, style, ...(goal ? { goal } : {}) }, undefined, false);
+    const fresh = planExercise(other.id, { newest, intensity, ...(grow ? { grow } : {}), ...(trim ? { trim } : {}), pains, today, style, ...(goal ? { goal } : {}), ...(young ? { fit } : {}) }, undefined, false);
     const text = `Seis semanas sin mejorar: cambia a ${other.names.es.toLowerCase()}.`;
     return { exercise_id: id, sets, last, progression: { text, kind: 'up', to: other.id, plateau: true, sets: fresh.sets } };
   }
@@ -293,7 +323,8 @@ function planExercise(id: string, { newest, intensity, grow, trim, pains, today,
   // La variante que sigue no entra si carga algo que te duele o si no te gusta.
   const to = progress?.to;
   const avoid = avoidedJoints(pains);
-  const barred = !!to && (exclude?.has(to) || (catalogItem(to)?.joints ?? []).some((j) => avoid.has(j)));
+  // Una variante que se empieza con cinco reps tampoco es para un menor.
+  const barred = !!to && (exclude?.has(to) || (young && ((progress?.sets[0]?.reps ?? YOUNG_LEAST) < YOUNG_LEAST || tooYoungFor(catalogItem(to), fit))) || (catalogItem(to)?.joints ?? []).some((j) => avoid.has(j)));
   return { exercise_id: id, sets, last, progression: barred ? null : progress };
 }
 
@@ -430,6 +461,7 @@ export function buildRoutine({ focus, whole = false, intensity, grow = false, tr
   // En un día suave de espalda, nada solo de antebrazo: suele ser suave porque ruedas, y el agarre se guarda para el tapete.
   const poolOf = (focus: Focus) => candidates(focus, avoidedJoints(pains), exclude)
     .filter((e) => !(intensity === 'light' && e.muscle === 'forearms'))
+    .filter((e) => !tooYoungFor(e, fit))
     .filter((e) => uses.has(e.id) || (e.pattern !== 'power' && fits(e, fit)))
     .sort(
     (a, b) =>

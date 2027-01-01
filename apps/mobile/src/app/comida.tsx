@@ -9,15 +9,17 @@ import {
   FOOD_GROUPS,
   foodDayName,
   foodPlan,
+  isCutting,
   thousands,
-  isMatDay,
   learnedEnergy,
+  learnedLine,
   localDate,
   macrosOf,
-  mayLose,
+  MAX_PORTIONS,
   portionsFor,
   relativeDay,
   trainingFor,
+  trainingToday,
   waterGlasses,
   weighInsOf,
   weightTrend,
@@ -26,20 +28,25 @@ import {
   type GroupInfo,
 } from '@rolar/core';
 import { router } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { FoodSearch } from '@/components/FoodSearch';
 import { BottomSheet, Button, Group, GroupBox, Muted, RoundButton } from '@/components/ui';
-import { useAthleteDays, WEIGHT_GOAL_HELP } from '@/lib/athlete';
+import { useAthleteDays } from '@/lib/athlete';
 import { useToday } from '@/lib/awake';
+import { useBodyEnergy } from '@/lib/body-energy';
 import { useCached } from '@/lib/cache';
+import { contextOf, optionsOf } from '@/lib/day-plan';
 import { dayKey } from '@/lib/draft';
-import { activitiesOf, dayContext, fetchDay, withPending } from '@/lib/history';
+import { activitiesOf, fetchDay, withPending } from '@/lib/history';
+import { useMisses } from '@/lib/misses';
 import { useOutbox } from '@/lib/outbox';
 import { usePrefs } from '@/lib/prefs';
 import { useSession } from '@/lib/session';
+import { useTemplates } from '@/lib/templates';
+import { useTimeToday } from '@/lib/time-today';
 import { makeStyles, space, type, useTheme } from '@/theme';
 
 /** Hasta cuántos días atrás se puede anotar. */
@@ -68,22 +75,27 @@ export default function Comida() {
   const trend = useMemo(() => weightTrend(weighInsOf(athlete.days), today), [athlete.days, today]);
   const kg = currentTrend(trend);
 
+  const since = useSession().session?.user.created_at;
+  const body = useBodyEnergy(today, prefs.health);
+  const { templates } = useTemplates();
+  const { misses } = useMisses();
+  const { minutes } = useTimeToday(today);
   // Lo que entrenas ese día: lo anotado o, hoy, lo que te toca (lo mismo que lee Hoy).
   const cached = useCached(userId ? dayKey(userId) : null, fetchDay);
+  // Si se abrió sin pasar por Hoy no hay nada guardado: se lee, o la meta saldría como si fuera descanso.
+  const { reload } = cached;
+  const missing = cached.data === null;
+  useEffect(() => {
+    if (missing) void reload();
+  }, [missing, reload]);
   const data = useMemo(() => (cached.data ? withPending(cached.data, outbox.entries) : null), [cached.data, outbox.entries]);
   const training = useMemo(() => {
     if (!data) return [];
-    const ctx = dayContext(data, new Date(), { schedule: prefs.bjj, answered: prefs.bjjAnswered });
-    const activities = activitiesOf(data);
-    return trainingFor({
-      activities,
-      day,
-      dateOf: (at) => localDate(new Date(at)),
-      matDay: day === today && isMatDay(ctx.nextBjj, activities, today),
-      gymDays: day === today ? prefs.gymDays : null,
-      gymMinutes: prefs.minutes,
-    });
-  }, [data, day, today, prefs.bjj, prefs.bjjAnswered, prefs.gymDays, prefs.minutes]);
+    if (day !== today) return trainingFor({ activities: activitiesOf(data), day, dateOf: (at) => localDate(new Date(at)), matDay: false, gymDays: null, gymMinutes: null });
+    if (!userId) return [];
+    const ctx = contextOf(data, new Date(), prefs, since, body?.energy ?? null);
+    return trainingToday(ctx, optionsOf(userId, prefs, ctx, { templates, misses, minutes }), prefs.minutes);
+  }, [data, day, today, userId, since, prefs, body, templates, misses, minutes]);
 
   const entry: FoodEntry = useMemo(() => {
     const f = athlete.days.find((d) => d.day === day)?.food;
@@ -92,21 +104,42 @@ export default function Comida() {
 
   // La meta del día (la misma cuenta que en Hoy): con torneo y categoría manda el plan del pesaje; si no, tu meta.
   const food = useMemo(() => foodPlan({ profile: a, trend, today, training, tournamentOn: data?.tournamentOn ?? null }), [a, trend, today, training, data?.tournamentOn]);
-  const targets = food ? { ...food.targets, camp: !!food.camp && !['minor', 'age'].includes(food.camp.status) } : null;
+  const targets = food ? { ...food.targets, camp: isCutting(food.camp) } : null;
   const portions = targets ? portionsFor(targets) : null;
   const eaten = macrosOf(entry.portions);
-  const water = kg === null ? null : waterGlasses(kg, training);
-  const learned = useMemo(() => learnedEnergy(athlete.days, trend, today), [athlete.days, trend, today]);
+  const water = kg === null ? null : waterGlasses(kg, training, a.height_cm);
+  // Lo que dice tu báscula contra la cuenta de la meta, con lo que de verdad entrenaste esos días.
+  const learnedKcal = learnedEnergy(athlete.days, trend, today);
+  const trained = data ? activitiesOf(data) : null;
+  const learned =
+    learnedKcal === null || kg === null || !trained
+      ? null
+      : learnedLine({
+          learned: learnedKcal,
+          kg,
+          profile: a,
+          today,
+          trainingOn: (d) => trainingFor({ activities: trained, day: d, dateOf: (at) => localDate(new Date(at)), matDay: false, gymDays: null, gymMinutes: null }),
+        });
 
   function bump(group: FoodGroup, by: number) {
-    const n = Math.max(0, Math.min(30, (entry.portions[group] ?? 0) + by));
+    const n = Math.max(0, Math.min(MAX_PORTIONS, (entry.portions[group] ?? 0) + by));
     const next = { ...entry.portions, [group]: n };
     if (!n) delete next[group];
     athlete.putFood(day, { ...entry, portions: next });
   }
   function drink(by: number) {
-    const n = Math.max(0, Math.min(30, (entry.water_glasses ?? 0) + by));
+    const n = Math.max(0, Math.min(MAX_PORTIONS, (entry.water_glasses ?? 0) + by));
     athlete.putFood(day, { ...entry, water_glasses: n });
+  }
+
+  // Sin tu día no se sabe si entrenas: la cuenta saldría como de descanso y luego brincaría.
+  if (missing && !cached.error) {
+    return (
+      <View style={[styles.screen, styles.empty]}>
+        <Muted style={styles.center}>Preparando tu comida.</Muted>
+      </View>
+    );
   }
 
   if (kg === null || !targets || !portions) {
@@ -123,13 +156,13 @@ export default function Comida() {
     <>
       <ScrollView style={styles.screen} contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + space.xxl }]}>
         <View style={styles.days}>
-          <RoundButton repeat icon="left" label="Día anterior" size={36} onPress={() => setDay(addDays(day, -1))} style={day <= addDays(today, -BACK) ? styles.hidden : undefined} />
+          <RoundButton repeat icon="left" label="Día anterior" onPress={() => setDay(addDays(day, -1))} style={day <= addDays(today, -BACK) ? styles.hidden : undefined} />
           <Text style={styles.dayName}>{capitalize(relativeDay(day, today))}</Text>
-          <RoundButton repeat icon="right" label="Día siguiente" size={36} onPress={() => setDay(addDays(day, 1))} style={day >= today ? styles.hidden : undefined} />
+          <RoundButton repeat icon="right" label="Día siguiente" onPress={() => setDay(addDays(day, 1))} style={day >= today ? styles.hidden : undefined} />
         </View>
 
         <View style={styles.head}>
-          <Text style={styles.kicker}>{foodDayName(training)}{targets.camp ? ' · campamento' : ''}</Text>
+          <Text style={styles.kicker}>{missing ? 'Sin conexión: sin contar entreno' : foodDayName(training)}{targets.camp ? ' · campamento' : ''}</Text>
           <Text style={styles.big}>
             {thousands(eaten.kcal)}
             <Text style={styles.of}> de {thousands(targets.kcal)} kcal</Text>
@@ -141,7 +174,7 @@ export default function Comida() {
           </View>
         </View>
 
-        {(a.weight_goal === 'lose' || food?.camp) && !targets.camp && mayLose(a.born_year, today) !== 'yes' && <Muted>{WEIGHT_GOAL_HELP[mayLose(a.born_year, today)]}</Muted>}
+        {food?.notes.map((n) => <Muted key={n}>{n}</Muted>)}
 
         <Button label="Buscar alimento" variant="secondary" onPress={() => setSearching(true)} />
 
@@ -154,16 +187,16 @@ export default function Comida() {
               <View key={g.id} style={styles.row}>
                 <Pressable accessibilityRole="button" accessibilityHint="Qué es una porción" onPress={() => setAbout(g)} style={styles.grow}>
                   <Text maxFontSizeMultiplier={1.3} style={styles.name}>{g.name}</Text>
-                  <Text style={styles.example} numberOfLines={3}>
-                    {g.examples[0]}
-                  </Text>
                 </Pressable>
-                <Text style={[styles.count, n > goal && goal > 0 && styles.over]} accessibilityLabel={`${n} de ${goal} porciones de ${g.name}`}>
-                  {n}
-                  <Text style={styles.goal}>/{goal}</Text>
-                </Text>
-                <RoundButton repeat icon="minus" label={`Quitar una porción de ${g.name}`} size={36} onPress={() => bump(g.id, -1)} />
-                <RoundButton repeat icon="plus" label={`Sumar una porción de ${g.name}`} size={36} onPress={() => bump(g.id, 1)} />
+                <View style={styles.controls}>
+                  <Text style={[styles.count, n > goal && goal > 0 && styles.over]} accessibilityLabel={`${n} de ${goal} porciones de ${g.name}`}>
+                    {n}
+                    <Text style={styles.goal}>/{goal}</Text>
+                  </Text>
+                  <RoundButton repeat icon="minus" label={`Quitar una porción de ${g.name}`} onPress={() => bump(g.id, -1)} />
+                  <RoundButton repeat icon="plus" label={`Sumar una porción de ${g.name}`} onPress={() => bump(g.id, 1)} />
+                </View>
+                <Text style={styles.example}>{g.examples[0]}</Text>
               </View>
             );
           })}
@@ -174,18 +207,20 @@ export default function Comida() {
             <View style={styles.grow}>
               <Text style={styles.name}>Vasos</Text>
             </View>
-            <Text style={styles.count}>
-              {entry.water_glasses ?? 0}
-              <Text style={styles.goal}>/{water}</Text>
-            </Text>
-            <RoundButton repeat icon="minus" label="Quitar un vaso" size={36} onPress={() => drink(-1)} />
-            <RoundButton repeat icon="plus" label="Sumar un vaso" size={36} onPress={() => drink(1)} />
+            <View style={styles.controls}>
+              <Text style={styles.count}>
+                {entry.water_glasses ?? 0}
+                <Text style={styles.goal}>/{water}</Text>
+              </Text>
+              <RoundButton repeat icon="minus" label="Quitar un vaso" onPress={() => drink(-1)} />
+              <RoundButton repeat icon="plus" label="Sumar un vaso" onPress={() => drink(1)} />
+            </View>
           </View>
         </Group>
 
         <GroupBox style={styles.notes}>
           {learned !== null ? (
-            <Muted>Con lo que anotaste estas 3 semanas y tu báscula, gastas unas {thousands(learned)} kcal al día.</Muted>
+            <Muted>{learned}</Muted>
           ) : (
             <Muted>Anota tu comida y tu peso dos semanas y Rolar aprende cuánto gastas de verdad.</Muted>
           )}
@@ -252,10 +287,12 @@ const useStyles = makeStyles(({ color }) => ({
   barValue: { ...type.small, color: color.muted, fontVariant: ['tabular-nums'] },
   track: { height: 8, borderRadius: 4, backgroundColor: color.fill, overflow: 'hidden' },
   fillBar: { height: 8, borderRadius: 4 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingVertical: space.sm, paddingLeft: space.lg + 2, paddingRight: space.md },
-  grow: { flex: 1, gap: 1 },
+  // Qué es una porción va en su renglón, a todo lo ancho: con la letra al doble, junto a los botones se partían las palabras.
+  row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: space.sm, rowGap: space.xs, paddingVertical: space.sm, paddingLeft: space.lg + 2, paddingRight: space.md },
+  grow: { flexGrow: 1, minHeight: 44, justifyContent: 'center' },
+  controls: { flexDirection: 'row', alignItems: 'center', gap: space.sm, marginLeft: 'auto' },
   name: { ...type.headline, color: color.text },
-  example: { ...type.small, color: color.muted },
+  example: { ...type.small, color: color.muted, width: '100%' },
   count: { ...type.data, color: color.text, minWidth: 44, textAlign: 'right' },
   goal: { ...type.small, color: color.muted },
   over: { color: color.warn },

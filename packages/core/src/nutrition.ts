@@ -7,12 +7,14 @@
 // 2. Tu día normal: reposo × 1.35 (trabajo, caminar, vida).
 // 3. Lo que gastas entrenando: METs del Compendio de actividad física: gym 5 y jiu jitsu 7, menos el reposo que ya se contó.
 // 4. Tu meta: bajar quita 20 %, subir suma 10 %; en campamento manda el plan del pesaje (weigh-in.ts).
+//    Un menor, quien no dijo su año o su altura, y quien ya está bajo de peso, no bajan: comen lo que gastan (decisiones 0075 y 0084).
+//    Nunca abajo del piso (energyFloor) ni arriba del tope (MAX_KCAL).
 // 5. Proteína por kilo (2.2 al bajar, 2.0 al mantener, 1.8 al subir); grasa, 25 % de la energía; lo demás, carbohidrato.
 // Esto es una guía de entrenamiento, no un plan clínico: quien tenga una condición de salud, con su nutriólogo.
 import type { Food } from '@rolar/catalog';
 
 import { addDays, daysBetween } from './dates';
-import { ageOf, mayLose, type AthleteProfile, type Sex, type WeightGoal } from './athlete';
+import { ageOf, loseCheck, type AthleteProfile, type Sex, type WeightGoal } from './athlete';
 
 export type FoodGroup = 'verduras' | 'frutas' | 'cereales' | 'leguminosas' | 'proteina' | 'lacteos' | 'grasas' | 'azucares';
 
@@ -133,10 +135,16 @@ export interface DayTraining {
 const NET_MET: Record<DayTraining['kind'], number> = { gym: 4, bjj: 6 };
 const LIFE = 1.35;
 
+/**
+ * El peso para la proteína, el agua y lo que gastas entrenando. Arriba de un IMC de 30 el peso de más pide poco de las tres, así que se
+ * cuenta hasta ahí; sin altura, hasta 100 kg. Abajo de eso es tu peso, tal cual (decisión 0084; criterio nuestro).
+ */
+export const referenceKg = (kg: number, heightCm: number | null): number => Math.min(kg, heightCm ? 30 * (heightCm / 100) ** 2 : 100);
+
 /** Lo que gastas en reposo, en kcal. */
 export function restingEnergy(kg: number, p: Pick<AthleteProfile, 'height_cm' | 'born_year' | 'sex'>, today: string): number {
   const age = ageOf(p.born_year, today);
-  if (!p.height_cm || age === null) return Math.round(kg * 22);
+  if (!p.height_cm || age === null) return Math.round(Math.min(kg, 150) * 22);
   const s: Record<Sex | 'none', number> = { male: 5, female: -161, none: -78 };
   return Math.round(10 * kg + 6.25 * p.height_cm - 5 * age + s[p.sex ?? 'none']);
 }
@@ -144,30 +152,62 @@ export function restingEnergy(kg: number, p: Pick<AthleteProfile, 'height_cm' | 
 /** Lo que gastas en todo el día, con lo que entrenas. */
 export function dayEnergy(kg: number, p: Pick<AthleteProfile, 'height_cm' | 'born_year' | 'sex'>, today: string, training: DayTraining[]): number {
   const base = restingEnergy(kg, p, today) * LIFE;
-  const sport = training.reduce((acc, t) => acc + NET_MET[t.kind] * kg * (Math.max(0, t.minutes) / 60), 0);
-  return Math.round(base + sport);
+  return Math.round(base + sportEnergy(kg, p, training));
 }
+
+const sportEnergy = (kg: number, p: Pick<AthleteProfile, 'height_cm'>, training: DayTraining[]) =>
+  training.reduce((acc, t) => acc + NET_MET[t.kind] * referenceKg(kg, p.height_cm) * (Math.max(0, t.minutes) / 60), 0);
+
+/**
+ * Lo menos que se come al día sin supervisión: 1,200 kcal en mujeres y 1,500 en hombres (AHA/ACC/TOS 2013, decisión 0084). Sin saber el
+ * sexo, el más alto.
+ */
+export const MIN_KCAL: Record<Sex | 'none', number> = { female: 1200, male: 1500, none: 1500 };
+/** Lo más que pide Rolar en un día. Arriba de esto la cuenta ya no es confiable (criterio nuestro). */
+export const MAX_KCAL = 4500;
+
+type Body = Pick<AthleteProfile, 'height_cm' | 'born_year' | 'sex'>;
+const restFloor = (kg: number, p: Body, today: string) => Math.max(restingEnergy(kg, p, today), MIN_KCAL[p.sex ?? 'none']);
+
+/** El piso del día: el mínimo o tu reposo, lo que sea más, y encima todo lo que entrenas. El entreno siempre se come. */
+export const energyFloor = (kg: number, p: Body, today: string, training: DayTraining[]): number =>
+  Math.min(MAX_KCAL, Math.ceil((restFloor(kg, p, today) + sportEnergy(kg, p, training)) / 10) * 10);
+
+/** Lo que gastas en un día sin entreno. */
+export const quietDay = (kg: number, p: Body, today: string): number => restingEnergy(kg, p, today) * LIFE;
+
+/** Cuánto se le puede quitar a tu día sin pasar el piso, entrenes o no. */
+export const roomToCut = (kg: number, p: Body, today: string): number => Math.max(0, restingEnergy(kg, p, today) * LIFE - restFloor(kg, p, today));
 
 const GOAL_FACTOR: Record<WeightGoal, number> = { keep: 1, lose: 0.8, gain: 1.1 };
 const PROTEIN_PER_KG: Record<WeightGoal, number> = { keep: 2, lose: 2.2, gain: 1.8 };
 
+/** Lo más de proteína y de carbohidrato en un día, en gramos: lo demás se completa con grasa. La proteína tampoco pasa de 40 % de la energía. */
+const MAX_PROTEIN = 250;
+const MAX_CARBS = 600;
+
 /**
  * Lo que toca comer hoy. `kcal` puede venir ya decidido (el plan del pesaje); si no, sale de lo que gastas y tu meta.
- * Nunca por debajo de lo que gastas en reposo.
+ * Nunca por debajo del piso (energyFloor). `lowKg`: tu último pesaje si es menor que la tendencia (lowestNow).
  */
-export function dayTargets(args: { kg: number; profile: AthleteProfile; today: string; training: DayTraining[]; goal?: WeightGoal; kcal?: number }): Macros {
+export function dayTargets(args: { kg: number; profile: AthleteProfile; today: string; training: DayTraining[]; goal?: WeightGoal; kcal?: number; lowKg?: number }): Macros {
   const wanted = args.goal ?? args.profile.weight_goal;
-  // Un menor está creciendo: come lo que gasta, aunque su meta diga bajar o el plan traiga menos. Sin saber la edad, también.
-  const hold = mayLose(args.profile.born_year, args.today) !== 'yes';
+  // Un menor está creciendo y quien está bajo de peso no tiene de dónde: comen lo que gastan, aunque su meta diga bajar o el plan traiga
+  // menos. Sin saber la edad o la altura, también.
+  const hold = loseCheck(args.profile, args.today, args.kg, args.lowKg ?? null) !== 'yes';
   const goal = hold && wanted === 'lose' ? 'keep' : wanted;
-  const resting = restingEnergy(args.kg, args.profile, args.today);
+  const floor = energyFloor(args.kg, args.profile, args.today, args.training);
   const spend = dayEnergy(args.kg, args.profile, args.today, args.training);
-  const kcal = Math.round(Math.max(resting, hold ? spend : 0, args.kcal ?? spend * GOAL_FACTOR[goal]) / 10) * 10;
-  const protein = Math.round(args.kg * PROTEIN_PER_KG[goal]);
-  const fat = Math.round(Math.max(args.kg * 0.6, (kcal * 0.25) / 9));
+  const kcal = Math.min(MAX_KCAL, Math.max(floor, Math.round(Math.max(hold ? spend : 0, args.kcal ?? spend * GOAL_FACTOR[goal]) / 10) * 10));
+  const ref = referenceKg(args.kg, args.profile.height_cm);
+  const protein = Math.round(Math.min(MAX_PROTEIN, (kcal * 0.4) / 4, Math.max(ref * PROTEIN_PER_KG[goal], (kcal * 0.15) / 4)));
+  const fat = Math.round(Math.max(ref * 0.6, (kcal * 0.25) / 9, (kcal - protein * 4 - MAX_CARBS * 4) / 9));
   const carbs = Math.max(0, Math.round((kcal - protein * 4 - fat * 9) / 4));
   return { kcal, protein, carbs, fat };
 }
+
+/** Lo más que se puede anotar de un grupo en un día: ninguna meta pide más. */
+export const MAX_PORTIONS = 30;
 
 /** Las porciones que dan esas metas: verduras, fruta, una de frijoles y un lácteo fijos; cereal, proteína y grasa a la medida. */
 export function portionsFor(t: Macros): Required<Portions> {
@@ -175,9 +215,15 @@ export function portionsFor(t: Macros): Required<Portions> {
   const sum = (k: 'protein' | 'carbs' | 'fat') => FOOD_GROUPS.reduce((acc, g) => acc + g[k] * p[g.id], 0);
   // Con poca energía, la fruta baja a una.
   if (t.carbs - sum('carbs') < 30) p.frutas = 1;
+  // Con mucha energía no todo va en cereal: más fruta, frijoles y leche.
+  if (t.carbs - sum('carbs') > 24 * 15) Object.assign(p, { frutas: 5, leguminosas: 3, lacteos: 3 });
   p.cereales = Math.max(2, Math.round((t.carbs - sum('carbs')) / 15));
   p.proteina = Math.max(2, Math.round((t.protein - sum('protein')) / 7));
   p.grasas = Math.max(1, Math.round((t.fat - sum('fat')) / 5));
+  // Con poca energía las fijas ya traen casi todo: primero sobra el aceite y luego una de proteína, sin bajar de 9 de cada 10 gramos.
+  const over = () => macrosOf(p).kcal > t.kcal * 1.06;
+  if (over() && sum('fat') > t.fat) p.grasas = 0;
+  while (over() && p.proteina > 2 && sum('protein') - 7 >= t.protein * 0.9) p.proteina--;
   return p;
 }
 
@@ -198,10 +244,13 @@ export function macrosOf(portions: Portions): Macros {
   return out;
 }
 
-/** Vasos de agua de 250 ml al día: 35 ml por kilo y medio litro más por hora de entreno. */
-export function waterGlasses(kg: number, training: DayTraining[]): number {
-  const ml = kg * 35 + training.reduce((acc, t) => acc + (t.minutes / 60) * 500, 0);
-  return Math.round(ml / 250);
+/** Lo más de agua que pide Rolar: 4 litros. De más también hace daño, y con sed o calor cada quien toma lo que le pida el cuerpo. */
+export const MAX_GLASSES = 16;
+
+/** Vasos de agua de 250 ml al día: 35 ml por kilo (del peso de referencia) y medio litro más por hora de entreno. */
+export function waterGlasses(kg: number, training: DayTraining[], heightCm: number | null = null): number {
+  const ml = referenceKg(kg, heightCm) * 35 + training.reduce((acc, t) => acc + (t.minutes / 60) * 500, 0);
+  return Math.min(MAX_GLASSES, Math.round(ml / 250));
 }
 
 /** Días con comida anotada: lo mínimo para que cuente es haber anotado algo de tres grupos. */
@@ -215,10 +264,12 @@ export const KCAL_PER_KG = 7700;
  * aprenden de ti): si comiste 2,500 al día y tu tendencia no se movió, gastas 2,500. Necesita 14 días con comida
  * anotada en las últimas 3 semanas y la tendencia de esos días; si no, null.
  */
-export function learnedEnergy(days: { day: string; food?: Partial<FoodEntry> }[], trend: { day: string; trend: number }[], today: string, window = 21): number | null {
-  const from = trend.find((t) => t.day >= addDays(today, -window + 1));
-  const to = trend[trend.length - 1];
-  if (!from || !to || from.day === to.day) return null;
+export function learnedEnergy(days: { day: string; food?: Partial<FoodEntry> }[], trend: { day: string; trend: number; kg?: number | null; reset?: true }[], today: string, window = 21): number | null {
+  // De pesaje a pesaje: los días sin pesarte la tendencia no se mueve, y parecería que tu peso tampoco.
+  const weighed = trend.filter((t) => t.kg !== null && t.day >= addDays(today, -window + 1));
+  const from = weighed[0];
+  const to = weighed[weighed.length - 1];
+  if (!from || !to || from.day === to.day || weighed.slice(1).some((t) => t.reset)) return null;
   const eaten = days.filter((d) => d.day >= from.day && d.day <= to.day && foodLogged(d.food)).map((d) => macrosOf(d.food!.portions!).kcal);
   if (eaten.length < 14) return null;
   const span = daysBetween(from.day, to.day);
@@ -226,6 +277,21 @@ export function learnedEnergy(days: { day: string; food?: Partial<FoodEntry> }[]
   return Math.round((avg - ((to.trend - from.trend) * KCAL_PER_KG) / span) / 10) * 10;
 }
 
+/**
+ * Qué dice lo que anotaste contra la cuenta de la meta, en una línea y sin otro total que la contradiga (decisión 0084). La meta no se
+ * mueve sola: si faltó anotar comida, lo aprendido sale bajo y bajaría la meta de quien ya come poco. `trainingOn` es lo que entrenaste ese día.
+ */
+export function learnedLine(args: { learned: number; kg: number; profile: Body; today: string; trainingOn: (day: string) => DayTraining[]; window?: number }): string {
+  const { learned, kg, profile, today } = args;
+  const n = args.window ?? 21;
+  let sum = 0;
+  for (let i = 0; i < n; i++) sum += dayEnergy(kg, profile, today, args.trainingOn(addDays(today, -i)));
+  const counted = Math.min(MAX_KCAL, sum / n);
+  const gap = Math.round((learned - counted) / 50) * 50;
+  if (Math.abs(learned - counted) <= counted * 0.1) return 'Lo que anotaste estas 3 semanas y tu báscula cuadran con esta cuenta.';
+  if (gap < 0) return `Por lo que anotaste estas 3 semanas, gastarías unas ${thousands(-gap)} kcal menos al día que en esta cuenta. Muchas veces es comida que faltó anotar: por eso la meta no baja sola.`;
+  return `Por lo que anotaste estas 3 semanas, gastarías unas ${thousands(gap)} kcal más al día que en esta cuenta. Si llegas sin fuerza o bajas sin querer, come un poco más.`;
+}
 
 /** Minutos de partida si no se dijeron: una clase de jiu jitsu y una sesión de gym. */
 export const BJJ_MINUTES = 90;
@@ -324,7 +390,7 @@ export function portionsOfFood(f: Food, grams: number): Portions {
 /** Suma porciones a las de un día. */
 export function addPortions(a: Portions, b: Portions): Portions {
   const out: Portions = { ...a };
-  for (const [g, n] of Object.entries(b) as [FoodGroup, number][]) if (n) out[g] = Math.min(30, (out[g] ?? 0) + n);
+  for (const [g, n] of Object.entries(b) as [FoodGroup, number][]) if (n) out[g] = Math.min(MAX_PORTIONS, (out[g] ?? 0) + n);
   return out;
 }
 

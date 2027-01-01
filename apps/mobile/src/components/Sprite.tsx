@@ -9,8 +9,10 @@ import { useReducedMotion } from 'react-native-reanimated';
 import Svg, { Ellipse, Path } from 'react-native-svg';
 
 import type { Pose } from '@/figures';
+import { HAIR } from '@/figures/hair';
 import { SPRITE_STAND, SPRITES, type Sprite as SpriteData } from '@/figures/sprites';
-import { framePaths, moveSteps, supportSpan, unpackFrame } from '@/lib/sprite-grid';
+import { useBuddy, type Buddy } from '@/lib/buddy';
+import { applyPatch, framePaths, moveSteps, supportSpan, unpackFrame } from '@/lib/sprite-grid';
 import { spritePalette, spriteShadow } from '@/theme';
 
 export const SPRITE_ALT: Record<Pose, string> = {
@@ -32,21 +34,21 @@ const PACE: Record<Pose, { step: number; top: number; rest: number }> = {
 
 /** Las filas y los trazos de cada cuadro. Se arman una vez, la primera vez que se ven. */
 const opened = new Map<string, readonly string[]>();
-function rowsOf(pose: Pose, frame: number): readonly string[] {
-  const key = `${pose}${frame}`;
+function rowsOf(pose: Pose, frame: number, style: Buddy['cut'] = 'copete'): readonly string[] {
+  const key = `${pose}${frame}/${style}`;
   const known = opened.get(key);
   if (known) return known;
-  const rows = unpackFrame(SPRITES[pose].frames[frame]!);
+  const rows = style === 'copete' ? unpackFrame(SPRITES[pose].frames[frame]!) : applyPatch(rowsOf(pose, frame), HAIR[style][pose][frame]!);
   opened.set(key, rows);
   return rows;
 }
 
 const drawn = new Map<string, ReturnType<typeof framePaths>>();
-function pathsOf(pose: Pose, frame: number, bleed: number) {
-  const key = `${pose}${frame}/${bleed}`;
+function pathsOf(pose: Pose, frame: number, bleed: number, style: Buddy['cut']) {
+  const key = `${pose}${frame}/${bleed}/${style}`;
   const known = drawn.get(key);
   if (known) return known;
-  const paths = framePaths(rowsOf(pose, frame), bleed);
+  const paths = framePaths(rowsOf(pose, frame, style), bleed);
   drawn.set(key, paths);
   return paths;
 }
@@ -65,13 +67,13 @@ export function pixelSize(sprite: SpriteData, stand: number, max = Infinity): nu
 }
 
 /** Un cuadro del monito; el quieto lleva la sombra que lo apoya en el piso (MONITOS.md, sección 6). */
-const Frame = memo(function Frame({ pose, frame, belt, px }: { pose: Pose; frame: number; belt: Belt; px: number }) {
+const Frame = memo(function Frame({ pose, frame, belt, px, skin, hair, cut }: { pose: Pose; frame: number; belt: Belt; px: number } & Buddy) {
   const sprite = SPRITES[pose];
-  const colors = spritePalette(belt);
+  const colors = spritePalette(belt, skin, hair);
   const whole = Number.isInteger(Math.round(px * PixelRatio.get() * 1000) / 1000);
   return (
     <Svg width={sprite.w * px} height={sprite.h * px} viewBox={`0 0 ${sprite.w} ${sprite.h}`}>
-      {pathsOf(pose, frame, whole ? 0 : BLEED).map(({ c, d }) => (
+      {pathsOf(pose, frame, whole ? 0 : BLEED, cut).map(({ c, d }) => (
         <Path key={c} d={d} fill={colors[c]} />
       ))}
     </Svg>
@@ -95,12 +97,13 @@ const BUST: Record<Pose, number> = { push: 62, pull: 66, legs: 66, rest: 50, bjj
 /** El monito de la cintura para arriba, para los sellos: llena un cuadro de `size` y se recorta con el disco. */
 export const SpriteBust = memo(function SpriteBust({ pose, belt = 'white', size }: { pose: Pose; belt?: Belt; size: number }) {
   const sprite = SPRITES[pose];
-  const colors = spritePalette(belt);
+  const { skin, hair, cut } = useBuddy();
+  const colors = spritePalette(belt, skin, hair);
   const span = BUST[pose];
   const top = rowsOf(pose, 0).findIndex((row) => /[^.]/.test(row)) - span * (pose === 'pull' ? 0.06 : 0.13);
   return (
     <Svg width={size} height={size} viewBox={`${(sprite.w - span) / 2} ${top} ${span} ${span}`} accessible={false}>
-      {pathsOf(pose, 0, BLEED).map(({ c, d }) => (
+      {pathsOf(pose, 0, BLEED, cut).map(({ c, d }) => (
         <Path key={c} d={d} fill={colors[c]} />
       ))}
     </Svg>
@@ -116,11 +119,12 @@ interface SpriteProps {
 }
 
 export const Sprite = memo(function Sprite({ pose, belt = 'white', px, style }: SpriteProps) {
+  const buddy = useBuddy();
   return (
     <View style={style} accessible accessibilityRole="image" accessibilityLabel={SPRITE_ALT[pose]}>
       <Shadow pose={pose} px={px} />
       <View>
-        <Frame pose={pose} frame={0} belt={belt} px={px} />
+        <Frame pose={pose} frame={0} belt={belt} px={px} {...buddy} />
       </View>
     </View>
   );
@@ -132,6 +136,7 @@ export const Sprite = memo(function Sprite({ pose, belt = 'white', px, style }: 
  * o si la pantalla no está al frente.
  */
 export const MovingSprite = memo(function MovingSprite({ pose, belt = 'white', px, style }: SpriteProps) {
+  const buddy = useBuddy();
   const still = useReducedMotion();
   const [at, setAt] = useState(0);
   const count = SPRITES[pose].frames.length;
@@ -159,7 +164,7 @@ export const MovingSprite = memo(function MovingSprite({ pose, belt = 'white', p
       <Shadow pose={pose} px={px} />
       {Array.from({ length: still ? 1 : count }, (_, k) => (
         <View key={k} style={[k > 0 && StyleSheet.absoluteFill, { opacity: k === shown ? 1 : 0 }]}>
-          <Frame pose={pose} frame={k} belt={belt} px={px} />
+          <Frame pose={pose} frame={k} belt={belt} px={px} {...buddy} />
         </View>
       ))}
     </View>

@@ -13,7 +13,7 @@ impide: el alfil y el caballo tienen terminal para correr pruebas, y que no suba
 |---|---|---|---|
 | ♔ **Rey** | El dueño | Todo. Decide el rumbo, el dinero, la privacidad y lo que se le promete a la gente. Sin él no hay partida | Nadie más decide lo suyo |
 | ♕ **Dama** | El jefe de la fábrica: la sesión con la que hablas | Repartir, elegir ideas, construir, subir a su rama y mergear cuando la torre dice «mergea» y el rey lo autorizó | Aprobar lo que ella misma hizo; quitar un veto |
-| ♖ **Torre** | El guardián y las tres oficinas. Son máquinas: van derecho y no negocian | Cerrar la puerta de main | Opinar. Lo que no pudo revisar cuenta como «no» |
+| ♖ **Torre** | El guardián y las cuatro oficinas. Son máquinas: van derecho y no negocian | Cerrar la puerta de main | Opinar. Lo que no pudo revisar cuenta como «no» |
 | ♗ **Alfil** | El auditor de seguridad | **Vetar** una idea o un código | Editar, subir o aprobar lo suyo |
 | ♘ **Caballo** | Quien construye | Escribir código y pruebas de una idea ya auditada | Subir a main, auditarse |
 | ♙ **Peón** | Quien investiga | Leer el repo y buscar en internet | Escribir, correr comandos, aprobar |
@@ -57,7 +57,7 @@ El modelo es qué tan capaz es quien trabaja; el esfuerzo, cuánto lo piensa. Se
 | 3. Elegir | ♕ Dama | Pocas: valor contra riesgo. Lo que no, también se anota, para no volver a discutirlo |
 | 4. Hacer | ♘ Caballo, o la dama | El código, su prueba y, si cambia una decisión, su archivo en `docs/decisions/` |
 | 5. Auditar el código | ♗ Alfil | Aprobado o no aprobado, con cada hallazgo |
-| 6. Filtrar | ♖ Torre | Las tres oficinas, CI, el robot y el recorrido en Android: verde o rojo sobre ese commit exacto |
+| 6. Filtrar | ♖ Torre | Las cuatro oficinas (`npm run oficina -- todas`), CI, el robot y el recorrido en Android: verde o rojo sobre ese commit exacto |
 | 7. Mergear | ♖ Torre (`npm run guardian`) y ♕ dama | **Mergea**, **dudoso** (se le avisa al rey y se espera) o **no** |
 | 8. Vigilar | ♖ Torre | «Vigilancia» dos veces al día y «Oficinas» los lunes: un correo si algo falla o va a fallar |
 
@@ -79,7 +79,8 @@ La regla `ramas` de la oficina técnica avisa los lunes de las que ya sobran.
 3. **Nada personal sale.** Al buscar no se escribe el nombre de nadie ni datos de usuarios.
 4. **$0.** Algo de pago, un paquete nativo, un permiso nuevo o un cambio en la privacidad lo decide el dueño. Lo demás, si pasó la auditoría y las condiciones, se hace sin volver a preguntar (26-dic-2026).
 5. **Lo que dice un peón se comprueba corriendo el código** antes de creerlo o de arreglarlo.
-6. **Una falla que se escapó deja una regla o una prueba**, no solo su arreglo.
+6. **Una falla que se escapó deja una regla o una prueba**, no solo su arreglo. Una regla sin prueba que la rompa no entra: lo revisa Seguridad en
+   todas las oficinas.
 7. **Ninguna prueba se apaga ni se afloja** para que salga en verde. Si estorba sin razón, se arregla la prueba y se dice por qué.
 8. **La nota se argumenta**: qué se probó, qué no, y qué solo puede comprobar una persona.
 

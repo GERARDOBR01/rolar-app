@@ -6,7 +6,7 @@ import { useReducedMotion } from 'react-native-reanimated';
 import Svg, { Circle, Defs, Line, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 
 import { frameAt, MOVES, type Frame, type Move, type MoveId, type Pt } from '@/figures/moves';
-import { pictoColors as C, toneOf, useTheme } from '@/theme';
+import { pictoColors as C, useTheme } from '@/theme';
 
 import { lightFigure } from './Picto';
 
@@ -47,13 +47,12 @@ function useClock(on: boolean) {
 }
 
 export const MoveFigure = memo(function MoveFigure({ art, size, moving = false }: { art: string; size: number; moving?: boolean }) {
-  const { scheme } = useTheme();
+  const { tone } = useTheme();
   const id = useId().replace(/[^a-zA-Z0-9]/g, '');
   const still = useReducedMotion();
   const animate = moving && !still && art !== 'roll';
   const ms = useClock(animate);
   if (!isMove(art)) return null;
-  const tone = toneOf(0.5, scheme);
   const move: Move | null = art === 'roll' ? null : MOVES[art];
   return (
     <View accessible={false} importantForAccessibility="no-hide-descendants">

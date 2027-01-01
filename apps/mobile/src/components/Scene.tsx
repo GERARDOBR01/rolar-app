@@ -1,15 +1,19 @@
 // Los lugares (decisión 0029): una escena con luz y profundidad (decisión 0068) y tu monito parado en ella. Qué escena sale hoy lo decide
 // lib/scenes.ts; el monito, lo que toca. Si no cabe entera, se recorta el cielo: el piso, el monito y lo de abajo siempre
 // se ven.
-import type { Belt, SceneKind } from '@rolar/core';
+import { KEEPSAKES, type Belt, type Keepsake, type SceneKind } from '@rolar/core';
 import { Image } from 'expo-image';
 import { useEffect, useRef, type ComponentRef, type ReactNode } from 'react';
-import { ScrollView, View, type StyleProp, type ViewStyle } from 'react-native';
+import { ScrollView, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import Svg, { G, Path } from 'react-native-svg';
 
 import type { Pose } from '@/figures';
+import { THING_GRID, THING_SPOTS, THINGS, type Thing } from '@/figures/keepsakes';
 import { SCENE_BOX, type Scene } from '@/figures/scenes';
 import { SPRITES } from '@/figures/sprites';
-import { sceneColors } from '@/theme';
+import { useDayPart } from '@/lib/place';
+import { framePaths } from '@/lib/sprite-grid';
+import { keepsakePalette, sceneColors } from '@/theme';
 
 import { MovingSprite, pixelSize, Sprite } from './Sprite';
 
@@ -29,18 +33,52 @@ function spriteSpot(scene: Scene, pose: Pose, width: number, height: number, cle
   return { left: scene.x * k - (sprite.w * px) / 2, top: floor - sprite.ground * px, px };
 }
 
-/** La imagen de la escena, a lo ancho y pegada abajo. */
-function Backdrop({ scene, width, height }: { scene: Scene; width: number; height: number }) {
+const drawnThings = new Map<Thing, ReturnType<typeof framePaths>>();
+/** Los trazos de un recuerdo. Se arman la primera vez que se ve. */
+function thingPaths(t: Thing) {
+  const paths = drawnThings.get(t) ?? framePaths(THINGS[t], 0.05);
+  drawnThings.set(t, paths);
+  return paths;
+}
+
+const thingName = (t: Thing) => (t === 'gato' ? 'un gato' : KEEPSAKES.find((k) => k.id === t)!.name);
+/** «una foto, una planta y un gato». */
+const listed = (names: string[]) => (names.length > 1 ? `${names.slice(0, -1).join(', ')} y ${names.at(-1)}` : names[0]);
+
+/** La imagen de la escena, a la luz de esta hora, a lo ancho y pegada abajo, con lo que se ha quedado en ella (decisión 0080). */
+function Backdrop({ scene, width, height, things = [] }: { scene: Scene; width: number; height: number; things?: Thing[] }) {
+  const part = useDayPart();
+  const tall = (SCENE_BOX.height * width) / SCENE_BOX.width;
+  const spots = THING_SPOTS[scene.id];
+  // Lo que el recorte de arriba se llevaría no se pinta ni se dice.
+  const cut = ((tall - height) / width) * THING_GRID;
+  const shown = things.filter((t) => spots[t] && spots[t][1] - THINGS[t].length >= cut);
+  const colors = keepsakePalette(part);
   return (
-    <Image
-      source={scene.image}
-      style={{ position: 'absolute', left: 0, bottom: 0, width, height: (SCENE_BOX.height * width) / SCENE_BOX.width }}
-      contentFit="cover"
-      accessible
-      accessibilityLabel={`Lugar: ${scene.name}`}
-      // Las escenas vienen en la app: sin transición, para que no parpadee al volver a la pantalla.
-      transition={null}
-    />
+    <>
+      <Image
+        source={scene.at[part].image}
+        style={{ position: 'absolute', left: 0, bottom: 0, width, height: tall }}
+        contentFit="cover"
+        accessible
+        accessibilityLabel={`Lugar: ${scene.name}${shown.length ? `, con ${listed(shown.map(thingName))}` : ''}`}
+        // Las escenas vienen en la app: sin transición, para que no parpadee al volver a la pantalla.
+        transition={null}
+      />
+      {shown.length > 0 && (
+        <View pointerEvents="none" style={[StyleSheet.absoluteFill, { top: height - tall }]}>
+          <Svg width={width} height={tall} viewBox={`0 0 ${THING_GRID} ${(THING_GRID * SCENE_BOX.height) / SCENE_BOX.width}`} accessible={false}>
+            {shown.map((t) => (
+              <G key={t} x={spots[t]![0]} y={spots[t]![1] - THINGS[t].length}>
+                {thingPaths(t).map(({ c, d }) => (
+                  <Path key={c} d={d} fill={colors[c]} />
+                ))}
+              </G>
+            ))}
+          </Svg>
+        </View>
+      )}
+    </>
   );
 }
 
@@ -88,8 +126,13 @@ export function SceneHero({
   height,
   clear,
   header,
+  keepsakes,
+  cat,
 }: {
   scene: Scene | null;
+  /** Los recuerdos que ya tienes, y si hoy anda el gato. */
+  keepsakes: Keepsake[];
+  cat: boolean;
   /** El monito de cada opción del día, en orden. */
   poses: Pose[];
   at: number;
@@ -102,14 +145,15 @@ export function SceneHero({
   /** Lo que va arriba, sobre el cielo. No recibe toques: deslizar funciona en toda la escena. */
   header: ReactNode;
 }) {
+  const part = useDayPart();
   const pager = useRef<ComponentRef<typeof ScrollView>>(null);
   useEffect(() => {
     pager.current?.scrollTo({ x: at * width, animated: true });
   }, [at, width]);
   return (
     // El fondo, del color de la orilla de la escena (o el papel si no hay): mientras llega la imagen, la fecha se sigue leyendo.
-    <View style={{ width, height, overflow: 'hidden', backgroundColor: scene?.top ?? sceneColors.paper }}>
-      {scene && <Backdrop scene={scene} width={width} height={height} />}
+    <View style={{ width, height, overflow: 'hidden', backgroundColor: scene?.at[part].top ?? sceneColors.paper }}>
+      {scene && <Backdrop scene={scene} width={width} height={height} things={cat ? [...keepsakes, 'gato'] : keepsakes} />}
       <ScrollView
         ref={pager}
         horizontal

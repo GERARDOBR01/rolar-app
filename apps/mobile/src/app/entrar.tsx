@@ -11,18 +11,17 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { AgeFields } from '@/components/Age';
 import { Persona } from '@/components/Persona';
 import { Body, Button, Check, Field, Muted, RoundButton, Title } from '@/components/ui';
-import { ageData, CONSENT_TEXT, consentData } from '@/lib/consent';
+import { ageData, CONSENT_NOTE, CONSENT_TEXT, consentData, TERMS_URL } from '@/lib/consent';
 import { CONFIRMED_URL, PRIVACY_URL } from '@/lib/links';
 import { errorMessage, supabase, supabaseConfigured } from '@/lib/supabase';
-import { makeStyles, space, toneOf, type, useTheme } from '@/theme';
+import { makeStyles, space, type, useTheme } from '@/theme';
 
 type Mode = 'entrar' | 'crear';
 
 export default function Entrar() {
   const styles = useStyles();
-  const { scheme } = useTheme();
+  const { tone } = useTheme();
   const win = useWindowDimensions();
-  const tone = toneOf(1, scheme);
   // Primero qué es Rolar; el correo, cuando ya sabes si vas a crear cuenta o a entrar.
   const [mode, setMode] = useState<Mode | null>(null);
   const [email, setEmail] = useState('');
@@ -101,15 +100,18 @@ export default function Entrar() {
     const wide = Math.min(win.width, Math.max(230, (win.height - 400) * 1.17));
     return (
       <SafeAreaView style={styles.screen}>
-        <View style={styles.hero}>
-          <Persona pose="bjj" tone={tone} moving width={wide} />
-        </View>
-        <View style={styles.intro}>
-          <Title style={styles.slogan}>Tu gym, acomodado a tu tapete.</Title>
-          <Body style={styles.lead}>Rolar sabe cuándo ruedas, cómo llegas y qué te duele, y te dice qué toca hoy en el gym.</Body>
-          <Button label="Crear una cuenta" tone={tone} onPress={() => setMode('crear')} />
-          <Button variant="ghost" label="Ya tengo cuenta" onPress={() => setMode('entrar')} />
-        </View>
+        {/* Con la letra grande no cabe todo: se desliza, en vez de encimarse en el dibujo. */}
+        <ScrollView contentContainerStyle={styles.welcome}>
+          <View style={styles.hero}>
+            <Persona pose="bjj" tone={tone} moving width={wide} />
+          </View>
+          <View style={styles.intro}>
+            <Title fixed style={styles.slogan}>Tu gym, acomodado a tu tapete.</Title>
+            <Body style={styles.lead}>Rolar sabe cuándo ruedas, cómo llegas y qué te duele, y te dice qué toca hoy en el gym.</Body>
+            <Button label="Crear una cuenta" tone={tone} onPress={() => setMode('crear')} />
+            <Button variant="ghost" label="Ya tengo cuenta" onPress={() => setMode('entrar')} />
+          </View>
+        </ScrollView>
       </SafeAreaView>
     );
   }
@@ -152,6 +154,15 @@ export default function Entrar() {
               </Text>
             </Check>
           )}
+          {mode === 'crear' && (
+            <Muted>
+              {CONSENT_NOTE} Al crear tu cuenta aceptas los{' '}
+              <Text style={styles.link} accessibilityRole="link" onPress={() => Linking.openURL(TERMS_URL)}>
+                términos de uso
+              </Text>
+              .
+            </Muted>
+          )}
           {message && <Text style={message.error ? styles.error : styles.info}>{message.text}</Text>}
           <Button label={mode === 'entrar' ? 'Entrar' : 'Crear cuenta'} tone={tone} onPress={send} disabled={!canSend} busy={busy} />
           {unconfirmed && mode === 'entrar' && email.includes('@') && (
@@ -177,8 +188,9 @@ export default function Entrar() {
 const useStyles = makeStyles(({ color }) => ({
   screen: { flex: 1, backgroundColor: color.bg },
   grow: { flex: 1 },
-  hero: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  intro: { paddingHorizontal: space.xl, paddingBottom: space.lg, gap: space.sm },
+  welcome: { flexGrow: 1 },
+  hero: { flexGrow: 1, alignItems: 'center', justifyContent: 'center' },
+  intro: { paddingTop: space.sm, paddingHorizontal: space.xl, paddingBottom: space.lg, gap: space.sm },
   slogan: { fontSize: 36, lineHeight: 41 },
   lead: { color: color.muted, marginBottom: space.md },
   form: { flexGrow: 1, paddingHorizontal: space.xl, paddingTop: space.sm, paddingBottom: space.xl, gap: space.md },

@@ -1,14 +1,13 @@
 // Diario: lo que hiciste y cómo vas, en tres vistas (decisión 0015; antes eran Historial y Progreso).
 //   Sesiones    el mes en sellos y tus sesiones, gym y jiu jitsu. Tocar una la abre para verla o corregirla: las de voz en
 //               Revisar, las guiadas o escritas en Entreno, el jiu jitsu en su pantalla.
-//   Tu cuerpo   cómo estás: una barra por parte del cuerpo, de azul a rojo, siempre con su palabra y nunca con números (son
+//   Tu cuerpo   cómo estás: una barra por parte del cuerpo, de verde a rojo, siempre con su palabra y nunca con números (son
 //               una estimación, decisiones 0010 y 0043), tu fuerza, el cuerpo y lo que te ha dolido: lo que se repite y cada dolor con cuánto duró (decisión 0018).
 //   Ejercicios  tus semanas y la mejor marca de cada ejercicio, que se abre para ver su historia.
 // Lo que aún espera en el buzón se ve igual, marcado como «por subir». Funciona sin señal.
 import {
   dayMonth,
   activityTitle,
-  addDays,
   badges as earnedBadges,
   BJJ_KIND_NAME,
   capitalize,
@@ -20,10 +19,8 @@ import {
   JOINT,
   localDate,
   markOf,
-  matDays,
   monthStamps,
   monthTitle,
-  nearness,
   PAIN_LEVEL_NAME,
   painHistory,
   painPatterns,
@@ -153,7 +150,6 @@ export default function Diario() {
   }, [userId, outbox.entries, schedule]);
   const stamps = useMemo(() => monthStamps(activities ?? [], plan, today, month), [activities, plan, today, month]);
   // Con lo que viene también: así el sello de la lista y el del mes llevan el mismo color.
-  const mats = useMemo(() => matDays(activities ?? [], plan, today, '2000-01-01', addDays(today, 2)), [activities, plan, today]);
   const weeks = useMemo(() => (activities ? weeklyCounts(activities, today, 8) : null), [activities, today]);
   // Todos tus dolores, también los cerrados, con lo del buzón encima.
   // Los abiertos, con el último día en que dijiste que siguen: así no cuentan días que no se saben.
@@ -216,7 +212,7 @@ export default function Diario() {
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={color.accent} colors={[color.accent]} progressViewOffset={insets.top} />}
         ListHeaderComponent={header}
         renderItem={({ item, index }) => (
-          <Session item={item} today={today} near={item.type === 'bjj' ? 1 : nearness(localDate(new Date(item.at)), mats)} first={index === 0} last={index === count - 1} />
+          <Session item={item} today={today} first={index === 0} last={index === count - 1} />
         )}
       />
       <StatusBand color={color.grouped} />
@@ -263,7 +259,7 @@ function Month({ days, title, week, onPrev, onNext }: { days: (Day | null)[]; ti
 }
 
 /** Una sesión de la lista: su sello, qué fue y cuándo. */
-function Session({ item, today, near, first, last }: { item: HistoryItem; today: string; near: number; first: boolean; last: boolean }) {
+function Session({ item, today, first, last }: { item: HistoryItem; today: string; first: boolean; last: boolean }) {
   const styles = useStyles();
   const { color } = useTheme();
   const bjj = item.type === 'bjj';
@@ -278,7 +274,7 @@ function Session({ item, today, near, first, last }: { item: HistoryItem; today:
       onPress={() => open(item)}
       style={({ pressed }) => [styles.session, first && styles.sessionFirst, last && styles.sessionLast, pressed && styles.sessionPressed]}
     >
-      <StampDisc pose={bjj ? 'bjj' : (sessionFocus(exercises) ?? 'push')} near={near} size={46} />
+      <StampDisc pose={bjj ? 'bjj' : (sessionFocus(exercises) ?? 'push')} size={46} />
       <View style={styles.grow}>
         <Text style={styles.sessionTitle}>{title}</Text>
         <Text style={styles.sessionMeta}>{[shortDay(localDate(new Date(item.at)), today), meta, pending && 'por subir'].filter(Boolean).join(' · ')}</Text>

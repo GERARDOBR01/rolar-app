@@ -152,7 +152,7 @@ export default function Revisar() {
         {failed && (
           <View style={styles.notice}>
             <Text style={styles.noticeTitle}>No te entendí esta vez.</Text>
-            <Muted>Captúrala a mano abajo; el audio quedó guardado para que la voz aprenda.</Muted>
+            <Muted>Captúrala a mano abajo. El audio sigue guardado en tu cuenta.</Muted>
           </View>
         )}
 
@@ -223,7 +223,7 @@ export default function Revisar() {
               askDelete(() => {
                 outbox.put('delete', `delete:${row.id}`, { type: 'gym', id: null, parse_id: row.id });
                 router.back();
-              })
+              }, true)
             }
           />
         )}
@@ -295,7 +295,7 @@ function Heard({ row, startOpen }: { row: ParseRow; startOpen: boolean }) {
   const [open, setOpen] = useState(startOpen);
   return (
     <View style={styles.block}>
-      <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} onPress={() => setOpen(!open)} hitSlop={8}>
+      <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} onPress={() => setOpen(!open)} hitSlop={13}>
         <Text style={styles.toggle}>{open ? 'Ocultar lo que oí' : 'Ver lo que oí'}</Text>
       </Pressable>
       {open && (

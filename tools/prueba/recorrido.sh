@@ -102,6 +102,10 @@ adb install -r "$APK" > /dev/null
 adb shell pm grant $PKG android.permission.POST_NOTIFICATIONS
 adb logcat -c
 
+# La política de privacidad cambió: la app lo dice al abrir, una sola vez.
+dia 2026-12-01; hay "Cambió la política de privacidad"; foto politica; toca "Entendido"
+abrir; nohay "Cambió la política"
+
 # PARTE=grande corre solo la letra grande, al final (Run workflow > parte): para no esperar todo al ajustar pantallas.
 if [ "${PARTE:-todo}" != grande ]; then
 # ── Los días: jiu jitsu (martes y jueves), gym (lunes, miércoles, viernes) y descanso, cada uno con su lugar ──
@@ -151,6 +155,11 @@ toca "Calentar"; hay "Paso a paso · 5 min"; foto calentar; toca "Paso a paso ·
 toca "Tus rolas"; contiene "Lo que más te sale"; foto tus-rolas; atras
 dia 2026-12-01; toca "Anotar jiu jitsu"; hay "Qué fue"; hay "Con kimono"; foto anotar-jiu-jitsu; busca "Anotar tus rolas"; toca "Anotar tus rolas"; busca "Mataleón"; foto anotar-rolas; atras
 
+# ── Antes del micrófono, dice a dónde va tu voz; «Ahora no» deja seguir y vuelve a preguntar. Licencias, en Tú ──
+dia 2026-12-02; toca "Anotar"; toca "Contarla con la voz"; toca "Empezar a grabar"; hay "Antes de grabar"; contiene "Cloudflare"; foto antes-de-grabar
+toca "Ahora no"; toca "Empezar a grabar"; hay "Antes de grabar"; toca "Ahora no"; atras
+toca "Tú"; busca "Licencias"; toca "Licencias"; hay "Archivo"; foto licencias; toca "Archivo"; contiene "Archivo Project Authors"; foto licencia-archivo; atras; atras
+
 # ── Mapa BJJ-gym, técnica de la semana y la ficha de un ejercicio con su viñeta ──
 dia 2026-12-02; toca "Mapa"; hay "Del suelo al final"; hay "El gym que la refuerza"; foto mapa; busca "Ver el mapa completo"; toca "Ver el mapa completo"; foto mapa-completo
 toca "Hoy"; busca "Mañana"; toca "Mañana"; hay "Lo que viene"; foto lo-que-viene; toca "Listo"; busca "Técnica de la semana"; toca "Técnica de la semana"; foto tecnica; busca "Ver en el mapa"; toca "Ver en el mapa"; hay "Del suelo al final"; foto mapa-desde-tecnica
@@ -193,11 +202,12 @@ dia 2026-12-01
 
 # ── Los tres estilos: Lugares, Atardecer y Emblema ──
 toca "Tú"; hay "Estilo"; foto tu
-toca "Lugares"; toca "Atardecer"; toca "Hoy"; foto hoy-atardecer
+# «Estilo» puede quedar detrás de la barra de abajo (pasó al sumar «Tu Atleta»): se sube antes de tocarlo.
+busca "Lugares"; toca "Lugares"; toca "Atardecer"; toca "Hoy"; foto hoy-atardecer
 desliza "atardecer"; foto hoy-atardecer-deslizar
-toca "Tú"; toca "Atardecer"; toca "Emblema"; toca "Hoy"; foto hoy-emblema
+toca "Tú"; busca "Atardecer"; toca "Atardecer"; toca "Emblema"; toca "Hoy"; foto hoy-emblema
 # De vuelta en Lugares. La opción que elegiste al deslizar se queda hasta reabrir: se reabre para empezar por la primera.
-toca "Tú"; toca "Emblema"; toca "Lugares"; toca "Hoy"; abrir; hay "Jiu jitsu"
+toca "Tú"; busca "Emblema"; toca "Emblema"; toca "Lugares"; toca "Hoy"; abrir; hay "Jiu jitsu"
 
 # ── En oscuro ──
 adb shell cmd uimode night yes; abrir; hay "Jiu jitsu"; foto hoy-oscuro
@@ -227,6 +237,8 @@ sube() { adb shell input swipe 540 1300 540 500 500; sleep 2; }
 mal=0
 # Lo empezado se descarta: la app se abre limpia.
 adb shell pm clear $PKG > /dev/null; adb shell pm grant $PKG android.permission.POST_NOTIFICATIONS
+# Limpia otra vez dice que cambió la política: se cierra aquí, para que no tape la primera pantalla.
+( n=49; dia 2026-12-02; hay "Cambió la política de privacidad"; toca "Entendido" ) || mal=1
 DESDE=1450; TAPA=1560; adb shell wm size 1080x1920; adb shell wm density 480; adb shell settings put system font_scale 1.3
 ( n=50; dia 2026-12-02; hay "Hoy"; grande hoy-gym; busca "Tus rutinas"; grande hoy-abajo ) || mal=1
 ( n=55; dia 2026-12-02; busca "Ver la hoja"; toca "Ver la hoja"; hay "Salió como en la hoja"; grande hoja; sube; grande hoja-abajo

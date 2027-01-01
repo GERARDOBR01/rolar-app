@@ -46,7 +46,7 @@ const useStyles = makeStyles(({ color }) => ({
   col: { flex: 1, justifyContent: 'flex-end', gap: 2 },
   bar: { backgroundColor: color.accentSolid, opacity: 0.55, borderRadius: 5 },
   barLast: { opacity: 1 },
-  secondary: { backgroundColor: color.bodyMid, opacity: 0.45, borderRadius: 5 },
+  secondary: { backgroundColor: color.mapMove, opacity: 0.45, borderRadius: 5 },
   zero: { height: 3, borderRadius: 2, backgroundColor: color.fill },
   labels: { flexDirection: 'row', gap: space.sm },
   // Se sale un poco de su columna: con ocho semanas, «26/10» no cabía en un teléfono chico.

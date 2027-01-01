@@ -7,13 +7,14 @@
 // Responde lo que la app usa: auth, consultas con filtros simples, upsert/insert/update/delete, rpc, storage y funciones.
 import { addDays, localDate } from '@rolar/core';
 
+import { CONSENT_VERSION, POLICY_VERSION } from '../src/lib/consent';
 import { plainError } from '../src/lib/plain-error';
 
 /**
  * Otros mundos, para el robot de la oficina Técnica (tools/oficinas/tecnica/robot.mjs), que los pone antes de abrir la app:
  * cuánto tarda la red (ms), si no hay señal, y cuántos días de historia trae la cuenta (0: recién creada).
  */
-const mundo = globalThis as unknown as { __RED?: number; __SIN_RED?: boolean; __DIAS?: number; __CINTA?: string; __NACIO?: number | null; __TABLAS?: unknown };
+const mundo = globalThis as unknown as { __RED?: number; __SIN_RED?: boolean; __DIAS?: number; __SOLO?: 'gym' | 'bjj'; __CINTA?: string; __NACIO?: number | null; __TABLAS?: unknown; __PERMISO?: number; __TUTOR?: string; __VENCIDA?: boolean; __CUENTA?: () => unknown };
 const red = () => mundo.__RED ?? 60;
 
 type Row = Record<string, unknown>;
@@ -69,8 +70,9 @@ function seed(): Record<string, Row[]> {
   for (let back = mundo.__DIAS ?? 21; back >= 1; back--) {
     const date = addDays(today, -back);
     const day = weekday(date);
-    if (day === 1 || day === 3 || day === 5) gym.push(gymSession(date, focus[k++ % 3]!));
-    if (day === 2 || day === 4) bjj.push({ id: id('bjj'), performed_at: at(date, 20), kind: 'mixed', duration_min: 75, rpe: 7, note: ROLLS[bjj.length % ROLLS.length] });
+    // __SOLO: quien solo hace una de las dos.
+    if ((day === 1 || day === 3 || day === 5) && mundo.__SOLO !== 'bjj') gym.push(gymSession(date, focus[k++ % 3]!));
+    if ((day === 2 || day === 4) && mundo.__SOLO !== 'gym') bjj.push({ id: id('bjj'), performed_at: at(date, 20), kind: 'mixed', duration_min: 75, rpe: 7, note: ROLLS[bjj.length % ROLLS.length] });
   }
   // El día de los fallos que viste en el teléfono (martes 15 de diciembre, tools/prueba/recorrido.sh): un jiu jitsu marcado
   // a mano que ya pasó (antes tapaba el de hoy y Hoy proponía gym) y la espalda anotada una sola vez hace 8 días (antes
@@ -114,14 +116,17 @@ let user = {
   created_at: at(addDays(today, -60), 12),
   user_metadata: {
     health_consent_at: at(addDays(today, -60), 12),
-    health_consent_version: 2,
+    // __PERMISO: aceptó una versión anterior del permiso.
+    health_consent_version: mundo.__PERMISO ?? CONSENT_VERSION,
+    // Con la política anterior: así se ve que la app avisa el cambio (tools/prueba/recorrido.sh).
     prefs: {
       // De antes: con la hora de ahora, al recargar la «nube» siempre era más nueva y borraba lo que acababas de elegir.
       at: Date.parse(at(addDays(today, -60), 12)),
-      prefs: { onboarded: true, welcome: 2, belt: mundo.__CINTA ?? 'blue', policy: 2, athlete: { height_cm: null, born_year: mundo.__NACIO === undefined ? 1995 : mundo.__NACIO, sex: null, division: null, custom_limit_kg: null, custom_ruleset: null, weight_goal: 'keep' }, mode: 'sheet', gymDays: [1, 3, 5], bjj: { days: [2, 4], kind: 'mixed' } },
+      prefs: { onboarded: true, welcome: 2, belt: mundo.__CINTA ?? 'blue', policy: POLICY_VERSION - 1, guardianAt: mundo.__TUTOR ?? null, athlete: { height_cm: null, born_year: mundo.__NACIO === undefined ? 1995 : mundo.__NACIO, sex: null, division: null, custom_limit_kg: null, custom_ruleset: null, weight_goal: 'keep' }, mode: 'sheet', gymDays: [1, 3, 5], bjj: { days: [2, 4], kind: 'mixed' } },
     },
   } as Row,
 };
+mundo.__CUENTA = () => user;
 const session = () => ({ access_token: 'doble', refresh_token: 'doble', token_type: 'bearer', expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600, user });
 
 // ── Consultas ────────────────────────────────────────────────────────────────
@@ -290,15 +295,26 @@ async function runRpc(name: string, args: Row): Promise<Result> {
   return { data: null, error: null };
 }
 
+/** Como supabase-js sin red. */
+const noAnswer = () => Object.assign(new Error('Network request failed'), { name: 'AuthRetryableFetchError', status: 0 });
+
+export const storedSession = () => (signedIn ? session() : null);
+export const forgetStoredSession = () => {
+  signedIn = false;
+};
+
 export const supabase = {
   auth: {
-    getSession: () => ok({ session: signedIn ? session() : null }),
+    // __VENCIDA: pasó más de una hora y no hay red para renovar el pase.
+    getSession: async () => (mundo.__VENCIDA ? { data: { session: null }, error: noAnswer() } : ok({ session: signedIn ? session() : null })),
     getUser: () => ok({ user: signedIn ? user : null }),
     onAuthStateChange(fn: Listener) {
       listeners.add(fn);
       return { data: { subscription: { unsubscribe: () => listeners.delete(fn) } } };
     },
     async updateUser(attrs: { data?: Row }) {
+      await new Promise((r) => setTimeout(r, red()));
+      if (mundo.__SIN_RED) return { data: { user: null }, error: noAnswer() };
       user = { ...user, user_metadata: { ...user.user_metadata, ...(attrs.data ?? {}) } };
       // Como Supabase: el aviso llega después, nunca dentro de la llamada.
       setTimeout(() => listeners.forEach((fn) => fn('USER_UPDATED', session())), 0);
@@ -336,7 +352,10 @@ export const supabase = {
   },
   functions: {
     // El entrenador sin red responde con las reglas (lectura sin IA): aquí, como si la nube no contestara.
-    invoke: () => Promise.resolve({ data: null, error: { message: 'Sin nube en la prueba.' } }),
+    invoke: (name: string) => {
+      ((globalThis as { __LLAMADAS?: string[] }).__LLAMADAS ??= []).push(name);
+      return Promise.resolve({ data: null, error: { message: 'Sin nube en la prueba.' } });
+    },
   },
 };
 

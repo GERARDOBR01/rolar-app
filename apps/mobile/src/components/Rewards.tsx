@@ -90,7 +90,7 @@ export function BadgeGrid({ badges }: { badges: Badge[] }) {
       <GroupBox>
         <Medals badges={shown} onOpen={setOpen} />
         {shown.length < badges.length && (
-          <Pressable accessibilityRole="button" onPress={() => setAll(true)} style={({ pressed }) => [styles.more, pressed && styles.pressed]}>
+          <Pressable accessibilityRole="button" hitSlop={6} onPress={() => setAll(true)} style={({ pressed }) => [styles.more, pressed && styles.pressed]}>
             <Text style={styles.moreText}>Ver las {badges.length}</Text>
           </Pressable>
         )}

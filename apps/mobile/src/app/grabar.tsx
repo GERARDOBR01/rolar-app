@@ -1,4 +1,5 @@
 // Grabar: tocar y hablar. Al terminar, el audio va a la cola del teléfono y se sube solo, aunque no haya señal.
+// La primera vez, antes del permiso del micrófono, dice a dónde va tu audio (lib/notices.ts).
 // Si casi no se oyó nada, se avisa antes de gastar cuota. Salir a media grabación pregunta: nunca se pierde sin querer.
 import { reportError } from '@/lib/errors';
 import {
@@ -8,14 +9,16 @@ import {
   useAudioRecorder,
   useAudioRecorderState,
 } from 'expo-audio';
+import { File } from 'expo-file-system';
 import { router, usePreventRemove } from 'expo-router';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { Alert, Pressable, Text, View } from 'react-native';
 
 import { Disc } from '@/components/Disc';
 import { Body, Button, Muted } from '@/components/ui';
+import { useNotice } from '@/lib/notice';
 import { useUploads } from '@/lib/uploads';
-import { makeStyles, space, toneOf, type, useTheme } from '@/theme';
+import { makeStyles, space, type, useTheme } from '@/theme';
 
 // Voz: mono y 64 kbps alcanzan y suben rápido.
 const OPTIONS = { ...RecordingPresets.HIGH_QUALITY, numberOfChannels: 1, bitRate: 64_000, isMeteringEnabled: true };
@@ -32,18 +35,36 @@ type Phase =
   /** Ya está en la cola: se cierra la pantalla. */
   | { kind: 'sent' };
 
+/** Lo que no se mandó no se queda en el teléfono. */
+function drop(uri: string | null) {
+  if (!uri) return;
+  try {
+    new File(uri).delete();
+  } catch {
+    // Ya no estaba.
+  }
+}
+
+async function askMicrophone(): Promise<boolean> {
+  const { granted } = await requestRecordingPermissionsAsync();
+  if (granted) await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
+  return granted;
+}
+
 export default function Grabar() {
   const styles = useStyles();
-  const { scheme } = useTheme();
+  const { tone } = useTheme();
   const recorder = useAudioRecorder(OPTIONS);
   const state = useAudioRecorderState(recorder, 100);
   const { enqueue } = useUploads();
-  const [permission, setPermission] = useState<'asking' | 'granted' | 'denied'>('asking');
+  const [permission, setPermission] = useState<'unknown' | 'granted' | 'denied'>('unknown');
   const [phase, setPhase] = useState<Phase>({ kind: 'idle' });
   const [error, setError] = useState<string | null>(null);
   const peak = useRef(-160);
-  /** Mientras termina o cancela: un segundo toque no hace nada. */
+  /** Mientras empieza, termina o cancela: un segundo toque no hace nada. */
   const stopping = useRef(false);
+  const starting = useRef(false);
+  const { accepted, guard, sheet } = useNotice('grabar');
 
   // Salir a media grabación (atrás, gesto) pregunta qué hacer con lo grabado.
   usePreventRemove(phase.kind === 'recording', ({ repeat }) => {
@@ -59,19 +80,20 @@ export default function Grabar() {
     if (phase.kind === 'sent') router.back();
   }, [phase.kind]);
 
-  function askPermission() {
-    return requestRecordingPermissionsAsync().then(async (res) => {
-      if (res.granted) await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
-      setPermission(res.granted ? 'granted' : 'denied');
-    });
+  // Casi no se oyó y no lo mandaste («Grabar otra vez», o saliste). Si lo mandaste, ya está en la cola y aquí no queda nada.
+  const quiet = phase.kind === 'quiet' ? phase.uri : null;
+  useEffect(() => () => drop(quiet), [quiet]);
+
+  async function askPermission(): Promise<boolean> {
+    const granted = await askMicrophone();
+    setPermission(granted ? 'granted' : 'denied');
+    return granted;
   }
 
+  // A quien ya aceptó se le pide de una vez, para grabar con un solo toque. A los demás, después del aviso.
   useEffect(() => {
-    requestRecordingPermissionsAsync().then(async (res) => {
-      if (res.granted) await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
-      setPermission(res.granted ? 'granted' : 'denied');
-    });
-  }, []);
+    if (accepted()) askMicrophone().then((granted) => setPermission(granted ? 'granted' : 'denied'), reportError);
+  }, [accepted]);
 
   // El nivel más alto mientras se graba, para saber si se oyó algo.
   useEffect(() => {
@@ -85,8 +107,11 @@ export default function Grabar() {
   useEffect(() => onTick(), [state.durationMillis]);
 
   async function start() {
+    if (starting.current) return;
+    starting.current = true;
     setError(null);
     try {
+      if (permission !== 'granted' && !(await askPermission())) return;
       peak.current = -160;
       await recorder.prepareToRecordAsync();
       recorder.record();
@@ -94,6 +119,8 @@ export default function Grabar() {
     } catch (e) {
       reportError(e);
       setError('No se pudo empezar a grabar. Si otra app usa el micrófono, ciérrala e intenta otra vez.');
+    } finally {
+      starting.current = false;
     }
   }
 
@@ -133,6 +160,7 @@ export default function Grabar() {
     } catch {
       // Se iba a descartar de todos modos.
     } finally {
+      drop(recorder.uri);
       stopping.current = false;
       setPhase({ kind: 'idle' });
     }
@@ -154,7 +182,7 @@ export default function Grabar() {
       <View style={styles.screen}>
         <Text style={styles.title}>Falta el permiso del micrófono</Text>
         <Body style={styles.lead}>Rolar lo necesita para escucharte. Si lo negaste antes, actívalo en los ajustes del teléfono.</Body>
-        <Button label="Pedir permiso otra vez" onPress={askPermission} />
+        <Button label="Pedir permiso otra vez" onPress={() => void askPermission().catch(reportError)} />
       </View>
     );
   }
@@ -183,11 +211,10 @@ export default function Grabar() {
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={recording ? 'Terminar de grabar' : 'Empezar a grabar'}
-          disabled={permission !== 'granted'}
-          onPress={recording ? finish : start}
+          onPress={recording ? finish : () => guard(start)}
           style={({ pressed }) => [styles.record, recording && styles.recordOn, pressed && { opacity: 0.8 }]}
         >
-          {!recording && <Disc size={176} tone={toneOf(0.5, scheme)} deep style={styles.recordDisc} />}
+          {!recording && <Disc size={176} tone={tone} deep style={styles.recordDisc} />}
           <Text style={[styles.recordText, recording && styles.recordTextOn]}>{recording ? 'Terminar' : 'Grabar'}</Text>
         </Pressable>
         {recording ? (
@@ -203,6 +230,7 @@ export default function Grabar() {
         )}
         {error && <Text style={styles.error}>{error}</Text>}
       </View>
+      {sheet}
     </View>
   );
 }

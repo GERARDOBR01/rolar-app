@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { Text, View } from 'react-native';
 
 import { readCache, writeCache } from '@/lib/cache';
+import { gymOnPhone } from '@/lib/day-plan';
 import { dayKey } from '@/lib/draft';
 import { readExercisePrefs } from '@/lib/exercise-prefs';
 import { painsOf, type DayData } from '@/lib/history';
@@ -21,7 +22,7 @@ export function PlanNotes({ userId, templates, onPut }: { userId: string; templa
   const [kept, setKept] = useState(() => readCache<string>(keptKey(userId))?.value ?? null);
   const prefs = readPrefs(userId);
   const day = readCache<DayData>(dayKey(userId))?.value;
-  const { fit, goal } = routineProfile(prefs);
+  const { fit, goal } = routineProfile(prefs, gymOnPhone(userId, []));
   const notes = reviewPlan({ templates, gymDays: prefs.gymDays, pains: day ? painsOf(day) : [], exclude: excludedIds(readExercisePrefs(userId)), fit, ...(goal ? { goal } : {}) });
   if (!notes) return null;
   if (!notes.length) return <Muted style={styles.fine}>Tu plan trae de todo.</Muted>;

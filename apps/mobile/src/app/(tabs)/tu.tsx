@@ -8,6 +8,7 @@ import { startTransition, useEffect, useMemo, useState } from 'react';
 import { Alert, Linking, Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { BuddySheet, buddyLabel } from '@/components/BuddySheet';
 import { BeltBand } from '@/components/BeltBand';
 import { ProfileCard } from '@/components/Profile';
 import { useTabRoom } from '@/components/TabBar';
@@ -23,12 +24,14 @@ import { dayKey, historyKey } from '@/lib/draft';
 import { useExercisePrefs } from '@/lib/exercise-prefs';
 import { activitiesOf, dayContext, fetchDay, fetchHistory, historyWithPending, withPending } from '@/lib/history';
 import { PRIVACY_URL } from '@/lib/links';
+import { useNotice } from '@/lib/notice';
 import { scheduleGymReminders } from '@/lib/notify';
 import { useOutbox } from '@/lib/outbox';
+import { useBuddy } from '@/lib/buddy';
 import { usePrefs, type Prefs } from '@/lib/prefs';
 import { BJJ_KINDS, EXPERIENCE_OPTIONS, GOAL_OPTIONS, LOOK_HELP, LOOK_OPTIONS, MINUTES, MODE_HELP, MODES, PLACE_OPTIONS, REMINDER_HOURS, REST_START_HELP, REST_STARTS } from '@/lib/profile-options';
 import { useSession } from '@/lib/session';
-import { supabase } from '@/lib/supabase';
+import { signOut } from '@/lib/sign-out';
 import { beltColors, makeStyles, space, type, useTheme } from '@/theme';
 
 const UNITS: { value: Prefs['unit']; label: string }[] = [
@@ -43,7 +46,6 @@ const ON_OFF: { value: 'si' | 'no'; label: string }[] = [
 const yes = (on: boolean) => (on ? 'si' : 'no');
 
 const BARS = { kg: [20, 15, 10], lb: [45, 35, 25] } as const;
-const num = (n: number) => String(n).replace('.', ',');
 
 const RESTS: { value: Prefs['rest']; label: string }[] = [
   { value: 'auto', label: 'Según el ejercicio' },
@@ -83,10 +85,13 @@ export default function Tu() {
 
   // Tus números (core/stats.ts): del historial de Diario si ya está, si no de lo de Hoy mientras llega.
   const history = useCached(userId ? historyKey(userId) : null, fetchHistory);
-  const stats = useMemo(() => {
+  const activities = useMemo(() => {
     const base = history.data ?? (day.data ? { gym: day.data.gym, bjj: day.data.bjj, pains: day.data.pains } : null);
-    return base ? profileStats(activitiesOf(historyWithPending(base, outbox.entries)), today) : null;
-  }, [history.data, day.data, outbox.entries, today]);
+    return base ? activitiesOf(historyWithPending(base, outbox.entries)) : null;
+  }, [history.data, day.data, outbox.entries]);
+  const stats = useMemo(() => (activities ? profileStats(activities, today) : null), [activities, today]);
+  const buddy = useBuddy();
+  const [dressing, setDressing] = useState(false);
 
   // La foto y el nombre se quedan en este teléfono (lib/avatar.ts, prefs).
   const [photoMenu, setPhotoMenu] = useState(false);
@@ -100,9 +105,12 @@ export default function Tu() {
     change({ avatar: uri });
   }
   // Health Connect: solo leer tu sueño y tu pulso en reposo. Si no está, se ofrece instalarlo.
+  const healthNotice = useNotice('salud');
   async function setHealth(on: boolean) {
-    forgetBody();
-    if (!on) return change({ health: false });
+    if (!on) {
+      forgetBody();
+      return change({ health: false });
+    }
     const state = await healthState();
     if (state === 'unsupported') return Alert.alert('Health Connect no está disponible', 'Este teléfono no lo tiene.');
     if (state === 'not-installed')
@@ -110,7 +118,12 @@ export default function Tu() {
         { text: 'Ahora no', style: 'cancel' },
         { text: 'Abrir Google Play', onPress: () => Linking.openURL('market://details?id=com.google.android.apps.healthdata') },
       ]);
-    if (state === 'ready' || (await connectHealth())) return change({ health: true });
+    healthNotice.guard(() => void readHealth(state === 'ready'));
+  }
+  /** Ya aceptó: el permiso del teléfono, si falta, y a usarlo. */
+  async function readHealth(allowed: boolean) {
+    forgetBody();
+    if (allowed || (await connectHealth())) return change({ health: true });
     Alert.alert('Sin permiso', 'Para usarlo, permite que Rolar lea tu sueño y tu pulso en reposo en Health Connect.');
   }
 
@@ -120,14 +133,14 @@ export default function Tu() {
     change({ avatar: null });
   }
 
-  function signOut() {
+  function leaveAccount() {
     const waiting = outbox.entries.length;
-    if (!waiting) return supabase.auth.signOut();
+    if (!waiting) return signOut();
     ask(
       '¿Salir de la cuenta?',
       `${waiting === 1 ? 'Una cosa aún no sube' : `${waiting} cosas aún no suben`}. Se quedan en el teléfono y se mandan cuando vuelvas a entrar.`,
       'Salir',
-      () => supabase.auth.signOut(),
+      () => signOut(),
     );
   }
 
@@ -208,6 +221,7 @@ export default function Tu() {
                 })}
               </View>
             </GroupBox>
+            <LinkRow label="Tu Atleta" value={buddyLabel(buddy)} onPress={() => setDressing(true)} />
           </Group>
 
           {/* Tu cuerpo de atleta y lo que comes (decisión 0030). */}
@@ -305,7 +319,7 @@ export default function Tu() {
             <SelectRow label="Peso nuevo en" options={UNITS} value={prefs.unit} onChange={(unit) => change({ unit })} />
             <SelectRow
               label="Tu barra"
-              options={BARS[prefs.unit].map((b) => ({ value: b as number, label: `${num(b)} ${prefs.unit}` }))}
+              options={BARS[prefs.unit].map((b) => ({ value: b as number, label: `${String(b)} ${prefs.unit}` }))}
               value={gear?.bar ?? BAR[prefs.unit]}
               onChange={(bar) => change({ gear: { ...prefs.gear, [prefs.unit]: { ...gear, bar } } })}
             />
@@ -313,7 +327,7 @@ export default function Tu() {
               <Text style={styles.name}>Los discos de tu gym ({prefs.unit})</Text>
               <Toggles
                 label="Discos que hay en tu gym"
-                options={PLATES[prefs.unit].map((p) => ({ value: p, label: num(p) }))}
+                options={PLATES[prefs.unit].map((p) => ({ value: p, label: String(p) }))}
                 value={gear?.plates ?? PLATES[prefs.unit]}
                 onChange={(plates) => change({ gear: { ...prefs.gear, [prefs.unit]: { ...gear, plates } } })}
               />
@@ -331,7 +345,7 @@ export default function Tu() {
           <Group title="Cuenta">
             <LinkRow label="Correo" value={session?.user.email ?? ''} />
             <LinkRow label="Contraseña" value="Cambiar" onPress={() => router.push('/nueva-clave')} />
-            <LinkRow label="Salir de la cuenta" value="" danger onPress={signOut} />
+            <LinkRow label="Salir de la cuenta" value="" danger onPress={leaveAccount} />
             <SelectRow
               label="Avisar si algo falla"
               options={ON_OFF}
@@ -340,6 +354,7 @@ export default function Tu() {
               help="Manda qué falló, en qué pantalla y en qué versión. Nada de lo que anotas, ni quién eres."
             />
             <LinkRow label="Privacidad" value="Qué se guarda" onPress={() => Linking.openURL(PRIVACY_URL)} />
+            <LinkRow label="Licencias" value="" onPress={() => router.push('/licencias')} />
             <LinkRow label="Llevarte tus datos" value={exporting === 'busy' ? 'Armando…' : 'Un archivo'} {...(exporting === 'busy' ? {} : { onPress: () => setExporting('ask') })} />
             <LinkRow label="Borrar tu cuenta" value={deleting ? 'Borrando…' : ''} danger {...(deleting ? {} : { onPress: removeAccount })} />
           </Group>
@@ -352,6 +367,10 @@ export default function Tu() {
         </View>
       </ScrollView>
       <StatusBand color={color.grouped} />
+
+      <BuddySheet visible={dressing} onClose={() => setDressing(false)} userId={userId} belt={prefs.belt} />
+
+      {healthNotice.sheet}
 
       <BottomSheet visible={photoMenu} title="Tu foto" onClose={() => setPhotoMenu(false)}>
         <View style={styles.sheet}>

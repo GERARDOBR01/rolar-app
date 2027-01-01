@@ -1,7 +1,7 @@
 // Tu monito (decisión 0029), en el estilo que elijas en Tú:
 // - Lugares: parado en la escena impresa del día (components/Scene.tsx).
 // - Atardecer: en un disco con el sol, en el mismo papel impreso.
-// - Emblema: en el disco con el color de qué tan cerca está el tapete.
+// - Emblema: en el disco con el color del lugar de hoy.
 // Se pinta en la misma caja de 390 × 332 que los dibujos de antes, así nada se movió en las pantallas. Los monitos son
 // datos (figures/sprites.ts) y el de kimono lleva tu cinta.
 import type { Belt } from '@rolar/core';

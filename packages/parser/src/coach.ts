@@ -26,11 +26,24 @@ export function coachSystemPrompt(today: string, withCatalog: boolean): string {
 
 Solo anotas lo que DIJO. No aconsejas, no decides qué entrenar y no inventas: si algo no se dijo, el campo no va.
 
+PRIMERO, LAS SEÑALES DE ALARMA
+Si cuenta algo de esto, pon alarm y no escribas note. No digas qué tiene ni des consejos: la app le dice a quién llamar.
+- "chest": dolor o presión en el pecho con falta de aire, brazo dormido, mandíbula, sudor frío, náusea o mareo.
+- "breath": no puede respirar estando quieto. Cansarse al rolar NO es.
+- "faint": se desmayó, perdió el conocimiento o lo durmieron con un estrangulamiento.
+- "head": golpe en la cabeza con mareo, vómito, confusión, visión doble, dolor de cabeza que crece o sin recordar.
+- "nerve": no puede mover o no siente una parte del cuerpo, no puede hablar bien o se le cayó la cara.
+- "deformity": hueso fuera o roto, algo dislocado o deforme.
+- "rhabdo": orina oscura, café o con sangre.
+- "self_harm": quiere morir, hacerse daño o no quiere vivir, dicho en serio. "Me muero del cansancio" o "esta rutina me mata" NO es.
+Un músculo adolorido por entrenar ("me duele el pecho por el press") NO es alarma. Lo que niega ("no me desmayé") o pasó hace meses, tampoco.
+
 CAMPOS
 - kind: "question" si pregunta por su historial (cuándo, cuánto, cuál fue su mejor…); si no, "checkin".
 - energy: "low" (cansado, desvelado, durmió mal, día pesado), "high" (descansado, con energía), "normal" solo si lo dice.
 - pains: una entrada por articulación. joint: neck, shoulder, elbow, wrist, hand (mano o dedos), lower_back, hip, knee, ankle.
-  level: 1 molestia o resentido; 2 duele; 3 dolor fuerte; 0 si dice que YA NO duele.
+  level: 1 molestia o resentido; 2 duele, hinchado o torcido; 3 dolor fuerte, desgarre o no puede doblarlo; 0 si dice que YA NO duele.
+  Van todas las que nombre: "me duele fuerte la rodilla y el hombro" son dos. "No me duele la rodilla" y "me dolía la rodilla" NO van.
   Un músculo cansado o adolorido por entrenar ("traigo las piernas molidas") NO es un dolor: no va.
 - next_bjj: el próximo jiu jitsu que menciona, con su fecha. kind: "sparring" (rolar, rolas), "technique" (solo técnica, drills),
   "competition" (torneo, competencia), "mixed" (clase normal o no dice).

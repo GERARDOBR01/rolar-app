@@ -5,14 +5,19 @@ import { z } from 'zod';
 
 import { Joint } from './joint';
 
-export const COACH_VERSION = 'coach-1';
+export const COACH_VERSION = 'coach-2';
 
 export const CoachBjjKind = z.enum(['technique', 'sparring', 'mixed', 'competition']);
+/** Señales de alarma (decisión 0085): el teléfono las busca primero (packages/core/src/alarm.ts); la IA, por si se le escapó una. */
+export const CoachAlarm = z.enum(['chest', 'breath', 'faint', 'head', 'nerve', 'deformity', 'rhabdo', 'self_harm']);
+export type CoachAlarm = z.infer<typeof CoachAlarm>;
 const IsoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 
 const fields = {
   /** `question` cuando preguntas por tu historial en vez de contar cómo llegas. */
   kind: z.enum(['checkin', 'question']),
+  /** Algo que no espera a un entrenador. Con esto, lo demás no importa. */
+  alarm: CoachAlarm,
   energy: z.enum(['low', 'normal', 'high']),
   /** 0: ya no duele. 1: molestia. 2: duele. 3: fuerte. */
   pains: z.array(z.object({ joint: Joint, level: z.number().int().min(0).max(3) })).max(9),

@@ -1,19 +1,19 @@
 // Tus días de atleta (decisión 0030): lo que mediste y lo que comiste, por día. Como tus rutinas, el teléfono manda: cada
 // cambio se guarda aquí al momento y el buzón sube ese día. Al abrir la app se leen los de la nube y se juntan día por
 // día (mergeAthleteDays en core): gana lo más nuevo, salvo lo que aún espera en el buzón.
-import { addDays, localDate, mergeAthleteDays, type AthleteDay, type BodyEntry, type FoodEntry } from '@rolar/core';
+import { addDays, HOLD_WHY, localDate, mergeAthleteDays, type AthleteDay, type BodyEntry, type FoodEntry } from '@rolar/core';
 import { useCallback, useEffect, useRef } from 'react';
 
 import { readCache, useSaved, writeCache } from './cache';
 import { useOutbox } from './outbox';
+import { isReadRefused, untilRead } from './retry';
 import { useSession } from './session';
 import { supabase, timeoutSignal } from './supabase';
 
-/** Qué hace Rolar con «Bajar», según tu edad (decisión 0075). Lo dicen Atleta y Comida. */
+/** Qué hace Rolar con «Bajar», según tu edad, tu altura y tu peso (decisiones 0075 y 0084). */
 export const WEIGHT_GOAL_HELP = {
   yes: 'Si tienes torneo y categoría, manda el plan para llegar a tu peso.',
-  minor: 'Estás creciendo: aunque digas bajar, tu comida va para mantener. Es un aproximado.',
-  unknown: 'Para bajar hace falta el año en que naciste. Mientras, tu comida va para mantener.',
+  ...HOLD_WHY,
 };
 
 const key = (userId: string) => `athlete-days:${userId}`;
@@ -40,7 +40,7 @@ function change(userId: string, day: string, f: (d: AthleteDay) => AthleteDay): 
   return next;
 }
 
-/** Lee tus días de la nube una vez por sesión y deja que cada cambio suba por el buzón. Va una vez, en _layout. */
+/** Lee tus días de la nube una vez por sesión (si falla, insiste hasta lograrlo) y deja que cada cambio suba por el buzón. Va una vez, en _layout. */
 export function useAthleteSync() {
   const userId = useSession().session?.user.id;
   const outbox = useOutbox();
@@ -55,7 +55,7 @@ export function useAthleteSync() {
       if (uid === userId) outboxRef.current.put('athlete_day', outboxKey(d.day), d);
     };
     let cancelled = false;
-    (async () => {
+    const stop = untilRead(async () => {
       const since = addDays(localDate(new Date()), -CLOUD_DAYS);
       const { data, error } = await supabase
         .from('athlete_days')
@@ -63,14 +63,18 @@ export function useAthleteSync() {
         .gte('day', since)
         .order('day', { ascending: true })
         .abortSignal(timeoutSignal());
-      if (cancelled || error) return;
+      if (cancelled) return true;
+      // Sin señal se vuelve a leer: antes, si fallaba al abrir, tu peso no llegaba hasta la próxima vez.
+      if (error) return isReadRefused(error.code);
       const waiting = new Set(outboxRef.current.entries.filter((e) => e.kind === 'athlete_day').map((e) => (e.payload as AthleteDay).day));
       const { days, push } = mergeAthleteDays(readAthleteDays(userId), (data ?? []) as AthleteDay[], waiting, since);
       write(userId, days);
       for (const d of push) outboxRef.current.put('athlete_day', outboxKey(d.day), d);
-    })();
+      return true;
+    });
     return () => {
       cancelled = true;
+      stop();
       upload = null;
     };
   }, [userId]);
