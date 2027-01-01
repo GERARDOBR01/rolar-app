@@ -38,7 +38,6 @@ import {
   sceneKind,
   rulesetOf,
   sessionFocus,
-  techniqueOfWeek,
   thousands,
   matToday,
   trainingToday,
@@ -74,7 +73,8 @@ import { Icon } from '@/components/Icon';
 import { Persona } from '@/components/Persona';
 import { SceneHero } from '@/components/Scene';
 import { useTabRoom } from '@/components/TabBar';
-import { BottomSheet, Button, Card, Choice, Field, Group, LinkRow, Muted, StatusBand, Toggles, ask, useLargeText } from '@/components/ui';
+import { TodayBelow } from '@/components/TodayBelow';
+import { BottomSheet, Button, Card, Choice, Field, Muted, StatusBand, Toggles, ask, useLargeText } from '@/components/ui';
 import { FIGURE_BOX, type Pose } from '@/figures';
 import { SCENE_BOX } from '@/figures/scenes';
 import { scheduleGymReminders } from '@/lib/notify';
@@ -355,8 +355,6 @@ export default function Hoy() {
       return () => setStatusBarStyle('auto');
     }, [lugares, onDark]),
   );
-  // La técnica de BJJ de la semana, de las que tu cinta ya abre en el mapa.
-  const week = techniqueOfWeek(mine.belt, today);
 
   return (
     <View style={styles.screen}>
@@ -552,23 +550,11 @@ export default function Hoy() {
           </View>
         )}
         {!draft && (
-          <View style={styles.routines}>
-            <Group>
-              {ahead.length > 0 && <LinkRow label="Mañana" value={tomorrowShort(ahead)} onPress={() => setAheadOpen(ahead.length > 0)} />}
-              <LinkRow label="Técnica de la semana" value={week.technique.name} onPress={() => router.push({ pathname: '/tecnica/[id]', params: { id: week.technique.id } })} />
-              {parts && <LinkRow label="Cómo estás" value={bodyShort(parts)} onPress={() => router.push({ pathname: '/diario', params: { ver: String(Date.now()) } })} />}
-              <LinkRow
-                label="Tus rutinas"
-                value={routineCount(routines.templates.filter((t) => t.in_plan).length, routines.templates.length)}
-                onPress={() => router.push('/rutinas')}
-              />
-              {/* Solo si ya te pesaste: la comida es ayuda, no se le pide a quien no la usa (decisión 0030). */}
-              {food && (
-                <LinkRow label="Comida de hoy" value={`${thousands(food.targets.kcal)} kcal`} onPress={() => router.push('/comida')} />
-              )}
-            </Group>
-            {campLine && <Muted style={styles.campLine}>{campLine}</Muted>}
-          </View>
+          <TodayBelow
+            tomorrow={ahead.length > 0 ? { value: tomorrowShort(ahead), onPress: () => setAheadOpen(true) } : null}
+            body={parts ? { value: bodyShort(parts), onPress: () => router.push({ pathname: '/diario', params: { ver: String(Date.now()) } }) } : null}
+            food={food && campLine ? { value: `${thousands(food.targets.kcal)} kcal`, line: campLine, onPress: () => router.push('/comida') } : null}
+          />
         )}
       </ScrollView>
       <Ahead
@@ -621,10 +607,6 @@ const ASK_ROOM = 76;
 const NOTE_ROOM = 52;
 /** Lo mínimo de escena debajo de la barra de estado: el «Hoy» y el monito. */
 const MIN_SCENE = 150;
-
-/** «3 en tu plan», «2 guardadas» o «Arma la tuya». */
-const routineCount = (inPlan: number, all: number) =>
-  inPlan ? `${inPlan} en tu plan` : all ? `${all} ${all === 1 ? 'guardada' : 'guardadas'}` : 'Arma la tuya';
 
 /** La pose de una opción. En día de jiu jitsu, el «descanso» son los dos agarrados. */
 const poseOf = (o: DayOption, matDay: boolean): Pose => o.focus ?? (matDay ? 'bjj' : 'rest');
@@ -1125,6 +1107,4 @@ const useStyles = makeStyles(({ color }) => ({
   sealedDisc: { position: 'absolute' },
   closing: { ...type.heading, color: cartelColors.paper, marginTop: space.sm },
   also: { marginTop: space.lg },
-  routines: { paddingHorizontal: space.lg, paddingTop: space.xl + space.xs },
-  campLine: { paddingHorizontal: space.lg, paddingTop: space.sm },
 }));

@@ -9,6 +9,7 @@ import Animated, { ReduceMotion, useAnimatedStyle, useSharedValue, withSpring } 
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
+import { useTemplates } from '@/lib/templates';
 import { hairline, makeStyles, radius, space, SPRING, TAB_BAR, type, useTheme } from '@/theme';
 
 import { Disc } from './Disc';
@@ -37,6 +38,7 @@ export function useTabRoom() {
 export function TabBar({ state, emitter, navigateToTab, insets, draft }: BottomTabBarProps & { draft: Draft | null }) {
   const styles = useStyles();
   const { color, tone } = useTheme();
+  const { templates } = useTemplates();
   const [width, setWidth] = useState(0);
   const [anchor, setAnchor] = useState<Anchor | null>(null);
   const plus = useRef<ComponentRef<typeof View>>(null);
@@ -117,6 +119,8 @@ export function TabBar({ state, emitter, navigateToTab, insets, draft }: BottomT
         onClose={() => setAnchor(null)}
         items={[
           { label: 'Jiu jitsu', icon: 'mat', onPress: go({ pathname: '/jiu-jitsu', params: { modo: 'anotar' } }) },
+          // Solo a quien ya tiene las suyas: desde aquí se empieza cualquiera (decisión 0087).
+          ...(templates.length ? [{ label: 'Una rutina tuya', icon: 'list' as const, onPress: go('/rutinas') }] : []),
           { label: 'Escribir una sesión', icon: 'pencil', onPress: go({ pathname: '/entreno', params: { modo: 'manual' } }) },
           { label: 'Contarla con la voz', icon: 'mic', onPress: go('/grabar') },
         ]}

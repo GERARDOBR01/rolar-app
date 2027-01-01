@@ -41,10 +41,10 @@ Hoy: lo que toca y por qué ──(un botón)──► La hoja: el día entero d
 ```
 
 - **Hoy:** la semana en sellos (al tocarla, lo que viene: [decisión 0056](decisions/0056-lo-que-viene.md)), lo pendiente solo si hay algo, y **qué toca hoy**: la persona del día, su porqué y un botón para empezar.
-  Deslizarla enseña las otras opciones. Debajo, tus rutinas guardadas. Solo dos botones más: «Me duele» y «Cambiar el día»
+  Deslizarla enseña las otras opciones. Debajo, solo mañana y cómo estás ([decisión 0087](decisions/0087-hoy-inmersiva.md)). Solo dos botones más: «Me duele» y «Cambiar el día»
   (cómo llegas, cuánto tiempo tienes, decirlo con tus palabras, o que lo propuesto no tocaba; [decisión 0050](decisions/0050-hoy-con-dos-botones.md)). En día de jiu jitsu lo dice por su nombre, y trae una intención
   para la clase, que cambias con un toque ([decisión 0054](decisions/0054-una-intencion-por-clase.md)).
-- **La barra que flota:** Hoy, Diario y Tú; «+» para anotar; y si hay un entreno empezado, «Seguir» arriba de ella.
+- **La barra que flota:** Hoy, Diario y Tú; «+» para anotar o abrir una rutina tuya; y si hay un entreno empezado, «Seguir» arriba de ella.
 - **La bienvenida:** la primera vez, una pregunta por pantalla: cómo entrenas, tu estilo, tu tiempo, tus días de jiu jitsu, qué te duele.
   Todo se salta y se cambia en Tú. No se pide nada que no se use.
 - **Entreno, de dos maneras, y cada quien elige** ([decisión 0013](decisions/0013-la-hoja-y-como-entrenas.md)):
@@ -86,9 +86,11 @@ del Atleta; los botones, los íconos y la letra van limpios.
   pixeles que el Atleta, en ciruela, ladrillo, mostaza y verde. Cambian con la hora del teléfono: amanecer, día, tarde y noche. Jiu jitsu adentro de la academia (tatami, cintas, trofeos, dummy) de día o
   de noche; gym en el hierro o el sótano, oscuros y de la vieja escuela ([decisión 0033](decisions/0033-interiores.md));
   descanso en el lago o la hamaca. Cada día que sale un tipo de lugar, el siguiente de ese tipo (`nextScene`). En Hoy van arriba, a todo lo ancho.
+  Un detalle se mueve un momento y se queda quieto: el neón, el costal, el agua.
 - **Tu monito** (`components/Sprite.tsx`, `figures/sprites.ts`). Pixel art con volumen, uno por tipo de día y haciendo su movimiento: press con
   mancuernas, colgado de la barra, sentadilla, descanso con toalla y, en jiu jitsu, de kimono en guardia **con tu cinta**.
   Cabeza chica y piernas largas, contorno de un pixel. Deslizar en Hoy enseña el de la otra opción.
+  En Hoy **se ve como vienes**: fresco, cargado (se mueve con calma, nunca triste) o con venda donde duele ([decisión 0087](decisions/0087-hoy-inmersiva.md)).
 - **Tres estilos** que eliges en Tú: **Lugares** (el de siempre), **Atardecer** (el monito en un disco con el sol impreso)
   y **Emblema** (en el disco con el color del lugar).
 - **El cartel** (`components/Cartel.tsx`, [decisión 0067](decisions/0067-el-cartel.md)). Lo principal de Hoy, el título de la hoja y el
@@ -119,7 +121,7 @@ del Atleta; los botones, los íconos y la letra van limpios.
   sólido y con sombra: desenfocar en vivo sale caro en Android.
 - **Tipografía.** Archivo expandida en los títulos; lo demás, Inter, con la escala de iOS y números tabulares para que las series se alineen.
 - **Entreno en foco** (`components/FocusSet.tsx`). Una serie a la vez, números grandes; el disco es el botón. Lo que se usa poco vive en «más».
-- **Movimiento.** Un resorte suave, sin rebote, y con propósito: confirmar que algo pasó, no decorar. Con «reducir movimiento», nada se mueve.
+- **Movimiento.** Un resorte suave, sin rebote, y con propósito: confirmar que algo pasó, no decorar. Lo único que se mueve solo es el mundo de Hoy: tu Atleta y su lugar. Con «reducir movimiento», nada se mueve.
 
 Todos los colores, fuentes y espacios viven en un solo archivo: [`apps/mobile/src/theme.ts`](../apps/mobile/src/theme.ts). Cambiar la paleta es cambiar ese archivo.
 

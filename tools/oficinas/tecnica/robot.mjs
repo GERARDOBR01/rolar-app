@@ -562,7 +562,7 @@ const pruebas = {
     await page.getByRole('checkbox').click();
     await seguir(page).click();
     // Sin nada guardado y sin red, Hoy abre y lo dice.
-    if (!(await espera(page, 'Técnica de la semana').then(() => true, () => false))) mal.push('sin señal no deja entrar aunque ya aceptó');
+    if (!(await espera(page, 'No pude traer tu día').then(() => true, () => false))) mal.push('sin señal no deja entrar aunque ya aceptó');
     const falta = () => page.evaluate(() => globalThis.__CUENTA().user_metadata.health_consent_version < 3);
     if (!(await falta())) mal.push('la prueba no quedó sin red');
     await page.evaluate(() => { globalThis.__SIN_RED = false; });
@@ -600,6 +600,33 @@ const pruebas = {
       if (!(await espera(page, 'A quién llamar', 8000).then(() => true, () => false))) mal.push('Hoy propone entrenar después de una señal de alarma');
       await context.close();
     }
+    return mal;
+  },
+  async 'Hoy es corto: abajo solo mañana y cómo estás, y lo demás está en su lugar'(b) {
+    const mal = [];
+    const fuera = ['Tus rutinas', 'Técnica de la semana', 'Comida de hoy'];
+    const hoy = await abrir(b);
+    await espera(hoy.page, 'Ver la hoja');
+    await espera(hoy.page, 'Cómo estás');
+    if (!(await hoy.page.getByText('Mañana', { exact: true }).count())) mal.push('en Hoy falta «Mañana»');
+    for (const que of fuera) if (await hoy.page.getByText(que, { exact: true }).filter({ visible: true }).count()) mal.push(`en Hoy sigue «${que}»`);
+    await hoy.foto('hoy-corto');
+    await toca(hoy.page, 'Mapa');
+    if (!(await espera(hoy.page, 'Técnica de la semana').then(() => true, () => false))) mal.push('la técnica de la semana no está en Mapa');
+    else {
+      const caja = await hoy.page.getByText('Técnica de la semana').filter({ visible: true }).first().boundingBox();
+      if (caja.y > 500) mal.push(`en Mapa, la técnica de la semana queda muy abajo (${Math.round(caja.y)})`);
+    }
+    await toca(hoy.page, 'Tú');
+    for (const que of ['Tus rutinas', 'Comida de hoy']) if (!(await hoy.page.getByText(que, { exact: true }).filter({ visible: true }).first().waitFor({ timeout: 8000 }).then(() => true, () => false))) mal.push(`en Tú no está «${que}»`);
+    mal.push(...hoy.errores);
+    await hoy.context.close();
+    // En campamento de torneo, la comida sí sale en Hoy, con su línea del pesaje.
+    const torneo = await abrir(b, { mundo: { __TORNEO: 21 } });
+    await espera(torneo.page, 'Cómo estás');
+    if (!(await espera(torneo.page, 'Comida de hoy', 8000).then(() => true, () => false))) mal.push('en campamento no sale la comida en Hoy');
+    else if (!/Te faltan/.test(await texto(torneo.page))) mal.push('en campamento falta la línea del pesaje');
+    await torneo.context.close();
     return mal;
   },
   async 'lo que te duele se ve: tu Atleta lleva venda en Hoy y en la hoja, y en lo demás no'(b) {

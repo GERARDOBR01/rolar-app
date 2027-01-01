@@ -1,6 +1,6 @@
 // El mapa del tapete: las posiciones de jiu jitsu y los caminos entre ellas. Tocar una dice de dónde llegas y a dónde
 // sigues, sus técnicas y el gym que la refuerza (decisión 0051). Se abre por cinta para no abrumar (packages/core/src/bjjmap.ts).
-import { BELT_NAME, levelInfo, litBy, lineLit, MAP_BOX, mapFor, mapStart, techniquesFrom } from '@rolar/core';
+import { BELT_NAME, levelInfo, litBy, lineLit, MAP_BOX, mapFor, mapStart, techniqueOfWeek, techniquesFrom } from '@rolar/core';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
@@ -9,6 +9,7 @@ import Svg, { Line } from 'react-native-svg';
 
 import { useTabRoom } from '@/components/TabBar';
 import { Button, Group, LinkRow } from '@/components/ui';
+import { useToday } from '@/lib/awake';
 import { usePrefs } from '@/lib/prefs';
 import { makeStyles, radius, space, type, useTheme } from '@/theme';
 
@@ -27,6 +28,8 @@ export default function MapaScreen() {
   const room = useTabRoom();
   const [prefs] = usePrefs();
   const [all, setAll] = useState(false);
+  // La técnica de la semana, de las que tu cinta ya abre. Cambia sola aunque la app se quede abierta.
+  const week = techniqueOfWeek(prefs.belt, useToday()).technique;
   const view = useMemo(() => mapFor(prefs.belt, all), [prefs.belt, all]);
   const [picked, setPicked] = useState<string | null>(null);
   // Desde una técnica («Ver en el mapa») llega la posición de salida ya elegida. `ver` trae la hora: tocarlo otra vez la
@@ -74,6 +77,9 @@ export default function MapaScreen() {
         <Text accessibilityRole="header" style={styles.title}>
           Del suelo al final
         </Text>
+        <Group style={styles.week}>
+          <LinkRow label="Técnica de la semana" value={week.name} onPress={() => router.push({ pathname: '/tecnica/[id]', params: { id: week.id } })} />
+        </Group>
 
         <View style={{ width: w, height: h, alignSelf: 'center', marginTop: space.lg }}>
           <Svg width={w} height={h} style={styles.lines} accessible={false}>
@@ -158,6 +164,7 @@ const useStyles = makeStyles((t) => ({
   nodeFar: { borderColor: t.color.faint },
   nodeText: { ...type.sub, fontFamily: type.headline.fontFamily, color: t.color.text },
   chosenText: { color: t.color.bg },
+  week: { marginTop: space.md },
   group: { marginTop: space.xl },
   card: { marginTop: space.lg, padding: space.lg, gap: space.xs, borderRadius: radius.lg, backgroundColor: t.color.card },
   cardTitle: { ...type.headline, color: t.color.text },

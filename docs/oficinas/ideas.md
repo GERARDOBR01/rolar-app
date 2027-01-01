@@ -78,7 +78,7 @@ La pidió el dueño: primero que sea confiable, luego que te meta en el lugar. D
 | Hoy, la hoja y «Tu cuerpo» no se contradicen; fuerte, normal y suave; el porqué y cuánto tarda | El dueño | pasa con condiciones | hecha | `packages/core/src/care.test.ts` y `apps/mobile/src/lib/sheet-params.test.ts` ([decisión 0086](../decisions/0086-hoy-confiable.md)) | 2027-01-01 |
 | Sacar del día lo que viene cargado | Dama | no pasa | descartada | Dejaba la espalda corta y llenaba el hueco de cuello | 2027-01-01 |
 | Falla: en un día suave, «Guardar como rutina» le quita series a tu rutina | Alfil | pasa | elegida | Ya pasaba antes de esto. Se arregla antes de editar la rutina desde la hoja | 2027-01-01 |
-| El Atleta se ve como vienes, y Hoy con menos renglones | El dueño | pendiente | en espera | Sigue cuando lo confiable esté probado | 2027-01-01 |
+| El Atleta se ve como vienes, y Hoy con menos renglones ([0087](../decisions/0087-hoy-inmersiva.md)) | El dueño | pasa con condiciones | hecha | `packages/core/src/look.test.ts`, `apps/mobile/src/figures/sprites.test.ts`, `apps/mobile/src/figures/alive.test.ts`, `tools/oficinas/tecnica/robot.mjs` | 2027-01-01 |
 | Recordarte volver cuando llevas días sin gym | El dueño | pendiente | en espera | Sin culpa (docs/ESENCIA.md): con permiso y una sola vez por ausencia | 2027-01-01 |
 | Rutinas según tu vida: días, tiempo, equipo y gusto | El dueño | pendiente | en espera | Recaudar primero | 2027-01-01 |
 | Editar tu rutina desde la hoja | El dueño | pendiente | en espera | Recaudar primero | 2027-01-01 |

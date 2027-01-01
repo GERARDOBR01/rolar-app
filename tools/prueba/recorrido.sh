@@ -133,6 +133,8 @@ dia 2026-12-02
 # ── «Cambiar el día» (decisiones 0044 y 0050): el día se acomoda a la vista, y se puede deshacer ──
 toca "Cambiar el día"; hay "30 min"; foto cambiar-el-dia; busca "Muy largo"; toca "Muy largo"; contiene "Dijiste que era muy largo"; foto no-me-tocaba-acomodado
 toca "Cambiar el día"; busca "Deshacer lo que dije hoy"; toca "Deshacer lo que dije hoy"; nohay "Dijiste que era"
+# ── Hoy es corto (decisión 0087): abajo solo Mañana y Cómo estás. Las rutinas y la comida se llegan por Tú; la técnica, por Mapa ──
+busca "Cómo estás"; nohay "Tus rutinas"; nohay "Técnica de la semana"; nohay "Comida de hoy"; foto hoy-abajo
 # ── Cómo estás (decisión 0043): las barras, desde Hoy ──
 busca "Cómo estás"; toca "Cómo estás"; hay "Qué tan cargado estás"; hay "Pierna"; foto como-estas
 toca "Pierna"; contiene "Lo que la cargó"; foto como-estas-pierna; busca "Tu fuerza"; adb shell input swipe 540 1600 540 1000 500; sleep 2; foto tu-fuerza
@@ -161,8 +163,8 @@ toca "Ahora no"; toca "Empezar a grabar"; hay "Antes de grabar"; toca "Ahora no"
 toca "Tú"; busca "Licencias"; toca "Licencias"; hay "Archivo"; foto licencias; toca "Archivo"; contiene "Archivo Project Authors"; foto licencia-archivo; atras; atras
 
 # ── Mapa BJJ-gym, técnica de la semana y la ficha de un ejercicio con su viñeta ──
-dia 2026-12-02; toca "Mapa"; hay "Del suelo al final"; hay "El gym que la refuerza"; foto mapa; busca "Ver el mapa completo"; toca "Ver el mapa completo"; foto mapa-completo
-toca "Hoy"; busca "Mañana"; toca "Mañana"; hay "Lo que viene"; foto lo-que-viene; toca "Listo"; busca "Técnica de la semana"; toca "Técnica de la semana"; foto tecnica; busca "Ver en el mapa"; toca "Ver en el mapa"; hay "Del suelo al final"; foto mapa-desde-tecnica
+dia 2026-12-02; toca "Mapa"; hay "Del suelo al final"; hay "Técnica de la semana"; hay "El gym que la refuerza"; foto mapa; busca "Ver el mapa completo"; toca "Ver el mapa completo"; foto mapa-completo
+toca "Hoy"; busca "Mañana"; toca "Mañana"; hay "Lo que viene"; foto lo-que-viene; toca "Listo"; toca "Mapa"; toca "Técnica de la semana"; foto tecnica; busca "Ver en el mapa"; toca "Ver en el mapa"; hay "Del suelo al final"; foto mapa-desde-tecnica
 toca "Diario"; toca "Ejercicios"; busca "Sentadilla con barra"; toca "Sentadilla con barra"; hay "1RM estimado"; foto ejercicio; atras
 
 # ── Lo que se vio en el teléfono el 5 de diciembre (escena del doble: martes 15) ──
@@ -173,7 +175,7 @@ toca "Ya bajó"; sleep 2; nohay "Te sigue doliendo"; foto dolor-ya-bajo
 busca "Ver ejercicios"; toca "Ver ejercicios"; busca "Hecho por hoy"; foto volver-de-la-espalda; toca "Hecho por hoy"; nohay "Ver ejercicios"
 
 # ── Tus rutinas: un programa del libro, abrir una y pegar la de tu entrenador ──
-dia 2026-12-02; busca "Tus rutinas"; toca "Tus rutinas"; hay "Un programa del libro"; foto rutinas-vacio
+dia 2026-12-02; toca "Tú"; busca "Tus rutinas"; toca "Tus rutinas"; hay "Un programa del libro"; foto rutinas-vacio
 toca "Un programa del libro"; busca "Tres de gym y jiu jitsu"; toca "Tres de gym y jiu jitsu"; hay "Empuje y hombro sano"; foto libro-programa
 busca "Usar este programa"; toca "Usar este programa"; hay "Tu plan"; hay "Jalón y agarre"; foto rutinas-plan
 toca "Jalón y agarre"; busca "Empezar"; foto rutina-editor; atras
@@ -182,8 +184,12 @@ read -r x y < <(python3 "$AQUI/ui.py" campo 1 ui.xml); adb shell input tap "$x" 
 escribe "Zancadas 3x10 por pierna" "Sentadilla libre 5x5 100kg" "Remo con mancuerna 3x12 c/brazo" "Curl alterno 3x12"
 atras; toca "Leer la rutina"; hay "Desplantes"; hay "Sentadilla con barra"; hay "Remo con mancuerna"; busca "Curl con mancuernas"; foto pegar-leida
 busca "Guardar en tu plan"; toca "Guardar en tu plan"; busca "Rutina 1"; foto rutinas-con-la-pegada
-# ── Atleta y comida (decisión 0030): la comida del día en Hoy, buscar un alimento y sumarlo, la tendencia del peso ──
-dia 2026-12-02; busca "Comida de hoy"; contiene "kcal"; foto hoy-comida
+# Con rutinas tuyas, el botón de anotar también las abre.
+dia 2026-12-02; toca "Anotar"; toca "Una rutina tuya"; hay "Tu plan"; foto rutinas-desde-anotar; atras
+# ── Atleta y comida (decisión 0030): la comida del día, buscar un alimento y sumarlo, la tendencia del peso ──
+# En campamento de torneo (escena del doble), la comida sale en Hoy con su línea del pesaje.
+dia 2026-12-16; busca "Comida de hoy"; contiene "kcal"; contiene "Te faltan"; foto hoy-campamento
+dia 2026-12-02; toca "Tú"; busca "Comida de hoy"; foto tu-comida
 toca "Comida de hoy"; hay "Porciones"; hay "Proteína"; contiene "kcal"; foto comida
 # Con el teclado a medio abrir, el emulador revuelve las primeras letras («rtotilla»): se espera a que abra.
 toca "Buscar alimento"; sleep 4; escribe "tortilla"
@@ -240,13 +246,13 @@ adb shell pm clear $PKG > /dev/null; adb shell pm grant $PKG android.permission.
 # Limpia otra vez dice que cambió la política: se cierra aquí, para que no tape la primera pantalla.
 ( n=49; dia 2026-12-02; hay "Cambió la política de privacidad"; toca "Entendido" ) || mal=1
 DESDE=1450; TAPA=1560; adb shell wm size 1080x1920; adb shell wm density 480; adb shell settings put system font_scale 1.3
-( n=50; dia 2026-12-02; hay "Hoy"; grande hoy-gym; busca "Tus rutinas"; grande hoy-abajo ) || mal=1
+( n=50; dia 2026-12-02; hay "Hoy"; grande hoy-gym; busca "Cómo estás"; grande hoy-abajo ) || mal=1
 ( n=55; dia 2026-12-02; busca "Ver la hoja"; toca "Ver la hoja"; hay "Salió como en la hoja"; grande hoja; sube; grande hoja-abajo
   toca "Salió como en la hoja"; sleep 3; hay "Hecho."; grande hecho ) || mal=1
 ( n=60; dia 2026-12-02; toca "Diario"; hay "Sesiones"; grande diario; toca "Tu cuerpo"; sleep 2; grande diario-cuerpo; toca "Ejercicios"; sleep 2; grande diario-ejercicios; sube; grande diario-ejercicios-abajo ) || mal=1
 ( n=65; dia 2026-12-01; grande hoy-jiu-jitsu; busca "Anotar jiu jitsu"; toca "Anotar jiu jitsu"; hay "Qué fue"; grande jiu-jitsu; sube; grande jiu-jitsu-abajo ) || mal=1
-( n=70; dia 2026-12-02; busca "Comida de hoy"; toca "Comida de hoy"; hay "Porciones"; grande comida ) || mal=1
-( n=75; dia 2026-12-02; busca "Tus rutinas"; toca "Tus rutinas"; grande rutinas ) || mal=1
+( n=70; dia 2026-12-02; toca "Tú"; busca "Comida de hoy"; toca "Comida de hoy"; hay "Porciones"; grande comida ) || mal=1
+( n=75; dia 2026-12-02; toca "Tú"; busca "Tus rutinas"; toca "Tus rutinas"; grande rutinas ) || mal=1
 ( n=90; dia 2026-12-02; toca "Diario"; busca "Tus rolas"; toca "Tus rolas"; contiene "Lo que más te sale"; grande tus-rolas; sube; grande tus-rolas-abajo ) || mal=1
 ( n=93; dia 2026-12-01; busca "Anotar jiu jitsu"; toca "Anotar jiu jitsu"; busca "Anotar tus rolas"; toca "Anotar tus rolas"; busca "Mataleón"; grande anotar-rolas ) || mal=1
 ( n=95; dia 2026-12-02; toca "Diario"; toca "Ejercicios"; toca "Guía"; hay "Calentar"; grande guia; toca "Calentar"; sleep 2; grande guia-calentar; atras
@@ -254,7 +260,7 @@ DESDE=1450; TAPA=1560; adb shell wm size 1080x1920; adb shell wm density 480; ad
 ( n=103; dia 2026-12-02; toca "Diario"; toca "Tu cuerpo"; sube; sube; grande diario-cuerpo-abajo ) || mal=1
 ( n=98; dia 2026-12-02; toca "Diario"; toca "Ejercicios"; toca "Guía"; toca "Estirar"; toca "Pierna"; busca "Paso a paso · 8 min"; toca "Paso a paso · 8 min"; pausa 886 1523; hay "Siguiente"; grande paso ) || mal=1
 ( n=101; dia 2026-12-02; busca "Cambiar el día"; toca "Cambiar el día"; hay "30 min"; grande cambiar-el-dia; sube; grande cambiar-el-dia-abajo ) || mal=1
-( n=104; dia 2026-12-02; toca "Mapa"; hay "Del suelo al final"; grande mapa; sube; grande mapa-abajo; toca "Hoy"; busca "Técnica de la semana"; toca "Técnica de la semana"; sleep 2; grande tecnica; sube; grande tecnica-abajo ) || mal=1
+( n=104; dia 2026-12-02; toca "Mapa"; hay "Del suelo al final"; grande mapa; busca "Técnica de la semana"; toca "Técnica de la semana"; sleep 2; grande tecnica; sube; grande tecnica-abajo; atras; sube; grande mapa-abajo ) || mal=1
 # El guiado va al final: deja un entreno en curso, y con eso Hoy es otra.
 ( n=80; dia 2026-12-04; toca "Tú"; grande tu; sube; grande tu-medio; busca "Con la hoja"; toca "Con la hoja"; grande tu-menu; toca "Guiado"; toca "Hoy"
   busca "Empezar entreno"; toca "Empezar entreno"; hay "Serie hecha"; grande serie; toca "Serie hecha"; grande descanso ) || mal=1
