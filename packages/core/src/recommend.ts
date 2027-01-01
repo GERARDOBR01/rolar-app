@@ -8,6 +8,7 @@ import { addDays, capitalize, dayName, daysBetween, futureDay, mondayIndex, rela
 import { fatigueAt, LOADED, RECOVERING, type ZoneLoad } from './fatigue';
 import { avoidedJoints, hardInARow, loadSpike, type Pain } from './health';
 import { alarmDay, type DayAlarm } from './alarm';
+import { joinParts, PART_NAME, partOfMuscle, tiredParts, type Part } from './panel';
 import { remainingShare } from './routine';
 import { sickLines, sickPhase, type Sick } from './sick';
 import { deloadDue, easyWeekDue } from './week';
@@ -70,6 +71,9 @@ export const goesWhole = (gym: number, mat: number): boolean => mat >= 2 || gym 
 
 export type OptionKind = 'train' | 'light' | 'rest';
 
+/** Cómo va el día, en una palabra. */
+export type Effort = 'strong' | 'normal' | 'light';
+
 export interface DayOption {
   kind: OptionKind;
   /** Null en descanso. */
@@ -94,6 +98,11 @@ export interface DayOption {
    * campamento salían semanas sin nada de eso, justo antes de competir (decisión 0077). En la puesta a punto, no.
    */
   matwork?: true;
+  /**
+   * Lo que «Tu cuerpo» marca con descanso en este momento: en la hoja sale o va con lo mínimo. Se calcula una vez, aquí, para que
+   * Hoy, la hoja y «Tu cuerpo» no se contradigan (decisión 0086).
+   */
+  care?: Part[];
   /** Si es una rutina de tu plan (`withPlan`), su id: se empieza esa. */
   template?: string;
   /** Hoy ni gym ni tapete: una señal de alarma o dolor en demasiadas zonas. Va sola, sin otra opción. */
@@ -101,6 +110,15 @@ export interface DayOption {
   /** Cuántos ejercicios caben, si dijiste cuánto tiempo tienes hoy (`withTime`). */
   size?: number;
 }
+
+/**
+ * Fuerte, normal o suave (decisión 0086). Normal: un tercio menos de series solo por el tapete, y puede tocar subir. Antes eso también
+ * se llamaba suave, y a quien rueda dos veces le salía suave casi siempre. Lo guardado no cambia: sigue siendo `train` o `light`.
+ */
+export const effortOf = (o: Pick<DayOption, 'kind' | 'grow' | 'trim'>): Effort => (o.kind === 'train' ? 'strong' : o.grow && o.trim ? 'normal' : 'light');
+
+/** Arriba de lo que toca: «Hoy toca, fuerte», «Hoy toca», «Hoy toca, suave». */
+export const dayLabel = (o: DayOption): string => (o.kind === 'rest' ? 'Hoy' : { strong: 'Hoy toca, fuerte', normal: 'Hoy toca', light: 'Hoy toca, suave' }[effortOf(o)]);
 
 /** Desde cuántas zonas con dolor (o con dolor fuerte) ya no se busca qué entrenar. Cuatro son comunes en quien rueda. Es criterio nuestro. */
 const TOO_MANY_PAINS = 5;
@@ -121,6 +139,11 @@ export function painRest(pains: Pain[]): DayOption {
   };
 }
 
+/** Cómo termina la frase de lo cargado: en la hoja de Rolar y en una rutina tuya. */
+export const CARE_END = ': hoy, pocas series.';
+export const CARE_OWN = ': hoy, lejos del fallo.';
+/** Para concordar: «la pierna viene cargada», «el pecho viene cargado». */
+const CARGADA = new Set<Part>(['legs', 'back']);
 const HARD_BJJ: BjjKind[] = ['sparring', 'competition'];
 /** Si lo que duele deja menos de esta parte de un día, ese día va al final. */
 const MOSTLY_GONE = 0.5;
@@ -177,6 +200,11 @@ function joinNames(names: string[]): string {
 }
 
 export function recommend(ctx: DayContext): DayOption[] {
+  const care = tiredParts(ctx.activities, ctx.now);
+  return decide(ctx, care).map((o) => (o.focus && care.length ? { ...o, care } : o));
+}
+
+function decide(ctx: DayContext, care: Part[]): DayOption[] {
   const { now, today, activities, nextBjj, energy, pains } = ctx;
   const newest = newestFirst(activities.filter((a) => Date.parse(a.at) <= now));
   if (ctx.alarm?.day === today) return [{ kind: 'rest', focus: null, stop: true, ...alarmDay(ctx.alarm) }];
@@ -260,15 +288,19 @@ export function recommend(ctx: DayContext): DayOption[] {
   const mat = Math.max(new Set(ctx.matDays ?? []).size, rolled);
   const wholeWeek = goesWhole(planned, mat);
 
+  // Causa y efecto: qué viene cargado y qué le hace a la hoja. Solo lo que de verdad lleva gym (agarre y cuello van con el tapete).
+  const held = care.filter((p) => p === 'legs' || p === 'back' || p === 'chest' || p === 'shoulder');
+  const careLine = held.length ? `${capitalize(joinParts(held.map((p) => PART_NAME[p].toLowerCase())))} ${held.length > 1 ? (held.every((p) => CARGADA.has(p)) ? 'vienen cargadas' : 'vienen cargados') : CARGADA.has(held[0]!) ? 'viene cargada' : 'viene cargado'}${CARE_END}` : null;
+
   // Las frases que pueden explicar una opción de gym, en orden de importancia.
-  function gymReasons(f: Focus, kind: OptionKind, whole = false): string[] {
+  function gymReasons(f: Focus, kind: OptionKind, whole = false, eased = false): string[] {
     const out: string[] = [];
     if (last && !(last.type === 'gym' && sessionFocus(last.exercises) === f && !whole)) out.push(lastActivityLine(last, today));
     if (until !== null && until >= 1 && until <= 2 && bjjKind) {
       const when = capitalize(futureDay(nextBjj!.date, today));
       const what = bjjKind === 'sparring' ? 'rolas' : bjjKind === 'competition' ? 'competencia' : 'jiu jitsu';
       // «Suave» solo si de verdad lo es: antes lo decía en un día fuerte con la última serie al fallo.
-      if ((whole || bjjPenalty(f, until, bjjKind) > 0) && kind === 'light') out.push(`${when} hay ${what}: suave y sin llegar al fallo.`);
+      if ((whole || bjjPenalty(f, until, bjjKind) > 0) && kind === 'light') out.push(`${when} hay ${what}: ${eased ? 'menos series' : 'suave'} y sin llegar al fallo.`);
       else if (whole) out.push(`${when} hay ${what}.`);
       else if (until === 1) out.push(`${when} hay ${what}: pierna y agarre, mejor después.`);
       else out.push(`${when} hay ${what}: pierna, mejor después.`);
@@ -277,7 +309,7 @@ export function recommend(ctx: DayContext): DayOption[] {
     const hurt = [...avoid].filter((j) => (whole ? FOCI : [f]).some((x) => remainingShare(x, new Set([j])) < 1));
     if (hurt.length) out.unshift(`Sin ejercicios que carguen ${joinNames(hurt.map((j) => JOINT[j].the))}.`);
     if (kind === 'light' && energy === 'low') out.push('Llegas con poca energía: sesión corta y suave.');
-    if (!whole && kind === 'light' && focusFatigue(fatigue, f) >= RECOVERING) out.push(`${capitalize(FOCUS[f].short)}, todavía en recuperación: suave.`);
+    if (!whole && kind === 'light' && focusFatigue(fatigue, f) >= RECOVERING) out.push(`${capitalize(FOCUS[f].short)}, todavía en recuperación: ${eased ? 'menos series' : 'suave'}.`);
     const since = daysSince(f);
     if (!whole && since !== null && since >= 4) out.push(`Hace ${since} días que no entrenas ${FOCUS[f].short}.`);
     if (kind === 'light' && deload !== null) out.unshift(`Llevas ${deload} semanas fuertes seguidas: esta, de descarga.`);
@@ -289,7 +321,9 @@ export function recommend(ctx: DayContext): DayOption[] {
     else if (camp && campLight) out.unshift(campLine(camp));
     else if (camp?.phase === 'build') out.push(campLine(camp));
     if (!activities.length) out.push('Para empezar. Rolar aprende de lo que anotes.');
-    if (whole) out.push(planned === 1 || planned === 2 ? `Vas al gym ${planned === 1 ? 'un día' : 'dos días'} por semana: cada vez, todo el cuerpo.` : 'Ruedas seguido: cada día de gym, un poco de todo.');
+    // Lo que de verdad cambió la hoja va antes que la explicación de siempre.
+    if (whole && careLine) out.push(careLine);
+    else if (whole) out.push(planned === 1 || planned === 2 ? `Vas al gym ${planned === 1 ? 'un día' : 'dos días'} por semana: cada vez, todo el cuerpo.` : 'Ruedas seguido: cada día de gym, un poco de todo.');
     // Nunca sin decir por qué.
     if (!out.length) out.push(since === null ? `Todavía no entrenas ${FOCUS[f].short}.` : since <= 1 ? `${capitalize(FOCUS[f].short)}, si quieres repetir.` : 'Es lo que sigue en tu semana.');
     return out.slice(0, 2);
@@ -299,7 +333,7 @@ export function recommend(ctx: DayContext): DayOption[] {
     .sort((a, b) => score(b) - score(a))
     .map((f): DayOption => {
       const kind = intensity(f);
-      return { kind, focus: f, title: FOCUS[f].title, reasons: gymReasons(f, kind), ...(kind === 'light' && canGrow(f) ? { grow: true as const } : {}), ...(kind === 'light' && (canGrow(f) || campMat(f)) ? { matwork: true as const } : {}), ...(onlyCamp(f) || (kind === 'light' && canGrow(f)) ? { trim: 'third' as const } : {}) };
+      return { kind, focus: f, title: FOCUS[f].title, reasons: gymReasons(f, kind, false, kind === 'light' && canGrow(f)), ...(kind === 'light' && canGrow(f) ? { grow: true as const } : {}), ...(kind === 'light' && (canGrow(f) || campMat(f)) ? { matwork: true as const } : {}), ...(onlyCamp(f) || (kind === 'light' && canGrow(f)) ? { trim: 'third' as const } : {}) };
     });
 
   // Va todo el cuerpo, y los días sueltos quedan como otra opción.
@@ -314,7 +348,9 @@ export function recommend(ctx: DayContext): DayOption[] {
       !wholeBody && loaded && (until === null || until >= 2) && FOCI.every((f) => focusFatigue(gymFatigue, f) < LOADED) &&
       !newest.some((a) => a.type === 'gym' && a.intensity !== 'light' && daysBetween(dateOf(a), today) < 6);
     const kind: OptionKind = wholeBody || (loaded && !strongDay) || (until === 1 && bjjKind !== 'technique') ? 'light' : 'train';
-    const onlyMat = kind === 'light' && !wholeBody && FOCI.every(canGrow);
+    // Lo cargado ya se cuida aparte (`care`): no vuelve suave lo demás. Suave es cuando todo el cuerpo lo pide.
+    const held = (f: Focus) => FOCUS[f].muscles.slice(0, 1).some((m) => care.includes(partOfMuscle(m)));
+    const onlyMat = kind === 'light' && !wholeBody && FOCI.every((f) => canGrow(f) || held(f));
     // La parte por la que ya empieza va al final: con el mismo monito, «Otra opción» parecía no hacer nada.
     gym.sort((a, b) => Number(a.focus === lead) - Number(b.focus === lead));
     gym.unshift({
@@ -322,7 +358,7 @@ export function recommend(ctx: DayContext): DayOption[] {
       focus: lead,
       whole: true,
       title: WHOLE_TITLE,
-      reasons: strongDay ? [...gymReasons(lead, kind, true).filter((r) => r.startsWith('Sin ejercicios que carguen')), 'Mañana no ruedas: hoy es tu día fuerte de la semana.', ...(last ? [lastActivityLine(last, today)] : [])].slice(0, 2) : gymReasons(lead, kind, true),
+      reasons: strongDay ? [...gymReasons(lead, kind, true).filter((r) => r.startsWith('Sin ejercicios que carguen')), 'Mañana no ruedas: hoy es tu día fuerte de la semana.', ...(careLine ? [careLine] : last ? [lastActivityLine(last, today)] : [])].slice(0, 2) : gymReasons(lead, kind, true, onlyMat),
       ...(onlyMat ? { grow: true as const } : {}),
       ...(onlyMat || FOCI.every(campMat) ? { matwork: true as const } : {}),
       ...(onlyMat || FOCI.every(onlyCamp) ? { trim: 'third' as const } : {}),

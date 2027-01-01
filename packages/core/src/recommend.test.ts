@@ -41,7 +41,7 @@ describe('recommend: los casos de todos los días', () => {
     const pull = options.find((o) => o.focus === 'pull')!;
     expect(legs.kind).toBe('light');
     expect(pull.kind).toBe('light');
-    expect(legs.reasons).toContain('Mañana hay rolas: suave y sin llegar al fallo.');
+    expect(legs.reasons).toContain('Mañana hay rolas: menos series y sin llegar al fallo.');
     // Pierna es la última opción de gym.
     expect(options.filter((o) => o.focus).at(-1)!.focus).toBe('legs');
   });
@@ -129,7 +129,7 @@ describe('recommend: rotación', () => {
     const [first] = recommend(ctx({ activities: [PUSH_DAY(2), PULL_DAY(3)], nextBjj: { date: inTwo, kind: 'sparring' } }));
     // Pierna todavía cabe (hace más que no la entrenas), pero suave: un día fuerte pondría la última serie al fallo.
     expect(first).toMatchObject({ focus: 'legs', kind: 'light' });
-    expect(first!.reasons).toContain(`${capitalize(futureDay(inTwo, TODAY))} hay rolas: suave y sin llegar al fallo.`);
+    expect(first!.reasons).toContain(`${capitalize(futureDay(inTwo, TODAY))} hay rolas: menos series y sin llegar al fallo.`);
   });
 
   it('nunca dice «suave» en un día fuerte (antes pasaba antes de técnica y rolas)', () => {

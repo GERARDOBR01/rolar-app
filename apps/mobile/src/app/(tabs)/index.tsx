@@ -44,6 +44,8 @@ import {
   trainsYoung,
   weekStamps,
   tomorrowShort,
+  dayLabel,
+  sheetSummary,
   weighInLines,
   weighInsOf,
   weightTrend,
@@ -82,6 +84,8 @@ import { useCached } from '@/lib/cache';
 import { useComebacks } from '@/lib/comebacks';
 import { clearDraft, dayKey, readDraft } from '@/lib/draft';
 import { contextOf, optionsOf } from '@/lib/day-plan';
+import { sheetOnPhone } from '@/lib/day-sheet';
+import { sessionParams } from '@/lib/sheet-params';
 import { fetchDay, toLogged, withPending, type PainRow, type PendingParse } from '@/lib/history';
 import { useIntention } from '@/lib/intention';
 import { useMisses } from '@/lib/misses';
@@ -220,6 +224,15 @@ export default function Hoy() {
   const gymOptions = options.filter((o) => o.focus);
   const shownOptions = alsoGym ? gymOptions : options;
   const shown = shownOptions.length ? shownOptions[pick % shownOptions.length]! : null;
+  // Lo que te espera en la hoja, antes de abrirla: la arma la misma función que la abre (decisión 0086).
+  const summary = useMemo(() => {
+    if (!userId || !data || draft || !shown?.focus) return null;
+    const template = routines.templates.find((t) => t.id === shown.template);
+    const sheet = sheetOnPhone(userId, data, shown, template, now);
+    return sheet?.exercises.length ? sheetSummary(sheet) : null;
+    // `mine` y `misses`: la hoja los lee del teléfono, y si cambian hay que volver a armarla.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [userId, data, draft, shown, now, routines.templates, mine, misses]);
   const matDay = !!ctx && matToday(ctx, options);
   const toReview = data?.toReview ?? [];
   // Lo que toca comer hoy (decisión 0030): la misma cuenta que Comida, con lo que te toca entrenar. Sin peso, nada.
@@ -501,6 +514,7 @@ export default function Hoy() {
             hero={!lugares}
             asking={asks > 0}
             notice={notice}
+            summary={summary}
             // Una cosa a la vez: con una pregunta arriba, la intención espera.
             reminder={asks ? null : reminder}
             ideas={reminder && ctx ? intentionIdeas(ctx.activities, mine.belt, today, mine.techLevels) : []}
@@ -589,7 +603,7 @@ const JOINTS = Object.keys(JOINT) as Joint[];
 
 /** «27/11». */
 /** Lo que va debajo de la escena de los lugares (semana, título, por qué y botones), para que el botón no se esconda. */
-const BELOW_SCENE = 376;
+const BELOW_SCENE = 402;
 /** Lo que se achica la escena cuando hay una tarjeta que contestar. */
 const ASK_ROOM = 76;
 /** Lo que ocupa la intención de la clase. */
@@ -616,6 +630,7 @@ function Today({
   belt,
   hero,
   asking,
+  summary,
   notice,
   reminder,
   ideas,
@@ -638,6 +653,8 @@ function Today({
   /** Hay una pregunta arriba: el disco le hace lugar. */
   asking: boolean;
   notice: string | null;
+  /** «5 ejercicios, unos 35 min», de la hoja de esta opción. */
+  summary: string | null;
   /** Lo de la próxima en el tapete, hoy o mañana. */
   reminder: Reminder | null;
   /** De qué escoger la intención de la clase. */
@@ -671,7 +688,7 @@ function Today({
   const hurtLabel = hurt.length > 1 ? `${hurt.length} zonas` : firstHurt ? capitalize(JOINT[firstHurt].name) : 'Me duele';
   const option = options[at]!;
   const pose = poseOf(option, matDay);
-  const label = option.kind === 'rest' ? 'Hoy' : option.kind === 'light' ? 'Hoy toca, suave' : 'Hoy toca';
+  const label = dayLabel(option);
   const title = pose === 'bjj' ? 'Jiu jitsu' : option.title;
 
   // Si cambia lo que toca (cómo llegas, algo nuevo anotado), la persona vuelve a la primera.
@@ -718,6 +735,7 @@ function Today({
           {title}
         </Text>
         {option.reasons.length > 0 && <Text style={styles.reason}>{option.reasons.join(' ')}</Text>}
+        {summary && option.focus && <Text style={styles.summary}>{summary}</Text>}
         {young && option.focus && <Text style={styles.reason}>{YOUNG_LINE}</Text>}
         {notice && <Text style={styles.notice}>{notice}</Text>}
         {bodyNote && <MatNote label="Según Health Connect" text={bodyNote} />}
@@ -734,10 +752,7 @@ function Today({
               onPress={() =>
                 router.push({
                   pathname: '/entreno',
-                  params: option.template
-                    ? // Con su día: si la rutina ya no está en el teléfono, sale la de ese día en vez de una hoja vacía.
-                      { rutina: option.template, focus: option.focus, suave: option.kind === 'light' ? '1' : '0', ...(option.grow ? { sube: '1' } : {}), ...(option.trim ? { quita: 'tercio' } : {}), ...(option.matwork ? { tapete: '1' } : {}), ...(option.size ? { n: String(option.size) } : {}) }
-                    : { focus: option.focus ?? 'push', ...(option.whole ? { todo: '1' } : {}), suave: option.kind === 'light' ? '1' : '0', ...(option.grow ? { sube: '1' } : {}), ...(option.trim ? { quita: 'tercio' } : {}), ...(option.matwork ? { tapete: '1' } : {}), ...(option.size ? { n: String(option.size) } : {}) },
+                  params: sessionParams(option),
                 })
               }
             />
@@ -1072,6 +1087,7 @@ const useStyles = makeStyles(({ color }) => ({
   dotOn: { width: 18, backgroundColor: cartelColors.paper },
   title: { ...type.title, color: cartelColors.paper },
   reason: { ...type.callout, color: cartelColors.soft, marginTop: 3 },
+  summary: { ...type.sub, fontFamily: font.bold, color: cartelColors.paper, marginTop: space.sm },
   notice: { ...type.sub, fontFamily: font.bold, color: cartelColors.paper, marginTop: space.sm },
   matNote: { marginTop: space.md, gap: 2 },
   matNoteLabel: { ...type.caption, color: cartelColors.soft, letterSpacing: 1.2 },

@@ -5,11 +5,12 @@
 import type { GymLog, GymSet, Joint, Program } from '@rolar/catalog';
 
 import type { GymActivity, Intensity } from './activity';
+import type { Part } from './panel';
 import { catalogItem, FOCI, isWhole, JOINT, sessionFocus, type Focus } from './body';
 import { exerciseName } from './confirm';
 import { avoidedJoints, type Pain } from './health';
 import type { Fit } from './profile';
-import type { DayOption } from './recommend';
+import { CARE_END, CARE_OWN, type DayOption } from './recommend';
 import { planWith, similarExercises, tooYoungFor, withoutTwins, type Routine } from './routine';
 import { isCompound } from './training';
 
@@ -249,6 +250,8 @@ export function routineFromTemplate(input: {
   grow?: boolean;
   /** Cuánto se quita en un día suave: la mitad, o un tercio (DayOption.trim). */
   trim?: 'third';
+  /** Las partes que hoy vienen cargadas (DayOption.care): no van al fallo. Las series son tuyas y no se tocan. */
+  care?: readonly Part[];
   history: GymActivity[];
   pains: Pain[];
   today: string;
@@ -296,8 +299,8 @@ export function withPlan(options: DayOption[], next: Template | null, pains: Pai
   const hurt = [...avoid].filter((j) => next.exercises.some((e) => (catalogItem(e.exercise_id)?.joints ?? []).includes(j)));
   const swap = hurt.length ? [`Lo que carga ${hurt.map((j) => JOINT[j].the).join(' y ')} se cambia por un parecido.`] : [];
   // «Sin ejercicios que carguen…» diría lo mismo que el cambio: se queda solo uno.
-  const reasons = swap.length ? same.reasons.filter((r) => !r.startsWith('Sin ejercicios que carguen')) : same.reasons;
-  const option: DayOption = { kind: same.kind, focus, title: next.name, reasons: [...swap, ...reasons].slice(0, 2), template: next.id, ...(same.grow ? { grow: true as const } : {}), ...(same.trim ? { trim: same.trim } : {}) };
+  const reasons = (swap.length ? same.reasons.filter((r) => !r.startsWith('Sin ejercicios que carguen')) : same.reasons).map((r) => r.replace(CARE_END, CARE_OWN));
+  const option: DayOption = { kind: same.kind, focus, title: next.name, reasons: [...swap, ...reasons].slice(0, 2), template: next.id, ...(same.grow ? { grow: true as const } : {}), ...(same.trim ? { trim: same.trim } : {}), ...(same.care ? { care: same.care } : {}) };
   const rest = options.filter((o) => !o.focus);
   return options[0]!.focus ? [option, ...rest] : [...rest, option];
 }

@@ -68,3 +68,16 @@ Tres peones buscaron referencias. Lo que encontraron y las tres direcciones, en 
 | Quitar «OSS» del estandarte de la academia | Peón de diseño | pendiente | en espera | Salió al vestir los lugares (`tools/escenas/barrio.mjs`) | 2026-12-27 |
 | La gráfica «Sesión a sesión» no deja ver si avanzas | Oficina de diseño | pendiente | en espera | Enseñar antes y después | 2026-12-27 |
 | Comida parece una tabla; Rutinas y Pegar se ven vacías | Oficina de diseño | pendiente | en espera | Enseñar antes y después | 2026-12-27 |
+
+## Cuarta ronda (1 de enero de 2027): Hoy, la cara A
+
+La pidió el dueño: primero que sea confiable, luego que te meta en el lugar. Después, recordatorios y rutinas.
+
+| Idea | De quién | Auditoría | Estado | Prueba o qué falta | Desde |
+|---|---|---|---|---|---|
+| Hoy, la hoja y «Tu cuerpo» no se contradicen; fuerte, normal y suave; el porqué y cuánto tarda | El dueño | pasa con condiciones | hecha | `packages/core/src/care.test.ts` y `apps/mobile/src/lib/sheet-params.test.ts` ([decisión 0086](../decisions/0086-hoy-confiable.md)) | 2027-01-01 |
+| Sacar del día lo que viene cargado | Dama | no pasa | descartada | Dejaba la espalda corta y llenaba el hueco de cuello | 2027-01-01 |
+| El Atleta se ve como vienes, y Hoy con menos renglones | El dueño | pendiente | en espera | Sigue cuando lo confiable esté probado | 2027-01-01 |
+| Recordarte volver cuando llevas días sin gym | El dueño | pendiente | en espera | Sin culpa (docs/ESENCIA.md): con permiso y una sola vez por ausencia | 2027-01-01 |
+| Rutinas según tu vida: días, tiempo, equipo y gusto | El dueño | pendiente | en espera | Recaudar primero | 2027-01-01 |
+| Editar tu rutina desde la hoja | El dueño | pendiente | en espera | Recaudar primero | 2027-01-01 |

@@ -51,7 +51,7 @@ describe('cuerpo completo (decisión 0063)', () => {
   it('si mañana hay rolas va suave, con un tercio menos, y lo dice', () => {
     const o = recommend(ctx({ nextBjj: { date: addDays(TODAY, 1), kind: 'sparring' } }))[0]!;
     expect(o).toMatchObject({ whole: true, kind: 'light', trim: 'third', grow: true });
-    expect(o.reasons[0]).toContain('suave y sin llegar al fallo');
+    expect(o.reasons[0]).toContain('menos series y sin llegar al fallo');
     const tired = recommend(ctx({ energy: 'low' }))[0]!;
     expect(tired.kind).toBe('light');
     expect(tired.grow).toBeUndefined();

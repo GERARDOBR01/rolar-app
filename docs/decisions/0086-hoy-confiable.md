@@ -1,0 +1,34 @@
+# 0086. Hoy, la hoja y «Tu cuerpo» dicen lo mismo
+
+**Fecha:** 2027-01-01. **Estado:** hecha en la rama; se aplica al mergear. La pidió el dueño: «es la cara A de la app, debe ser muy
+confiable». Amplía la [0035](0035-subir-antes-de-rolar.md), la [0072](0072-como-un-preparador.md) y la [0085](0085-senales-de-alarma-y-edad.md). Los números son de 91 semanas
+de atletas inventados, 12 semanas cada una; falta uso real.
+
+**El problema.** En 24% de los días de gym la hoja traía ejercicios de una parte que «Tu cuerpo» marcaba «Necesita descanso», sin decir
+nada. «Suave» quería decir dos cosas: la mitad de las series (cansado, descarga) o un tercio menos (solo por el tapete). Y el porqué era
+«Ruedas seguido: cada día de gym, un poco de todo», que no explica qué cambió.
+
+**Decisión.**
+- **Lo cargado se cuida.** `recommend` calcula una vez qué partes vienen cargadas (`DayOption.care`, lo mismo que pinta «Tu cuerpo») y la hoja
+  lo recibe. Sus ejercicios entran una vez, al final, con dos series y sin fallo, y la hoja lo dice. Lo que solo ayuda (la espalda en un
+  peso muerto) tampoco va al fallo.
+- **Subir, solo si lo cargó el tapete.** Si lo cargó el gym, no sube. Quien rueda diario siempre trae algo cargado y no avanzaría nunca.
+- **Tu rutina es tuya.** Sus series no se tocan: solo se deja de llegar al fallo. Si la abres desde Tus rutinas, va tal cual.
+- **Fuerte, normal y suave** (`effortOf`). Normal es un tercio menos solo por el tapete. Lo guardado no cambia: sigue siendo `train` o `light`.
+- **El porqué es causa y efecto:** «Ayer fue jiu jitsu, esfuerzo 7. Pierna viene cargada: hoy, pocas series.»
+- **Un renglón antes del botón:** «6 ejercicios, unos 35 min». Lo dice la misma función que arma la hoja (`sheetFor`).
+- **Un día cuidado no es tu medida.** Dos series con una sesión más larga poco antes no cuentan: la siguiente vuelve a las de siempre.
+
+| | Antes | Ahora |
+|---|---|---|
+| Días con algo cargado sin cuidar | 24% | 0% |
+| Subidas de peso, quien rueda dos veces o más | 1,795 | 1,675 |
+| Lo más que esperó una parte, con tapete dos veces o más | 8 días | 8 días |
+
+**Lo que se probó y no.** Sacar del día lo cargado, y dejar que lo demás tomara su lugar: la espalda bajaba de cuatro series por semana, el día
+de cuerpo completo dejaba de serlo y el hueco se llenaba de cuello. Lo atraparon las pruebas de atletas y el auditor.
+
+**Lo que cuesta.** Quien rueda cinco días sube menos seguido: hasta 31% menos, y aun así más de una vez y media por semana. La pierna de dos de esas
+semanas baja hasta 34% en series, y le quedan más de siete por semana. Quien se quede a propósito en dos series verá las de antes cuatro veces más. El
+tiempo es una cuenta (40 segundos por serie más su descanso), sin calentar. «Cargado» es como estaba al abrir la hoja: en la noche puede
+haber cambiado.

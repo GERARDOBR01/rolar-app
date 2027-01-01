@@ -1,7 +1,7 @@
 // Entreno: la rutina del día que se va marcando en el gym, o una sesión escrita a mano. También corrige una sesión
 // guiada o escrita que ya se guardó. Cada cambio se guarda en el teléfono (lib/draft.ts): cerrar la app no pierde nada.
 // Al terminar, la sesión va al buzón de salida y sube cuando haya señal (docs/decisions/0010).
-//   /entreno?focus=push&suave=0   la rutina que toca hoy (con &n=3, corta: la pide el entrenador si hay poco tiempo)
+//   /entreno?focus=push&suave=0   la rutina que toca hoy; los demás parámetros, en lib/sheet-params.ts
 //   /entreno?modo=manual          escribirla a mano
 //   /entreno?sesion=<id>          corregir una ya guardada
 //   /entreno                      seguir la que está en curso
@@ -11,7 +11,6 @@ import {
   draftTitle,
   applySpoken,
   avoidedJoints,
-  buildRoutine,
   clock,
   draftAddExercise,
   draftAddPlanned,
@@ -53,24 +52,19 @@ import {
   replacementFor,
   restsAfter,
   restSeconds,
-  routineFromTemplate,
   sessionClock,
   sessionFocus,
   sessionTitle,
   setPerSide,
   setUnit,
-  scheduledBjj,
-  sizeForMinutes,
   summarizeSets,
   sameRoutine,
-  sizeNudge,
   templateFromLog,
+  tiredNote,
   toggleDone,
   trainsYoung,
-  withMatWork,
   YOUNG_LINE,
   type Draft,
-  type Focus,
   type GymActivity,
 } from '@rolar/core';
 import type { Joint } from '@rolar/catalog';
@@ -94,14 +88,15 @@ import { Sheet, SheetRow } from '@/components/Sheet';
 import { ExerciseLine, SessionFields } from '@/components/LogEditor';
 import { ask, askDelete, Button, Group, LinkRow, Muted, RoundButton, Rule, SectionTitle } from '@/components/ui';
 import { readCache } from '@/lib/cache';
+import { sheetOnPhone } from '@/lib/day-sheet';
 import { useDictation } from '@/lib/dictation';
+import { optionOf, type SheetParams } from '@/lib/sheet-params';
 import { gymOnPhone } from '@/lib/day-plan';
 import { clearDraft, dayKey, historyKey, readDraft, saveDraft } from '@/lib/draft';
-import { activitiesOf, logOf, painsOf, withPending, type DayData, type HistoryData, type OutboxEntry, type PainRow } from '@/lib/history';
+import { logOf, painsOf, withPending, type DayData, type HistoryData, type OutboxEntry, type PainRow } from '@/lib/history';
 import { useExerciseNotes } from '@/lib/exercise-notes';
-import { readExercisePrefs, useExercisePrefs } from '@/lib/exercise-prefs';
+import { useExercisePrefs } from '@/lib/exercise-prefs';
 import { hideWorkout, showWorkout } from '@/lib/notify';
-import { readMisses } from '@/lib/misses';
 import { useOutbox } from '@/lib/outbox';
 import { putPain } from '@/lib/pains';
 import { readPrefs, routineProfile, usePrefs } from '@/lib/prefs';
@@ -112,12 +107,10 @@ import { cartelColors, makeStyles, radius, space, type, useTheme } from '@/theme
 
 type Picking = { kind: 'add' } | { kind: 'replace'; exercise: number } | null;
 
-const FOCI = ['push', 'pull', 'legs'];
-
 /** Palabras que ayudan al dictado a acertar. Fuera del componente: si cambiara en cada render, la escucha se reiniciaría. */
 const SET_WORDS = ['kilos', 'libras', 'repeticiones', 'segundos', 'al fallo', 'igual', 'saltar', 'deshacer', 'con', 'por'];
 
-type Params = { focus?: string; todo?: string; suave?: string; sube?: string; quita?: string; tapete?: string; modo?: string; sesion?: string; n?: string; rutina?: string };
+type Params = SheetParams & { modo?: string; sesion?: string };
 
 /** El entreno con que abre la pantalla. Null si se pidió corregir una sesión que no está en el teléfono, o si no queda ningún ejercicio. */
 function initialDraft(userId: string, params: Params, entries: OutboxEntry[]): Draft | null {
@@ -135,65 +128,14 @@ function initialDraft(userId: string, params: Params, entries: OutboxEntry[]): D
     return row ? draftFromSession({ id: row.id, performed_at: row.performed_at, source: row.source === 'guided' ? 'guided' : 'manual', log: logOf(row), intensity: row.intensity }) : null;
   }
   let d = readDraft(userId);
-  const history = () => activitiesOf(merged ?? { gym: [], bjj: [] }).filter((a): a is GymActivity => a.type === 'gym');
-  const template = params.rutina ? readTemplates(userId).find((t) => t.id === params.rutina) : undefined;
-  // Lo que no te gusta no entra (Entreno > tocar un ejercicio > No me gusta).
-  const exclude = excludedIds(readExercisePrefs(userId));
-  if (!d && template) {
-    const routine = routineFromTemplate({
-      template,
-      intensity: params.suave === '1' ? 'light' : 'train',
-      grow: params.sube === '1',
-      ...(params.quita === 'tercio' ? { trim: 'third' as const } : {}),
-      history: history(),
-      pains: merged ? painsOf(merged) : [],
-      today: localDate(new Date()),
-      exclude,
-      fit: routineProfile(readPrefs(userId), history()).fit,
-      // Solo si hoy tienes poco tiempo («Cambiar el día»).
-      ...(Number(params.n) >= 1 ? { size: Number(params.n) } : {}),
-    });
-    if (!routine.exercises.length) return null;
-    // Recuerda de qué rutina salió: al guardar, tu plan sigue con la siguiente (si la descartas, no cuenta).
-    d = { ...draftFromRoutine(routine, randomUUID(), new Date().toISOString()), template: template.id };
-  }
-  if (!d && params.focus && FOCI.includes(params.focus)) {
-    // Tu tiempo y tu estilo (bienvenida o Tú). Si el entrenador pidió una rutina corta, manda la suya.
-    const prefs = readPrefs(userId);
-    const size = Number(params.n) >= 1 ? Number(params.n) : sizeForMinutes(prefs.minutes);
-    const base = buildRoutine({
-      focus: params.focus as Focus,
-      whole: params.todo === '1',
-      intensity: params.suave === '1' ? 'light' : 'train',
-      grow: params.sube === '1',
-      ...(params.quita === 'tercio' ? { trim: 'third' as const } : {}),
-      history: history(),
-      pains: merged ? painsOf(merged) : [],
-      today: localDate(new Date()),
-      ...(size ? { size } : {}),
-      // «Muy largo» o «Muy corto» (No me tocaba). Si el entrenador dijo cuántos, manda él.
-      nudge: Number(params.n) >= 1 ? 0 : sizeNudge(readMisses(userId), localDate(new Date()), params.focus as Focus),
-      // Tu meta, tu experiencia y dónde entrenas (bienvenida o Tú).
-      ...routineProfile(prefs, history()),
-      exclude,
-    });
+  const option = d ? null : optionOf(params);
+  const template = option?.template ? readTemplates(userId).find((t) => t.id === option.template) : undefined;
+  if (option && (template || option.focus)) {
+    const routine = sheetOnPhone(userId, merged, option, template, Date.now());
     // Con lo que duele no quedó nada: se dice, en vez de abrir una hoja vacía (decisión 0085).
-    if (!base.exercises.length) return null;
-    // Si haces jiu jitsu, uno o dos para el tapete al final (core/matwork.ts).
-    const activities = activitiesOf(merged ?? { gym: [], bjj: [] });
-    const today = localDate(new Date());
-    const routine = withMatWork(base, {
-      ...(size ? { size } : {}),
-      mild: params.tapete === '1',
-      activities,
-      pains: merged ? painsOf(merged) : [],
-      today,
-      now: Date.now(),
-      nextBjj: scheduledBjj(merged?.nextBjj ?? null, prefs.bjj, activities, today),
-      exclude,
-      fit: routineProfile(prefs, history()).fit,
-    });
-    d = draftFromRoutine(routine, randomUUID(), new Date().toISOString());
+    if (!routine?.exercises.length) return null;
+    // Recuerda de qué rutina salió: al guardar, tu plan sigue con la siguiente (si la descartas, no cuenta).
+    d = { ...draftFromRoutine(routine, randomUUID(), new Date().toISOString()), ...(template ? { template: template.id } : {}) };
   }
   if (!d) d = emptyDraft(randomUUID(), new Date().toISOString());
   saveDraft(userId, d);
@@ -471,6 +413,8 @@ export default function Entreno() {
       intensity: d.light ? 'light' : 'train',
       grow: params.sube === '1',
       ...(params.quita === 'tercio' ? { trim: 'third' as const } : {}),
+      // Lo que entra también se cuida: antes «Cambiar» metía otro de la parte cargada con todas sus series.
+      ...(d.care ? { care: d.care } : {}),
       pains: merged ? painsOf(merged) : [],
       today: localDate(new Date()),
       ...routineProfile(prefs, gymHistory()),
@@ -748,7 +692,7 @@ export default function Entreno() {
         exerciseId={touched?.exercise_id ?? null}
         anchor={acting?.anchor ?? null}
         plates={touchedPlates ? <Plates {...touchedPlates} /> : null}
-        preview={touched ? <SheetRow ex={touched} light={!!draft.light} note={notes[touched.exercise_id]} /> : null}
+        preview={touched ? <SheetRow ex={touched} light={!!draft.light} note={notes[touched.exercise_id]} tired={tiredNote(draft, touched.exercise_id)} /> : null}
         {...(touched && marks && canFeel(touched) ? { feel: feelOf(touched.sets), onFeel: (feel) => edit(draftSetFeel(draft, acting!.i, feel)) } : {})}
         onAction={onExerciseAction}
         onClose={() => setActing(null)}

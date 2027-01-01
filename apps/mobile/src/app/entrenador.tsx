@@ -5,7 +5,7 @@
 // Antes que nada busca señales de alarma (core/alarm.ts, decisión 0085): con una, el texto no sale del teléfono y dice a quién llamar.
 // Sin señal o sin cuota, lee con las reglas del teléfono: entiende menos, pero no te deja sin respuesta.
 import { parseCoachRead, type CoachRead } from '@rolar/catalog';
-import { afterNo, alarmsIn, coachPlan, isEmptyRead, localDate, MISS_NAME, missesFor, missOf, readByRules, saysSick, withAlarm, type Alarm, type AlarmKind, type CoachPlan, type DayOption } from '@rolar/core';
+import { afterNo, alarmsIn, coachPlan, isEmptyRead, localDate, MISS_NAME, missesFor, missOf, readByRules, saysSick, withAlarm, type Alarm, type AlarmKind, type CoachPlan, type DayOption, dayLabel } from '@rolar/core';
 import { randomUUID } from 'expo-crypto';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
@@ -18,6 +18,7 @@ import { useBodyEnergy } from '@/lib/body-energy';
 import { useCached } from '@/lib/cache';
 import { useComebacks } from '@/lib/comebacks';
 import { contextOf, sheetOf } from '@/lib/day-plan';
+import { sessionParams } from '@/lib/sheet-params';
 import { useDictation } from '@/lib/dictation';
 import { dayKey } from '@/lib/draft';
 import { fetchDay, withPending, type PainRow } from '@/lib/history';
@@ -185,7 +186,7 @@ export default function Entrenador() {
     save(plan);
     router.replace({
       pathname: '/entreno',
-      params: { ...(option.template ? { rutina: option.template } : {}), focus: option.focus, ...(option.whole ? { todo: '1' } : {}), suave: option.kind === 'light' ? '1' : '0', ...(option.grow ? { sube: '1' } : {}), ...(option.trim ? { quita: 'tercio' } : {}), ...(option.matwork ? { tapete: '1' } : {}), ...(option.size ? { n: String(option.size) } : {}) },
+      params: sessionParams(option),
     });
   }
 
@@ -320,7 +321,7 @@ export default function Entrenador() {
           <Rule style={styles.rule} />
           {option && (
             <>
-              <Text style={styles.label}>{option.kind === 'rest' ? 'Hoy' : option.kind === 'light' ? 'Hoy toca, suave' : 'Hoy toca'}</Text>
+              <Text style={styles.label}>{dayLabel(option)}</Text>
               <Text style={styles.title}>{option.title}</Text>
               {plan.note && pick === 0 && <Text style={styles.note}>{plan.note}</Text>}
               {option.reasons.map((r, k) => (

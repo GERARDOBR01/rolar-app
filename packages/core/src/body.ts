@@ -162,7 +162,7 @@ const TITLE_MUSCLES: Partial<Record<Focus, Muscle[]>> = {
   pull: ['back', 'biceps'],
 };
 
-/** Si una sesión trabajó empuje, espalda y pierna, cada uno con al menos una quinta parte de las series. */
+/** Si una sesión trabajó empuje, espalda y pierna, cada uno con dos series o más y al menos una décima parte. */
 export function isWhole(exercises: Logged[]): boolean {
   const by = new Map<Focus, number>();
   let total = 0;
@@ -171,9 +171,9 @@ export function isWhole(exercises: Logged[]): boolean {
     const f = focusOfMuscle(m);
     if (f) by.set(f, (by.get(f) ?? 0) + n);
   }
-  // Una octava parte y dos series: con lo del tapete al final (cuello, puente de glúteo) la espalda baja de un quinto, y la
-  // sesión contaba solo como pierna.
-  return total > 0 && FOCI.every((f) => (by.get(f) ?? 0) >= Math.max(2, total / 8));
+  // Una décima parte y dos series: con lo del tapete al final y la espalda cuidada (dos series, decisión 0086) baja de un quinto,
+  // y la sesión contaba solo como pierna.
+  return total > 0 && FOCI.every((f) => (by.get(f) ?? 0) >= Math.max(2, total / 10));
 }
 
 /**

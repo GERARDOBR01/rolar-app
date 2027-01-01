@@ -1,12 +1,13 @@
 // La rutina del día: 4 a 6 ejercicios del grupo que toca, primero los que tú ya haces, con lo de la última vez.
 // Lo que carga una articulación que duele no entra. En un día suave, menos series y ninguna al fallo.
-import { EXERCISES, type CatalogItem, type GymSet, type Joint } from '@rolar/catalog';
+import { EXERCISES, type CatalogItem, type GymSet, type Joint, type Muscle } from '@rolar/catalog';
 
 import type { GymActivity, Intensity } from './activity';
 import { catalogItem, FOCI, FOCUS, type Focus } from './body';
 import { summarizeSets } from './confirm';
 import { daysBetween, localDate, relativeDay } from './dates';
 import { avoidedJoints, type Pain } from './health';
+import { bodyParts, partOf, partOfMuscle, partsOf, type Part } from './panel';
 import { GOAL_REPS, type Fit, type TrainingGoal, type TrainingStyle } from './profile';
 import { feelOf, gainedOn, HARDER, isPlateau, progressionFor, rangeOf, repRange, stallFor, weightStep, type Progression } from './training';
 
@@ -18,6 +19,8 @@ export interface PlannedExercise {
   last: string | null;
   /** Si toca subir el peso respecto de la última vez. Nunca en un día suave ni si molesta algo que carga. */
   progression: Progression | null;
+  /** Trabaja una parte que viene cargada: dos series a lo más y sin fallo (decisión 0086). */
+  care?: Part;
   /** Si va en superserie con sus vecinos (solo en las rutinas guardadas). */
   superset_group?: number;
   /** Es fuerza para el tapete (matwork.ts) y qué trabaja. */
@@ -31,6 +34,8 @@ export interface Routine {
   whole?: true;
   intensity: Intensity;
   exercises: PlannedExercise[];
+  /** Lo que venía cargado al armarla (DayOption.care). */
+  care?: Part[];
   /** Lo que hoy no entró por falta de tiempo (una rutina tuya, en corto). */
   cut?: string[];
 }
@@ -51,6 +56,10 @@ const capFor = (muscle: string) => (muscle === 'back' ? 3 : 2);
 const USUAL_DAYS = 60;
 /** Lo que descansa un ejercicio que cambiaste porque ya no mejorabas. */
 const REST_DAYS = 42;
+/** Las series de trabajo de algo que viene cargado: lo mínimo para no perder el paso. */
+const CARE_SETS = 2;
+/** Cuántas veces atrás se busca cómo era antes de recortarlo. */
+const CARE_MEMORY = 4;
 /** Cuánta técnica pide cada nivel del libro, para compararlos. */
 const LEVEL_RANK = { beginner: 0, intermediate: 1, advanced: 2 } as const;
 
@@ -216,6 +225,8 @@ interface PlanContext {
   grow?: boolean;
   /** Cuánto se quita en un día suave: la mitad, o un tercio (DayOption.trim). */
   trim?: 'third';
+  /** Las partes que hoy vienen cargadas (DayOption.care). */
+  care?: readonly Part[];
   pains: Pain[];
   today: string;
   style: TrainingStyle;
@@ -262,7 +273,51 @@ const alternative = (id: string, pains: Pain[], exclude?: ReadonlySet<string>, f
  * te dejaría con la mitad de las series para siempre (decisión 0034). Lo que sí se queda es lo que ganaste en él: si
  * subiste el peso un día antes de rolar, de ahí se sigue (decisión 0035).
  */
-function planExercise(id: string, { newest, intensity, grow, trim, pains, today, style: wanted, goal, exclude, fit, taken }: PlanContext, given?: GymSet[], swap = true): PlannedExercise {
+function planExercise(id: string, ctx: PlanContext, given?: GymSet[], swap = true): PlannedExercise {
+  const part = partOf(id);
+  if (!part || !ctx.care?.length) return planFresh(id, ctx, given, swap);
+  const own = ctx.care.includes(part);
+  // Lo que ayuda también cuenta: el peso muerto es de femoral, pero con la espalda cargada hoy no sube ni va al fallo.
+  if (!own && !partsOf(id).some((p) => ctx.care!.includes(p))) return planFresh(id, ctx, given, swap);
+  // Si lo que la cargó fue el tapete y no el gym, van pocas series pero sí puede tocar subir: quien rueda diario siempre trae algo cargado y
+  // no avanzaría nunca (decisiones 0035 y 0086). Que puedes lo dicen tus reps.
+  const noon = Date.parse(`${ctx.today}T12:00:00`);
+  const fromGym = bodyParts(ctx.newest, noon).some((p) => p.state !== 'fresh' && (own ? p.part === part : ctx.care!.includes(p.part) && partsOf(id).includes(p.part)));
+  const due = (ctx.intensity === 'train' || !!ctx.grow) && !fromGym;
+  const { sets: all, last, progression } = planFresh(id, { ...ctx, grow: due }, given, false);
+  const calm = all.map(({ to_failure: _f, ...s }): GymSet => s);
+  const up = due && progression?.kind === 'up' ? progression : null;
+  if (!own) return { exercise_id: id, sets: calm, last, progression: up && { ...up, sets: up.sets.map(({ to_failure: _f, ...s }) => s) } };
+  // En una rutina tuya las series son tuyas; en la que arma Rolar, pocas.
+  const trim = (sets: GymSet[]) => (given ? sets : least(sets));
+  return { exercise_id: id, sets: trim(calm), last, progression: up && { ...up, sets: trim(up.sets) }, care: part };
+}
+
+const isWork = (s: GymSet) => s.set_type !== 'warmup';
+
+/** Las series de calentamiento y las primeras de trabajo. */
+function least(sets: GymSet[]): GymSet[] {
+  let n = 0;
+  return sets.filter((s) => !isWork(s) || ++n <= CARE_SETS);
+}
+
+/**
+ * Tus sesiones fuertes sin contar como medida las recortadas: una de dos series con otra más larga poco antes es de un día en que esa
+ * parte venía cargada. Sin esto, cada día cuidado dejaba dos series para siempre (decisiones 0034 y 0086). Si te quedas en dos a
+ * propósito, a las cuatro veces ya es lo tuyo. No se guarda nada nuevo: se ve en el historial.
+ */
+function fullSets(sessions: GymSet[][]): { sets: GymSet[]; full: GymSet[][] } | null {
+  const work = (sets: GymSet[]) => sets.filter(isWork).length;
+  const longer = (k: number) => (work(sessions[k]!) <= CARE_SETS ? sessions.slice(k + 1, k + 1 + CARE_MEMORY).find((s) => work(s) > CARE_SETS) : undefined);
+  const first = sessions[0];
+  if (!first) return null;
+  const before = longer(0);
+  const last = first.filter(isWork).at(-1);
+  const sets = before && last ? [...first, ...Array.from({ length: work(before) - work(first) }, () => ({ ...last }))] : first;
+  return { sets, full: sessions.filter((_, k) => !longer(k)) };
+}
+
+function planFresh(id: string, { newest, intensity, grow, trim, pains, today, style: wanted, goal, exclude, fit, taken }: PlanContext, given?: GymSet[], swap = true): PlannedExercise {
   const young = !!fit?.young;
   const style = young && wanted === 'bodybuilding' ? 'athlete' : wanted;
   const item = catalogItem(id);
@@ -271,7 +326,9 @@ function planExercise(id: string, { newest, intensity, grow, trim, pains, today,
   const strong = sessions.filter((s) => s.intensity !== 'light');
   // Lo que se enseña es tu última vez, haya sido como haya sido; lo que se planea sale de la última fuerte.
   const session = sessions[0];
-  const strongSets = strong[0] ? setsIn(strong[0]) : null;
+  const strongAll = strong.map(setsIn);
+  const measured = fullSets(strongAll);
+  const strongSets = measured?.sets ?? null;
   // Los días suaves después del último fuerte, del más nuevo al más viejo: el primero en que ganaste algo.
   const since = strong[0] ? sessions.slice(0, sessions.indexOf(strong[0])) : [];
   let gained: GymSet[] | null = null;
@@ -308,12 +365,12 @@ function planExercise(id: string, { newest, intensity, grow, trim, pains, today,
   const written = given?.find((s) => s.set_type !== 'warmup')?.reps;
   const range = young ? YOUNG_REPS : written !== undefined ? repRange(written) : rangeOf(sessions.map((x) => ({ date: localDate(new Date(x.at)), sets: setsIn(x) })), id);
   // Si toca subir; si no, si llevas tres veces igual (tus últimos tres días fuertes: uno suave trae menos reps a propósito).
-  const recent = strong.slice(0, 3).map(setsIn);
+  const recent = (measured?.full ?? []).slice(0, 3);
   const up = !sore && gap < STALE_DAYS && lastSets.length && (intensity === 'train' || grow) ? progressionFor(lastSets, id, before && setsIn(before), range, young) : null;
   // Bajar por estancado, solo en un día fuerte, si no ganaste nada desde entonces y no se te hizo fácil.
   const stall = !sore && gap < STALE_DAYS && !up && !gained && intensity === 'train' && feelOf(lastSets) !== 'easy' ? stallFor(recent, id, range) : null;
   // Si ya topaste ahí por semanas, bajar otra vez da lo mismo: se cambia por uno parecido un tiempo (decisión 0066).
-  const other = stall && swap && isPlateau(strong.map((s) => ({ date: localDate(new Date(s.at)), sets: setsIn(s) })), id) ? alternative(id, pains, exclude, fit, taken) : null;
+  const other = stall && swap && isPlateau(strong.flatMap((s, n) => (measured!.full.includes(strongAll[n]!) ? [{ date: localDate(new Date(s.at)), sets: strongAll[n]! }] : [])), id) ? alternative(id, pains, exclude, fit, taken) : null;
   if (other) {
     const fresh = planExercise(other.id, { newest, intensity, ...(grow ? { grow } : {}), ...(trim ? { trim } : {}), pains, today, style, ...(goal ? { goal } : {}), ...(young ? { fit } : {}) }, undefined, false);
     const text = `Seis semanas sin mejorar: cambia a ${other.names.es.toLowerCase()}.`;
@@ -329,7 +386,7 @@ function planExercise(id: string, { newest, intensity, grow, trim, pains, today,
 }
 
 /** Para planear ejercicios sueltos con el mismo historial (lo usan las rutinas guardadas). */
-export function planWith(ctx: { history: GymActivity[]; intensity: Intensity; grow?: boolean; trim?: 'third'; pains: Pain[]; today: string; style?: TrainingStyle; goal?: TrainingGoal; exclude?: ReadonlySet<string>; fit?: Fit; taken?: ReadonlySet<string> }) {
+export function planWith(ctx: { history: GymActivity[]; intensity: Intensity; grow?: boolean; trim?: 'third'; care?: readonly Part[]; pains: Pain[]; today: string; style?: TrainingStyle; goal?: TrainingGoal; exclude?: ReadonlySet<string>; fit?: Fit; taken?: ReadonlySet<string> }) {
   const newest = [...ctx.history].sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
   return (id: string, given?: GymSet[]) => planExercise(id, { ...ctx, newest, style: ctx.style ?? 'bodybuilding' }, given);
 }
@@ -343,6 +400,8 @@ export interface RoutineInput {
   grow?: boolean;
   /** Cuánto se quita en un día suave: la mitad, o un tercio (DayOption.trim). */
   trim?: 'third';
+  /** Las partes que hoy vienen cargadas (DayOption.care): salen o van con lo mínimo. */
+  care?: readonly Part[];
   /** Tus sesiones de gym, en cualquier orden. */
   history: GymActivity[];
   pains: Pain[];
@@ -379,7 +438,7 @@ const PAIR: Record<Focus, readonly [string, string]> = { push: ['chest', 'should
  * completan solas (pecho y femoral, luego hombro y cuádriceps); la espalda va siempre, una vez jalando y otra remando
  * (decisión 0072): antes eran dominadas todos los días.
  */
-function wholeBody(lead: Focus, poolOf: (f: Focus) => CatalogItem[], newest: GymActivity[], size: number): CatalogItem[] {
+function wholeBody(lead: Focus, poolOf: (f: Focus) => CatalogItem[], newest: GymActivity[], size: number, care: readonly Part[] = []): CatalogItem[] {
   const lastOf = (m: string) => {
     const s = newest.findIndex((a) => a.exercises.some((e) => catalogItem(e.exercise_id)?.muscle === m));
     return s === -1 ? Infinity : s;
@@ -397,20 +456,26 @@ function wholeBody(lead: Focus, poolOf: (f: Focus) => CatalogItem[], newest: Gym
     const [a, b] = PAIR[f];
     return { pool: poolOf(f), muscles: f !== 'pull' && lastOf(b) > lastOf(a) ? [b, a] : [a, b] };
   });
+  // Lo que viene cargado entra una vez y al final; las otras vueltas son de lo que está listo.
+  const tired = ({ muscles: [m] }: { muscles: readonly string[] }) => care.some((p) => p === partOfMuscle(m as Muscle));
+  parts.sort((a, b) => Number(tired(a)) - Number(tired(b)));
   const out: CatalogItem[] = [];
-  // Si a una parte ya no le queda nada (por un dolor, o sin equipo), su lugar lo toman las otras.
-  for (let round = 0; round < MAX_SIZE && out.length < size; round++) {
+  // Si a una parte ya no le queda nada (por un dolor, o sin equipo), su lugar lo toman las otras. Nunca cuello ni antebrazo: son del tapete.
+  // Con algo cargado, la hoja se queda en dos por parte: rellenar con lo demás terminaba en cuatro de empuje.
+  const rounds = parts.some(tired) ? 2 : MAX_SIZE;
+  const least = Math.min(size, 3);
+  for (let round = 0; round < MAX_SIZE && out.length < (round < rounds ? size : least); round++) {
     for (const { pool, muscles } of parts) {
       if (out.length >= size) break;
-      const left = pool.filter((e) => !out.includes(e));
-      const next = (round === 0 && muscles[0] === 'back' ? backOf(left) : undefined) ?? left.find((e) => e.muscle === muscles[round % 2]) ?? left.find((e) => muscles.includes(e.muscle!)) ?? (round < 2 ? undefined : left[0]);
+      const left = pool.filter((e) => !out.includes(e) && (round === 0 || !care.includes(partOf(e.id)!)));
+      const next = (round === 0 && muscles[0] === 'back' ? backOf(left) : undefined) ?? left.find((e) => e.muscle === muscles[round % 2]) ?? left.find((e) => muscles.includes(e.muscle!)) ?? (round < 2 ? undefined : left.find((e) => e.muscle !== 'neck' && e.muscle !== 'forearms'));
       if (next) out.push(next);
     }
   }
   return out;
 }
 
-export function buildRoutine({ focus, whole = false, intensity, grow = false, trim, history, pains, today, size: wanted, nudge = 0, style = 'bodybuilding', exclude, goal, fit = {} }: RoutineInput): Routine {
+export function buildRoutine({ focus, whole = false, intensity, grow = false, trim, care = [], history, pains, today, size: wanted, nudge = 0, style = 'bodybuilding', exclude, goal, fit = {} }: RoutineInput): Routine {
   const newest = [...history].sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
   const recent = newest.filter((s) => daysBetween(localDate(new Date(s.at)), today) <= USUAL_DAYS);
   // Los tuyos: los que más repites y, entre iguales, los más recientes.
@@ -482,8 +547,8 @@ export function buildRoutine({ focus, whole = false, intensity, grow = false, tr
     perMuscle.set(e.muscle!, (perMuscle.get(e.muscle!) ?? 0) + 1);
   };
   if (whole) {
-    for (const e of wholeBody(focus, poolOf, newest, size)) take(e);
-    const plan = planWith({ history, intensity, grow, ...(trim ? { trim } : {}), pains, today, style, ...(goal ? { goal } : {}), ...(exclude ? { exclude } : {}), fit, taken: new Set(chosen.map((e) => e.id)) });
+    for (const e of wholeBody(focus, poolOf, newest, size, care)) take(e);
+    const plan = planWith({ history, intensity, grow, ...(trim ? { trim } : {}), care, pains, today, style, ...(goal ? { goal } : {}), ...(exclude ? { exclude } : {}), fit, taken: new Set(chosen.map((e) => e.id)) });
     return { focus, whole: true, intensity, exercises: withoutTwins(chosen.map((e) => plan(e.id))) };
   }
   const pool = poolOf(focus);
@@ -497,7 +562,7 @@ export function buildRoutine({ focus, whole = false, intensity, grow = false, tr
   }
   chosen.sort((a, b) => orderIndex(focus, a.id) - orderIndex(focus, b.id));
 
-  const plan = planWith({ history, intensity, grow, ...(trim ? { trim } : {}), pains, today, style, ...(goal ? { goal } : {}), ...(exclude ? { exclude } : {}), fit, taken: new Set(chosen.map((e) => e.id)) });
+  const plan = planWith({ history, intensity, grow, ...(trim ? { trim } : {}), care, pains, today, style, ...(goal ? { goal } : {}), ...(exclude ? { exclude } : {}), fit, taken: new Set(chosen.map((e) => e.id)) });
   const exercises = withoutTwins(chosen.map((e) => plan(e.id)));
 
   return { focus, intensity, exercises };

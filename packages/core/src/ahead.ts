@@ -7,7 +7,7 @@ import { campFor } from './camp';
 import { bjjDefaults } from './fatigue';
 import { addDays, capitalize, daysBetween, futureDay } from './dates';
 import { scheduledBjj, type BjjSchedule } from './profile';
-import { recommend, type DayContext, type DayOption, type NextBjj } from './recommend';
+import { effortOf, recommend, type DayContext, type DayOption, type NextBjj } from './recommend';
 import { buildRoutine } from './routine';
 import { nextInPlan, routineFromTemplate, withPlan, type Template } from './templates';
 
@@ -22,6 +22,8 @@ export interface AheadDay {
   title: string;
   /** Por qué va suave, en una frase. Null si es un día normal. */
   why: string | null;
+  /** Va suave de verdad. Con menos series por el tapete (normal), no (decisión 0086). */
+  light?: true;
   /** Ese día también hay jiu jitsu: gym primero (decisión 0059). */
   mat?: true;
 }
@@ -51,7 +53,7 @@ export function daysAhead({ ctx, marked, schedule, todayOption, templates, days 
     const intensity = o.kind === 'light' ? ('light' as const) : ('train' as const);
     const history = acts.filter((a): a is GymActivity => a.type === 'gym');
     const template = plan.find((t) => t.id === o.template);
-    const how = { intensity, history, pains, today: date };
+    const how = { intensity, grow: !!o.grow, ...(o.trim ? { trim: o.trim } : {}), ...(o.care ? { care: o.care } : {}), history, pains, today: date };
     const routine = template ? routineFromTemplate({ template, ...how }) : buildRoutine({ focus: o.focus, whole: !!o.whole, ...how });
     const when = at(date, 17).toISOString();
     acts.push({ type: 'gym', at: when, ...GYM, intensity, exercises: routine.exercises.map((e) => ({ exercise_id: e.exercise_id, sets: e.sets })) });
@@ -80,12 +82,12 @@ export function daysAhead({ ctx, marked, schedule, todayOption, templates, days 
     if (nextBjj?.date === date) {
       doGym(o, date);
       doMat(nextBjj);
-      if (o.focus) return { date, when, kind: 'gym', focus: o.focus, title: o.title, why: o.kind === 'light' ? 'Suave, y después jiu jitsu.' : 'Fuerte, y después jiu jitsu.', mat: true };
+      if (o.focus) return { date, when, kind: 'gym', focus: o.focus, title: o.title, why: { strong: 'Fuerte, y después jiu jitsu.', normal: 'Gym, y después jiu jitsu.', light: 'Suave, y después jiu jitsu.' }[effortOf(o)], mat: true };
       return { date, when, kind: 'bjj', focus: null, title: nextBjj.kind === 'competition' ? 'Competencia' : 'Jiu jitsu', why: null };
     }
     if (!o.focus) return { date, when, kind: 'rest', focus: null, title: 'Descanso', why: null };
     doGym(o, date);
-    return { date, when, kind: 'gym', focus: o.focus, title: o.title, why: o.kind === 'light' ? lightWhy(o, date, nextBjj, ctx.tournamentOn) : null };
+    return { date, when, kind: 'gym', focus: o.focus, title: o.title, why: effortOf(o) === 'light' ? lightWhy(o, date, nextBjj, ctx.tournamentOn) : null, ...(effortOf(o) === 'light' ? { light: true as const } : {}) };
   });
 }
 
@@ -105,5 +107,5 @@ export function tomorrowShort(days: AheadDay[]): string {
   if (!d) return '';
   const title = d.focus && d.title === FOCUS[d.focus].title ? capitalize(FOCUS[d.focus].short) : d.title;
   if (d.mat) return `${title}, y jiu jitsu`;
-  return d.why ? `${title}, suave` : title;
+  return d.light ? `${title}, suave` : title;
 }

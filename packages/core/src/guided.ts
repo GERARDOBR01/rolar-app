@@ -1,6 +1,7 @@
 // El entreno que se va marcando en el gym (rutina guiada) o que se escribe a mano. Es un borrador: vive en el teléfono
 // hasta que se guarda, y solo entonces se vuelve un registro (GymLog) que se manda por el buzón de salida.
 // Funciones puras: reciben un borrador y devuelven otro, nunca lo modifican.
+import { partOf, TIRED, type Part } from './panel';
 import type { GymLog, GymSet } from '@rolar/catalog';
 
 import type { Intensity } from './activity';
@@ -49,6 +50,8 @@ export interface Draft {
   mat?: Record<string, string>;
   /** Un día suave: se descansa un poco menos y no cuenta como tu medida. Falta si no se sabe (a mano, o de antes). */
   light?: boolean;
+  /** Las partes que venían cargadas al abrirla: sus ejercicios se cuidan y la hoja lo dice (decisión 0086). Falta en los de antes. */
+  care?: Part[];
   /** La rutina tuya de donde salió (decisión 0018): al guardar, tu plan sigue con la siguiente. */
   template?: string;
   /** Si va en corto: lo de tu rutina que hoy no entró. */
@@ -80,6 +83,7 @@ export function draftFromRoutine(r: Routine, id: string, startedAt: string): Dra
     last: r.exercises.map((e) => e.last),
     hints: r.exercises.map((e) => e.progression),
     light: r.intensity === 'light',
+    ...(r.care?.length ? { care: r.care } : {}),
     ...(r.cut?.length ? { cut: r.cut } : {}),
     ...(r.exercises.some((e) => e.mat) ? { mat: Object.fromEntries(r.exercises.flatMap((e) => (e.mat ? [[e.exercise_id, MAT_NEEDS[e.mat].why]] : []))) } : {}),
   };
@@ -324,3 +328,9 @@ export const isLeftOpen = (d: Pick<Draft, 'started_at' | 'editing'>, now: number
 
 /** El nombre del día de un entreno en curso, o null si es una sesión a mano o una rutina tuya. */
 export const draftTitle = (d: Pick<Draft, 'focus' | 'whole'>): string | null => (d.whole ? WHOLE_TITLE : d.focus ? FOCUS[d.focus].title : null);
+
+/** Lo que dice la hoja junto a un ejercicio de una parte que venía cargada. En tu rutina las series son tuyas: solo se deja de llegar al fallo. */
+export function tiredNote(d: Draft, id: string): string | undefined {
+  const part = partOf(id);
+  return part && d.care?.includes(part) ? `${TIRED[part]}: ${d.template ? 'hoy, lejos del fallo' : 'hoy, pocas series'}.` : undefined;
+}

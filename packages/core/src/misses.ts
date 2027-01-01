@@ -4,7 +4,7 @@
 // menos (o más). Lo demás no: una regla no cambia por un mal día, y lo que duele nunca se salta.
 import { WHOLE_TITLE, type Focus } from './body';
 import { addDays } from './dates';
-import type { DayOption } from './recommend';
+import { effortOf, type DayOption, type Effort } from './recommend';
 
 export const MISSES = ['heavy', 'easy', 'other_day', 'long', 'short'] as const;
 export type MissKind = (typeof MISSES)[number];
@@ -18,6 +18,8 @@ export interface Miss {
   title: string;
   intensity: DayOption['kind'];
   reasons: string[];
+  /** Si iba normal, que se guarda como `light` (decisión 0086). Falta en las de antes. */
+  effort?: Effort;
 }
 
 /** Cuántas se guardan: medio año de sobra para revisarlas. */
@@ -36,11 +38,12 @@ export const MISS_NAME: Record<MissKind, string> = {
 /** Lo que se puede decir de una opción. En descanso, solo que no tocaba; y el largo de una rutina tuya lo decides tú. */
 export function missesFor(o: DayOption): MissKind[] {
   if (!o.focus) return ['other_day'];
-  const load: MissKind = o.kind === 'light' ? 'easy' : 'heavy';
-  return o.template ? [load, 'other_day'] : [load, 'other_day', 'long', 'short'];
+  const effort = effortOf(o);
+  const load: MissKind[] = effort === 'strong' ? ['heavy'] : effort === 'light' ? ['easy'] : ['heavy', 'easy'];
+  return o.template ? [...load, 'other_day'] : [...load, 'other_day', 'long', 'short'];
 }
 
-export const missOf = (o: DayOption, kind: MissKind, day: string): Miss => ({ day, kind, focus: o.focus, title: o.title, intensity: o.kind, reasons: o.reasons });
+export const missOf = (o: DayOption, kind: MissKind, day: string): Miss => ({ day, kind, focus: o.focus, title: o.title, intensity: o.kind, reasons: o.reasons, ...(o.focus && effortOf(o) === 'normal' ? { effort: 'normal' as const } : {}) });
 
 /** La nueva al frente. La misma queja del mismo día y la misma opción no se repite, y lo contrario la reemplaza. */
 export function addMiss(list: Miss[], m: Miss): Miss[] {
@@ -49,7 +52,7 @@ export function addMiss(list: Miss[], m: Miss): Miss[] {
 }
 
 /**
- * El día con lo que dijiste hoy encima. Era mucho: esa opción va suave. Era poco: va normal, pero no sube de peso.
+ * El día con lo que dijiste hoy encima. Era mucho: esa opción va suave. Era poco: van todas las series, pero no sube de peso ni va al fallo (puede haber clase mañana).
  * No tocaba: se va al final. El largo se acomoda al armar la rutina (`sizeNudge`).
  */
 export function withMisses(options: DayOption[], misses: Miss[], today: string): DayOption[] {
@@ -63,8 +66,8 @@ export function withMisses(options: DayOption[], misses: Miss[], today: string):
   const changed = options.map((o): DayOption => {
     if (!o.focus) return o;
     const { grow: _g, trim: _t, matwork: _m, ...rest } = o;
-    if (said(o, 'heavy') && o.kind === 'train') return { ...rest, kind: 'light', reasons: say(o, 'Dijiste que era mucho: hoy va suave.') };
-    if (said(o, 'easy') && o.kind === 'light') return { ...rest, kind: 'train', reasons: say(o, 'Dijiste que era poco: hoy va completo.') };
+    if (said(o, 'heavy') && effortOf(o) !== 'light') return { ...rest, kind: 'light', reasons: say(o, 'Dijiste que era mucho: hoy va suave.') };
+    if (said(o, 'easy') && o.kind === 'light') return { ...rest, kind: 'train', trim: 'third', reasons: say(o, 'Dijiste que era poco: hoy va completo.') };
     if (!o.template && said(o, 'long')) return { ...o, reasons: say(o, 'Dijiste que era muy largo: hoy va más corto.') };
     if (!o.template && said(o, 'short')) return { ...o, reasons: say(o, 'Dijiste que era muy corto: hoy va un ejercicio más, si cabe.') };
     return o;
@@ -86,5 +89,5 @@ const KIND: Record<DayOption['kind'], string> = { train: 'fuerte', light: 'suave
 
 /** Lo anotado como texto, para mandarlo a quien afina las reglas. Sin nombre ni datos de la cuenta. */
 export function missesText(list: Miss[]): string {
-  return ['Rolar: lo que no me tocaba', ...list.map((m) => `${m.day}. ${MISS_NAME[m.kind]}. Proponía: ${m.title}${m.focus ? ` (${KIND[m.intensity]})` : ''}. Porque: ${m.reasons.join(' ')}`)].join('\n');
+  return ['Rolar: lo que no me tocaba', ...list.map((m) => `${m.day}. ${MISS_NAME[m.kind]}. Proponía: ${m.title}${m.focus ? ` (${m.effort === 'normal' ? 'normal' : KIND[m.intensity]})` : ''}. Porque: ${m.reasons.join(' ')}`)].join('\n');
 }

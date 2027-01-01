@@ -4,6 +4,7 @@
 // - El día de rolar y el anterior, nada que canse agarre, cuello ni aductores: solo tronco y puente.
 // - El cuello en isométrico cansa poco: si llevas una semana sin él, también entra el día antes (decisión 0058).
 // - En un día suave, uno solo y nada más si es suave por el jiu jitsu; cansado o en descarga, nada. Ni que cargue lo que te duele, no te guste o no puedas hacer donde entrenas.
+import { partOf, type Part } from './panel';
 import type { CatalogItem, Joint } from '@rolar/catalog';
 
 import { dateOf, type Activity, type GymActivity } from './activity';
@@ -38,6 +39,8 @@ export interface MatWorkContext {
   size?: number;
   /** El día va suave solo por el jiu jitsu de ayer o el que viene, o solo por el campamento (DayOption.matwork): entra uno. */
   mild?: boolean;
+  /** Lo que viene cargado (DayOption.care): tampoco entra aquí. */
+  care?: readonly Part[];
   activities: Activity[];
   pains: Pain[];
   today: string;
@@ -70,7 +73,7 @@ export function matWork(routine: Routine, ctx: MatWorkContext, count: number): {
   const neckDue = until === 1 && daysSince('neck', gym, today) >= NECK_DUE;
   const ok = (id: string) => {
     const e = catalogItem(id);
-    return !!e && !taken.has(id) && !ctx.exclude?.has(id) && !loads(e, avoid) && fits(e, ctx.fit ?? {}) && (!near || NEAR_MAT.includes(id) || (id === NECK_NEAR && neckDue));
+    return !!e && !ctx.care?.includes(partOf(id)!) && !taken.has(id) && !ctx.exclude?.has(id) && !loads(e, avoid) && fits(e, ctx.fit ?? {}) && (!near || NEAR_MAT.includes(id) || (id === NECK_NEAR && neckDue));
   };
   return ORDER.filter((n) => (n !== 'grip' && n !== 'neck') || zoneState(fatigue[n]) === 'fresh')
     .map((need) => ({ need, since: daysSince(need, gym, today), id: MAT_NEEDS[need].work.find(ok) }))

@@ -1,7 +1,7 @@
 // La hoja: el entreno del día como una hoja de gym a la antigua. Se lee antes de salir (o en el gym, si se abre):
 // cada ejercicio con sus series, el peso y la intensidad. Sin descansos, sin marcar series, sin avisos.
 // Al terminar, «Salió como en la hoja» guarda todo como estaba (app/entreno.tsx).
-import { exerciseName, FEEL_NAME, feelOf, hintOf, progressionVerb, type Draft } from '@rolar/core';
+import { exerciseName, FEEL_NAME, feelOf, hintOf, progressionVerb, tiredNote, type Draft } from '@rolar/core';
 import { useRef, type ComponentRef } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
@@ -37,6 +37,7 @@ export function Sheet({
           light={!!draft.light}
           note={notes[ex.exercise_id]}
           mat={draft.mat?.[ex.exercise_id]}
+          tired={tiredNote(draft, ex.exercise_id)}
           linked={ex.superset_group !== undefined && exercises[i + 1]?.superset_group === ex.superset_group}
           hint={hintOf(draft, i)?.text}
           hintLabel={progressionVerb(hintOf(draft, i))}
@@ -53,6 +54,7 @@ function Row({
   light,
   note,
   mat,
+  tired,
   linked,
   hint,
   hintLabel,
@@ -63,6 +65,7 @@ function Row({
   light: boolean;
   note?: string;
   mat?: string;
+  tired?: string;
   linked: boolean;
   hint?: string;
   hintLabel: string;
@@ -80,7 +83,7 @@ function Row({
           onPress={() => ref.current?.measureInWindow((x, y, width, height) => onPress({ x, y, width, height }))}
           style={({ pressed }) => pressed && styles.pressed}
         >
-          <SheetRow ex={ex} light={light} note={note} mat={mat} linked={linked} />
+          <SheetRow ex={ex} light={light} note={note} mat={mat} tired={tired} linked={linked} />
         </Pressable>
       </View>
       {hint ? (
@@ -94,7 +97,7 @@ function Row({
 }
 
 /** Lo que dice la fila de un ejercicio: también se ve levantada detrás de su menú. */
-export function SheetRow({ ex, light, note, mat, linked }: { ex: Exercise; light?: boolean; note?: string; mat?: string; linked?: boolean }) {
+export function SheetRow({ ex, light, note, mat, tired, linked }: { ex: Exercise; light?: boolean; note?: string; mat?: string; tired?: string; linked?: boolean }) {
   const styles = useStyles();
   const { color } = useTheme();
   const feel = feelOf(ex.sets);
@@ -116,6 +119,7 @@ export function SheetRow({ ex, light, note, mat, linked }: { ex: Exercise; light
             {line}
           </Text>
         ))}
+        {tired ? <Text style={styles.note}>{tired}</Text> : null}
         {mat ? <Text style={styles.note}>Para el tapete. {mat}</Text> : null}
         {feel ? <Text style={styles.note}>Se sintió: {FEEL_NAME[feel].toLowerCase()}</Text> : null}
         {linked ? <Text style={styles.note}>En superserie con el siguiente</Text> : null}

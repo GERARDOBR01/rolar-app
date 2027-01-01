@@ -40,6 +40,18 @@ const PART_JOINTS: Record<Part, Joint[]> = {
 /** Horas en que se recupera la mitad: las mismas de las zonas; pecho, hombro y brazo, las del empuje. */
 const HALF_LIFE_H: Record<Part, number> = { legs: 30, chest: 24, shoulder: 24, back: 24, arm: 24, grip: 20, core: 20, neck: 24 };
 
+/** «Espalda cargada»: así empieza la nota de la hoja. */
+export const TIRED: Record<Part, string> = {
+  legs: 'Pierna cargada',
+  chest: 'Pecho cargado',
+  shoulder: 'Hombro cargado',
+  back: 'Espalda cargada',
+  arm: 'Brazo cargado',
+  grip: 'Agarre cargado',
+  core: 'Abdomen cargado',
+  neck: 'Cuello cargado',
+};
+
 const SPLIT: Record<'chest' | 'shoulder' | 'arm', Muscle[]> = { chest: ['chest'], shoulder: ['shoulders'], arm: ['triceps', 'biceps'] };
 
 /** Cuánto cargó una sesión a cada parte, en series duras. */
@@ -77,6 +89,37 @@ export function levelOf(fatigue: number): number {
   return Math.min(1, 2 / 3 + (fatigue - LOADED) / LOADED / 3);
 }
 
+/** La parte del panel que trabaja un músculo. */
+const MUSCLE_PART: Record<Muscle, Part> = {
+  chest: 'chest',
+  shoulders: 'shoulder',
+  triceps: 'arm',
+  biceps: 'arm',
+  back: 'back',
+  traps: 'back',
+  lower_back: 'back',
+  forearms: 'grip',
+  quads: 'legs',
+  hamstrings: 'legs',
+  glutes: 'legs',
+  calves: 'legs',
+  adductors: 'legs',
+  abs: 'core',
+  neck: 'neck',
+};
+export const partOfMuscle = (m: Muscle): Part => MUSCLE_PART[m];
+/** La parte que más trabaja un ejercicio, o null si no se sabe. */
+export const partOf = (id: string): Part | null => {
+  const muscle = catalogItem(id)?.muscle;
+  return muscle ? MUSCLE_PART[muscle] : null;
+};
+
+/** Todas las que trabaja: la principal y las que ayudan (la espalda en un peso muerto). */
+export const partsOf = (id: string): Part[] => {
+  const e = catalogItem(id);
+  return e?.muscle ? [...new Set([e.muscle, ...(e.secondary ?? [])].map(partOfMuscle))] : [];
+};
+
 export interface PartState {
   part: Part;
   name: string;
@@ -94,6 +137,9 @@ export function bodyParts(activities: Activity[], now: number, pains: Pick<Pain,
     return { part, name: PART_NAME[part], level: levelOf(fatigue), state: zoneState(fatigue), hurts: pains.some((p) => PART_JOINTS[part].includes(p.joint)) };
   });
 }
+
+/** Las partes que el panel marca «Necesita descanso»: las mismas que Hoy y la hoja cuidan (decisión 0086). */
+export const tiredParts = (activities: Activity[], now: number): Part[] => bodyParts(activities, now).flatMap((p) => (p.state === 'loaded' ? [p.part] : []));
 
 /** Al tocar una barra: qué la cargó («Pierna, ayer») y qué día vuelve a estar fresca. */
 export function partDetail(activities: Activity[], part: Part, now: number, today: string): { sources: string[]; freshOn: string | null } {
@@ -113,7 +159,7 @@ export function partDetail(activities: Activity[], part: Part, now: number, toda
   return { sources, freshOn: null };
 }
 
-const join = (names: string[]) => (names.length <= 1 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} y ${names.at(-1)}`);
+export const joinParts = (names: string[]) => (names.length <= 1 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} y ${names.at(-1)}`);
 
 /** El panel en una frase: «Espalda y agarre piden descanso. Lo demás, para entrenar.» */
 export function bodyLine(parts: PartState[]): string {
@@ -122,9 +168,9 @@ export function bodyLine(parts: PartState[]): string {
   const recovering = named('recovering');
   if (loaded.length === parts.length) return 'Todo pide descanso.';
   if (loaded.length > 4) return 'Casi todo pide descanso.';
-  if (loaded.length) return `${capitalize(join(loaded))} ${loaded.length === 1 ? 'pide' : 'piden'} descanso.${named('fresh').length ? ' Hay partes listas para entrenar.' : ''}`;
+  if (loaded.length) return `${capitalize(joinParts(loaded))} ${loaded.length === 1 ? 'pide' : 'piden'} descanso.${named('fresh').length ? ' Hay partes listas para entrenar.' : ''}`;
   if (recovering.length > 4) return 'Casi todo se está recuperando.';
-  if (recovering.length) return `${capitalize(join(recovering))} todavía se ${recovering.length === 1 ? 'recupera' : 'recuperan'}. Lo demás, para entrenar.`;
+  if (recovering.length) return `${capitalize(joinParts(recovering))} todavía se ${recovering.length === 1 ? 'recupera' : 'recuperan'}. Lo demás, para entrenar.`;
   return 'Todo listo para entrenar.';
 }
 

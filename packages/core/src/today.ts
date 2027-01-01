@@ -1,17 +1,19 @@
 // Lo que toca hoy, en un solo lugar (decisión 0085). Hoy, Comida y el entrenador preguntan aquí: antes Hoy decía «cuerpo completo» y Comida,
 // «Descanso», el mismo día. Junta las reglas (recommend), tu plan, lo que dijiste con «No me tocaba» y tu tiempo. Puro.
-import type { GymActivity } from './activity';
+import type { Activity, GymActivity } from './activity';
 import { withTime } from './coach';
 import { localDate, weekday } from './dates';
-import { avoidedJoints } from './health';
+import { avoidedJoints, type Pain } from './health';
 import { isMatDay } from './mat';
 import { withMisses, type Miss } from './misses';
 import { trainingFor, type DayTraining } from './nutrition';
-import type { Fit, TrainingGoal, TrainingStyle } from './profile';
-import { painRest, recommend, type DayContext, type DayOption } from './recommend';
-import { buildRoutine } from './routine';
+import { sizeForMinutes, type Fit, type TrainingGoal, type TrainingStyle } from './profile';
+import { painRest, recommend, type DayContext, type DayOption, type NextBjj } from './recommend';
+import { withMatWork } from './matwork';
+import { buildRoutine, type Routine } from './routine';
 import { sickPhase } from './sick';
-import { nextInPlan, withPlan, type Template } from './templates';
+import { nextInPlan, routineFromTemplate, withPlan, type Template } from './templates';
+import { restSeconds } from './training';
 
 export interface TodayInput {
   ctx: DayContext;
@@ -31,7 +33,7 @@ export function dayOptions({ ctx, templates = [], misses = [], minutes = null, s
   const options = withTime(withMisses(withPlan(recommend(ctx), routine, pains), misses, today), minutes, routine);
   const some = options.filter((o) => {
     if (!o.focus || o.template) return true;
-    return buildRoutine({ ...sheet, focus: o.focus, whole: !!o.whole, intensity: o.kind === 'light' ? 'light' : 'train', history, pains, today }).exercises.length > 0;
+    return buildRoutine({ ...sheet, focus: o.focus, whole: !!o.whole, intensity: o.kind === 'light' ? 'light' : 'train', ...(o.care ? { care: o.care } : {}), history, pains, today }).exercises.length > 0;
   });
   if (some.length === options.length || some.some((o) => o.focus)) return some;
   // Había gym y no quedó nada: por lo que duele, o porque con tu equipo y lo que quitaste no hay con qué.
@@ -50,3 +52,47 @@ export function trainingToday(ctx: DayContext, options: DayOption[], gymMinutes:
   const gym = !!options[0]?.focus && (!matDay || !!ctx.gymDays?.includes(weekday(ctx.today)));
   return trainingFor({ activities: ctx.activities, day: ctx.today, dateOf: (at) => localDate(new Date(at)), matDay, gymDays: gym ? [weekday(ctx.today)] : null, gymMinutes });
 }
+
+export interface SheetInput {
+  option: Pick<DayOption, 'kind' | 'focus' | 'whole' | 'grow' | 'trim' | 'matwork' | 'size' | 'care'>;
+  /** Si es una rutina tuya, esa. */
+  template?: Template | undefined;
+  activities: Activity[];
+  pains: Pain[];
+  today: string;
+  now: number;
+  nextBjj: NextBjj | null;
+  /** Tu tiempo de siempre (Tú). El que dijiste hoy viene en `option.size` y manda. */
+  minutes?: number | null;
+  /** «Muy largo» o «Muy corto» (misses.ts). */
+  nudge?: -1 | 0 | 1;
+  style?: TrainingStyle;
+  goal?: TrainingGoal;
+  fit?: Fit;
+  exclude?: ReadonlySet<string>;
+}
+
+/** La hoja de una opción. Hoy la anuncia y Entreno la abre con esta misma función: no pueden decir cosas distintas (decisión 0086). */
+export function sheetFor({ option, template, activities, pains, today, now, nextBjj, minutes, nudge = 0, exclude, ...mine }: SheetInput): Routine | null {
+  const history = activities.filter((a): a is GymActivity => a.type === 'gym');
+  const care = option.care?.length ? { care: option.care } : {};
+  const how = { intensity: option.kind === 'light' ? ('light' as const) : ('train' as const), grow: !!option.grow, ...(option.trim ? { trim: option.trim } : {}), ...care, history, pains, today, ...(exclude ? { exclude } : {}) };
+  // Tu rutina va entera, salvo que hoy tengas poco tiempo.
+  if (template) return { ...routineFromTemplate({ template, ...how, ...(mine.fit ? { fit: mine.fit } : {}), ...(option.size ? { size: option.size } : {}) }), ...care };
+  if (!option.focus) return null;
+  const size = option.size ?? sizeForMinutes(minutes);
+  const base = buildRoutine({ focus: option.focus, whole: !!option.whole, ...how, ...mine, ...(size ? { size } : {}), nudge: option.size ? 0 : nudge });
+  if (!base.exercises.length) return base;
+  // Si haces jiu jitsu, uno o dos para el tapete al final (matwork.ts).
+  return { ...withMatWork(base, { ...(size ? { size } : {}), mild: !!option.matwork, ...care, activities, pains, today, now, nextBjj, ...(exclude ? { exclude } : {}), ...(mine.fit ? { fit: mine.fit } : {}) }), ...care };
+}
+
+/** Lo que tarda, de 5 en 5 minutos: cada serie con su descanso y un rato para cambiar de ejercicio. Sin calentar. */
+export function sheetMinutes(r: Routine): number {
+  const light = r.intensity === 'light';
+  const seconds = r.exercises.reduce((n, e) => n + 90 + e.sets.length * (40 + restSeconds(e.exercise_id, light)), 0);
+  return Math.max(5, Math.round(seconds / 300) * 5);
+}
+
+/** «5 ejercicios, unos 35 min». */
+export const sheetSummary = (r: Routine): string => `${r.exercises.length} ${r.exercises.length === 1 ? 'ejercicio' : 'ejercicios'}, unos ${sheetMinutes(r)} min`;

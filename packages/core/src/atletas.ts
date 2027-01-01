@@ -32,6 +32,8 @@ export interface Atleta {
   enfermo?: [number, number];
   /** El día del torneo, contado desde el inicio. */
   torneo?: number;
+  /** Solo para comparar: como si Rolar no cuidara lo cargado (decisión 0086). */
+  sinCuidar?: boolean;
   /** Cada cuántos días llega con poca energía. */
   cansado?: number;
 }
@@ -68,7 +70,7 @@ export function entrenar(a: Atleta, semanas = 16): Jornada[] {
     const nextBjj = torneo && torneo >= hoy && (k === undefined || daysBetween(hoy, torneo) <= k) ? { date: torneo, kind: 'competition' as const } : k === undefined ? null : { date: addDays(hoy, k), kind: a.clase };
     const energy: Energy | null = a.cansado && i % a.cansado === a.cansado - 1 ? 'low' : null;
     const ctx: DayContext = { now: Date.parse(at(hoy, 9)), today: hoy, activities: acts, nextBjj, energy, pains: dolores, gymDays: a.gym, matDays: a.tapete, tournamentOn: torneo, sick: enfermo };
-    const base = recommend(ctx);
+    const base = recommend(ctx).map(({ care, ...o }): DayOption => (care && !a.sinCuidar ? { ...o, care } : o));
     const antes = acts.length;
     const opciones = withTime(base, a.minutos ?? null);
     const opcion = opciones[0]!;
@@ -83,6 +85,7 @@ export function entrenar(a: Atleta, semanas = 16): Jornada[] {
         intensity,
         grow: !!opcion.grow,
         ...(opcion.trim ? { trim: opcion.trim } : {}),
+        ...(opcion.care ? { care: opcion.care } : {}),
         history: acts.filter((x): x is GymActivity => x.type === 'gym'),
         pains: dolores,
         today: hoy,
@@ -91,7 +94,7 @@ export function entrenar(a: Atleta, semanas = 16): Jornada[] {
         ...(a.meta ? { goal: a.meta } : {}),
         fit: fitFor(a.nivel, a.lugar),
       });
-      rutina = withMatWork(armada, { ...(size ? { size } : {}), mild: !!opcion.matwork, activities: acts, pains: dolores, today: hoy, now: Date.parse(at(hoy, 9)), nextBjj, fit: fitFor(a.nivel, a.lugar) });
+      rutina = withMatWork(armada, { ...(size ? { size } : {}), mild: !!opcion.matwork, ...(opcion.care ? { care: opcion.care } : {}), activities: acts, pains: dolores, today: hoy, now: Date.parse(at(hoy, 9)), nextBjj, fit: fitFor(a.nivel, a.lugar) });
       // Alguien que avanza: si toca subir, sube; si no, una rep más por serie. La primera vez escoge un peso.
       const exercises = rutina.exercises.map((e) => ({
         exercise_id: e.exercise_id,
