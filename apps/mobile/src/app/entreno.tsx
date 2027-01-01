@@ -59,6 +59,7 @@ import {
   setUnit,
   summarizeSets,
   sameRoutine,
+  startCorrecting,
   templateFromLog,
   tiredNote,
   toggleDone,
@@ -154,12 +155,13 @@ export default function Entreno() {
   // Se arma una vez, al abrir. Lo de la nube viene de lo último que leyeron Hoy y Diario, con el buzón encima:
   // así funciona sin señal. Lo que cambie después en el buzón no rehace el entreno.
   const [draft, setDraft] = useState<Draft | null>(() => initialDraft(userId, params, outbox.entries));
-  const [open, setOpen] = useState<number | null>(() => (draft && !draft.editing && draft.source === 'guided' ? nextPending(draft) : null));
+  const [open, setOpen] = useState<number | null>(() => (draft && marksSets(draft) && !draft.correcting ? nextPending(draft) : null));
   const [picking, setPicking] = useState<Picking>(null);
   // En foco (una serie a la vez) o en lista. La rutina guiada abre en foco; lo demás, en lista.
-  const [focused, setFocused] = useState(() => !!draft && !draft.editing && draft.source === 'guided');
-  // Con la hoja (Tú > Cómo entrenas): el día entero de un vistazo, sin marcar series. «Cambió algo» pasa a la lista.
-  const [onSheet, setOnSheet] = useState(() => !!draft && marksSets(draft) && readPrefs(userId).mode === 'sheet');
+  const [focused, setFocused] = useState(() => !!draft && marksSets(draft) && !draft.correcting);
+  // Con la hoja (Tú > Cómo entrenas): el día entero de un vistazo, sin marcar series. «Cambió algo» pasa a la lista, y ahí se queda
+  // aunque cierres la app: volver a la hoja marcaría otra vez lo que desmarcaste.
+  const [onSheet, setOnSheet] = useState(() => !!draft && marksSets(draft) && !draft.correcting && readPrefs(userId).mode === 'sheet');
   // El reloj del entreno: avanza solo, cada medio minuto.
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -171,6 +173,8 @@ export default function Entreno() {
   const rest = useRestTimer(userId);
   // Lo último que se quitó o se marcó, para deshacerlo. Cualquier otro cambio lo olvida: así deshacer nunca se lleva algo más.
   const [undo, setUndo] = useState<{ text: string; back: Draft; marked?: boolean } | null>(null);
+  // Lo que quedó anotado sin cambiar nada de la lista («Me duele» cuando ya terminaste).
+  const [noted, setNoted] = useState<string | null>(null);
   const routines = useTemplates();
   const { notes, setNote } = useExerciseNotes();
   const [savedAs, setSavedAs] = useState<string | null>(null);
@@ -195,7 +199,7 @@ export default function Entreno() {
   }, [onSheet]);
 
   // Con el teléfono bloqueado: una notificación fija con la serie que sigue y el fin del descanso. Se quita al salir.
-  const showLock = !!draft && marksSets(draft) && prefs.lockScreen && !onSheet;
+  const showLock = !!draft && marksSets(draft) && !draft.correcting && prefs.lockScreen && !onSheet;
   useEffect(() => {
     if (showLock) showWorkout(lockScreen(draft!, rest.endsAt, Date.now()));
     else hideWorkout();
@@ -227,6 +231,7 @@ export default function Entreno() {
 
   const edit = (next: Draft) => {
     setUndo(null);
+    setNoted(null);
     setDraft(next);
     setProblems([]);
     if (!next.editing) saveDraft(userId, next);
@@ -302,7 +307,8 @@ export default function Entreno() {
     if (marking) {
       // Un golpe corto al marcar: se siente sin mirar la pantalla.
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
-      afterMark(next, i, j);
+      // Corrigiendo ya no hay descanso que contar.
+      if (!draft!.correcting) afterMark(next, i, j);
     }
   }
 
@@ -316,13 +322,15 @@ export default function Entreno() {
   function pick(exerciseId: string) {
     if (!picking) return;
     if (picking.kind === 'add') {
-      // En tu rutina llega con lo de tu última vez, sin marcar. A mano, vacío: ahí toda serie escrita cuenta como hecha.
+      // En tu rutina llega con lo de tu última vez. A mano, vacío: ahí toda serie escrita cuenta como hecha.
       edit(marks ? draftAddPlanned(draft!, planFor(draft!)(exerciseId)) : draftAddExercise(draft!, exerciseId));
       setOpen(draft!.log.exercises.length);
     } else {
       const was = exerciseName(draft!.log.exercises[picking.exercise]!.exercise_id);
       const next = marks ? draftSwap(draft!, picking.exercise, planFor(draft!)(exerciseId)) : draftReplaceExercise(draft!, picking.exercise, exerciseId);
       editWithUndo(next, `Cambiaste ${was}.`);
+      // Su fila abierta: el peso de ese ejercicio es lo que hay que revisar.
+      setOpen(picking.exercise);
     }
     setPicking(null);
   }
@@ -379,6 +387,8 @@ export default function Entreno() {
     }
     const next = swapOne(draft, i, avoid, exclude);
     edit(next);
+    // Ya terminaste: se anota para la próxima y lo que hiciste se queda como está.
+    if (draft.correcting) return setNoted(action === 'hurt' && !joint ? 'Lo que hiciste se queda.' : 'Anotado para la próxima. Lo que hiciste se queda.');
     setOpen(null);
     // Lo demás de hoy que carga esa zona y aún no empiezas: se ofrece cambiarlo de una vez.
     if (action === 'hurt' && joint) {
@@ -427,7 +437,7 @@ export default function Entreno() {
 
   /** La hoja: cambió algo. Todo queda hecho y se corrige solo lo distinto, en la lista. */
   function changeSomething() {
-    edit(markAllDone(draft!));
+    edit(startCorrecting(draft!));
     setOnSheet(false);
     setFocused(false);
     setOpen(null);
@@ -495,7 +505,7 @@ export default function Entreno() {
             </Text>
             {clockLine ? <Text style={styles.clock}>{clockLine}</Text> : null}
           </View>
-          {marks ? <RoundButton icon="hoy" label="En foco" onPress={() => setFocused(true)} /> : <View style={styles.headSpace} />}
+          {marks && !draft.correcting ? <RoundButton icon="hoy" label="En foco" onPress={() => setFocused(true)} /> : <View style={styles.headSpace} />}
         </View>
       ) : null}
       {sheet ? (
@@ -533,7 +543,7 @@ export default function Entreno() {
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
           {marks && (
             <Text style={styles.progress}>
-              {p.done} de {p.total} series. Toca el número de cada serie al terminarla.
+              {draft.correcting ? 'Todo quedó hecho. Corrige lo que cambió, y toca el número de una serie si no la hiciste.' : `${p.done} de ${p.total} series. Toca el número de cada serie al terminarla.`}
             </Text>
           )}
 
@@ -622,6 +632,7 @@ export default function Entreno() {
             <Button variant="ghost" label="Deshacer" onPress={undoLast} style={styles.restButton} />
           </View>
         )}
+        {noted && <Muted>{noted}</Muted>}
         {rest.running && !inFocus && !draft.editing && (
           <View style={styles.rest}>
             <View style={styles.restTrack}>
@@ -696,6 +707,7 @@ export default function Entreno() {
         plates={touchedPlates ? <Plates {...touchedPlates} /> : null}
         preview={touched ? <SheetRow ex={touched} light={!!draft.light} note={notes[touched.exercise_id]} tired={tiredNote(draft, touched.exercise_id)} /> : null}
         {...(touched && marks && canFeel(touched) ? { feel: feelOf(touched.sets), onFeel: (feel) => edit(draftSetFeel(draft, acting!.i, feel)) } : {})}
+        past={!!draft.correcting}
         onAction={onExerciseAction}
         onClose={() => setActing(null)}
       />

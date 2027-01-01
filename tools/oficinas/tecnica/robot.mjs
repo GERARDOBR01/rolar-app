@@ -57,6 +57,15 @@ async function abrir(browser, { hora = LUNES, mundo = {}, ruta = '/', sitio = ur
 
 const texto = (page) => page.evaluate(() => document.body.innerText);
 const espera = (page, que, ms = 15_000) => page.getByText(que).filter({ visible: true }).first().waitFor({ timeout: ms });
+/** En la lista para elegir ejercicio. Al terminar de abrirse borra lo escrito: se espera a que acabe. */
+const elige = async (page, nombre) => {
+  const busca = page.getByPlaceholder(/^Busca/).filter({ visible: true });
+  await busca.waitFor({ timeout: 15_000 });
+  await page.waitForTimeout(900);
+  await busca.fill(nombre);
+  await toca(page, nombre);
+  await page.waitForTimeout(700);
+};
 const toca = (page, que) => page.getByText(que, { exact: true }).or(page.getByLabel(que, { exact: true })).filter({ visible: true }).last().click({ timeout: 15_000 });
 
 /** Botones sin nombre (para quien usa el lector de pantalla), y botones más chicos que un dedo. */
@@ -225,11 +234,11 @@ const pruebas = {
       globalThis.webkitSpeechGrammarList = class { addFromString() {} };
     });
     const pedidos = () => page.evaluate(() => globalThis.__MICRO + globalThis.__DICTA);
-    // En el entreno se dicta marcando series: con la hoja puesta, primero «Cambió algo».
+    // En el entreno se dicta marcando series: con la hoja puesta, primero «Cambió algo». Al volver ya abre en la lista.
     const entra = async (ruta) => {
       await page.goto(url + ruta, { waitUntil: 'load' });
-      await espera(page, /Cuéntalo como a un amigo|Falta el permiso|Salió como en la hoja/);
-      if (ruta.startsWith('/entreno')) await toca(page, 'Cambió algo');
+      await espera(page, /Cuéntalo como a un amigo|Falta el permiso|Salió como en la hoja|Terminar y guardar/);
+      if (/Salió como en la hoja/.test(await texto(page))) await toca(page, 'Cambió algo');
       await page.waitForTimeout(1500);
     };
     const caso = async (ruta, boton, aviso, nombre) => {
@@ -506,6 +515,47 @@ const pruebas = {
     if (!(await total())?.startsWith('1 ')) mal.push(`«No me gusta» borró la serie hecha: ${await total()}`);
     await foto('cambiado');
     if (mal.length) await foto('serie-por-serie');
+    await context.close();
+    return [...mal, ...errores];
+  },
+  async 'lo que corriges después de «Cambió algo» se guarda, con su peso'(b) {
+    const mal = [];
+    const { context, page, errores, foto } = await abrir(b);
+    const guardada = () => page.evaluate(() => globalThis.__TABLAS.gym_sessions.filter((r) => String(r.performed_at).startsWith('2026-12-14')).map((r) => r.gym_exercises.map((e) => ({ id: e.exercise_id, series: e.gym_sets.length, peso: e.gym_sets[0]?.weight ?? null })))[0]);
+    await espera(page, 'Ver la hoja');
+    await page.goto(`${url}/entreno?focus=legs&suave=0`);
+    await toca(page, 'Cambió algo');
+    await toca(page, '+ Agregar ejercicio');
+    await elige(page, 'Curl con barra');
+    // El primero se cambia por otro: no se queda con el peso del que se fue.
+    await page.getByRole('button', { name: /^Sentadilla/ }).filter({ visible: true }).first().click();
+    await toca(page, 'Cambiar ejercicio');
+    await elige(page, 'Curl martillo');
+    await espera(page, /^Cambiaste /).catch(() => mal.push('cambiar no ofrece deshacer'));
+    if (!(await page.getByLabel('Serie 1 hecha').filter({ visible: true }).count())) mal.push('al cambiar no queda abierta su fila');
+    // «Me duele» ya no mete a nadie.
+    const filas = async () => (await page.getByText(/^\d+\/\d+$/).filter({ visible: true }).count());
+    const antes = await filas();
+    await toca(page, 'Me duele o no me gusta');
+    await toca(page, 'No me gusta');
+    await espera(page, /Lo que hiciste se queda/).catch(() => mal.push('«No me gusta» no dice qué pasó'));
+    if ((await filas()) !== antes) mal.push(`«No me gusta» dejó ${await filas()} ejercicios y eran ${antes}`);
+    if (/hoy puedes subir/.test(await texto(page))) mal.push('sugiere subir en lo que ya está hecho');
+    // Una serie que no hiciste, y se cierra la app.
+    await page.getByLabel('Serie 2 hecha').filter({ visible: true }).first().click();
+    await page.waitForTimeout(400);
+    await foto('corregir');
+    await page.goto(`${url}/entreno`);
+    await espera(page, 'Terminar y guardar').catch(() => mal.push('al reabrir no vuelve a la lista'));
+    if (/Salió como en la hoja/.test(await texto(page))) mal.push('al reabrir vuelve a la hoja, que marca todo otra vez');
+    await toca(page, 'Terminar y guardar');
+    await page.waitForTimeout(2500);
+    const g = (await guardada()) ?? [];
+    const curl = g.find((e) => e.id === 'barbell_curl');
+    if (!curl?.series) mal.push(`lo agregado no se guardó: ${JSON.stringify(g)}`);
+    if (g.length !== antes) mal.push(`se guardaron ${g.length} ejercicios de ${antes}`);
+    const otro = g.find((e) => e.id === 'hammer_curl');
+    if (!otro || otro.peso === 90) mal.push(`el cambiado no se guardó, o con el peso de la sentadilla: ${JSON.stringify(g)}`);
     await context.close();
     return [...mal, ...errores];
   },

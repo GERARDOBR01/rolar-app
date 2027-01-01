@@ -33,6 +33,7 @@ export function ExerciseActions({
   plates = null,
   feel,
   onFeel,
+  past = false,
   onAction,
   onClose,
 }: {
@@ -48,6 +49,8 @@ export function ExerciseActions({
   feel?: Feel | null;
   /** Sin esto no se ofrece (por tiempo, o sin series). */
   onFeel?: (feel: Feel) => void;
+  /** Ya terminaste y estás corrigiendo: «Me duele» y «No me gusta» solo se anotan. */
+  past?: boolean;
   /** En «Me duele», `joint` dice dónde. */
   onAction: (action: ExerciseAction, joint?: Joint) => void;
   onClose: () => void;
@@ -84,10 +87,10 @@ export function ExerciseActions({
     : askJoint
     ? joints.map((j) => ({ label: capitalize(JOINT[j].name), onPress: () => act('hurt', j) }))
     : [
-        { icon: 'swap', label: 'Cambiar', help: 'Por uno parecido, solo hoy.', onPress: () => act('replace') },
-        { icon: 'hurt', label: 'Me duele', help: 'Lo cambio por uno que no cargue esa zona.', onPress: hurt },
-        { icon: 'nope', label: 'No me gusta', help: 'Lo cambio y no vuelve a salir. Se deshace en Tú.', onPress: () => act('dislike') },
-        { icon: 'minus', label: 'Quitar hoy', help: 'Solo de la rutina de hoy.', danger: true, onPress: () => act('remove') },
+        { icon: 'swap', label: 'Cambiar', help: past ? 'Si hiciste otro en su lugar.' : 'Por uno parecido, solo hoy.', onPress: () => act('replace') },
+        { icon: 'hurt', label: 'Me duele', help: past ? 'Se anota. Lo que hiciste se queda.' : 'Lo cambio por uno que no cargue esa zona.', onPress: hurt },
+        { icon: 'nope', label: 'No me gusta', help: past ? 'No vuelve a salir. Se deshace en Tú.' : 'Lo cambio y no vuelve a salir. Se deshace en Tú.', onPress: () => act('dislike') },
+        { icon: 'minus', label: 'Quitar hoy', help: past ? 'Si no lo hiciste.' : 'Solo de la rutina de hoy.', danger: true, onPress: () => act('remove') },
       ];
   if (!askJoint && !askFeel && onFeel) {
     items.unshift({ icon: 'updown', label: 'Cómo se sintió', help: feel ? `${FEEL_NAME[feel]}. Toca para cambiarlo.` : 'Para acertar el peso la próxima vez.', onPress: () => setAskFeel(true) });

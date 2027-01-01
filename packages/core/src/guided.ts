@@ -56,6 +56,8 @@ export interface Draft {
   template?: string;
   /** Si va en corto: lo de tu rutina que hoy no entró. */
   cut?: string[];
+  /** Ya terminaste y estás corrigiendo («Cambió algo»): lo que agregas ya lo hiciste (decisión 0088). */
+  correcting?: true;
 }
 
 /** Los arreglos por ejercicio cambian juntos: lo que se hace con uno se hace con los demás. */
@@ -85,7 +87,6 @@ export function draftFromRoutine(r: Routine, id: string, startedAt: string): Dra
     light: r.intensity === 'light',
     ...(r.care?.length ? { care: r.care } : {}),
     ...(r.cut?.length ? { cut: r.cut } : {}),
-    ...(r.exercises.some((e) => e.mat) ? { mat: Object.fromEntries(r.exercises.flatMap((e) => (e.mat ? [[e.exercise_id, MAT_NEEDS[e.mat].why]] : []))) } : {}),
   };
 }
 
@@ -116,20 +117,23 @@ export const intensityOf = (d: Pick<Draft, 'light'>): Intensity | null => (d.lig
 /** En una rutina guiada se marca cada serie; en una escrita a mano todas cuentan desde que se escriben. */
 export const marksSets = (d: Draft) => d.source === 'guided' && !d.editing;
 
+/** Lo que se agrega nace hecho a mano, al corregir y después de «Cambió algo»; a media sesión guiada, sin marcar. */
+const bornDone = (d: Draft) => !marksSets(d) || !!d.correcting;
+
 export function toggleDone(d: Draft, i: number, j: number): Draft {
   return { ...d, done: d.done.map((row, k) => (k === i ? row.map((v, n) => (n === j ? !v : v)) : row)) };
 }
 
 export function draftAddExercise(d: Draft, exerciseId: string): Draft {
   const i = d.log.exercises.length;
-  return perExercise(d, addSet(addExercise(d.log, exerciseId), i), (row, blank) => [...row, blank], [...d.done, [!marksSets(d)]]);
+  return perExercise(d, addSet(addExercise(d.log, exerciseId), i), (row, blank) => [...row, blank], [...d.done, [bornDone(d)]]);
 }
 
 export function draftReplaceExercise(d: Draft, i: number, exerciseId: string): Draft {
   return perExercise(d, replaceExercise(d.log, i, exerciseId), (row, blank) => row.map((v, k) => (k === i ? blank : v)), d.done);
 }
 
-/** Agrega un ejercicio ya planeado (`planWith`): con las series y el peso de su última vez, sin marcar. Solo en una rutina guiada. */
+/** Agrega un ejercicio ya planeado (`planWith`): con las series y el peso de su última vez, sin marcar (o hecho, si ya estás corrigiendo). Solo en una rutina guiada. */
 export const draftAddPlanned = (d: Draft, planned: PlannedExercise): Draft => draftReplaceWithPlan(draftAddExercise(d, planned.exercise_id), d.log.exercises.length, planned);
 
 /**
@@ -145,11 +149,10 @@ export function draftReplaceWithPlan(d: Draft, i: number, planned: PlannedExerci
       ? { exercise_id: planned.exercise_id, ...(old.superset_group !== undefined ? { superset_group: old.superset_group } : {}), sets: planned.sets.map((s) => ({ ...s })) }
       : e,
   );
-  const marks = marksSets(d);
   return {
     ...d,
     log: { ...d.log, exercises },
-    done: d.done.map((row, k) => (k === i ? planned.sets.map(() => !marks) : row)),
+    done: d.done.map((row, k) => (k === i ? planned.sets.map(() => bornDone(d)) : row)),
     last: d.last.map((v, k) => (k === i ? planned.last : v)),
     ...(d.hints ? { hints: d.hints.map((v, k) => (k === i ? planned.progression : v)) } : {}),
   };
@@ -157,17 +160,20 @@ export function draftReplaceWithPlan(d: Draft, i: number, planned: PlannedExerci
 
 /**
  * «Cambiar» el ejercicio i por otro. Si no has hecho nada de él, llega planeado, con lo de tu última vez. Si ya marcaste alguna
- * serie, se quedan tus series y tus marcas y solo cambia el nombre: lo hecho no se borra (decisión 0075).
+ * serie, se quedan tus series y tus marcas y solo cambia el nombre: lo hecho no se borra (decisión 0075). Después de «Cambió algo»
+ * todo está marcado sin que lo hayas marcado tú: el nuevo llega con su propio peso, no con el del otro (decisión 0088).
  */
 export const draftSwap = (d: Draft, i: number, planned: PlannedExercise): Draft =>
-  d.done[i]?.some(Boolean) ? draftReplaceExercise(d, i, planned.exercise_id) : draftReplaceWithPlan(d, i, planned);
+  !d.correcting && d.done[i]?.some(Boolean) ? draftReplaceExercise(d, i, planned.exercise_id) : draftReplaceWithPlan(d, i, planned);
 
 /**
  * «Me duele» o «No me gusta» a medio ejercicio: lo que ya hiciste se queda y se guarda, lo que faltaba se va, y el otro entra después
- * (o ninguno, si no hay parecido). Sin nada hecho, se cambia o se quita entero.
+ * (o ninguno, si no hay parecido). Sin nada hecho, se cambia o se quita entero. Si ya terminaste, no entra ni sale nada: nunca
+ * se inventa un ejercicio que no hiciste.
  */
 export function draftSwapOut(d: Draft, i: number, planned: PlannedExercise | null): Draft {
   const old = d.log.exercises[i];
+  if (d.correcting) return d;
   const done = d.done[i];
   if (!old || !done?.some(Boolean)) return planned ? draftReplaceWithPlan(d, i, planned) : draftRemoveExercise(d, i);
   const exercises = d.log.exercises.map((e, k) => (k === i ? { ...e, sets: e.sets.filter((_, j) => done[j]) } : e));
@@ -188,9 +194,9 @@ export function draftToggleSuperset(d: Draft, i: number): Draft {
   return { ...d, log: toggleSuperset(d.log, i) };
 }
 
-/** Una serie más, igual a la anterior. Sin marcar si se van marcando. */
+/** Una serie más, igual a la anterior. Sin marcar si se van marcando, o hecha si ya estás corrigiendo. */
 export function draftAddSet(d: Draft, i: number): Draft {
-  return { ...d, log: addSet(d.log, i), done: d.done.map((row, k) => (k === i ? [...row, !marksSets(d)] : row)) };
+  return { ...d, log: addSet(d.log, i), done: d.done.map((row, k) => (k === i ? [...row, bornDone(d)] : row)) };
 }
 
 export function draftRemoveSet(d: Draft, i: number, j: number): Draft {
@@ -221,9 +227,10 @@ export function feelAt(d: Draft): number | null {
   return round.find((i) => feelOf(d.log.exercises[i]!.sets) === null) ?? at;
 }
 
-/** La sugerencia de un ejercicio, o null. Cambiar a otra variante solo se ofrece antes de empezarlo y si no está ya en la hoja. */
+/** La sugerencia de un ejercicio, o null. En lo que ya hiciste no hay qué subir. Cambiar a otra variante solo se ofrece antes de empezarlo y si no está ya en la hoja. */
 export function hintOf(d: Draft, i: number): Progression | null {
   const hint = d.hints?.[i] ?? null;
+  if (d.correcting || (d.done[i]?.length && d.done[i]!.every(Boolean))) return null;
   if (hint?.to && (d.done[i]?.some(Boolean) || d.log.exercises.some((e) => e.exercise_id === hint.to))) return null;
   return hint;
 }
@@ -262,6 +269,9 @@ export function draftUpdateSession(d: Draft, patch: { session_rpe?: number; dura
 export function markAllDone(d: Draft): Draft {
   return { ...d, done: d.log.exercises.map((ex) => ex.sets.map(() => true)) };
 }
+
+/** La hoja: cambió algo. Todo queda hecho y desde aquí lo que agregas también. Solo se enciende una vez: no vuelve a marcar lo que desmarcaste. */
+export const startCorrecting = (d: Draft): Draft => (d.correcting ? d : { ...markAllDone(d), correcting: true });
 
 /** Cuántas series van hechas de cuántas. */
 export function progressOf(d: Draft): { done: number; total: number } {
