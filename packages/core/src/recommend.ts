@@ -64,15 +64,15 @@ export function gymWeek(activities: Activity[], today: string, gymDays: number[]
 }
 
 /** La semana ligera de quien rueda mucho (`easyWeekDue`), si no toca ya una descarga ni manda el torneo. */
-const isEasyWeek = (activities: Activity[], today: string, tournamentOn?: string | null): boolean =>
-  deloadDue(activities, today) === null && !campRules(today, tournamentOn) && easyWeekDue(activities, today);
+const isEasyWeek = (activities: Activity[], today: string, tournamentOn: string | null | undefined, deload: ReturnType<typeof deloadDue>): boolean =>
+  deload === null && !campRules(today, tournamentOn) && easyWeekDue(activities, today);
 
 /** Cuántos días de gym bastan. En la semana ligera sobra uno: sus sesiones ya son cortas, y quitarles más series no descansaría a nadie. */
 const enoughDays = (planned: number, easyWeek: boolean): number => (easyWeek && planned >= 3 ? planned - 1 : planned);
 
 /** Si con lo anotado ya cumpliste tus días de gym de la semana de `day`: Hoy manda a descansar y el aviso de gym se salta (decisión 0089). */
 export const gymWeekDone = (activities: Activity[], day: string, gymDays: number[], tournamentOn?: string | null): boolean =>
-  gymWeek(activities, day, gymDays).done >= enoughDays(gymDays.length, isEasyWeek(activities, day, tournamentOn));
+  gymWeek(activities, day, gymDays).done >= enoughDays(gymDays.length, isEasyWeek(activities, day, tournamentOn, deloadDue(activities, day)));
 
 /**
  * Si cada día de gym lleva todo el cuerpo: `gym` días fijos de gym (0 es que no marcaste) y `mat` de jiu jitsu por semana
@@ -231,7 +231,7 @@ function decide(ctx: DayContext, care: Part[]): DayOption[] {
   const streak = streakDays(newest, today);
   const deload = deloadDue(newest, today);
   // Quien rueda mucho casi no tiene días fuertes de gym y nunca le tocaba aflojar (decisión 0072). Cerca de un torneo ya se baja.
-  const easyWeek = isEasyWeek(newest, today, ctx.tournamentOn);
+  const easyWeek = isEasyWeek(newest, today, ctx.tournamentOn, deload);
   const tough = hardInARow(newest, today) || loadSpike(newest, today) || deload !== null || easyWeek;
   // Puesta a punto: de 3 a 14 días antes de competir se baja el volumen. Los dos últimos días ya los cuidan las reglas de abajo.
   // Vale con tu próximo jiu jitsu marcado como competencia o con tu torneo de Tú > Tu plan.

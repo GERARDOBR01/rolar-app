@@ -1,11 +1,12 @@
 // El aviso de gym: tres desde el ancla y silencio (decisión 0089). Con una zona que cambia de horario, para probarlo.
-process.env.TZ = 'America/Tijuana';
 import { describe, expect, it } from 'vitest';
 
 import type { Activity } from './activity';
 import { addDays, daysBetween, localDate, weekday } from './dates';
 import { recommend } from './recommend';
 import { gymReminders, reminderText, type ReminderInput, type ReminderState } from './reminders';
+
+(globalThis as unknown as { process: { env: Record<string, string> } }).process.env.TZ = 'America/Tijuana';
 
 /** Hora local del teléfono. */
 const t = (day: string, hour = 12, min = 0) => {
