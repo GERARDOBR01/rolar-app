@@ -723,6 +723,8 @@ const pruebas = {
     await toca(page, 'Contarlo con la voz');
     await espera(page, /Cuéntalo como a un amigo/);
     await page.goBack();
+    await page.getByText(/Cuéntalo como a un amigo/).waitFor({ state: 'hidden' });
+    await page.waitForTimeout(700);
     await igual('al regresar sin grabar');
     // En el navegador no hay dónde guardar el audio: graba y dice que no se pudo. La hoja tiene que seguir ahí.
     await toca(page, 'Contarlo con la voz');
