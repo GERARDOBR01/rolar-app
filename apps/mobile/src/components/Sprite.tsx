@@ -1,27 +1,21 @@
 // Un monito en pixel art con volumen (decisiones 0029 y 0068). Las cuadrículas están en figures/sprites.ts; los colores, en
 // theme.ts, con tu cinta en el de kimono. Cada pixel del dibujo mide un número entero de pixeles del teléfono: así queda
-// nítido. `MovingSprite` es el mismo, haciendo su movimiento.
-import type { Belt } from '@rolar/core';
-import { useFocusEffect } from 'expo-router';
+// nítido. `MovingSprite` es el mismo, haciendo su movimiento. Solo Hoy y la hoja dicen cómo viene (`bearing`, decisión 0087); en lo demás
+// va siempre fresco.
+import { FRESH, type AthleteLook, type Belt } from '@rolar/core';
 import { memo, useCallback, useState } from 'react';
 import { PixelRatio, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
 import Svg, { Ellipse, Path } from 'react-native-svg';
 
 import type { Pose } from '@/figures';
-import { HAIR } from '@/figures/hair';
 import { SPRITE_STAND, SPRITES, type Sprite as SpriteData } from '@/figures/sprites';
+import { useWhileSeen } from '@/lib/awake';
 import { useBuddy, type Buddy } from '@/lib/buddy';
-import { applyPatch, framePaths, moveSteps, supportSpan, unpackFrame } from '@/lib/sprite-grid';
+import { spriteAlt } from '@/lib/sprite-alt';
+import { moveSteps, supportSpan, type framePaths } from '@/lib/sprite-grid';
+import { frameCount, pathsOf, rowsOf } from '@/lib/sprite-rows';
 import { spritePalette, spriteShadow } from '@/theme';
-
-export const SPRITE_ALT: Record<Pose, string> = {
-  push: 'Tu monito sube dos mancuernas sobre la cabeza',
-  pull: 'Tu monito cuelga de la barra de dominadas',
-  legs: 'Tu monito hace sentadilla con la barra en la espalda',
-  rest: 'Tu monito descansa con la toalla al cuello',
-  bjj: 'Tu monito de kimono, en guardia, con tu cinta',
-};
 
 /** El ritmo de cada movimiento, en milisegundos: cada cuadro, lo que aguanta en la otra punta y lo que descansa. */
 const PACE: Record<Pose, { step: number; top: number; rest: number }> = {
@@ -31,27 +25,11 @@ const PACE: Record<Pose, { step: number; top: number; rest: number }> = {
   rest: { step: 260, top: 700, rest: 900 },
   bjj: { step: 130, top: 260, rest: 260 },
 };
+/** Cargado se mueve con calma: cada paso tarda más y descansa más. */
+const CALM = { step: 2, top: 1.2, rest: 1.6 };
+/** Cada cuántas vueltas se queda quieto un rato, y cuánto (ms): respira, y el lector de pantalla alcanza a leer. */
+const PAUSE = { every: 4, ms: 2600 };
 
-/** Las filas y los trazos de cada cuadro. Se arman una vez, la primera vez que se ven. */
-const opened = new Map<string, readonly string[]>();
-function rowsOf(pose: Pose, frame: number, style: Buddy['cut'] = 'copete'): readonly string[] {
-  const key = `${pose}${frame}/${style}`;
-  const known = opened.get(key);
-  if (known) return known;
-  const rows = style === 'copete' ? unpackFrame(SPRITES[pose].frames[frame]!) : applyPatch(rowsOf(pose, frame), HAIR[style][pose][frame]!);
-  opened.set(key, rows);
-  return rows;
-}
-
-const drawn = new Map<string, ReturnType<typeof framePaths>>();
-function pathsOf(pose: Pose, frame: number, bleed: number, style: Buddy['cut']) {
-  const key = `${pose}${frame}/${bleed}/${style}`;
-  const known = drawn.get(key);
-  if (known) return known;
-  const paths = framePaths(rowsOf(pose, frame, style), bleed);
-  drawn.set(key, paths);
-  return paths;
-}
 /** Lo que se agranda cada tramo cuando el pixel no cae entero en la pantalla: tapa las rayitas entre filas. */
 const BLEED = 0.08;
 
@@ -67,22 +45,24 @@ export function pixelSize(sprite: SpriteData, stand: number, max = Infinity): nu
 }
 
 /** Un cuadro del monito; el quieto lleva la sombra que lo apoya en el piso (MONITOS.md, sección 6). */
-const Frame = memo(function Frame({ pose, frame, belt, px, skin, hair, cut }: { pose: Pose; frame: number; belt: Belt; px: number } & Buddy) {
+const Frame = memo(function Frame({ pose, paths, belt, px, skin, hair }: { pose: Pose; paths: ReturnType<typeof framePaths>; belt: Belt; px: number } & Pick<Buddy, 'skin' | 'hair'>) {
   const sprite = SPRITES[pose];
   const colors = spritePalette(belt, skin, hair);
-  const whole = Number.isInteger(Math.round(px * PixelRatio.get() * 1000) / 1000);
   return (
     <Svg width={sprite.w * px} height={sprite.h * px} viewBox={`0 0 ${sprite.w} ${sprite.h}`}>
-      {pathsOf(pose, frame, whole ? 0 : BLEED, cut).map(({ c, d }) => (
+      {paths.map(({ c, d }) => (
         <Path key={c} d={d} fill={colors[c]} />
       ))}
     </Svg>
   );
 });
 
-function Shadow({ pose, px }: { pose: Pose; px: number }) {
+/** Lo que se agranda cada tramo a este tamaño: nada si el pixel cae entero. */
+const bleedAt = (px: number) => (Number.isInteger(Math.round(px * PixelRatio.get() * 1000) / 1000) ? 0 : BLEED);
+
+function Shadow({ pose, px, bearing }: { pose: Pose; px: number; bearing: AthleteLook }) {
   const sprite = SPRITES[pose];
-  const at = supportSpan(rowsOf(pose, 0), sprite.ground);
+  const at = supportSpan(rowsOf(pose, 0, 'copete', { loaded: bearing.loaded, wraps: [] }), sprite.ground);
   const x = at.x + at.w / 2;
   return (
     <Svg width={sprite.w * px} height={sprite.h * px} viewBox={`0 0 ${sprite.w} ${sprite.h}`} style={StyleSheet.absoluteFill}>
@@ -115,16 +95,18 @@ interface SpriteProps {
   belt?: Belt;
   /** Cuánto mide un pixel del dibujo, en puntos (`pixelSize`). */
   px: number;
+  /** Cargado o con venda. Solo lo pasan Hoy y la hoja; sin esto, fresco. */
+  bearing?: AthleteLook;
   style?: StyleProp<ViewStyle>;
 }
 
-export const Sprite = memo(function Sprite({ pose, belt = 'white', px, style }: SpriteProps) {
+export const Sprite = memo(function Sprite({ pose, belt = 'white', px, bearing = FRESH, style }: SpriteProps) {
   const buddy = useBuddy();
   return (
-    <View style={style} accessible accessibilityRole="image" accessibilityLabel={SPRITE_ALT[pose]}>
-      <Shadow pose={pose} px={px} />
+    <View style={style} accessible accessibilityRole="image" accessibilityLabel={spriteAlt(pose, bearing)}>
+      <Shadow pose={pose} px={px} bearing={bearing} />
       <View>
-        <Frame pose={pose} frame={0} belt={belt} px={px} {...buddy} />
+        <Frame pose={pose} paths={pathsOf(pose, 0, bleedAt(px), buddy.cut, bearing)} belt={belt} px={px} skin={buddy.skin} hair={buddy.hair} />
       </View>
     </View>
   );
@@ -133,22 +115,25 @@ export const Sprite = memo(function Sprite({ pose, belt = 'white', px, style }: 
 /**
  * El monito haciendo su movimiento: sube y baja las mancuernas, se jala, baja en la sentadilla, respira o se mueve en
  * guardia. Los cuadros están todos puestos y solo cambia cuál se ve. Se queda quieto si el teléfono pide menos movimiento
- * o si la pantalla no está al frente.
+ * o si la pantalla no está al frente. `run` en falso lo deja quieto: en Hoy solo se mueve el de la opción a la vista.
  */
-export const MovingSprite = memo(function MovingSprite({ pose, belt = 'white', px, style }: SpriteProps) {
+export const MovingSprite = memo(function MovingSprite({ pose, belt = 'white', px, bearing = FRESH, run = true, style }: SpriteProps & { run?: boolean }) {
   const buddy = useBuddy();
-  const still = useReducedMotion();
+  const still = useReducedMotion() || !run;
+  const { loaded } = bearing;
   const [at, setAt] = useState(0);
-  const count = SPRITES[pose].frames.length;
-  useFocusEffect(
+  const count = frameCount(pose, bearing);
+  useWhileSeen(
     useCallback(() => {
-      if (still) return;
-      const steps = moveSteps(count, PACE[pose]);
+      const { step, top, rest } = PACE[pose];
+      const steps = moveSteps(count, loaded ? { step: step * CALM.step, top: top * CALM.top, rest: rest * CALM.rest } : { step, top, rest });
       let k = 0;
+      let laps = 0;
       let timer: ReturnType<typeof setTimeout>;
       const next = () => {
         setAt(steps[k]!.frame);
-        timer = setTimeout(next, steps[k]!.ms);
+        const pause = k === 0 && ++laps % PAUSE.every === 0;
+        timer = setTimeout(next, pause ? PAUSE.ms : steps[k]!.ms);
         k = (k + 1) % steps.length;
       };
       next();
@@ -156,15 +141,16 @@ export const MovingSprite = memo(function MovingSprite({ pose, belt = 'white', p
         clearTimeout(timer);
         setAt(0);
       };
-    }, [still, count, pose]),
+    }, [loaded, count, pose]),
+    !still,
   );
   const shown = at < count ? at : 0;
   return (
-    <View style={style} accessible accessibilityRole="image" accessibilityLabel={SPRITE_ALT[pose]}>
-      <Shadow pose={pose} px={px} />
+    <View style={style} accessible accessibilityRole="image" accessibilityLabel={spriteAlt(pose, bearing)}>
+      <Shadow pose={pose} px={px} bearing={bearing} />
       {Array.from({ length: still ? 1 : count }, (_, k) => (
         <View key={k} style={[k > 0 && StyleSheet.absoluteFill, { opacity: k === shown ? 1 : 0 }]}>
-          <Frame pose={pose} frame={k} belt={belt} px={px} {...buddy} />
+          <Frame pose={pose} paths={pathsOf(pose, k, bleedAt(px), buddy.cut, bearing)} belt={belt} px={px} skin={buddy.skin} hair={buddy.hair} />
         </View>
       ))}
     </View>

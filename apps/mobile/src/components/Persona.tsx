@@ -4,7 +4,7 @@
 // - Emblema: en el disco con el color del lugar de hoy.
 // Se pinta en la misma caja de 390 × 332 que los dibujos de antes, así nada se movió en las pantallas. Los monitos son
 // datos (figures/sprites.ts) y el de kimono lleva tu cinta.
-import type { Belt } from '@rolar/core';
+import type { AthleteLook, Belt } from '@rolar/core';
 import { Image } from 'expo-image';
 import { memo, useId } from 'react';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
@@ -25,7 +25,7 @@ const DISC = 0.94;
 const FIGURE = 0.54;
 
 /** El disco de un estilo, con el monito parado en su piso. */
-function DiscFigure({ pose, belt, tone, size, sunset, moving }: { pose: Pose; belt: Belt; tone: Tone; size: number; sunset: boolean; moving?: boolean }) {
+function DiscFigure({ pose, belt, tone, size, sunset, moving, bearing }: { pose: Pose; belt: Belt; tone: Tone; size: number; sunset: boolean; moving?: boolean; bearing?: AthleteLook }) {
   const id = useId().replace(/[^a-zA-Z0-9]/g, '');
   const sprite = SPRITES[pose];
   const Figure = moving ? MovingSprite : Sprite;
@@ -57,6 +57,7 @@ function DiscFigure({ pose, belt, tone, size, sunset, moving }: { pose: Pose; be
         pose={pose}
         belt={belt}
         px={px}
+        bearing={bearing}
         style={{ position: 'absolute', left: (size - sprite.w * px) / 2, top: ground - sprite.ground * px }}
       />
     </View>
@@ -70,6 +71,7 @@ export const Persona = memo(function Persona({
   belt = 'white',
   ghost,
   moving,
+  bearing,
   style,
 }: {
   pose: Pose;
@@ -81,6 +83,8 @@ export const Persona = memo(function Persona({
   ghost?: boolean;
   /** El monito hace su movimiento: en las pantallas donde es lo principal. */
   moving?: boolean;
+  /** Cómo viene: cargado o con venda (decisión 0087). Solo Hoy y la hoja. */
+  bearing?: AthleteLook;
   style?: StyleProp<ViewStyle>;
 }) {
   const look = useLook();
@@ -89,12 +93,12 @@ export const Persona = memo(function Persona({
   if (ghost) {
     return (
       <View style={[styles.box, { width, height }, style]}>
-        <Sprite pose={pose} belt={belt} px={pixelSize(SPRITES[pose], height * 0.62, height)} />
+        <Sprite pose={pose} belt={belt} px={pixelSize(SPRITES[pose], height * 0.62, height)} bearing={bearing} />
       </View>
     );
   }
   if (look === 'lugares') {
-    return <SceneView scene={sceneFor(kindOfPose(pose))} pose={pose} belt={belt} width={width} height={height} moving={moving} style={[styles.card, style]} />;
+    return <SceneView scene={sceneFor(kindOfPose(pose))} pose={pose} belt={belt} width={width} height={height} moving={moving} bearing={bearing} style={[styles.card, style]} />;
   }
   const size = height * DISC;
   const halo = look === 'atardecer' ? sceneColors.sunHalo : tone.to;
@@ -110,7 +114,7 @@ export const Persona = memo(function Persona({
         </Defs>
         <Circle cx={width / 2} cy={height / 2} r={height / 2} fill={`url(#${id}h)`} />
       </Svg>
-      <DiscFigure pose={pose} belt={belt} tone={tone} size={size} sunset={look === 'atardecer'} moving={moving} />
+      <DiscFigure pose={pose} belt={belt} tone={tone} size={size} sunset={look === 'atardecer'} moving={moving} bearing={bearing} />
     </View>
   );
 });

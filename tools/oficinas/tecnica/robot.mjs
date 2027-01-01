@@ -602,6 +602,50 @@ const pruebas = {
     }
     return mal;
   },
+  async 'lo que te duele se ve: tu Atleta lleva venda en Hoy y en la hoja, y en lo demás no'(b) {
+    const mal = [];
+    const { context, page, errores, foto } = await abrir(b, { mundo: { __DOLOR: ['knee'] } });
+    await espera(page, 'Cambiar el día');
+    await page.waitForTimeout(1500);
+    const dice = (await atletas(page))[0];
+    if (!/con la rodilla vendada$/.test(dice ?? '')) mal.push(`en Hoy, con la rodilla anotada, dice: «${dice}»`);
+    await foto('con-venda');
+    await toca(page, 'Ver la hoja');
+    await espera(page, 'Salió como en la hoja');
+    await page.waitForTimeout(1000);
+    const hoja = (await atletas(page)).at(-1);
+    if (!/vendada$/.test(hoja ?? '') || /calma/.test(hoja ?? '')) mal.push(`en la hoja dice: «${hoja}»`);
+    await foto('hoja-con-venda');
+    await page.goto(`${url}/jiu-jitsu`);
+    await espera(page, 'Qué fue');
+    for (const a of await atletas(page)) if (/vendad|calma/.test(a)) mal.push(`en jiu jitsu, que va fresco, dice: «${a}»`);
+    mal.push(...errores);
+    await context.close();
+    return mal;
+  },
+  async 'si vienes cansado, tu Atleta se mueve con calma, y entrenando ya no'(b) {
+    const mal = [];
+    const { context, page, errores, foto } = await abrir(b);
+    await espera(page, 'Ver la hoja');
+    if (/calma/.test((await atletas(page))[0] ?? 'calma')) mal.push('un día normal ya sale cargado');
+    await toca(page, 'Cambiar el día');
+    await toca(page, 'Cansado');
+    await page.getByRole('button', { name: 'Listo', exact: true }).filter({ visible: true }).last().click({ timeout: 10_000 });
+    await espera(page, 'Ver la hoja');
+    await page.waitForTimeout(1500);
+    const dice = (await atletas(page))[0];
+    if (!/se mueve con calma$/.test(dice ?? '')) mal.push(`cansado, en Hoy dice: «${dice}»`);
+    await foto('cargado');
+    await toca(page, 'Ver la hoja');
+    await espera(page, 'Salió como en la hoja');
+    await toca(page, 'Volver a Hoy');
+    await espera(page, 'Entreno en curso');
+    await page.waitForTimeout(800);
+    for (const a of await atletas(page)) if (/calma/.test(a)) mal.push(`con el entreno en curso sigue cargado: «${a}»`);
+    mal.push(...errores);
+    await context.close();
+    return mal;
+  },
   async 'con la hoja abierta y una señal de alarma, tu Atleta descansa'(b) {
     const mal = [];
     const { context, page, errores, foto } = await abrir(b);

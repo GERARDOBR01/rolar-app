@@ -22,3 +22,29 @@ export function useToday(): string {
   useOnAwake(useCallback(() => setToday(localDate(new Date())), []));
   return today;
 }
+
+/**
+ * Corre algo que se mueve solo mientras se ve: se apaga con la pantalla fuera de foco, con la app en segundo plano o si `on` es falso.
+ * `start` enciende y devuelve cómo apagar; debe ser estable (useCallback).
+ */
+export function useWhileSeen(start: () => () => void, on = true) {
+  useFocusEffect(
+    useCallback(() => {
+      if (!on) return;
+      let stop: (() => void) | null = null;
+      const set = (seen: boolean) => {
+        if (seen && !stop) stop = start();
+        else if (!seen && stop) {
+          stop();
+          stop = null;
+        }
+      };
+      set(AppState.currentState !== 'background');
+      const sub = AppState.addEventListener('change', (s) => set(s === 'active'));
+      return () => {
+        sub.remove();
+        set(false);
+      };
+    }, [start, on]),
+  );
+}

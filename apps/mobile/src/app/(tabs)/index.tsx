@@ -5,6 +5,7 @@
 // Las reglas deciden (packages/core): aquí solo se pintan. Funciona sin señal con lo último guardado y lo del buzón.
 import type { Joint } from '@rolar/catalog';
 import {
+  athleteLook,
   catDay,
   draftTitle,
   activityTitle,
@@ -50,6 +51,7 @@ import {
   weighInsOf,
   weightTrend,
   type Activity,
+  type AthleteLook,
   type Belt,
   type DayOption,
   type DayStamp as Day,
@@ -322,6 +324,9 @@ export default function Hoy() {
         ? [gymDone?.type === 'gym' ? (sessionFocus(gymDone.exercises) ?? 'push') : 'bjj']
         : shownOptions.map((o) => poseOf(o, mat));
   const heroAt = resting || draft || finishedToday || !shownOptions.length ? 0 : pick % shownOptions.length;
+  // Cómo viene en cada opción: fresco, cargado o con venda (core/look.ts, decisión 0087).
+  const started = !!draft || finishedToday;
+  const bearings: AthleteLook[] = resting || started ? [athleteLook({ ctx, option: null, resting, started })] : shownOptions.map((o) => athleteLook({ ctx, option: o }));
   const firstPose: Pose | undefined = heroPoses[0];
   // Cuando ya se sabe qué toca: pedirla hace avanzar la vuelta de ese tipo de lugar.
   const place = firstPose ? sceneFor(sceneKind({ mat: !resting && (finishedToday ? !gymDone : mat), gym: firstPose !== 'rest' && firstPose !== 'bjj' }), today) : null;
@@ -365,6 +370,7 @@ export default function Hoy() {
             keepsakes={keepsakes}
             cat={!resting && catDay(today)}
             poses={heroPoses}
+            bearings={bearings}
             at={heroAt}
             onAt={setPick}
             belt={mine.belt}
@@ -476,6 +482,7 @@ export default function Hoy() {
           <InProgress
             draft={draft}
             pose={firstPose ?? 'push'}
+            bearing={bearings[0]}
             tone={tone}
             hero={!lugares}
             left={isLeftOpen(draft, now) ? relativeDay(localDate(new Date(draft.started_at)), today) : null}
@@ -488,6 +495,7 @@ export default function Hoy() {
           <Finished
             done={doneToday}
             pose={firstPose ?? 'push'}
+            bearing={bearings[0]}
             closing={closingLine(data.gym.map(toLogged))}
             exercises={exerciseList(data.gym.filter((g) => localDate(new Date(g.performed_at)) === today).flatMap((g) => g.gym_exercises.map((e) => e.exercise_id)))}
             tone={tone}
@@ -509,6 +517,7 @@ export default function Hoy() {
         ) : shown ? (
           <Today
             options={shownOptions}
+            bearings={bearings}
             at={pick % shownOptions.length}
             onAt={setPick}
             matDay={matDay && !alsoGym}
@@ -626,6 +635,7 @@ const poseOf = (o: DayOption, matDay: boolean): Pose => o.focus ?? (matDay ? 'bj
  */
 function Today({
   options,
+  bearings,
   at,
   onAt,
   matDay,
@@ -646,6 +656,8 @@ function Today({
   onSick,
 }: {
   options: DayOption[];
+  /** Cómo viene tu Atleta en cada una. */
+  bearings: AthleteLook[];
   at: number;
   onAt: (n: number) => void;
   matDay: boolean;
@@ -709,9 +721,9 @@ function Today({
           scrollEnabled={options.length > 1}
           onMomentumScrollEnd={(e) => onAt(Math.max(0, Math.min(options.length - 1, Math.round(e.nativeEvent.contentOffset.x / size.page))))}
         >
-          {options.map((o) => (
+          {options.map((o, k) => (
             <View key={o.template ?? (o.whole ? 'todo' : o.focus) ?? 'descanso'} style={[styles.page, { width: size.page }]}>
-              <Persona moving pose={poseOf(o, matDay)} tone={tone} width={size.wide} belt={belt} />
+              <Persona moving={k === at} bearing={bearings[k]} pose={poseOf(o, matDay)} tone={tone} width={size.wide} belt={belt} />
             </View>
           ))}
         </ScrollView>
@@ -816,7 +828,7 @@ function Today({
 }
 
 /** Un entreno empezado y sin guardar. «Seguir» va en la barra (components/TabBar.tsx), en cualquier pestaña. */
-function InProgress({ draft, pose, tone, hero, left, onDrop }: { draft: Draft; /** La del monito: descansa si hoy no se entrena. */ pose: Pose; tone: Tone; hero: boolean; /** «ayer», si se quedó abierto de otro día. */ left: string | null; onDrop: () => void }) {
+function InProgress({ draft, pose, bearing, tone, hero, left, onDrop }: { draft: Draft; /** La del monito: descansa si hoy no se entrena. */ pose: Pose; bearing?: AthleteLook; tone: Tone; hero: boolean; /** «ayer», si se quedó abierto de otro día. */ left: string | null; onDrop: () => void }) {
   const styles = useStyles();
   const size = useHero();
   const p = progressOf(draft);
@@ -824,7 +836,7 @@ function InProgress({ draft, pose, tone, hero, left, onDrop }: { draft: Draft; /
     <View>
       {hero && (
         <View style={styles.page}>
-          <Persona pose={pose} tone={tone} moving width={size.wide} />
+          <Persona pose={pose} bearing={bearing} tone={tone} moving width={size.wide} />
         </View>
       )}
       <Cartel tone={tone} style={hero && styles.cartelLoose}>
@@ -854,6 +866,7 @@ function InProgress({ draft, pose, tone, hero, left, onDrop }: { draft: Draft; /
 function Finished({
   done,
   pose,
+  bearing,
   closing,
   exercises,
   tone,
@@ -866,6 +879,7 @@ function Finished({
 }: {
   done: Activity[];
   pose: Pose;
+  bearing?: AthleteLook;
   closing: string | null;
   exercises: string;
   tone: Tone;
@@ -896,12 +910,12 @@ function Finished({
             // En emblema, el monito sellado en el disco; en atardecer, en su disco con el sol.
             <View style={[styles.sealed, { width: disc, height: disc }]}>
               <Disc size={disc} tone={tone} style={styles.sealedDisc} />
-              <Persona pose={pose} tone={tone} width={wide} ghost />
+              <Persona pose={pose} bearing={bearing} tone={tone} width={wide} ghost />
             </View>
           ) : gym?.type === 'gym' ? (
-            <Persona pose={pose} tone={tone} moving width={size.wide} />
+            <Persona pose={pose} bearing={bearing} tone={tone} moving width={size.wide} />
           ) : (
-            <Persona pose={pose} tone={tone} width={size.wide} belt={belt} />
+            <Persona pose={pose} bearing={bearing} tone={tone} width={size.wide} belt={belt} />
           )}
         </View>
       )}

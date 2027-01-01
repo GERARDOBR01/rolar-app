@@ -17,6 +17,7 @@ export const SPRITE_STAND = 84;
 
 /** Las letras de cada material, del tono de línea al brillo. */
 export const SPRITE_LETTERS = {
+  wrap: '()[]{}',
   skin: 'aAbBcC',
   hair: 'hHiIjJ',
   gi: 'gGfFvV',

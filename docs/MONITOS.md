@@ -8,7 +8,8 @@ corrige este archivo.
 
 - El motor es `tools/monito/volumen.mjs`: formas en 3D, luz y redondeo a pixeles. El cuerpo y las poses están en
   `tools/monito/sprites.mjs`.
-- `node tools/monito/sprites.mjs` escribe `apps/mobile/src/figures/sprites.ts`. **Nunca se edita a mano.** Con `--ver`
+- `node tools/monito/sprites.mjs` escribe `apps/mobile/src/figures/sprites.ts`. **Nunca se edita a mano.** También
+  escribe `hair.ts` (peinados) y `look.ts` (la postura de cargado y las vendas, [0087](decisions/0087-hoy-inmersiva.md)); tarda unos minutos. Con `--ver`
   hace además `sprites.html`; con `--ver --quietos` o `--ver --solo=push`, más rápido y sin tocar la app.
 - Los colores no van en el dibujo: los pone `spritePalette(belt)` en `theme.ts`. La cinta es la del usuario.
 
@@ -30,7 +31,7 @@ corrige este archivo.
 
 ## 4. El movimiento
 
-- `build(t)`: `t` va de 0 (la pose quieta) a 1 (la otra punta). El cuadro 0 es el que se ve cuando no se mueve.
+- `build(t, low)`: `low` es 1 si viene cargado. `t` va de 0 (la pose quieta) a 1 (la otra punta). El cuadro 0 es el que se ve cuando no se mueve.
 - Los pies apoyados no se mueven entre cuadros. El ritmo de cada pose está en `PACE` (`Sprite.tsx`).
 
 ## 5. Nada flota: la regla del suelo

@@ -14,7 +14,7 @@ import { plainError } from '../src/lib/plain-error';
  * Otros mundos, para el robot de la oficina Técnica (tools/oficinas/tecnica/robot.mjs), que los pone antes de abrir la app:
  * cuánto tarda la red (ms), si no hay señal, y cuántos días de historia trae la cuenta (0: recién creada).
  */
-const mundo = globalThis as unknown as { __RED?: number; __SIN_RED?: boolean; __DIAS?: number; __SOLO?: 'gym' | 'bjj'; __CINTA?: string; __NACIO?: number | null; __TABLAS?: unknown; __PERMISO?: number; __TUTOR?: string; __VENCIDA?: boolean; __CUENTA?: () => unknown };
+const mundo = globalThis as unknown as { __RED?: number; __SIN_RED?: boolean; __DIAS?: number; __SOLO?: 'gym' | 'bjj'; __CINTA?: string; __NACIO?: number | null; __TABLAS?: unknown; __PERMISO?: number; __TUTOR?: string; __VENCIDA?: boolean; __CUENTA?: () => unknown; __TORNEO?: number; __DOLOR?: string[] };
 const red = () => mundo.__RED ?? 60;
 
 type Row = Record<string, unknown>;
@@ -78,13 +78,17 @@ function seed(): Record<string, Row[]> {
   // a mano que ya pasó (antes tapaba el de hoy y Hoy proponía gym) y la espalda anotada una sola vez hace 8 días (antes
   // decía «Llevas 9 días»; ahora pregunta si sigue).
   const fallos = today === ESCENA_FALLOS;
+  const torneo = mundo.__TORNEO ?? (today === ESCENA_TORNEO ? 21 : null);
   return {
     gym_sessions: gym.reverse(),
     bjj_sessions: bjj.reverse(),
     parses: [],
-    profiles: [{ user_id: USER_ID, next_bjj_on: fallos ? addDays(today, -5) : null, next_bjj_kind: fallos ? 'sparring' : null, tournament_on: null }],
+    profiles: [{ user_id: USER_ID, next_bjj_on: fallos ? addDays(today, -5) : null, next_bjj_kind: fallos ? 'sparring' : null, tournament_on: torneo === null ? null : addDays(today, torneo) }],
     checkins: [],
-    pains: fallos ? [{ id: id('pain'), user_id: USER_ID, joint: 'lower_back', level: 2, started_on: addDays(today, -8), ended_on: null }] : [],
+    // __DOLOR: lo que te duele desde ayer.
+    pains: fallos
+      ? [{ id: id('pain'), user_id: USER_ID, joint: 'lower_back', level: 2, started_on: addDays(today, -8), ended_on: null }]
+      : (mundo.__DOLOR ?? []).map((joint) => ({ id: id('pain'), user_id: USER_ID, joint, level: 2, started_on: addDays(today, -1), ended_on: null })),
     user_exercises: [],
     user_routines: [],
     recordings: [],
@@ -103,6 +107,9 @@ function seed(): Record<string, Row[]> {
 const USER_ID = '00000000-0000-4000-8000-000000000001';
 /** El día en que el recorrido revisa los fallos del 5 de diciembre (un martes, día de jiu jitsu). */
 const ESCENA_FALLOS = '2026-12-15';
+/** El día en que estás en campamento (un miércoles): torneo a tres semanas y un peso al que llegar. En el robot, `__TORNEO` (en cuántos días). */
+const ESCENA_TORNEO = '2026-12-16';
+const enCampamento = mundo.__TORNEO !== undefined || today === ESCENA_TORNEO;
 const tables = seed();
 // Para que el robot cuente qué llegó a la nube.
 mundo.__TABLAS = tables;
@@ -121,8 +128,9 @@ let user = {
     // Con la política anterior: así se ve que la app avisa el cambio (tools/prueba/recorrido.sh).
     prefs: {
       // De antes: con la hora de ahora, al recargar la «nube» siempre era más nueva y borraba lo que acababas de elegir.
-      at: Date.parse(at(addDays(today, -60), 12)),
-      prefs: { onboarded: true, welcome: 2, belt: mundo.__CINTA ?? 'blue', policy: POLICY_VERSION - 1, guardianAt: mundo.__TUTOR ?? null, athlete: { height_cm: null, born_year: mundo.__NACIO === undefined ? 1995 : mundo.__NACIO, sex: null, division: null, custom_limit_kg: null, custom_ruleset: null, weight_goal: 'keep' }, mode: 'sheet', gymDays: [1, 3, 5], bjj: { days: [2, 4], kind: 'mixed' } },
+      // En campamento sí gana: el peso al que quieres llegar lo trae la nube, aunque en el teléfono ya hayas tocado algo.
+      at: Date.parse(at(addDays(today, enCampamento ? 0 : -60), 1)),
+      prefs: { onboarded: true, welcome: 2, belt: mundo.__CINTA ?? 'blue', policy: enCampamento ? POLICY_VERSION : POLICY_VERSION - 1, guardianAt: mundo.__TUTOR ?? null, athlete: { height_cm: enCampamento ? 175 : null, born_year: mundo.__NACIO === undefined ? 1995 : mundo.__NACIO, sex: null, division: enCampamento ? 'custom' : null, custom_limit_kg: enCampamento ? 77.5 : null, custom_ruleset: null, weight_goal: 'keep' }, mode: 'sheet', gymDays: [1, 3, 5], bjj: { days: [2, 4], kind: 'mixed' } },
     },
   } as Row,
 };

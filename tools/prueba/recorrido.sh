@@ -70,8 +70,8 @@ escribe() { local first=1; for line in "$@"; do [ $first = 1 ] || adb shell inpu
 # El lugar que se ve («Lugar: Miami»), y que dos días del mismo tipo no lo repitan.
 lugar() { leer; python3 "$AQUI/ui.py" empieza "Lugar:" ui.xml || true; }
 distintos() { [ -n "$1" ] && [ "$1" != "$2" ] || { echo "::error::Se repitió el lugar ($3): «$1» y «$2»."; exit 1; }; }
-# El monito que se ve (su etiqueta de accesibilidad).
-monito() { leer; python3 "$AQUI/ui.py" empieza "Tu monito" ui.xml || true; }
+# El Atleta que se ve (su etiqueta de accesibilidad: qué hace y cómo viene).
+monito() { leer; python3 "$AQUI/ui.py" empieza "Tu Atleta" ui.xml || true; }
 # Desliza a la izquierda en la parte de arriba (la escena o el disco) y revisa que cambie el monito.
 desliza() {
   local antes despues

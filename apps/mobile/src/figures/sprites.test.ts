@@ -1,11 +1,15 @@
 // Los monitos son datos generados (tools/monito/sprites.mjs): estas pruebas cuidan que la app los pueda pintar.
+import { FRESH, type AthleteLook } from '@rolar/core';
 import { describe, expect, it, vi } from 'vitest';
 
 import { applyPatch, unpackFrame } from '../lib/sprite-grid';
+import { frameCount, pathsOf, rowsOf } from '../lib/sprite-rows';
 
 import { HAIR, HAIR_STYLES } from './hair';
+import { LOADED, LOADED_HAIR, WRAPS } from './look';
 import { THING_GRID, THING_SPOTS, THINGS } from './keepsakes';
 
+import type { Pose } from './index';
 import { SPRITE_LETTERS, SPRITES } from './sprites';
 
 // theme.ts usa React Native para los estilos; aquí solo importan sus colores.
@@ -110,6 +114,79 @@ describe('tu Atleta', () => {
         expect(light(p[SPRITE_LETTERS.skin[3]!]!) - light(p.o!)).toBeGreaterThan(50);
       }
   });
+});
+
+describe('cómo viene tu Atleta (decisión 0087)', () => {
+  const poses = Object.keys(SPRITES) as Pose[];
+  const loaded: AthleteLook = { loaded: true, wraps: [] };
+  const framesOf = (pose: Pose, bearing: AthleteLook, cut: (typeof HAIR_STYLES)[number] = 'copete') => Array.from({ length: frameCount(pose, bearing) }, (_, k) => rowsOf(pose, k, cut, bearing));
+  const head = (rows: readonly string[], letters: string) => rows.findIndex((row) => [...row].some((c) => letters.includes(c)));
+  const wrapped = (rows: readonly string[]) => rows.join('').split('').filter((c) => SPRITE_LETTERS.wrap.includes(c)).length;
+
+  for (const pose of poses) {
+    const s = SPRITES[pose];
+    it(`${pose}, cargado: del mismo tamaño, con aire, en su piso y con color, con cualquier peinado`, () => {
+      expect(frameCount(pose, loaded)).toBeGreaterThanOrEqual(2);
+      expect(frameCount(pose, loaded)).toBeLessThanOrEqual(3);
+      for (const cut of HAIR_STYLES)
+        for (const rows of framesOf(pose, loaded, cut)) {
+          expect(rows).toHaveLength(s.h);
+          expect(rows[0]).toMatch(/^\.+$/);
+          expect(rows[s.h - 1]).toMatch(/^\.+$/);
+          for (const row of rows) {
+            expect(row).toHaveLength(s.w);
+            expect(row).toMatch(/^\.[^\d~:/]*\.$/);
+          }
+          expect(rows[s.ground - 1]).toMatch(/[^.]/);
+          for (const row of rows.slice(s.ground)) expect(row).toMatch(/^\.+$/);
+          for (const c of new Set(rows.join('').replace(/\./g, ''))) expect(spritePalette('blue')[c], `«${c}»`).toMatch(/^#[0-9A-F]{6}$/i);
+        }
+    });
+
+    it(`${pose}, cargado: la cabeza va apenas más baja, y cada peinado cambia el dibujo`, () => {
+      const drop = head(rowsOf(pose, 0, 'copete', loaded), SPRITE_LETTERS.hair) - head(rowsOf(pose, 0), SPRITE_LETTERS.hair);
+      expect(drop).toBeGreaterThanOrEqual(1);
+      expect(drop).toBeLessThanOrEqual(6);
+      for (const cut of HAIR_STYLES) if (cut !== 'copete') expect(LOADED_HAIR[cut][pose].every(Boolean), cut).toBe(true);
+    });
+
+    it(`${pose}: las nueve vendas se ven en cada cuadro, sin salirse del cuerpo`, () => {
+      for (const bearing of [FRESH, loaded])
+        for (const joint of Object.keys(WRAPS.fresh[pose]) as AthleteLook['wraps']) {
+          expect(WRAPS[bearing.loaded ? 'loaded' : 'fresh'][pose][joint]).toHaveLength(frameCount(pose, bearing));
+          framesOf(pose, { ...bearing, wraps: [joint] }).forEach((rows, k) => {
+            const before = rowsOf(pose, k, 'copete', bearing);
+            expect(wrapped(rows), `${joint} ${bearing.loaded ? 'cargado' : 'fresco'} ${k}`).toBeGreaterThanOrEqual(8);
+            // La silueta es la misma: la venda solo cambia pixeles que ya eran cuerpo.
+            expect(rows.map((r) => r.replace(/[^.]/g, 'x'))).toEqual(before.map((r) => r.replace(/[^.]/g, 'x')));
+          });
+        }
+    });
+  }
+
+  it('van las nueve zonas del catálogo', () =>
+    expect(Object.keys(WRAPS.fresh.push).sort()).toEqual(['ankle', 'elbow', 'hand', 'hip', 'knee', 'lower_back', 'neck', 'shoulder', 'wrist']));
+
+  it('pintar con venda o cargado en Hoy no cambia un sello', () => {
+    const before = JSON.stringify(pathsOf('legs', 0, 0.02, 'chino'));
+    pathsOf('legs', 0, 0.02, 'chino', { loaded: false, wraps: ['knee'] });
+    pathsOf('legs', 0, 0.02, 'chino', { loaded: true, wraps: ['knee', 'shoulder'] });
+    expect(JSON.stringify(pathsOf('legs', 0, 0.02, 'chino'))).toBe(before);
+    expect(wrapped(rowsOf('legs', 0, 'chino'))).toBe(0);
+    // Y al revés: el que ya se pintó sin venda no se la quita al de Hoy.
+    expect(wrapped(rowsOf('legs', 0, 'chino', { loaded: false, wraps: ['knee'] }))).toBeGreaterThan(0);
+  });
+
+  it('la venda se distingue de las cuatro pieles, del kimono y de la ropa', () => {
+    const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+    const apart = (a: string, b: string) => Math.hypot(...rgb(a).map((v, i) => v - rgb(b)[i]!));
+    for (const skin of SKIN_TONES) {
+      const p = spritePalette('white', skin);
+      for (const other of ['skin', 'gi', 'tank', 'shorts', 'band'] as const) expect(apart(p[SPRITE_LETTERS.wrap[3]!]!, p[SPRITE_LETTERS[other][3]!]!), `${skin} ${other}`).toBeGreaterThan(70);
+    }
+  });
+
+  it('lo nuevo pesa menos de 90 KB', () => expect(JSON.stringify([LOADED, LOADED_HAIR, WRAPS]).length).toBeLessThan(90_000));
 });
 
 describe('los recuerdos', () => {

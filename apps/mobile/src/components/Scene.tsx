@@ -1,7 +1,7 @@
 // Los lugares (decisión 0029): una escena con luz y profundidad (decisión 0068) y tu monito parado en ella. Qué escena sale hoy lo decide
 // lib/scenes.ts; el monito, lo que toca. Si no cabe entera, se recorta el cielo: el piso, el monito y lo de abajo siempre
 // se ven.
-import { KEEPSAKES, type Belt, type Keepsake, type SceneKind } from '@rolar/core';
+import { KEEPSAKES, type AthleteLook, type Belt, type Keepsake, type SceneKind } from '@rolar/core';
 import { Image } from 'expo-image';
 import { useEffect, useRef, type ComponentRef, type ReactNode } from 'react';
 import { ScrollView, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
@@ -90,6 +90,7 @@ export function SceneView({
   width,
   height,
   moving,
+  bearing,
   style,
 }: {
   scene: Scene;
@@ -99,6 +100,7 @@ export function SceneView({
   height: number;
   /** El monito hace su movimiento. */
   moving?: boolean;
+  bearing?: AthleteLook;
   style?: StyleProp<ViewStyle>;
 }) {
   const Figure = moving ? MovingSprite : Sprite;
@@ -106,7 +108,7 @@ export function SceneView({
   return (
     <View style={[{ width, height, overflow: 'hidden' }, style]}>
       <Backdrop scene={scene} width={width} height={height} />
-      <Figure pose={pose} belt={belt} px={spot.px} style={{ position: 'absolute', left: spot.left, top: spot.top }} />
+      <Figure pose={pose} belt={belt} px={spot.px} bearing={bearing} style={{ position: 'absolute', left: spot.left, top: spot.top }} />
     </View>
   );
 }
@@ -119,6 +121,7 @@ export function SceneView({
 export function SceneHero({
   scene,
   poses,
+  bearings,
   at,
   onAt,
   belt,
@@ -135,6 +138,8 @@ export function SceneHero({
   cat: boolean;
   /** El monito de cada opción del día, en orden. */
   poses: Pose[];
+  /** Cómo viene en cada una, en el mismo orden. */
+  bearings: AthleteLook[];
   at: number;
   onAt: (n: number) => void;
   belt: Belt;
@@ -168,7 +173,7 @@ export function SceneHero({
           const spot = spriteSpot(scene, pose, width, height, clear);
           return (
             <View key={k} style={{ width, height }}>
-              <MovingSprite pose={pose} belt={belt} px={spot.px} style={{ position: 'absolute', left: spot.left, top: spot.top }} />
+              <MovingSprite pose={pose} belt={belt} px={spot.px} bearing={bearings[k]} run={k === at} style={{ position: 'absolute', left: spot.left, top: spot.top }} />
             </View>
           );
         })}

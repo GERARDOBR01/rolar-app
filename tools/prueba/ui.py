@@ -2,7 +2,7 @@
 
 Uso: python3 ui.py donde "Texto" ui.xml   → imprime «x y» del centro (sale con 1 si no está)
      python3 ui.py hay "Texto" ui.xml     → sale con 0 si está, 1 si no
-     python3 ui.py empieza "Tu monito" ui.xml → imprime la etiqueta visible que empieza así (la del monito en pantalla)
+     python3 ui.py empieza "Tu Atleta" ui.xml → imprime la etiqueta visible que empieza así (la del Atleta en pantalla)
      python3 ui.py campo 1 ui.xml        → imprime «x y» del primer campo de texto (2, el segundo…)
      python3 ui.py sinnombre - ui.xml     → imprime lo que se toca y el lector de pantalla no sabría decir qué es
      python3 ui.py contiene "Llevas" ui.xml → sale con 0 si algún texto lo contiene

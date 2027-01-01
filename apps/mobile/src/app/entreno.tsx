@@ -63,6 +63,8 @@ import {
   tiredNote,
   toggleDone,
   trainsYoung,
+  FRESH,
+  wrapsOf,
   YOUNG_LINE,
   type Draft,
   type GymActivity,
@@ -469,6 +471,10 @@ export default function Entreno() {
         ...(ramp && { ejercicio: ramp.exercise_id, series: ramp.sets.map((s) => `${s.reps} con ${s.weight} ${ramp.unit}`).join(', ') + '.' }),
       },
     });
+  // En la hoja nunca va cargado: ya estás entrenando. Lo que duele sí se ve, salvo en un día de alarma o enfermo (decisión 0087).
+  const resting = prefs.alarm?.day === localDate(new Date(now)) || (!!prefs.sick && !prefs.sick.until);
+  const wraps = sheet && !resting ? wrapsOf(openPains().map((x) => ({ joint: x.joint, level: x.level, since: x.started_on }))) : [];
+  const bearing = wraps.length ? { loaded: false, wraps } : FRESH;
   const touched = acting ? draft.log.exercises[acting.i] : undefined;
   // Los de la serie que sigue; con la hoja, que no marca series, los de la primera.
   const touchedPlates = touched && marks ? barPlates(touched.sets.find((_, j) => !draft.done[acting!.i]?.[j]) ?? touched.sets[0], touched.exercise_id, prefs.gear) : null;
@@ -477,7 +483,7 @@ export default function Entreno() {
     <View style={styles.screen}>
       {sheet ? (
         <Cartel tone={tone} style={[styles.sheetHead, { paddingTop: insets.top + space.md }]}>
-          <Persona pose={draft.focus ?? 'push'} tone={tone} width={104} />
+          <Persona pose={draft.focus ?? 'push'} bearing={bearing} tone={tone} width={104} />
           <View style={styles.sheetTitles}>
             <Text accessibilityRole="header" maxFontSizeMultiplier={1.15} style={styles.sheetTitle}>
               {draft.focus ? title : (sessionTitle(draft.log.exercises) ?? title)}

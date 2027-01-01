@@ -7,7 +7,7 @@
 
 /** Las letras de cada material, del más oscuro (línea) al más claro (brillo). Sin números: al guardar, son conteos. */
 export const LETTERS = {
-  skin: 'aAbBcC', hair: 'hHiIjJ', gi: 'gGfFvV', belt: 'eEdDyY', tank: 'tTuUxX', shorts: 'sSrRqQ', shoe: 'wWzZ+*', band: 'nNmMlL', iron: 'pPkK=#', steel: '?!@$%&',
+  wrap: '()[]{}', skin: 'aAbBcC', hair: 'hHiIjJ', gi: 'gGfFvV', belt: 'eEdDyY', tank: 'tTuUxX', shorts: 'sSrRqQ', shoe: 'wWzZ+*', band: 'nNmMlL', iron: 'pPkK=#', steel: '?!@$%&',
 };
 export const OUTLINE = 'o';
 export const EMPTY = '.';
@@ -83,11 +83,14 @@ const SHARP = { iron: 0.55, steel: 0.8, hair: 0.35, shoe: 0.2, skin: 0.1 };
 const STEPS = [0.27, 0.45, 0.68, 0.87];
 
 /**
- * Grupos: { name, k (qué tan suave se unen sus formas), shapes, mat o paint(x, y, z) }. Entre grupos hay línea; dentro, no.
+ * Grupos: { name, k (qué tan suave se unen sus formas), shapes, mat o paint(x, y, z), zone(x, y, z) }. Entre grupos hay línea; dentro, no.
+ * `zone`: el nombre de la parte donde cae ese punto (la rodilla), o null. No cambia el dibujo: deja saber qué pixeles son de ella.
  * `view`: { w, h, floor (fila del piso), cx (columna del centro), yaw, pitch (grados), scale }.
  * `marks`: [punto 3D, grupo, dibujo de letras]: la cara, que a este tamaño se pone pixel por pixel.
  */
-export function render(groups, view, marks = []) {
+export const render = (groups, view, marks = []) => renderZones(groups, view, marks).rows;
+/** Lo mismo, y además de qué parte es cada pixel y con qué tono quedó: { rows, spots: [{ x, y, zone, tone }] }. */
+export function renderZones(groups, view, marks = []) {
   const { w, h, floor, cx, yaw = 0, pitch = 8, scale = 1 } = view;
   const [cy, sy] = [Math.cos((yaw * Math.PI) / 180), Math.sin((yaw * Math.PI) / 180)];
   const [cp, sp] = [Math.cos((pitch * Math.PI) / 180), Math.sin((pitch * Math.PI) / 180)];
@@ -126,7 +129,7 @@ export function render(groups, view, marks = []) {
         const lam = Math.max(0, dot(n, light));
         const spec = Math.pow(Math.max(0, dot(n, half)), 26) * (SHARP[mat] ?? 0);
         const l = ((0.2 + 0.72 * lam * (0.35 + 0.65 * shade) + 0.12 * Math.max(0, dot(n, fill)) + 0.1 * Math.max(0, n[1])) * (1 - 0.5 * cl(ao)) + spec * shade) * (g.lit ?? 1);
-        return { g: gi, mat, l, t };
+        return { g: gi, mat, l, t, zone: g.zone?.(...p) ?? null };
       }
       t += d * 0.9;
     }
@@ -143,12 +146,13 @@ export function render(groups, view, marks = []) {
       const r = shoot(x + (i + 0.5) / N, y + (j + 0.5) / N);
       if (!r) continue;
       hits++;
-      const key = `${r.g}|${r.mat}`, c = by.get(key) ?? { g: r.g, mat: r.mat, l: 0, t: 0, n: 0 };
+      const key = `${r.g}|${r.mat}`, c = by.get(key) ?? { g: r.g, mat: r.mat, l: 0, t: 0, n: 0, zones: {} };
       c.l += r.l; c.t += r.t; c.n++;
+      if (r.zone) c.zones[r.zone] = (c.zones[r.zone] ?? 0) + 1;
       by.set(key, c);
     }
     const best = [...by.values()].sort((a, b) => b.n - a.n)[0];
-    cells.push(hits >= 5 && best ? { g: best.g, mat: best.mat, t: best.t / best.n, tone: 1 + STEPS.filter((s) => best.l / best.n >= s).length } : null);
+    cells.push(hits >= 5 && best ? { g: best.g, mat: best.mat, t: best.t / best.n, tone: 1 + STEPS.filter((s) => best.l / best.n >= s).length, zone: Object.entries(best.zones).find(([, n]) => n > best.n / 2)?.[0] ?? null } : null);
   }
   const at = (x, y) => (x < 0 || y < 0 || x >= w || y >= h ? null : cells[y * w + x]);
   const N4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
@@ -159,7 +163,7 @@ export function render(groups, view, marks = []) {
     const near4 = N4.map(([a, b]) => at(x + a, y + b)).filter((q) => q && q.mat === c.mat && q.g === c.g);
     if (near4.length >= 3 && !near4.some((q) => q.tone === c.tone)) c.tone = near4.map((q) => q.tone).sort()[near4.length >> 1];
   }
-  const rows = [];
+  const rows = [], spots = [];
   for (let y = 0; y < h; y++) {
     let row = '';
     for (let x = 0; x < w; x++) {
@@ -168,6 +172,7 @@ export function render(groups, view, marks = []) {
       // Otra parte más cerca me tapa: mi orilla va en el tono de línea, no en negro. Así se separan sin verse recortadas.
       const line = N4.some(([a, b]) => { const q = at(x + a, y + b); return q && q.g !== c.g && (groups[q.g].over ?? 0) >= (groups[c.g].over ?? 0) && c.t - q.t > 1.1; });
       row += LETTERS[c.mat][line ? 0 : c.tone];
+      if (c.zone) spots.push({ x, y, zone: c.zone, tone: line ? 0 : c.tone });
     }
     rows.push(row);
   }
@@ -185,5 +190,5 @@ export function render(groups, view, marks = []) {
   const edges = { arriba: done[0], abajo: done[h - 1], izquierda: done.map((r) => r[0]).join(''), derecha: done.map((r) => r[w - 1]).join('') };
   const touched = Object.entries(edges).filter(([, l]) => l.replace(/\./g, '')).map(([n]) => n);
   if (touched.length) throw new Error(`El dibujo toca el borde (${touched.join(', ')}): agranda la cuadrícula o mueve las partes.`);
-  return done;
+  return { rows: done, spots };
 }

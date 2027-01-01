@@ -226,6 +226,8 @@ const SPRITE_RAMPS: Record<Exclude<keyof typeof SPRITE_LETTERS, 'belt'>, readonl
   band: ['#8A2410', '#B83418', '#E04A22', '#FF6A3C', '#FF9468', '#FFC4A0'],
   iron: ['#1B1026', '#2C2036', '#423449', '#5E4E62', '#857484', '#BBAAB2'],
   steel: ['#5A4658', '#7E6A78', '#A8949C', '#CDBCBC', '#EEE2D8', '#FFFFFF'],
+  // La venda: celeste, como la cinta elástica de los torneos. Se distingue de las cuatro pieles, del kimono, de la ropa y del naranja del cinturón.
+  wrap: ['#173A5E', '#2A6E9E', '#4BA3D3', '#7CC8EC', '#A9E0F7', '#DDF5FD'],
 };
 const SPRITE_OUTLINE = '#1B1026';
 
