@@ -23,6 +23,8 @@ import {
   hasStarted,
   isLeftOpen,
   isUntouched,
+  begin,
+  isUnderway,
   reopened,
   draftUpdateSet,
   emptyDraft,
@@ -71,7 +73,7 @@ describe('rutina guiada', () => {
     const d = markAllDone(draftFromRoutine(routine, 's1', new Date(NOW - 2 * 60_000).toISOString()));
     const r = draftToLog(d, NOW);
     expect(r.ok && r.log.duration_min).toBeUndefined();
-    const long = draftToLog(markAllDone(draftFromRoutine(routine, 's1', new Date(NOW - 45 * 60_000).toISOString())), NOW);
+    const long = draftToLog(markAllDone(begin(draftFromRoutine(routine, 's1', new Date(NOW - 50 * 60_000).toISOString()), NOW - 45 * 60_000)), NOW);
     expect(long.ok && long.log.duration_min).toBe(45);
   });
 
@@ -466,6 +468,37 @@ describe('mirar la hoja no es empezar', () => {
   it('si deshaces lo que hiciste, vuelve a estar sin tocar', () => {
     expect(isUntouched(toggleDone(toggleDone(hoja, 0, 0), 0, 0))).toBe(true);
     expect(isUntouched(stopCorrecting(guardada(startCorrecting(hoja)))!)).toBe(true);
+  });
+  it('«Iniciar entreno»: el tiempo corre desde ahí, queda guardado y un segundo toque no lo reinicia', () => {
+    const at = Date.parse(START) + 25 * 60_000;
+    const ya = begin(hoja, at);
+    expect([ya.started_at, ya.begun_at]).toEqual([new Date(at).toISOString(), new Date(at).toISOString()]);
+    expect([isUntouched(guardada(ya)), hasStarted(guardada(ya), at), isUnderway(guardada(ya))]).toEqual([false, true, true]);
+    expect(begin(ya, at + 60_000)).toBe(ya);
+    // Guardar mide desde que la iniciaste, no desde que la abriste.
+    const r = draftToLog(markAllDone(ya), at + 40 * 60_000);
+    expect(r.ok && r.log.duration_min).toBe(40);
+  });
+  it('iniciar no le cambia la hora a uno que ya iba, ni el día al de ayer', () => {
+    const at = Date.parse(START) + 50 * 60_000;
+    const { as: _, ...opened } = hoja.opened!;
+    for (const d of [toggleDone(hoja, 0, 0), { ...hoja, opened }]) expect(begin(d, at)).toBe(d);
+    expect(begin(hoja, Date.parse(START) + 24 * 3_600_000)).toBe(hoja);
+  });
+  it('sin iniciarla se guarda sin duración: abrirla a las 6 y guardarla a las 9 no fueron tres horas', () => {
+    const at = Date.parse(START) + 180 * 60_000;
+    for (const d of [markAllDone(hoja), startCorrecting(hoja)]) {
+      const r = draftToLog(guardada(d), at);
+      expect(r.ok && r.log.duration_min).toBeUndefined();
+    }
+    expect(stopCorrecting(startCorrecting(hoja))).not.toHaveProperty('untimed');
+    // Serie por serie, sí: ahí se marcó mientras pasaba.
+    const r = draftToLog(toggleDone(hoja, 0, 0), Date.parse(START) + 40 * 60_000);
+    expect(r.ok && r.log.duration_min).toBe(40);
+  });
+  it('moverle algo no es entrenar; marcar una serie o corregir, sí', () => {
+    expect([isUnderway(hoja), isUnderway(draftAddSet(hoja, 0)), isUnderway(draftSetFeel(hoja, 0, 'easy'))]).toEqual([false, false, false]);
+    for (const d of [toggleDone(hoja, 0, 0), startCorrecting(hoja), emptyDraft('m', START)]) expect(isUnderway(d)).toBe(true);
   });
   it('a mano, corrigiendo una sesión o de una versión anterior, cuenta como empezado', () => {
     const { as: _, ...opened } = hoja.opened!;

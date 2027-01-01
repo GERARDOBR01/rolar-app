@@ -24,6 +24,8 @@ import {
   foodPlan,
   healthNotice,
   isLeftOpen,
+  isUnderway,
+  sessionClock,
   dayMonth,
   JOINT,
   localDate,
@@ -59,8 +61,7 @@ import {
   YOUNG_LINE,
 } from '@rolar/core';
 import { randomUUID } from 'expo-crypto';
-import { router, useFocusEffect } from 'expo-router';
-import { setStatusBarStyle } from 'expo-status-bar';
+import { router } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import { Pressable, RefreshControl, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaFrame, useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -98,6 +99,7 @@ import { useKeepsakes, useKeepsakesFrom } from '@/lib/keepsakes';
 import { readPrefs, useLook, usePrefs, WELCOME_VERSION } from '@/lib/prefs';
 import { sceneFor } from '@/lib/scenes';
 import { useSession } from '@/lib/session';
+import { useStatusBar } from '@/lib/status-bar';
 import { useTemplates } from '@/lib/templates';
 import { describe, type Upload } from '@/lib/upload-steps';
 import { useUploads } from '@/lib/uploads';
@@ -346,13 +348,7 @@ export default function Hoy() {
   // Sobre la escena, la hora va del color que más se lee en ella (`dark`, medido al generarla), también en
   // modo oscuro. Al salir, como siempre.
   const onDark = Boolean(lugares && light?.dark);
-  useFocusEffect(
-    useCallback(() => {
-      if (!lugares) return;
-      setStatusBarStyle(onDark ? 'light' : 'dark');
-      return () => setStatusBarStyle('auto');
-    }, [lugares, onDark]),
-  );
+  useStatusBar(!lugares ? null : onDark ? 'light' : 'dark');
 
   return (
     <View style={styles.screen}>
@@ -478,6 +474,7 @@ export default function Hoy() {
         {draft && !alarmed ? (
           <InProgress
             draft={draft}
+            now={now}
             pose={firstPose ?? 'push'}
             bearing={bearings[0]}
             tone={tone}
@@ -809,10 +806,13 @@ function Today({
 }
 
 /** Un entreno empezado y sin guardar. «Seguir» va en la barra (components/TabBar.tsx), en cualquier pestaña. */
-function InProgress({ draft, pose, bearing, tone, hero, left, onDrop }: { draft: Draft; /** La del monito: descansa si hoy no se entrena. */ pose: Pose; bearing?: AthleteLook; tone: Tone; hero: boolean; /** «ayer», si se quedó abierto de otro día. */ left: string | null; onDrop: () => void }) {
+function InProgress({ draft, now, pose, bearing, tone, hero, left, onDrop }: { draft: Draft; /** La del monito: descansa si hoy no se entrena. */ pose: Pose; bearing?: AthleteLook; tone: Tone; hero: boolean; now: number; /** «ayer», si se quedó abierto de otro día. */ left: string | null; onDrop: () => void }) {
   const styles = useStyles();
   const size = useHero();
   const p = progressOf(draft);
+  // Serie por serie no hay «Iniciar»: abrirlo y moverle ya es entrenar.
+  const [{ mode }] = usePrefs();
+  const underway = isUnderway(draft) || mode !== 'sheet';
   return (
     <View>
       {hero && (
@@ -821,7 +821,7 @@ function InProgress({ draft, pose, bearing, tone, hero, left, onDrop }: { draft:
         </View>
       )}
       <Cartel tone={tone} style={hero && styles.cartelLoose}>
-        <Text style={styles.kicker}>{left ? 'Se quedó sin guardar' : draft.source === 'manual' ? 'Sesión escrita a mano' : 'Entreno en curso'}</Text>
+        <Text style={styles.kicker}>{left ? 'Se quedó sin guardar' : draft.source === 'manual' ? 'Sesión escrita a mano' : underway ? 'Entreno en curso' : 'Tu hoja, con cambios'}</Text>
         <Text accessibilityRole="header" style={styles.title}>
           {draftTitle(draft) ?? (exerciseList(draft.log.exercises.map((e) => e.exercise_id)) || 'Sin ejercicios aún')}
         </Text>
@@ -835,7 +835,7 @@ function InProgress({ draft, pose, bearing, tone, hero, left, onDrop }: { draft:
           </>
         ) : draft.source === 'guided' ? (
           <Text style={styles.reason}>
-            {p.done} de {p.total} series.
+            {p.done > 0 ? `${p.done} de ${p.total} series.` : underway ? sessionClock(draft.started_at, now) || 'Empezaste hoy.' : 'Todavía no lo inicias.'}
           </Text>
         ) : null}
       </Cartel>

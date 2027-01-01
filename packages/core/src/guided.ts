@@ -61,6 +61,10 @@ export interface Draft {
   correcting?: true;
   /** Las marcas de antes de «Cambió algo», mientras no corrijas nada: con ellas se regresa a la hoja. */
   before?: boolean[][];
+  /** Cuándo tocaste «Iniciar entreno» (decisión 0093). Falta si no lo has tocado, aunque ya le hayas movido algo. */
+  begun_at?: string;
+  /** La guardaste sin iniciarla: no se sabe cuánto tardaste, y desde que la abriste no es (pudo ser para verla). */
+  untimed?: true;
   /** La hoja como abrió, para saber qué le cambiaste tú (keep.ts). Falta en los de antes y en lo escrito a mano. */
   opened?: OpenedSheet;
   /** De qué renglón de `opened` viene cada ejercicio; null, lo agregaste tú. */
@@ -130,7 +134,13 @@ export function draftFromRoutine(r: Routine, id: string, startedAt: string): Dra
 }
 
 /** La hoja que solo miraste: sin marcas, sin cambios contra cómo abrió y sin «Cambió algo». Mirarla no es empezar (decisión 0091). */
-export const isUntouched = (d: Draft): boolean => marksSets(d) && !d.correcting && !d.done.some((row) => row.some(Boolean)) && d.opened?.as === JSON.stringify(d.log);
+export const isUntouched = (d: Draft): boolean => marksSets(d) && !d.begun_at && !d.correcting && !d.done.some((row) => row.some(Boolean)) && d.opened?.as === JSON.stringify(d.log);
+
+/** «Iniciar entreno»: desde aquí corre el tiempo, no desde que abriste la hoja. Uno que ya iba, o el de otro día, conserva su hora. */
+export const begin = (d: Draft, now: number): Draft => (isUnderway(d) || isLeftOpen(d, now) ? d : { ...d, begun_at: new Date(now).toISOString(), started_at: new Date(now).toISOString() });
+
+/** Ya estás entrenando: lo iniciaste, marcaste una serie o ya lo estás corrigiendo. Una hoja con cambios, sin más, todavía no. Los de antes de «Iniciar» cuentan como empezados. */
+export const isUnderway = (d: Draft): boolean => !marksSets(d) || d.opened?.as === undefined || !!d.begun_at || !!d.correcting || d.done.some((row) => row.some(Boolean));
 
 /** Un entreno de verdad empezado, o uno de otro día por contestar: eso sí ocupa Hoy. La hoja que solo miraste hoy, no. */
 export const hasStarted = (d: Draft, now: number): boolean => !isUntouched(d) || isLeftOpen(d, now);
@@ -368,7 +378,7 @@ export function draftUpdateSession(d: Draft, patch: { session_rpe?: number; dura
 
 /** La hoja: salió como estaba. Todas las series quedan hechas, tal cual. */
 export function markAllDone(d: Draft): Draft {
-  return { ...d, done: d.log.exercises.map((ex) => ex.sets.map(() => true)) };
+  return { ...d, ...(isUnderway(d) ? {} : { untimed: true as const }), done: d.log.exercises.map((ex) => ex.sets.map(() => true)) };
 }
 
 /** La hoja: cambió algo. Todo queda hecho y desde aquí lo que agregas también. Solo se enciende una vez: no vuelve a marcar lo que desmarcaste. */
@@ -376,7 +386,7 @@ export const startCorrecting = (d: Draft): Draft => (d.correcting ? d : { ...mar
 
 /** La hoja como estaba antes de «Cambió algo», o null si ya corregiste algo. */
 export function stopCorrecting(d: Draft): Draft | null {
-  const { before, correcting: _, ...sheet } = d;
+  const { before, correcting: _, untimed: __, ...sheet } = d;
   return before ? { ...sheet, done: before } : null;
 }
 
@@ -404,11 +414,17 @@ export function nextPending(d: Draft): number | null {
  * Vacío si pasaron más de 4 horas (un entreno que se quedó abierto): ahí el reloj ya no dice nada útil.
  */
 export function sessionClock(startedAt: string, now: number): string {
+  const t = sessionTime(startedAt, now);
+  return !t ? '' : t.mins ? `${t.from} · ${t.took}` : t.from;
+}
+
+/** Lo mismo en dos partes, para enseñar en grande cuánto llevas. */
+export function sessionTime(startedAt: string, now: number): { from: string; took: string; mins: number } | null {
   const start = new Date(startedAt);
   const mins = Math.max(0, Math.floor((now - start.getTime()) / 60_000));
-  if (mins > 240) return '';
+  if (mins > 240) return null;
   const took = mins < 60 ? `${mins} min` : `${Math.floor(mins / 60)} h${mins % 60 ? ` ${mins % 60} min` : ''}`;
-  return `Empezaste a las ${start.getHours()}:${String(start.getMinutes()).padStart(2, '0')} · ${took}`;
+  return { from: `Empezaste a las ${start.getHours()}:${String(start.getMinutes()).padStart(2, '0')}`, took, mins };
 }
 
 /** Minutos desde que empezó, entre 1 y 240. */
@@ -434,7 +450,7 @@ export function draftToLog(d: Draft, now: number): Prepared {
   const log: GymLog = { ...d.log, exercises: normalizeSupersets(exercises), unknown: [] };
   // Menos de 10 minutos entre abrir y guardar no es un entreno: es anotarlo después («Salió como en la hoja» al
   // llegar a casa). Entonces la duración queda sin decir, en vez de «1 minuto».
-  if (log.duration_min === undefined && !d.editing) {
+  if (log.duration_min === undefined && !d.editing && !d.untimed) {
     const minutes = (now - Date.parse(d.started_at)) / 60_000;
     // Más de cuatro horas es que se quedó abierto y se guarda después: antes quedaba como un entreno de 240 minutos.
     if (minutes >= MIN_TIMED_MINUTES && minutes <= 240) log.duration_min = elapsedMinutes(d.started_at, now);

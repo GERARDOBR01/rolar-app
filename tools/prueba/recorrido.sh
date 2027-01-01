@@ -146,7 +146,9 @@ toca "Pierna"; contiene "Lo que la cargó"; foto como-estas-pierna; busca "Tu fu
 toca "Hoy"; dia 2026-12-02
 
 # ── Un entreno de principio a fin ──
-toca "Ver la hoja"; hay "Salió como en la hoja"; foto la-hoja
+toca "Ver la hoja"; hay "Salió como en la hoja"; hay "Iniciar entreno"; foto la-hoja
+# Modo gym (decisión 0093): el telón pasa y queda la hoja con la luz baja.
+toca "Iniciar entreno"; sleep 3; hay "Entrenando"; nohay "Iniciar entreno"; foto modo-gym
 # Cómo se sintió, desde la hoja (decisión 0036): un toque y la fila lo dice.
 toca "Press banca"; toca "Cómo se sintió"; hay "Al límite"; foto como-se-sintio; toca "Fácil"; contiene "Se sintió: fácil"; foto la-hoja-facil
 salio; sleep 3; hay "Hecho."; foto hecho

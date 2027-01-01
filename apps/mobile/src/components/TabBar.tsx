@@ -1,6 +1,6 @@
 // La barra que flota: Hoy, Mapa, Diario y Tú, y «+» para anotar lo que no salió de la hoja. Si hay un entreno empezado, queda
 // arriba de la barra con «Seguir», en cualquier pestaña (decisión 0015).
-import { draftTitle, exerciseList, progressOf, type Draft } from '@rolar/core';
+import { draftTitle, exerciseList, isUnderway, progressOf, type Draft } from '@rolar/core';
 import { router } from 'expo-router';
 import type { BottomTabBarProps } from 'expo-router/js-tabs';
 import { createContext, useContext, useEffect, useRef, useState, type ComponentRef } from 'react';
@@ -9,6 +9,7 @@ import Animated, { ReduceMotion, useAnimatedStyle, useSharedValue, withSpring } 
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
+import { usePrefs } from '@/lib/prefs';
 import { useTemplates } from '@/lib/templates';
 import { hairline, makeStyles, radius, space, SPRING, TAB_BAR, type, useTheme } from '@/theme';
 
@@ -134,7 +135,8 @@ function InProgress({ draft }: { draft: Draft }) {
   const styles = useStyles();
   const { tone } = useTheme();
   const p = progressOf(draft);
-  const what = draft.source === 'manual' ? 'Sesión escrita a mano' : 'Entreno en curso';
+  const [{ mode }] = usePrefs();
+  const what = draft.source === 'manual' ? 'Sesión escrita a mano' : isUnderway(draft) || mode !== 'sheet' ? 'Entreno en curso' : 'Tu hoja, con cambios';
   const title = draftTitle(draft) ?? (exerciseList(draft.log.exercises.map((e) => e.exercise_id)) || 'Sin ejercicios aún');
   return (
     <Pressable accessibilityRole="button" accessibilityHint="Seguir el entreno" onPress={() => router.push('/entreno')} style={({ pressed }) => [styles.live, pressed && styles.pressed]}>

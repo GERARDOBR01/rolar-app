@@ -88,12 +88,15 @@ export function sheetFor({ option, template, activities, pains, today, now, next
   return { ...withMatWork(base, { ...(size ? { size } : {}), mild: !!option.matwork, ...care, activities, pains, today, now, nextBjj, ...(exclude ? { exclude } : {}), ...(mine.fit ? { fit: mine.fit } : {}) }), ...care };
 }
 
+/** Lo que hace falta para decir cuánto tarda: sirve igual con la rutina y con la hoja ya movida. */
+type Sized = Pick<Routine, 'intensity'> & { exercises: readonly { exercise_id: string; sets: readonly unknown[] }[] };
+
 /** Lo que tarda, de 5 en 5 minutos: cada serie con su descanso y un rato para cambiar de ejercicio. Sin calentar. */
-export function sheetMinutes(r: Routine): number {
+export function sheetMinutes(r: Sized): number {
   const light = r.intensity === 'light';
   const seconds = r.exercises.reduce((n, e) => n + 90 + e.sets.length * (40 + restSeconds(e.exercise_id, light)), 0);
   return Math.max(5, Math.round(seconds / 300) * 5);
 }
 
 /** «5 ejercicios, unos 35 min». */
-export const sheetSummary = (r: Routine): string => `${r.exercises.length} ${r.exercises.length === 1 ? 'ejercicio' : 'ejercicios'}, unos ${sheetMinutes(r)} min`;
+export const sheetSummary = (r: Sized): string => `${r.exercises.length} ${r.exercises.length === 1 ? 'ejercicio' : 'ejercicios'}, unos ${sheetMinutes(r)} min`;

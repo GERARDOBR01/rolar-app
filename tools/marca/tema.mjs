@@ -13,7 +13,7 @@ export async function cargarTema(texto = fs.readFileSync(path.join(RAIZ, THEME),
   // Fuera del teléfono no hay React: solo se piden los colores.
   const hueco = { name: 'hueco', setup: (b) => {
     b.onResolve({ filter: /^react(-native)?$/ }, () => ({ path: 'hueco', namespace: 'hueco' }));
-    b.onLoad({ filter: /.*/, namespace: 'hueco' }, () => ({ contents: 'export const StyleSheet = { create: (s) => s, hairlineWidth: 1 }; export const useColorScheme = () => "light"; export const useSyncExternalStore = (_, f) => f();' }));
+    b.onLoad({ filter: /.*/, namespace: 'hueco' }, () => ({ contents: 'export const StyleSheet = { create: (s) => s, hairlineWidth: 1 }; export const useColorScheme = () => "light"; export const createContext = (v) => v; export const useContext = (v) => v; export const useSyncExternalStore = (_, f) => f();' }));
   } };
   const r = await build({ stdin: { contents: texto, loader: 'ts', resolveDir: path.join(RAIZ, path.dirname(THEME)) }, bundle: true, write: false, format: 'esm', logLevel: 'silent', plugins: [hueco] });
   return import(`data:text/javascript;base64,${Buffer.from(r.outputFiles[0].text).toString('base64')}`);

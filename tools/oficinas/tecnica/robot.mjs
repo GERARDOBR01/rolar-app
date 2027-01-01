@@ -74,8 +74,14 @@ const salio = async (page) => {
   await page.waitForTimeout(600);
   if (/¿Con cuánto\?/.test(await texto(page))) await toca(page, 'Guardar sin peso');
 };
-/** Empezar de verdad la hoja que está abierta: se toca algo de ella (cómo se sintió el primero). */
-const empieza = async (page, que = 'Press banca') => {
+/** Empezar de verdad la hoja que está abierta: el botón, y se espera a que abra el telón. */
+const empieza = async (page) => {
+  await page.waitForTimeout(900);
+  await toca(page, 'Iniciar entreno');
+  await page.waitForTimeout(1900);
+};
+/** Moverle algo sin iniciarla: cómo se sintió ese ejercicio. */
+const mueve = async (page, que = 'Press banca') => {
   await page.waitForTimeout(900);
   await page.getByText(que, { exact: true }).filter({ visible: true }).last().click({ timeout: 10_000 });
   await toca(page, 'Cómo se sintió');
@@ -129,10 +135,20 @@ const revisarCabe = () => {
   }
   // Dos botones que comparten el lugar, sin que uno viva dentro del otro. Lo de hasta abajo no cuenta: la barra flota encima.
   const libres = botones.filter((e) => e.getBoundingClientRect().bottom < innerHeight - 90);
+  // Lo que de verdad se ve: una fila que se desliza debajo del pie está tapada, no encimada.
+  const visto = (e) => {
+    const q = e.getBoundingClientRect();
+    const r = { left: q.left, right: q.right, top: q.top, bottom: q.bottom };
+    for (let a = e.parentElement; a; a = a.parentElement) if (/auto|scroll/.test(getComputedStyle(a).overflowY)) {
+      const c = a.getBoundingClientRect();
+      r.top = Math.max(r.top, c.top); r.bottom = Math.min(r.bottom, c.bottom);
+    }
+    return r;
+  };
   for (let i = 0; i < libres.length; i++) for (let j = i + 1; j < libres.length; j++) {
     const [a, b] = [libres[i], libres[j]];
     if (a.contains(b) || b.contains(a)) continue;
-    const [p, q] = [a.getBoundingClientRect(), b.getBoundingClientRect()];
+    const [p, q] = [visto(a), visto(b)];
     if (Math.min(p.right, q.right) - Math.max(p.left, q.left) > 2 && Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top) > 2) out.push(`se enciman: ${nombre(a)} y ${nombre(b)}`);
   }
   return [...new Set(out)];
@@ -771,12 +787,97 @@ const pruebas = {
     await page.waitForTimeout(900);
     await foto('hoja-rearmada');
     if (await page.getByText('Press banca', { exact: true }).filter({ visible: true }).count()) mal.push('con el hombro anotado, la hoja sigue trayendo press banca');
-    // Ya tocada, sí es un entreno en curso.
-    await empieza(page, 'Remo con barra');
+    // Movida sin iniciar: no se pierde, y Hoy no dice que entrenas. Iniciada, sí.
+    await mueve(page, 'Remo con barra');
     await toca(page, 'Volver a Hoy');
-    await espera(page, 'Entreno en curso').catch(() => mal.push('con la hoja tocada, Hoy no dice que hay un entreno en curso'));
+    await espera(page, 'Todavía no lo inicias.').catch(() => mal.push('con la hoja movida, Hoy no dice que falta iniciarla'));
+    if (/Entreno en curso/.test(await texto(page))) mal.push('mover la hoja cuenta como empezar');
+    await foto('hoy-hoja-movida');
+    await toca(page, 'Seguir');
+    await empieza(page);
+    await toca(page, 'Volver a Hoy');
+    await espera(page, 'Entreno en curso').catch(() => mal.push('con la hoja iniciada, Hoy no dice que hay un entreno en curso'));
     await context.close();
     return [...mal, ...errores];
+  },
+  async '«Iniciar entreno» pone la app en modo gym, una sola vez'(b) {
+    const mal = [];
+    /** Qué tan clara es la pantalla del entreno: el color de atrás de la lista. */
+    const oscura = (page) => page.evaluate(() => {
+      let e = [...document.querySelectorAll('*')].filter((x) => x.childElementCount === 0 && x.textContent === 'Calentar' && x.checkVisibility()).at(-1);
+      for (; e; e = e.parentElement) {
+        const [r, g, a] = (getComputedStyle(e).backgroundColor.match(/[\d.]+/g) ?? []).map(Number).filter((_, k) => k !== 2);
+        if (r !== undefined && a !== 0) return r + g < 200;
+      }
+      return null;
+    });
+    const casos = [
+      ['claro', {}, {}],
+      ['oscuro', {}, { colorScheme: 'dark' }],
+      ['letra', { __LETRA: 1.3 }, { viewport: { width: 360, height: 640 } }],
+      ['quieto', {}, { reducedMotion: 'reduce' }],
+    ];
+    for (const [cual, mundo, pantalla] of casos) {
+      const { context, page, errores, foto } = await abrir(b, { mundo, pantalla });
+      const di = (x) => mal.push(`${cual}: ${x}`);
+      await espera(page, 'Ver la hoja');
+      await toca(page, 'Ver la hoja');
+      await espera(page, /ejercicios, unos \d+ min/);
+      await page.waitForTimeout(1200);
+      if (/Empezaste a las|Entrenando/.test(await texto(page))) di('antes de iniciar ya corre el reloj');
+      if ((await oscura(page)) !== (cual === 'oscuro')) di('antes de iniciar la luz no es la del teléfono');
+      for (const x of await page.evaluate(revisarCabe)) di(`antes de iniciar, ${x}`);
+      await foto(`gym-${cual}-antes`);
+      // Con prisa: el segundo toque no guarda el entreno.
+      const caja = await page.getByRole('button', { name: 'Iniciar entreno' }).filter({ visible: true }).last().boundingBox();
+      const [x, y] = [caja.x + caja.width / 2, caja.y + caja.height / 2];
+      await page.mouse.click(x, y);
+      await page.waitForTimeout(120);
+      await page.mouse.click(x, y);
+      // A la derecha sale «Deshacer» en cuanto inicia.
+      await page.mouse.click(caja.x + caja.width - 30, y);
+      await page.mouse.click(x, y + 60);
+      await page.waitForTimeout(cual === 'quieto' ? 100 : 500);
+      const telon = /A entrenar/i.test(await texto(page));
+      if (telon === (cual === 'quieto')) di(telon ? 'con movimiento reducido sale el telón' : 'no salió el telón');
+      await foto(`gym-${cual}-telon`);
+      await page.waitForTimeout(1700);
+      await espera(page, /^Empezaste a las/).catch(() => di('no dice a qué hora empezaste, o el doble toque guardó'));
+      const t = await texto(page);
+      if (!/Entrenando/.test(t) || /Iniciar entreno|A entrenar/i.test(t)) di('no quedó en modo gym');
+      if (!(await oscura(page))) di('no bajó la luz');
+      for (const e of await page.evaluate(revisarCabe)) di(`ya iniciado, ${e}`);
+      await foto(`gym-${cual}-despues`);
+      // Se cierra la app y sigue entrenando, sin otro telón.
+      const hora = t.match(/Empezaste a las [\d:]+/)?.[0];
+      await page.goto(`${url}/entreno`);
+      await espera(page, 'Salió como en la hoja');
+      await page.waitForTimeout(600);
+      const u = await texto(page);
+      if (!u.includes(hora) || /Iniciar entreno|A entrenar/i.test(u) || !(await oscura(page))) di('al reabrir no sigue en modo gym con su hora');
+      await page.goto(url);
+      await espera(page, 'Entreno en curso');
+      await page.waitForTimeout(700);
+      await foto(`gym-${cual}-hoy`);
+      mal.push(...errores);
+      await context.close();
+    }
+    // Con el tiempo corriendo (el reloj avanza cada medio minuto), en el teléfono angosto: los minutos en grande, contados desde «Iniciar» y no desde que la abriste.
+    const { context, page, foto } = await abrir(b, { reloj: true, mundo: { __LETRA: 1.3 }, pantalla: { viewport: { width: 360, height: 640 } } });
+    await espera(page, 'Ver la hoja');
+    await context.clock.runFor(8000);
+    await toca(page, 'Ver la hoja');
+    await espera(page, 'Iniciar entreno');
+    await context.clock.runFor(10 * 60_000);
+    await toca(page, 'Iniciar entreno');
+    await espera(page, 'Entreno iniciado.').catch(() => mal.push('iniciar no ofrece deshacer'));
+    await context.clock.runFor(65 * 60_000);
+    if (/Entreno iniciado/.test(await texto(page))) mal.push('a la hora todavía ofrece deshacer el inicio');
+    await espera(page, /^1 h [45] min$/, 4000).catch(async () => mal.push(`no dice cuánto llevas: ${(await texto(page)).slice(0, 120)}`));
+    for (const x of await page.evaluate(revisarCabe)) mal.push(`con el reloj: ${x}`);
+    await foto('gym-reloj');
+    await context.close();
+    return mal;
   },
   async 'quien empieza puede decir con cuánto, y nada lo obliga'(b) {
     const mal = [];

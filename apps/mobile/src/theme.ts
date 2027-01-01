@@ -2,7 +2,7 @@
 // de hoy. En el sótano la app es ladrillo; en el tatami, verde.
 // Todo color, fuente y espacio de la app sale de aquí: cambiar la paleta es cambiar este archivo. Ver docs/ESENCIA.md.
 import type { Belt, DayPart } from '@rolar/core';
-import { useSyncExternalStore } from 'react';
+import { createContext, useContext, useSyncExternalStore } from 'react';
 import { StyleSheet, useColorScheme, type TextStyle } from 'react-native';
 
 import type { Place } from './figures/scenes';
@@ -194,9 +194,13 @@ const watchPlace = (f: () => void) => {
 };
 export const currentPlace = () => place;
 
+/** Modo gym (decisión 0093): mientras entrenas, esa pantalla va con la luz baja aunque el teléfono esté en claro. Solo la pone el entreno. */
+export const GymLight = createContext(false);
+
 export function useTheme(): Theme {
   const at = useSyncExternalStore(watchPlace, currentPlace, currentPlace);
-  return THEMES[at][useColorScheme() === 'dark' ? 'dark' : 'light'];
+  const phone = useColorScheme();
+  return THEMES[at][useContext(GymLight) || phone === 'dark' ? 'dark' : 'light'];
 }
 
 /** El color de cada cosa que se anota: el gym, ladrillo; el jiu jitsu, el verde del tapete. En sellos, aros y semanas, sin importar el lugar de hoy. */

@@ -48,6 +48,8 @@ Hoy: lo que toca y por qué ──(un botón)──► La hoja: el día entero d
 - **La bienvenida:** la primera vez, una pregunta por pantalla: cómo entrenas, tu estilo, tu tiempo, tus días de jiu jitsu, qué te duele.
   Todo se salta y se cambia en Tú. No se pide nada que no se use.
 - **Entreno, de dos maneras, y cada quien elige** ([decisión 0013](decisions/0013-la-hoja-y-como-entrenas.md)):
+  - **Verla no es empezar.** «Iniciar entreno» baja la luz: la pantalla del entreno se va a oscuro, tu Atleta se mueve y se ve cuánto llevas
+    ([decisión 0093](decisions/0093-modo-gym.md)). Hoy y lo demás siguen como el teléfono.
   - **Con la hoja (la normal):** el día entero de un vistazo, como una hoja de gym a la antigua: cada serie con su peso y su intensidad
     («ligera», «pesada», «al fallo»). Sin descanso ni avisos. Al terminar, «Salió como en la hoja» y listo; si cambió algo, se corrige solo eso.
     Se edita ahí mismo: agregar un ejercicio, o tocar uno para cambiarlo o acomodarlo. Si tu rutina era otra, al final una línea pregunta si se
@@ -118,13 +120,13 @@ del Atleta; los botones, los íconos y la letra van limpios.
 - **Tu cuerpo** (`components/BodyMap.tsx`). De frente y de espaldas, con los colores de las barras: sin color lo fresco, mostaza lo que se recupera, rojo
   lo cargado. Las palabras van debajo.
 - **La cinta** (`components/BeltBand.tsx`). De lado a lado en Tú, y puesta en la persona de jiu jitsu.
-- **Claro y oscuro**, según el teléfono. En claro, crema; en oscuro, ciruela cálida, nunca negro. Las escenas siguen a la
+- **Claro y oscuro**, según el teléfono; solo el entreno, mientras entrenas, va siempre en oscuro. En claro, crema; en oscuro, ciruela cálida, nunca negro. Las escenas siguen a la
   hora, no al modo.
 - **Formas de iOS.** Título grande, listas agrupadas, cápsulas, hojas que suben, menú junto a lo que tocas y barra que flota. Lo que flota va
   sólido y con sombra: desenfocar en vivo sale caro en Android.
 - **Tipografía.** Archivo expandida en los títulos; lo demás, Inter, con la escala de iOS y números tabulares para que las series se alineen.
 - **Entreno en foco** (`components/FocusSet.tsx`). Una serie a la vez, números grandes; el disco es el botón. Lo que se usa poco vive en «más».
-- **Movimiento.** Un resorte suave, sin rebote, y con propósito: confirmar que algo pasó, no decorar. Lo único que se mueve solo es el mundo de Hoy: tu Atleta y su lugar. Con «reducir movimiento», nada se mueve.
+- **Movimiento.** Un resorte suave, sin rebote, y con propósito: confirmar que algo pasó, no decorar. Lo único que se mueve solo es el mundo de Hoy (tu Atleta y su lugar) y tu Atleta mientras entrenas. Con «reducir movimiento», nada se mueve.
 
 Todos los colores, fuentes y espacios viven en un solo archivo: [`apps/mobile/src/theme.ts`](../apps/mobile/src/theme.ts). Cambiar la paleta es cambiar ese archivo.
 

@@ -7,6 +7,13 @@
 //   /entreno                      seguir la que está en curso
 import {
   barPlates,
+  begin,
+  isLeftOpen,
+  isUnderway,
+  isUntouched,
+  relativeDay,
+  sessionTime,
+  sheetSummary,
   hintOf,
   draftTitle,
   applySpoken,
@@ -89,12 +96,12 @@ import { randomUUID } from 'expo-crypto';
 import * as Haptics from 'expo-haptics';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import { router, useLocalSearchParams } from 'expo-router';
-import { setStatusBarStyle } from 'expo-status-bar';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ScrollView, Text, View, type LayoutRectangle } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { Begin } from '@/components/Begin';
 import { Cartel } from '@/components/Cartel';
 import { ExerciseActions, type Arrange, type ExerciseAction } from '@/components/ExerciseActions';
 import { ExercisePicker } from '@/components/ExercisePicker';
@@ -125,8 +132,9 @@ import { putPain } from '@/lib/pains';
 import { readPrefs, routineProfile, usePrefs } from '@/lib/prefs';
 import { useRestTimer } from '@/lib/rest-timer';
 import { useSession } from '@/lib/session';
+import { useStatusBar } from '@/lib/status-bar';
 import { markTemplateUsed, readTemplates, useTemplates } from '@/lib/templates';
-import { cartelColors, makeStyles, radius, space, type, useTheme } from '@/theme';
+import { cartelColors, GymLight, makeStyles, radius, space, type, useTheme } from '@/theme';
 
 type Picking = { kind: 'add' } | { kind: 'replace'; exercise: number } | null;
 
@@ -174,7 +182,17 @@ function initialDraft(userId: string, params: Params, entries: OutboxEntry[]): D
   return d;
 }
 
-export default function Entreno() {
+/** La luz la sabe el entreno y la usa toda la pantalla, con sus menús: por eso va una capa arriba. */
+export default function EntrenoScreen() {
+  const [gym, setGym] = useState(false);
+  return (
+    <GymLight.Provider value={gym}>
+      <Entreno onGym={setGym} />
+    </GymLight.Provider>
+  );
+}
+
+function Entreno({ onGym }: { onGym: (gym: boolean) => void }) {
   const styles = useStyles();
   const { tone } = useTheme();
   const insets = useSafeAreaInsets();
@@ -232,11 +250,13 @@ export default function Entreno() {
   const exercisePrefs = useExercisePrefs();
   // La hoja lleva el cartel hasta arriba: ahí la hora va clara. Al salir, como siempre.
   const onCartel = onSheet && !!draft && marksSets(draft);
-  useEffect(() => {
-    if (!onCartel) return;
-    setStatusBarStyle('light');
-    return () => setStatusBarStyle('auto');
-  }, [onCartel]);
+  // Modo gym (decisión 0093): con la hoja, desde «Iniciar entreno»; serie por serie, desde que abre. Escribir o corregir no es entrenar.
+  const [curtain, setCurtain] = useState<'closing' | 'opening' | null>(null);
+  const gym = !!draft && marksSets(draft) && !draft.editing && curtain !== 'closing' && !isLeftOpen(draft, now) && (onSheet ? isUnderway(draft) : !draft.correcting || !!draft.begun_at);
+  useLayoutEffect(() => onGym(gym), [gym, onGym]);
+  useStatusBar(onCartel || gym ? 'light' : null);
+  // Sin telón (movimiento reducido), el segundo toque de un doble toque puede caer en «Salió como en la hoja» o en «Deshacer».
+  const startedNow = useRef(0);
   // En el gym la pantalla no se apaga mientras estás aquí, salvo con la hoja: ahí no hace falta mirarla.
   // Si no se puede (o se sale antes de que se active), no pasa nada.
   useEffect(() => {
@@ -345,10 +365,17 @@ export default function Entreno() {
   const p = progressOf(draft);
   const sheet = marks && onSheet;
   const inFocus = marks && focused && !sheet;
-  const clockLine = draft.editing ? '' : sessionClock(draft.started_at, now);
+  const clockLine = draft.editing || draft.untimed ? '' : sessionClock(draft.started_at, now);
+  // En la hoja sin iniciar no corre ningún reloj: dice cuánto tarda, como Hoy.
+  const left = isLeftOpen(draft, now);
+  const begun = isUnderway(draft) && !left;
+  const time = begun ? sessionTime(draft.started_at, now) : null;
+  const size = sheetSummary({ intensity: draft.light ? 'light' : 'train', exercises: draft.log.exercises });
   // Si lo vuelves a agregar, ya entró.
   const cut = (draft.cut ?? []).filter((id) => !draft.log.exercises.some((e) => e.exercise_id === id));
   const title = draft.editing ? 'Corregir sesión' : draftTitle(draft) ? draftTitle(draft)! : marks ? 'Tu rutina' : 'Sesión a mano';
+
+  const sheetTitle = draft.focus ? title : (sessionTitle(draft.log.exercises) ?? title);
 
   const unitOf = (i: number) => draft.log.exercises[i]?.sets.find((s) => s.unit)?.unit ?? prefs.unit;
 
@@ -374,8 +401,19 @@ export default function Entreno() {
     });
   }
 
+  /** «Iniciar entreno»: se guarda al tocarlo; el telón solo es lo que se ve. */
+  function start() {
+    const at = Date.now();
+    setNow(at);
+    startedNow.current = at;
+    editWithUndo(begin(draft!, at), 'Entreno iniciado.');
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy).catch(() => {});
+    if (!still) setCurtain('closing');
+  }
+
   /** «Salió como en la hoja». Si a algo le falta peso se pregunta una vez, sin obligar. */
   function asInSheet() {
+    if (Date.now() - startedNow.current < 600) return;
     const lacking = lackingWeight(draft!);
     if (lacking.length) setAsking(lacking);
     else save(markAllDone(draft!));
@@ -396,7 +434,7 @@ export default function Entreno() {
   }
 
   function undoLast() {
-    if (!undo) return;
+    if (!undo || Date.now() - startedNow.current < 600) return;
     edit(undo.back);
     // Si era una serie marcada sin querer, el descanso que arrancó con ella tampoco va.
     if (undo.marked) rest.skip();
@@ -629,14 +667,16 @@ export default function Entreno() {
               setThumb((t) => t ?? at);
             }}
           >
-            <Persona pose={draft.focus ?? 'push'} bearing={bearing} tone={tone} width={104} />
+            <Persona pose={draft.focus ?? 'push'} bearing={bearing} tone={tone} moving={begun && !curtain && !still} width={104} />
           </View>
           {fromToday && !still && thumb ? <FromToday to={thumb} pose={draft.focus ?? 'push'} bearing={bearing} tone={tone} onDone={() => setFromToday(false)} /> : null}
           <View style={styles.sheetTitles}>
+            {begun ? <Text maxFontSizeMultiplier={1.15} style={styles.sheetKicker}>Entrenando</Text> : null}
             <Text accessibilityRole="header" maxFontSizeMultiplier={1.15} style={styles.sheetTitle}>
-              {draft.focus ? title : (sessionTitle(draft.log.exercises) ?? title)}
+              {sheetTitle}
             </Text>
-            {clockLine ? <Text style={styles.sheetClock}>{clockLine}</Text> : null}
+            {time && time.mins > 0 ? <Text maxFontSizeMultiplier={1.15} style={styles.sheetTook}>{time.took}</Text> : null}
+            {left ? <Text style={styles.sheetClock}>Se quedó sin guardar {relativeDay(localDate(new Date(draft.started_at)), localDate(new Date(now)))}</Text> : begun ? time && <Text style={styles.sheetClock}>{time.from}</Text> : draft.log.exercises.length ? <Text style={styles.sheetClock}>{size}</Text> : null}
           </View>
           <RoundButton icon="down" label="Volver a Hoy" onPress={() => router.back()} style={styles.sheetClose} />
         </Cartel>
@@ -661,10 +701,12 @@ export default function Entreno() {
           {trainsYoung(prefs.athlete.born_year, localDate(new Date())) && !draft.editing ? <Muted style={styles.help}>{YOUNG_LINE} Deja siempre un par de repeticiones sin hacer.</Muted> : null}
           <Sheet draft={draft} notes={notes} onApplyHint={(i) => edit(draftApplyHint(draft, i))} onExercise={(i, anchor) => setActing({ i, anchor })} onWeight={putWeight} />
           <Button variant="ghost" label="+ Agregar ejercicio" onPress={() => setPicking({ kind: 'add' })} />
-          <Muted style={styles.help}>
-            Entrena con la hoja. Toca un ejercicio para cambiarlo, acomodarlo, si te duele o para decir cómo se sintió. Al terminar, si salió como estaba, un toque lo guarda; si cambió algo, corriges solo eso.
-          </Muted>
-          <Button variant="danger" label="Descartar entreno" onPress={discard} />
+          {begun || left ? null : (
+            <Muted style={styles.help}>
+              Mírala con calma: el tiempo corre desde «Iniciar entreno». Sin iniciarla también se guarda, sin duración. Toca un ejercicio para cambiarlo, acomodarlo, si te duele o para decir cómo se sintió. Al terminar, si salió como estaba, un toque lo guarda; si cambió algo, corriges solo eso.
+            </Muted>
+          )}
+          {isUntouched(draft) ? null : <Button variant="danger" label="Descartar entreno" onPress={discard} />}
         </ScrollView>
       ) : inFocus ? (
         <FocusSet
@@ -734,7 +776,7 @@ export default function Entreno() {
 
           <View style={styles.block}>
             <SectionTitle>Al terminar</SectionTitle>
-            <Muted>{draft.editing ? 'Duración y esfuerzo de la sesión.' : 'Sin duración, se cuenta desde que empezaste. Si lo anotas después de entrenar, ponla tú.'}</Muted>
+            <Muted>{draft.editing ? 'Duración y esfuerzo de la sesión.' : draft.untimed ? 'No iniciaste la hoja: si quieres que cuente cuánto tardaste, ponlo tú.' : 'Sin duración, se cuenta desde que empezaste. Si lo anotas después de entrenar, ponla tú.'}</Muted>
             <SessionFields
               duration={draft.log.duration_min}
               rpe={draft.log.session_rpe}
@@ -777,7 +819,8 @@ export default function Entreno() {
             <Button variant="ghost" label="Deshacer" onPress={backToSheet} style={styles.restButton} />
           </View>
         )}
-        {undo && (
+        {/* «Entreno iniciado» se ofrece deshacer un momento: no estorba todo el entreno. */}
+        {undo && !(draft.begun_at && !undo.back.begun_at && now - Date.parse(draft.begun_at) >= 30_000) && (
           // Con letra grande, el botón va debajo: al lado, la línea quedaba en una columna de diez renglones.
           <View style={[styles.dictation, large && styles.stacked]}>
             <Text style={[styles.heard, large && styles.whole]} accessibilityLiveRegion="polite">
@@ -829,11 +872,15 @@ export default function Entreno() {
           </Text>
         ))}
         {sheet ? (
-          <View style={styles.sheetRow}>
-            <RoundButton icon="pencil" size={54} label="Cambió algo" onPress={changeSomething} />
-            <Button label="Salió como en la hoja" tone={tone} onPress={asInSheet} style={styles.sheetButton} />
-            <RoundButton icon="mic" size={54} label="Contarlo con la voz" onPress={tellIt} />
-          </View>
+          <>
+            {begun || left ? null : <Button label="Iniciar entreno" tone={tone} onPress={start} style={styles.begin} />}
+            {/* Sin iniciar también se puede: hay quien lo anota después. */}
+            <View style={styles.sheetRow}>
+              <RoundButton icon="pencil" size={54} label="Cambió algo" onPress={changeSomething} />
+              <Button variant={begun || left ? 'primary' : 'secondary'} label="Salió como en la hoja" tone={tone} onPress={asInSheet} style={styles.sheetButton} />
+              <RoundButton icon="mic" size={54} label="Contarlo con la voz" onPress={tellIt} />
+            </View>
+          </>
         ) : (
           // En foco, el botón principal es «Serie hecha»: este espera su turno hasta la última serie.
           <Button
@@ -878,6 +925,7 @@ export default function Entreno() {
         onAction={onExerciseAction}
         onClose={() => setActing(null)}
       />
+      {curtain ? <Begin title={sheetTitle} pose={draft.focus ?? 'push'} bearing={bearing} tone={tone} onCovered={() => setCurtain('opening')} onDone={() => setCurtain(null)} /> : null}
     </View>
   );
 }
@@ -890,6 +938,8 @@ const useStyles = makeStyles(({ color }) => ({
   sheetTitles: { flex: 1, gap: 2 },
   sheetTitle: { ...type.heading, color: cartelColors.paper },
   sheetClock: { ...type.small, color: cartelColors.soft },
+  sheetKicker: { ...type.caption, color: cartelColors.soft },
+  sheetTook: { ...type.title, color: cartelColors.paper, fontVariant: ['tabular-nums'] },
   sheetClose: { alignSelf: 'flex-start' },
   head: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: space.lg, paddingBottom: space.sm, gap: space.sm },
   headText: { flex: 1, alignItems: 'center' },
@@ -917,6 +967,7 @@ const useStyles = makeStyles(({ color }) => ({
   whole: { flex: 0 },
   under: { paddingHorizontal: 0 },
   sheetRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  begin: { minHeight: 54 },
   sheetButton: { flex: 1, minHeight: 54, paddingHorizontal: space.sm },
   clock: { ...type.small, color: color.muted },
   heard: { ...type.sub, color: color.muted, flex: 1 },

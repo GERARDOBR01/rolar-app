@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { draftFromRoutine, draftToLog, markAllDone, sessionClock } from './guided';
+import { begin, draftFromRoutine, draftToLog, markAllDone, sessionClock } from './guided';
 import { buildRoutine } from './routine';
 import { sheetLines } from './sheet';
 import { NOW, TODAY } from './test-helpers';
@@ -28,7 +28,7 @@ describe('sheetLines', () => {
 describe('Salió como en la hoja', () => {
   it('marca todas las series y se guarda tal cual', () => {
     const r = buildRoutine({ focus: 'pull', intensity: 'train', history: [], pains: [], today: TODAY });
-    const d = markAllDone(draftFromRoutine(r, 's1', new Date(NOW - 60 * 60_000).toISOString()));
+    const d = markAllDone(begin(draftFromRoutine(r, 's1', new Date(NOW - 75 * 60_000).toISOString()), NOW - 60 * 60_000));
     expect(d.done.flat().every(Boolean)).toBe(true);
     const saved = draftToLog(d, NOW);
     expect(saved.ok && saved.log.exercises.map((e) => e.sets.length)).toEqual(r.exercises.map((e) => e.sets.length));
@@ -40,6 +40,8 @@ describe('sessionClock', () => {
   it('la hora en que empezaste y cuánto llevas', () => {
     const start = new Date(2026, 10, 19, 7, 5);
     expect(sessionClock(start.toISOString(), start.getTime() + 42 * 60_000)).toBe('Empezaste a las 7:05 · 42 min');
+    // Recién empezado no dice «0 min».
+    expect(sessionClock(start.toISOString(), start.getTime() + 20_000)).toBe('Empezaste a las 7:05');
     expect(sessionClock(start.toISOString(), start.getTime() + 75 * 60_000)).toBe('Empezaste a las 7:05 · 1 h 15 min');
     expect(sessionClock(start.toISOString(), start.getTime() + 120 * 60_000)).toBe('Empezaste a las 7:05 · 2 h');
     // Uno que se quedó abierto desde ayer: sin reloj.
