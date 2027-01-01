@@ -19,7 +19,7 @@ const ROTO = [
   ['voz-se-borra', 'la política deja de decirlo', cambiar(POLITICA, 'también se van', 'no se van')],
   ['sin-otros-usos', 'el audio para enseñarle a la voz', cambiar('apps/mobile/src/app/confirmar/[id].tsx', 'El audio sigue guardado en tu cuenta.', 'El audio quedó guardado para que la voz aprenda.')],
   ['politica-al-dia', 'cambia la política y nadie lo anota', cambiar(POLITICA, 'Tus datos no se venden', 'Tus datos casi no se venden')],
-  ['politica-al-dia', 'la app no sube la versión', cambiar(PERMISO, 'POLICY_VERSION = 3', 'POLICY_VERSION = 2')],
+  ['politica-al-dia', 'la app no sube la versión', cambiar(PERMISO, 'POLICY_VERSION = 4', 'POLICY_VERSION = 3')],
   ['permiso-al-dia', 'cambia lo que se acepta', cambiar(PERMISO, 'Acepto que Rolar guarde', 'Acepto que Rolar guarde y comparta')],
   ['politica-completa', 'sin uno de los derechos', cambiar(POLITICA, '<strong>Oposición:</strong>', '')],
   ['politica-completa', 'sin los plazos', cambiar(POLITICA, '20 días hábiles', 'poco tiempo')],
