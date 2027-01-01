@@ -100,11 +100,23 @@ test('fechas: calladas hoy, avisan antes de vencer', async () => {
 test('vulnerabilidades: lo aceptado vale mientras la app no lo alcance y no venza', () => {
   const via = (name, severity) => ({ name, severity, title: 'x', url: `https://github.com/advisories/${name}` });
   const audit = (...v) => ({ vulnerabilities: { a: { via: v } } });
-  const ver = (a, cambios = {}, hoy = HOY) => nivel(evaluarAudit(a, contexto({ cambios, hoy })));
+  const ACEPTADO = { domutils: { hasta: '2027-03-26', noImporta: 'react-native-svg/css', porque: 'prueba' } };
+  const ver = (a, cambios = {}, hoy = HOY) => nivel(evaluarAudit(a, contexto({ cambios, hoy }), ACEPTADO));
   assert.deepEqual(ver(audit(via('domutils', 'high'))), []);
   assert.deepEqual(ver(audit(via('domutils', 'high')), { 'apps/mobile/src/app/x.tsx': "import { SvgCss } from 'react-native-svg/css'" }), ['falla']);
   assert.deepEqual(ver(audit(via('domutils', 'high')), {}, new Date('2027-04-01T00:00:00Z')), ['aviso']);
   assert.deepEqual(ver(audit(via('otro', 'critical'), via('otro2', 'moderate'))), ['falla', 'aviso']);
+});
+
+test('vulnerabilidades: lo grave de una herramienta avisa; si también va en la app, falla', () => {
+  const via = { name: 'x', severity: 'high', title: 'x', url: 'https://github.com/advisories/GHSA-x' };
+  const lock = JSON.stringify({ packages: { 'node_modules/a': { dev: true }, 'node_modules/b': {} } });
+  const ver = (...grupos) => nivel(evaluarAudit({ vulnerabilities: Object.fromEntries(grupos.map((nodes, i) => [i, { via: [via], nodes }])) }, contexto({ cambios: { 'package-lock.json': lock }, hoy: HOY })));
+  assert.deepEqual(ver(['node_modules/a']), ['aviso']);
+  assert.deepEqual(ver(['node_modules/a', 'node_modules/b']), ['falla']);
+  assert.deepEqual(ver(['node_modules/a'], ['node_modules/b']), ['falla']);
+  assert.deepEqual(ver(['node_modules/b'], ['node_modules/a']), ['falla']);
+  assert.deepEqual(ver(['node_modules/no-esta']), ['falla']);
 });
 
 test('nube: las consultas corren en la base de verdad y ven lo que está mal', async () => {

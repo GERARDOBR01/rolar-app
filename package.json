@@ -29,5 +29,16 @@
   },
   "devDependencies": {
     "esbuild": "^0.28.2"
+  },
+  "overrides": {
+    "react-native-svg": {
+      "css-select": "^7.0.0"
+    },
+    "@expo/fingerprint": {
+      "minimatch": "^11.0.26"
+    },
+    "miniflare": {
+      "ws": "^8.23.4"
+    }
   }
 }

@@ -2,15 +2,11 @@
 // se vuelve a mirar. Agregar algo aquí es una decisión: va en un commit y se puede discutir.
 
 /**
- * Paquetes con avisos de `npm audit` que la app lleva pero no puede alcanzar. `noImporta`: lo que lo demuestra; la regla
- * «vulnerabilidades» revisa que siga siendo verdad.
+ * Paquetes con avisos de `npm audit` que la app lleva pero no puede alcanzar: { hasta, noImporta, porque }. `noImporta`: lo que
+ * lo demuestra; la regla «vulnerabilidades» revisa que siga siendo verdad. Hoy no hay ninguno: antes de aceptar uno, intenta
+ * subirlo con `overrides` en package.json.
  */
-const SVG = { hasta: '2027-03-26', noImporta: 'react-native-svg/css', porque: 'lo usa react-native-svg/css para leer CSS de un SVG ajeno; los dibujos de Rolar son propios.' };
-export const PAQUETES = {
-  'css-what': SVG,
-  domutils: SVG,
-  minimatch: { hasta: '2027-03-26', noImporta: '@expo/fingerprint', porque: 'lo usa @expo/fingerprint, que solo corre al compilar y con patrones nuestros.' },
-};
+export const PAQUETES = {};
 
 /** Los únicos paquetes que pueden correr código al instalarse. */
 export const CON_SCRIPT = ['esbuild', 'fsevents', 'workerd'];

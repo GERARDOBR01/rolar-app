@@ -20,7 +20,7 @@ Las reglas viven en `tools/oficinas/seguridad`; los ataques a la base, en `packa
 |---|---|
 | `secretos` · `personal` · `autores` | Nada privado en un repo público |
 | `flujos` · `acciones-fijas` | Lo que corre en GitHub: permisos, secretos, versiones, artefactos |
-| `paquetes` · `vulnerabilidades` | De dónde viene cada paquete y qué fallas se le conocen |
+| `paquetes` · `vulnerabilidades` | De dónde viene cada paquete y qué fallas se le conocen, también en las herramientas: corren junto a los secretos |
 | `sesion` · `telefono` · `llaves-de-la-app` | Cómo se entra, qué permisos se piden y qué va dentro de la app |
 | `funciones` · `paginas` | Quién puede llamar a la nube y qué cargan las páginas públicas |
 | `migraciones` · `ataques` | Que la base no cambie por detrás y que nadie apague una prueba |
@@ -28,6 +28,14 @@ Las reglas viven en `tools/oficinas/seguridad`; los ataques a la base, en `packa
 | `nube-*` | Lo mismo, contra la Supabase de verdad: permisos, configuración de cuentas, datos fuera de lugar, espacio, migraciones y respaldo |
 
 El registro de Actions es público: ahí, una falla de la nube dice qué regla fue y no su detalle.
+
+## Cuando aparece una vulnerabilidad
+
+1. Se sube el paquete. Si quien lo pide no deja, va en `overrides` de `package.json`, y se quita cuando ya no haga falta.
+2. Se prefiere una versión corregida con varios días publicada a una de ayer: así entran los paquetes robados.
+3. Que `npm audit` diga cero no basta: `npm ls --all` sin errores, y la huella nativa (`expo-updates fingerprint:generate`) igual que
+   antes, o el arreglo no llega como actualización.
+4. Aceptarla en `aceptado.mjs` es lo último, con fecha.
 
 ## Lo que queda fuera, y por qué
 

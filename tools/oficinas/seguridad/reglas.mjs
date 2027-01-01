@@ -145,10 +145,10 @@ export const reglasDelRepo = [
   },
   {
     id: 'vulnerabilidades',
-    que: 'ninguna vulnerabilidad conocida sin revisar en lo que lleva la app',
+    que: 'ninguna vulnerabilidad conocida sin revisar en lo que lleva la app ni en las herramientas',
     donde: 'internet',
     async revisar(ctx) {
-      const crudo = await new Promise((ok) => execFile('npm', ['audit', '--omit=dev', '--json', '--package-lock-only'], { cwd: RAIZ, maxBuffer: 1 << 26, timeout: 90_000 }, (_e, out) => ok(out)));
+      const crudo = await new Promise((ok) => execFile('npm', ['audit', '--json', '--package-lock-only'], { cwd: RAIZ, maxBuffer: 1 << 26, timeout: 90_000 }, (_e, out) => ok(out)));
       let r;
       try {
         r = JSON.parse(crudo);
@@ -317,18 +317,31 @@ export const reglasDelRepo = [
   },
 ];
 
-export function evaluarAudit({ vulnerabilities }, ctx) {
+/** Lo grave en lo que lleva la app es falla; en una herramienta de la PC o de GitHub, aviso: sale en rojo los lunes. */
+export function evaluarAudit({ vulnerabilities }, ctx, aceptados = PAQUETES) {
+  const lock = JSON.parse(ctx.leer('package-lock.json')).packages;
   const vistos = new Map();
-  for (const v of Object.values(vulnerabilities)) for (const via of v.via) if (typeof via === 'object') vistos.set(via.url.split('/').at(-1), via);
+  for (const v of Object.values(vulnerabilities)) {
+    const herramienta = !!v.nodes?.length && v.nodes.every((n) => lock[n]?.dev);
+    for (const via of v.via) {
+      if (typeof via !== 'object') continue;
+      const id = via.url.split('/').at(-1);
+      vistos.set(id, { ...via, herramienta: herramienta && (vistos.get(id)?.herramienta ?? true) });
+    }
+  }
   const h = [];
   const app = ctx.archivos(CODIGO_APP).map((f) => ctx.leer(f)).join('\n');
   for (const nombre of new Set([...vistos.values()].map((v) => v.name))) {
-    const ok = PAQUETES[nombre];
+    const ok = aceptados[nombre];
     if (!ok) continue;
     if (app.includes(`'${ok.noImporta}'`)) h.push(falla(`la app ya importa ${ok.noImporta}: las vulnerabilidades de ${nombre} ahora sí le tocan`));
     if (diasPara(ok.hasta, ctx.hoy) <= 0) h.push(aviso(`${nombre}: se aceptó hasta el ${ok.hasta}; vuelve a mirarlo. ${ok.porque}`));
   }
-  for (const [id, via] of vistos) if (!PAQUETES[via.name]) h.push((['high', 'critical'].includes(via.severity) ? falla : aviso)(`${via.name}: ${via.title} (${id}, ${via.severity})`));
+  for (const [id, via] of vistos) {
+    if (aceptados[via.name]) continue;
+    const grave = ['high', 'critical'].includes(via.severity) && !via.herramienta;
+    h.push((grave ? falla : aviso)(`${via.name}: ${via.title} (${id}, ${via.severity}${via.herramienta ? ', solo herramienta' : ''})`));
+  }
   return h;
 }
 
