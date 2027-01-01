@@ -1,7 +1,9 @@
 // ¿La app empezó a fallar en algún teléfono? Lee los avisos de error (decisión 0039) y sale en rojo si hay uno que no se había
-// visto antes: GitHub manda el correo. Solo imprime cuántos, en qué pantalla y versión; qué dicen se ve en Supabase:
-//   select * from app_errors order by day desc, times desc;
-import { pathToFileURL } from 'node:url';
+// visto antes: GitHub manda el correo. Qué dicen se ve en Supabase: select * from app_errors order by day desc, times desc;
+// El registro de Actions es público y cualquiera con cuenta escribe en esa tabla lo que quiera. Por eso de ella solo se imprimen
+// cuentas: la pantalla y la versión salen de este repo, y lo que no se reconoce es «otra».
+import fs from 'node:fs';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import { sql } from '../nube/sql.mjs';
 
@@ -16,10 +18,25 @@ export const NUEVOS = `
 export const LLENOS = `
   select day::text as day from public.app_errors where day >= current_date - 1 group by day having count(*) >= ${TOPE} order by day`;
 
+const APP = new URL('../../apps/mobile/', import.meta.url);
+/** Las pantallas como las nombra `screenOf` (error-text.ts): sin los grupos entre paréntesis ni «index». */
+export const PANTALLAS = new Set([
+  'hoy', 'inicio',
+  ...fs.readdirSync(fileURLToPath(new URL('src/app/', APP)), { recursive: true })
+    .map(String).filter((f) => f.endsWith('.tsx') && !f.endsWith('_layout.tsx'))
+    .map((f) => f.slice(0, -4).split(/[\\/]/).filter((s) => !s.startsWith('(') && s !== 'index').join('/')).filter(Boolean),
+]);
+const VERSION = JSON.parse(fs.readFileSync(new URL('app.json', APP), 'utf8')).expo.version;
+
 export function avisos(nuevos, llenos) {
+  const cuenta = new Map();
+  for (const r of nuevos) {
+    const donde = `${PANTALLAS.has(r.screen) ? `«${r.screen}»` : 'otra pantalla'}, versión ${String(r.version).split(/[^\d.]/)[0] === VERSION ? VERSION : 'otra'}`;
+    cuenta.set(donde, (cuenta.get(donde) ?? 0) + Number(r.times));
+  }
   return [
     ...llenos.map((r) => `El ${r.day} se llenó el cupo de errores distintos (${TOPE}): puede haber otros que no se guardaron. O la app falla mucho, o alguien lo llenó a propósito.`),
-    ...nuevos.map((r) => `Error nuevo en «${String(r.screen).replace(/[^\w()[\]/ -]/g, '')}», versión ${String(r.version).replace(/[^\w.+-]/g, '')}: ${r.times} veces. El detalle, en la tabla app_errors.`),
+    ...[...cuenta].map(([donde, veces]) => `Error nuevo en ${donde}: ${veces} veces. El detalle, en la tabla app_errors.`),
   ];
 }
 

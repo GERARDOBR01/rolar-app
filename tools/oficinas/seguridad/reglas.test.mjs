@@ -8,7 +8,7 @@ import test from 'node:test';
 import { as, newBase } from '../../../packages/nube/src/base.ts';
 import { calificar, contexto, correr, falla, reporte, sinRevisar } from '../oficina.mjs';
 import { CONTAR, DATOS, ESPACIO, evaluarAuth, evaluarBase, evaluarDatos, evaluarEspacio, LIMITES, PERMISOS } from './nube.mjs';
-import { evaluarAudit, reglas, reglasDelRepo } from './reglas.mjs';
+import { AUDIT, evaluarAudit, reglas, reglasDelRepo } from './reglas.mjs';
 
 const HOY = new Date('2026-12-26T12:00:00Z');
 const regla = (id) => reglas.find((r) => r.id === id);
@@ -117,6 +117,16 @@ test('vulnerabilidades: lo grave de una herramienta avisa; si también va en la 
   assert.deepEqual(ver(['node_modules/a'], ['node_modules/b']), ['falla']);
   assert.deepEqual(ver(['node_modules/b'], ['node_modules/a']), ['falla']);
   assert.deepEqual(ver(['node_modules/no-esta']), ['falla']);
+  const suelta = (cambio) => nivel(evaluarAudit({ vulnerabilities: { a: { via: [{ ...via, ...cambio }], nodes: ['node_modules/a'] } } }, contexto({ cambios: { 'package-lock.json': lock }, hoy: HOY })));
+  assert.deepEqual(suelta({ name: 'esbuild' }), ['falla']);
+  assert.deepEqual(suelta({ cwe: ['CWE-506'] }), ['falla']);
+  assert.ok(!AUDIT.some((a) => /omit|production/.test(a)));
+});
+
+test('vulnerabilidades: aceptar un paquete no esconde a otro con el mismo aviso', () => {
+  const via = (name) => ({ name, severity: 'critical', title: 'x', url: 'https://github.com/advisories/GHSA-x' });
+  const ACEPTADO = { b: { hasta: '2027-03-26', noImporta: 'nada-de-nada', porque: 'prueba' } };
+  for (const orden of [['a', 'b'], ['b', 'a']]) assert.deepEqual(nivel(evaluarAudit({ vulnerabilities: Object.fromEntries(orden.map((n) => [n, { via: [via(n)] }])) }, contexto({ hoy: HOY }), ACEPTADO)), ['falla']);
 });
 
 test('nube: las consultas corren en la base de verdad y ven lo que está mal', async () => {

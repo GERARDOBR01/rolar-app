@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { as, newBase } from '../../packages/nube/src/base.ts';
-import { avisos, LLENOS, NUEVOS, TOPE } from './errores.mjs';
+import { avisos, LLENOS, NUEVOS, PANTALLAS, TOPE } from './errores.mjs';
 
 test('si una cuenta llena el cupo del día, se dice: lo de los demás ya no entra', async () => {
   const db = await newBase();
@@ -20,4 +20,14 @@ test('si una cuenta llena el cupo del día, se dice: lo de los demás ya no entr
   const v = await ver();
   assert.equal(v.length, 2);
   assert.match(v[0], /se llenó el cupo/);
+});
+
+test('nadie escribe en el registro público: ni un nombre ni un teléfono en la pantalla o la versión', () => {
+  const malo = [0, 1, 2].map((i) => ({ screen: `Fulana Inventada tel 55-0000-000${i}`, version: '5500000000 Fulana', times: 2 }));
+  const v = avisos([...malo, { screen: 'rutinas/[id]', version: '1.0.0+abc', times: 3 }], []);
+  assert.deepEqual(v, [
+    'Error nuevo en otra pantalla, versión otra: 6 veces. El detalle, en la tabla app_errors.',
+    'Error nuevo en «rutinas/[id]», versión 1.0.0: 3 veces. El detalle, en la tabla app_errors.',
+  ]);
+  for (const p of ['hoy', 'inicio', 'diario', 'guia', 'guia/[tema]', 'rutinas', 'entreno']) assert.ok(PANTALLAS.has(p), p);
 });

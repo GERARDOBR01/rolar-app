@@ -148,7 +148,7 @@ export const reglasDelRepo = [
     que: 'ninguna vulnerabilidad conocida sin revisar en lo que lleva la app ni en las herramientas',
     donde: 'internet',
     async revisar(ctx) {
-      const crudo = await new Promise((ok) => execFile('npm', ['audit', '--json', '--package-lock-only'], { cwd: RAIZ, maxBuffer: 1 << 26, timeout: 90_000 }, (_e, out) => ok(out)));
+      const crudo = await new Promise((ok) => execFile('npm', AUDIT, { cwd: RAIZ, maxBuffer: 1 << 26, timeout: 90_000 }, (_e, out) => ok(out)));
       let r;
       try {
         r = JSON.parse(crudo);
@@ -317,7 +317,15 @@ export const reglasDelRepo = [
   },
 ];
 
-/** Lo grave en lo que lleva la app es falla; en una herramienta de la PC o de GitHub, aviso: sale en rojo los lunes. */
+/** Sin `--omit=dev`: las herramientas corren junto a los secretos. */
+export const AUDIT = ['audit', '--json', '--package-lock-only'];
+/** Herramientas que arman lo que corre en la nube (`fn:build`): cuentan como parte de la app. */
+const ARMAN = ['esbuild'];
+
+/**
+ * Lo grave en lo que lleva la app es falla; en una herramienta de la PC o de GitHub, aviso: sale en rojo los lunes. Un paquete
+ * robado (CWE-506) es falla esté donde esté.
+ */
 export function evaluarAudit({ vulnerabilities }, ctx, aceptados = PAQUETES) {
   const lock = JSON.parse(ctx.leer('package-lock.json')).packages;
   const vistos = new Map();
@@ -326,7 +334,10 @@ export function evaluarAudit({ vulnerabilities }, ctx, aceptados = PAQUETES) {
     for (const via of v.via) {
       if (typeof via !== 'object') continue;
       const id = via.url.split('/').at(-1);
-      vistos.set(id, { ...via, herramienta: herramienta && (vistos.get(id)?.herramienta ?? true) });
+      // Un mismo aviso puede cubrir dos paquetes: aceptar uno no esconde al otro.
+      const clave = `${id} ${via.name}`;
+      const soloHerramienta = herramienta && !ARMAN.includes(via.name) && !via.cwe?.includes('CWE-506');
+      vistos.set(clave, { ...via, id, herramienta: soloHerramienta && (vistos.get(clave)?.herramienta ?? true) });
     }
   }
   const h = [];
@@ -337,10 +348,10 @@ export function evaluarAudit({ vulnerabilities }, ctx, aceptados = PAQUETES) {
     if (app.includes(`'${ok.noImporta}'`)) h.push(falla(`la app ya importa ${ok.noImporta}: las vulnerabilidades de ${nombre} ahora sí le tocan`));
     if (diasPara(ok.hasta, ctx.hoy) <= 0) h.push(aviso(`${nombre}: se aceptó hasta el ${ok.hasta}; vuelve a mirarlo. ${ok.porque}`));
   }
-  for (const [id, via] of vistos) {
+  for (const via of vistos.values()) {
     if (aceptados[via.name]) continue;
     const grave = ['high', 'critical'].includes(via.severity) && !via.herramienta;
-    h.push((grave ? falla : aviso)(`${via.name}: ${via.title} (${id}, ${via.severity}${via.herramienta ? ', solo herramienta' : ''})`));
+    h.push((grave ? falla : aviso)(`${via.name}: ${via.title} (${via.id}, ${via.severity}${via.herramienta ? ', solo herramienta' : ''})`));
   }
   return h;
 }
