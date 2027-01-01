@@ -41,16 +41,16 @@ const revisar = correo('Puedo revisar algo de Rolar', 'Soy: fisioterapeuta / ent
 const dias = [
   ['gym', 'gym', 'Lunes', 'Mañana ruedas', 'Hoy va un poco de todo, suave y sin llegar al fallo, para que llegues entero al tapete.', 'Hoy: cuerpo completo, suave, porque mañana hay jiu jitsu'],
   ['gym', 'me-duele', 'El mismo lunes', 'Te duele el hombro', 'Lo tocas en «Me duele» y lo que carga el hombro sale del día. Lo demás sigue.', 'Con el hombro marcado, el día queda sin ejercicios que lo carguen'],
-  ['tapete', 'hoy', 'Martes', 'Hay jiu jitsu', 'No hay gym que te robe la clase. Te recuerda en qué ibas a trabajar y anotas cómo te fue.', 'Hoy: jiu jitsu, con tu intención para la clase'],
+  ['tapete', 'hoy', 'Martes', 'Hay jiu jitsu', 'Hoy manda la clase. Te recuerda en qué ibas a trabajar y anotas cómo te fue.', 'Hoy: jiu jitsu, con tu intención para la clase'],
 ];
 
 const mas = [
   ['Sin señal', 'En el gym del sótano también. Lo que anotas sube cuando vuelve la señal.'],
   ['Tu rutina o la de tu coach', 'Ármala, pégala como te la mandaron o toma un programa del libro. Más de 150 ejercicios con cómo se hacen.'],
-  ['Tu torneo', 'El volumen baja poco a poco las últimas semanas, para que llegues entero.'],
+  ['Tu torneo', 'En las dos semanas antes de competir baja el volumen, para que llegues entero.'],
   ['Tu sueño y tu pulso', 'Si activas Health Connect, un mal sueño afloja el día. Esos datos no salen de tu teléfono.'],
   ['Rachas de semanas', 'Descansar no las rompe.'],
-  ['Sin anuncios', 'Tus datos no se venden. Borras tu cuenta y se va todo.'],
+  ['Sin anuncios', 'Tus datos no se venden. Puedes borrar tu cuenta desde la app.'],
 ];
 
 const apoyos = [
@@ -69,14 +69,14 @@ const html = `<!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Rolar · Tu gym, acomodado a tu jiu jitsu</title>
-<meta name="description" content="La app de gym para quien entrena jiu jitsu o MMA: qué entrenar hoy según cuándo ruedas, cómo llegas y lo que te duele. Gratis, para Android.">
+<meta name="description" content="La app de gym para quien entrena jiu jitsu: qué entrenar hoy según cuándo ruedas, cómo llegas y lo que te duele. Gratis, para Android.">
 <meta name="theme-color" content="${C.gym}">
 <link rel="canonical" href="${URL_SITIO}">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="es_MX">
 <meta property="og:title" content="Rolar · Tu gym no sabe que peleas. Rolar sí.">
-<meta property="og:description" content="La app de gym para jiu jitsu y MMA. Buscamos a las primeras personas que la prueben.">
+<meta property="og:description" content="La app de gym para jiu jitsu. Buscamos a las primeras personas que la prueben.">
 <meta property="og:image" content="${URL_SITIO}og.png">
 <meta property="og:url" content="${URL_SITIO}">
 <meta name="twitter:card" content="summary_large_image">
@@ -143,7 +143,7 @@ dd{margin:6px 0 0;color:${C.gris}}
 .nombre p{margin-top:20px;color:${C.gris};font-size:19px}
 footer{border-top:1px solid ${C.linea};padding-block:36px 56px;color:${C.gris};font-size:16px}
 footer .ancho{display:grid;gap:14px}
-footer a{margin-right:20px}
+footer a{display:inline-block;margin-right:20px}
 @media (max-width:900px){
   .heroe{grid-template-columns:1fr;gap:0;padding-top:32px}
   .heroe-texto{padding-bottom:48px}
@@ -174,7 +174,7 @@ footer a{margin-right:20px}
   <div class="ancho heroe">
     <div class="heroe-texto">
       <h1>Tu gym no sabe que peleas. Rolar sí.</h1>
-      <p>Una app de gym para quien entrena jiu jitsu o MMA. Te dice qué toca hoy según cuándo ruedas, cómo llegas y lo que te duele.</p>
+      <p>Una app de gym para quien entrena jiu jitsu. Te dice qué toca hoy según cuándo ruedas, cómo llegas y lo que te duele.</p>
       <a class="boton" href="#apoya">Quiero probarla</a>
       <small>Gratis, para Android. En pruebas antes de llegar a Google Play.</small>
     </div>
@@ -184,7 +184,7 @@ footer a{margin-right:20px}
 <main>
   <section id="como" class="ancho">
     <h2>La misma semana, tres respuestas</h2>
-    <p class="intro">Las apps de gym cuentan series y no saben que mañana ruedas. Rolar acomoda el gym alrededor del tapete, y te dice por qué.</p>
+    <p class="intro">Tu app de series no sabe que mañana ruedas. Rolar acomoda el gym alrededor del tapete, y te dice por qué.</p>
     <div class="dias">
 ${dias.map(([tono, img, cuando, titulo, texto, alt]) => `      <article class="dia ${tono}">
         <div><p class="cuando">${cuando}</p><h3>${titulo}</h3><p class="que">${texto}</p></div>
@@ -196,7 +196,7 @@ ${dias.map(([tono, img, cuando, titulo, texto, alt]) => `      <article class="d
   <section class="ancho hoja">
     <div>
       <h2>Guarda el teléfono y entrena</h2>
-      <p class="intro">El día entero cabe en una hoja: cada ejercicio con su peso. Al terminar, si salió como estaba, un toque lo guarda. Si cambió algo, corriges solo eso o lo cuentas con la voz.</p>
+      <p class="intro">El día entero cabe en una hoja: cada ejercicio con su peso. Al terminar, si salió como estaba, un toque lo guarda. Si cambió algo, corriges solo eso o lo cuentas con la voz (en beta).</p>
     </div>
     <div class="pareja">
       <div class="tel">${captura('hoja', 'La hoja del día, con el peso de cada ejercicio', ' loading="lazy"')}</div>
@@ -230,7 +230,7 @@ ${apoyos.map(([t, d, b, href]) => `        <li><strong>${t}</strong><span>${d}</
   <div class="ancho">
     <span><a href="legal/">Privacidad</a><a href="legal/terminos.html">Términos</a><a href="${CODIGO}">Código</a><a href="mailto:${CORREO}">Contacto</a></span>
     <span>Rolar no diagnostica: si algo duele fuerte o dura más de una semana, que lo vea un profesional.</span>
-    <span lang="en">Rolar is a strength app for BJJ and MMA that plans your lifting around your mat days. Spanish only for now. <a href="${CODIGO}#in-english">Read more in English</a></span>
+    <span lang="en">Rolar is a strength app for BJJ that plans your lifting around your mat days. Spanish only for now. <a href="${CODIGO}#in-english">Read more in English</a></span>
     <span>© 2026 Gerardo Barrera</span>
   </div>
 </footer>
