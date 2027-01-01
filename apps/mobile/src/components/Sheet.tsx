@@ -172,7 +172,7 @@ const useStyles = makeStyles(({ color }) => ({
   withWeight: { flexDirection: 'row', alignItems: 'center' },
   grow: { flex: 1 },
   putWeight: { minHeight: 44, paddingHorizontal: space.sm },
-  putWeightBelow: { alignSelf: 'flex-start', marginLeft: space.sm + 2, marginTop: -space.sm },
+  putWeightBelow: { alignSelf: 'flex-start', marginLeft: space.sm + 2 },
   more: { minHeight: 44, justifyContent: 'center', paddingLeft: space.xs, paddingRight: space.lg },
   pressed: { backgroundColor: color.fillPressed },
 }));

@@ -199,6 +199,13 @@ export default function Entreno() {
   const [onSheet, setOnSheet] = useState(() => !!draft && marksSets(draft) && !draft.correcting && readPrefs(userId).mode === 'sheet');
   // «Terminar y guardar» sale donde estaba el lápiz: el segundo toque de un doble toque guardaba un entreno que no hiciste.
   const penciled = useRef(0);
+  // Se cuenta desde que la lista ya se ve, no desde el toque: en un teléfono lento pintarla tarda más que la espera.
+  // Abrir directo en la lista no cuenta.
+  const wasSheet = useRef(onSheet);
+  useEffect(() => {
+    if (wasSheet.current && !onSheet) penciled.current = Date.now();
+    wasSheet.current = onSheet;
+  }, [onSheet]);
   // El reloj del entreno: avanza solo, cada medio minuto.
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -549,7 +556,6 @@ export default function Entreno() {
 
   /** La hoja: cambió algo. Todo queda hecho y se corrige solo lo distinto, en la lista. */
   function changeSomething() {
-    penciled.current = Date.now();
     edit(startCorrecting(draft!));
     setOnSheet(false);
     setFocused(false);

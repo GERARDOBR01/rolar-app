@@ -1132,7 +1132,8 @@ const pruebas = {
     // Enseguida, sin esperar: «Volver a Hoy» contesta.
     await page.getByLabel('Volver a Hoy').click({ timeout: 2000 });
     if (!(await page.getByLabel('Volver a Hoy').waitFor({ state: 'hidden', timeout: 5000 }).then(() => true, () => false))) mal.push('«Volver a Hoy» no contesta mientras se encoge');
-    // Seguir un entreno ya empezado no la repite.
+    // Seguir un entreno ya empezado no la repite. Dos toques pegados en el mismo botón cuentan como uno: se espera.
+    await page.waitForTimeout(900);
     await toca(page, 'Ver la hoja');
     await espera(page, 'Salió como en la hoja');
     await empieza(page);
