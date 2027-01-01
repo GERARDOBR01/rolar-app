@@ -213,7 +213,7 @@ function Log() {
             onChange={(topics) => setLog((l) => ({ ...l, topics }))}
           />
           <Field
-            placeholder="Con quién (separa con comas)"
+            placeholder="Con quién, con comas"
             value={log.partners}
             onChangeText={(partners) => setLog((l) => ({ ...l, partners }))}
             autoCapitalize="words"

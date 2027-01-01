@@ -76,7 +76,7 @@ export default function TuAno() {
             {y.favorite ? (
               <View style={styles.row}>
                 <Text style={styles.rowTitle}>{exerciseName(y.favorite.exercise_id)}</Text>
-                <Text style={styles.rowMeta}>Tu ejercicio favorito: en {y.favorite.sessions} entrenos.</Text>
+                <Text style={styles.rowMeta}>Tu ejercicio favorito: en {y.favorite.sessions} {y.favorite.sessions === 1 ? 'entreno' : 'entrenos'}.</Text>
               </View>
             ) : null}
             <View style={styles.row}>

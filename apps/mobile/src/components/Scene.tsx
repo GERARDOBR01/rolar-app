@@ -13,7 +13,7 @@ import { SCENE_BOX, type Scene } from '@/figures/scenes';
 import { SPRITES } from '@/figures/sprites';
 import { useDayPart } from '@/lib/place';
 import { framePaths } from '@/lib/sprite-grid';
-import { keepsakePalette, sceneColors } from '@/theme';
+import { keepsakePalette, useTheme } from '@/theme';
 
 import { Alive } from './Alive';
 import { MovingSprite, pixelSize, Sprite } from './Sprite';
@@ -116,7 +116,7 @@ export function SceneView({
 
 /**
  * Hoy en los lugares: la escena a todo lo ancho, con lo de arriba (la fecha y el «Hoy») encima. Deslizar cambia el
- * monito por el de la otra opción del día; la escena se queda. Sin escena todavía (no se sabe qué toca), solo el papel
+ * monito por el de la otra opción del día; la escena se queda. Sin escena todavía (no se sabe qué toca), solo un bloque del tema
  * con lo de arriba, del mismo alto: así nada brinca cuando llega.
  */
 export function SceneHero({
@@ -155,13 +155,15 @@ export function SceneHero({
   header: ReactNode;
 }) {
   const part = useDayPart();
+  const { color } = useTheme();
   const pager = useRef<ComponentRef<typeof ScrollView>>(null);
   useEffect(() => {
     pager.current?.scrollTo({ x: at * width, animated: true });
   }, [at, width]);
   return (
-    // El fondo, del color de la orilla de la escena (o el papel si no hay): mientras llega la imagen, la fecha se sigue leyendo.
-    <View style={{ width, height, overflow: 'hidden', backgroundColor: scene?.at[part].top ?? sceneColors.paper }}>
+    // El fondo, del color de la orilla de la escena: mientras llega la imagen, la fecha se sigue leyendo. Sin escena, el de un bloque:
+    // el papel claro deslumbraba en oscuro.
+    <View style={{ width, height, overflow: 'hidden', backgroundColor: scene?.at[part].top ?? color.cell }}>
       {scene && <Backdrop scene={scene} width={width} height={height} things={cat ? [...keepsakes, 'gato'] : keepsakes} />}
       {scene && !calm && <Alive key={scene.id} place={scene.id} width={width} top={height - (SCENE_BOX.height * width) / SCENE_BOX.width} />}
       <ScrollView
