@@ -55,7 +55,7 @@ const mas = [
 
 const apoyos = [
   ...(DONAR ? [['Dona', 'Rolar no cobra ni pone anuncios. Lo que llegue paga la cuenta de Google Play y la nube, que hoy corre en planes gratis.', 'Apoyar con dinero', DONAR]] : []),
-  ['Pruébala', 'Google pide 12 personas con Android usándola 14 días antes de dejarla publicar. Si entrenas y tienes Android, una puedes ser tú.', 'Quiero probarla', probar],
+  ['Pruébala', 'Google pide 12 personas con Android usándola 14 días antes de dejarla publicar. Si tienes 18 o más, entrenas y usas Android, una puedes ser tú.', 'Quiero probarla', probar],
   ['Revísala', 'Falta que un fisioterapeuta lea la parte de dolores, un entrenador la de cargas y un profe el mapa de jiu jitsu.', 'Puedo revisar algo', revisar],
   ['Pásala', 'Mándale esta página a alguien de tu academia que también levante.', 'Compartir', '#compartir'],
 ];
