@@ -74,5 +74,6 @@ test('piezas: a un peón o a un alfil no se le dan más poderes', async () => {
   assert.equal((await mirar('piezas', cambiar('.claude/agents/peon.md', 'tools:', 'otra:'))).length, 1);
   assert.equal((await mirar('piezas', cambiar('.claude/agents/alfil.md', 'model: opus', 'model: sonnet'))).length, 1);
   assert.equal((await mirar('piezas', cambiar('.claude/agents/alfil.md', 'effort: high', 'effort: low'))).length, 1);
+  assert.equal((await mirar('piezas', cambiar('.claude/agents/caballo.md', 'model: sonnet', 'model: opus'))).length, 1);
 });
 test('las listas no están vacías', () => assert.ok(ATLETAS.length >= 6 && ROBOT.length >= 8));
