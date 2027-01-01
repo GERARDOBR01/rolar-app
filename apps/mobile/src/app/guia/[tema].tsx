@@ -5,6 +5,7 @@ import {
   activeComebacks,
   avoidedJoints,
   capitalize,
+  COMEBACK_OFFERED,
   comebackSteps,
   exerciseName,
   extraWarmup,
@@ -45,7 +46,7 @@ export default function Tema() {
   const { tema, dia, zona, ejercicio, series } = useLocalSearchParams<{ tema: string; dia?: string; zona?: string; ejercicio?: string; series?: string }>();
   if (tema === 'calentar') return <Warm from={DAYS.find((d) => d.value === dia)?.value ?? 'push'} exercise={ejercicio} sets={series} pains={pains} loaded={loaded} />;
   // Si algo ya te duele, abre en eso.
-  if (tema === 'volver') return <Back from={ZONES.find((z) => z.value === zona)?.value ?? pains[0]?.joint ?? null} pains={pains} />;
+  if (tema === 'volver' && COMEBACK_OFFERED) return <Back from={ZONES.find((z) => z.value === zona)?.value ?? pains[0]?.joint ?? null} pains={pains} />;
   if (tema === 'estirar') return <Stretch from={DAYS.find((d) => d.value === dia)?.value ?? null} pains={pains} loaded={loaded} />;
   if (tema === 'recuperar')
     return (

@@ -1,6 +1,6 @@
 // Los regresos de un dolor (packages/core/src/comeback.ts). Viven solo en este teléfono, por cuenta: no suben a la nube.
 import type { Joint } from '@rolar/catalog';
-import { comebackAnswered, painLowered, type Comeback, type PainLevel } from '@rolar/core';
+import { COMEBACK_OFFERED, comebackAnswered, painLowered, type Comeback, type PainLevel } from '@rolar/core';
 import { useCallback } from 'react';
 
 import { readCache, useSaved, writeCache } from './cache';
@@ -18,7 +18,7 @@ export function useComebacks() {
   return {
     comebacks,
     /** Va junto con `putPain`, con la fila como estaba antes: si dolía y ya bajó, empieza el regreso. */
-    lowered: useCallback((was: PainRow | undefined, to: PainLevel | 0, today: string) => was && write((list) => painLowered(list, was, to, today)), [write]),
+    lowered: useCallback((was: PainRow | undefined, to: PainLevel | 0, today: string) => COMEBACK_OFFERED && was && write((list) => painLowered(list, was, to, today)), [write]),
     answer: useCallback((joint: Joint, today: string, done: boolean) => write((list) => comebackAnswered(list, joint, today, done)), [write]),
   };
 }
