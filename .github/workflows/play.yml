@@ -65,6 +65,11 @@ jobs:
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
+      - name: Que la política diga quién responde y esté publicada igual
+        # Google Play enlaza a la publicada. Sin el responsable lleno no se hace paquete (docs/lanzamiento.md, «El hueco del responsable»).
+        run: |
+          if grep -rn '\[NOMBRE Y DOMICILIO' web/legal; then echo "::error::Falta llenar quién responde por los datos en la política."; exit 1; fi
+          node tools/prueba/legales.mjs
       - &node
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:

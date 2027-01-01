@@ -189,7 +189,7 @@ La política dice `[NOMBRE Y DOMICILIO DEL RESPONSABLE]` hasta que el dueño dé
    ya se publicó, además sube `POLICY_VERSION`.
 4. En `GERARDOBR01/rolar`: copiar `web/legal/index.html` y `terminos.html` a `legal/`.
 
-Después lo revisa Seguridad, porque esos datos quedan públicos. Los datos no se escriben en ningún otro lado.
+Sin esto, o si la página publicada no es igual a la del repo, `play.yml` no hace el paquete de Play. Después lo revisa Seguridad, porque esos datos quedan públicos. Los datos no se escriben en ningún otro lado.
 
 ## Antes de publicar
 
