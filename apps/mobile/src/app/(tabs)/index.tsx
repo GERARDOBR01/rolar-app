@@ -312,15 +312,19 @@ export default function Hoy() {
   const allDone = finishedToday && !matDay;
   const mat = matDay && !alsoGym;
   const gymDone = doneToday.find((a) => a.type === 'gym');
-  const heroPoses: Pose[] = draft
-    ? [draft.focus ?? 'push']
-    : finishedToday
-      ? [gymDone?.type === 'gym' ? (sessionFocus(gymDone.exercises) ?? 'push') : 'bjj']
-      : shownOptions.map((o) => poseOf(o, mat));
-  const heroAt = draft || finishedToday || !shownOptions.length ? 0 : pick % shownOptions.length;
-  const firstPose = heroPoses[0];
+  // Hoy no se entrena (señal de alarma, demasiado dolor, enfermo): descansa, aunque haya una hoja abierta o ya hayas entrenado.
+  const resting = ill || stop || alarmed;
+  const heroPoses: Pose[] = resting
+    ? ['rest']
+    : draft
+      ? [draft.focus ?? 'push']
+      : finishedToday
+        ? [gymDone?.type === 'gym' ? (sessionFocus(gymDone.exercises) ?? 'push') : 'bjj']
+        : shownOptions.map((o) => poseOf(o, mat));
+  const heroAt = resting || draft || finishedToday || !shownOptions.length ? 0 : pick % shownOptions.length;
+  const firstPose: Pose | undefined = heroPoses[0];
   // Cuando ya se sabe qué toca: pedirla hace avanzar la vuelta de ese tipo de lugar.
-  const place = firstPose ? sceneFor(sceneKind({ mat: finishedToday ? !gymDone : mat, gym: firstPose !== 'rest' && firstPose !== 'bjj' }), today) : null;
+  const place = firstPose ? sceneFor(sceneKind({ mat: !resting && (finishedToday ? !gymDone : mat), gym: firstPose !== 'rest' && firstPose !== 'bjj' }), today) : null;
   const keepsakes = useKeepsakes(userId);
   useKeepsakesFrom(userId, ctx?.activities, today);
   const part = useDayPart();
@@ -359,7 +363,7 @@ export default function Hoy() {
           <SceneHero
             scene={scene}
             keepsakes={keepsakes}
-            cat={catDay(today)}
+            cat={!resting && catDay(today)}
             poses={heroPoses}
             at={heroAt}
             onAt={setPick}
@@ -471,6 +475,7 @@ export default function Hoy() {
         {draft && !alarmed ? (
           <InProgress
             draft={draft}
+            pose={firstPose ?? 'push'}
             tone={tone}
             hero={!lugares}
             left={isLeftOpen(draft, now) ? relativeDay(localDate(new Date(draft.started_at)), today) : null}
@@ -482,6 +487,7 @@ export default function Hoy() {
         ) : finishedToday ? (
           <Finished
             done={doneToday}
+            pose={firstPose ?? 'push'}
             closing={closingLine(data.gym.map(toLogged))}
             exercises={exerciseList(data.gym.filter((g) => localDate(new Date(g.performed_at)) === today).flatMap((g) => g.gym_exercises.map((e) => e.exercise_id)))}
             tone={tone}
@@ -810,7 +816,7 @@ function Today({
 }
 
 /** Un entreno empezado y sin guardar. «Seguir» va en la barra (components/TabBar.tsx), en cualquier pestaña. */
-function InProgress({ draft, tone, hero, left, onDrop }: { draft: Draft; tone: Tone; hero: boolean; /** «ayer», si se quedó abierto de otro día. */ left: string | null; onDrop: () => void }) {
+function InProgress({ draft, pose, tone, hero, left, onDrop }: { draft: Draft; /** La del monito: descansa si hoy no se entrena. */ pose: Pose; tone: Tone; hero: boolean; /** «ayer», si se quedó abierto de otro día. */ left: string | null; onDrop: () => void }) {
   const styles = useStyles();
   const size = useHero();
   const p = progressOf(draft);
@@ -818,7 +824,7 @@ function InProgress({ draft, tone, hero, left, onDrop }: { draft: Draft; tone: T
     <View>
       {hero && (
         <View style={styles.page}>
-          <Persona pose={draft.focus ?? 'push'} tone={tone} moving width={size.wide} />
+          <Persona pose={pose} tone={tone} moving width={size.wide} />
         </View>
       )}
       <Cartel tone={tone} style={hero && styles.cartelLoose}>
@@ -847,6 +853,7 @@ function InProgress({ draft, tone, hero, left, onDrop }: { draft: Draft; tone: T
 /** Ya entrenaste: el disco se cierra con la persona adentro y queda una línea, no un reporte. */
 function Finished({
   done,
+  pose,
   closing,
   exercises,
   tone,
@@ -858,6 +865,7 @@ function Finished({
   onGym,
 }: {
   done: Activity[];
+  pose: Pose;
   closing: string | null;
   exercises: string;
   tone: Tone;
@@ -888,12 +896,12 @@ function Finished({
             // En emblema, el monito sellado en el disco; en atardecer, en su disco con el sol.
             <View style={[styles.sealed, { width: disc, height: disc }]}>
               <Disc size={disc} tone={tone} style={styles.sealedDisc} />
-              <Persona pose={sessionFocus(gym.exercises) ?? 'push'} tone={tone} width={wide} ghost />
+              <Persona pose={pose} tone={tone} width={wide} ghost />
             </View>
           ) : gym?.type === 'gym' ? (
-            <Persona pose={sessionFocus(gym.exercises) ?? 'push'} tone={tone} moving width={size.wide} />
+            <Persona pose={pose} tone={tone} moving width={size.wide} />
           ) : (
-            <Persona pose="bjj" tone={tone} width={size.wide} belt={belt} />
+            <Persona pose={pose} tone={tone} width={size.wide} belt={belt} />
           )}
         </View>
       )}

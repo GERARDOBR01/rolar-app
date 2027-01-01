@@ -59,6 +59,9 @@ const texto = (page) => page.evaluate(() => document.body.innerText);
 const espera = (page, que, ms = 15_000) => page.getByText(que).filter({ visible: true }).first().waitFor({ timeout: ms });
 const toca = (page, que) => page.getByText(que, { exact: true }).or(page.getByLabel(que, { exact: true })).filter({ visible: true }).last().click({ timeout: 15_000 });
 
+/** Lo que el lector de pantalla dice de cada Atleta a la vista. */
+const atletas = (page) => page.evaluate(() => [...document.querySelectorAll('[aria-label^="Tu Atleta"], [aria-label^="Tu monito"]')].filter((e) => { const q = e.getBoundingClientRect(); return q.width && q.left >= 0 && q.right <= innerWidth && e.checkVisibility({ opacityProperty: true, visibilityProperty: true }); }).map((e) => e.ariaLabel));
+
 /** Botones sin nombre (para quien usa el lector de pantalla), y botones más chicos que un dedo. */
 const revisarBotones = () => {
   const out = [];
@@ -598,6 +601,29 @@ const pruebas = {
       await context.close();
     }
     return mal;
+  },
+  async 'con la hoja abierta y una señal de alarma, tu Atleta descansa'(b) {
+    const mal = [];
+    const { context, page, errores, foto } = await abrir(b);
+    await espera(page, 'Ver la hoja');
+    await toca(page, 'Ver la hoja');
+    await espera(page, 'Salió como en la hoja');
+    await toca(page, 'Volver a Hoy');
+    await espera(page, 'Entreno en curso');
+    await page.goto(`${url}/entrenador`);
+    await page.getByPlaceholder(/Vengo desvelado/).last().fill('Me duele mucho el pecho y se me duerme el brazo');
+    await page.keyboard.press('Tab');
+    await page.getByRole('button', { name: 'Listo', exact: true }).filter({ visible: true }).last().click({ timeout: 10_000 });
+    await espera(page, 'Llamar al 911');
+    await page.goto(url);
+    await espera(page, 'A quién llamar');
+    await page.waitForTimeout(1000);
+    const dibujo = (await atletas(page))[0];
+    if (!/descansa/.test(dibujo ?? '')) mal.push(`sobre «A quién llamar» sale: «${dibujo}»`);
+    if (/calma|vendad/.test(dibujo ?? '')) mal.push(`con una señal de alarma no va cargado ni con venda: «${dibujo}»`);
+    if (mal.length) await foto('alarma-con-hoja');
+    await context.close();
+    return [...mal, ...errores];
   },
   async 'lo que cuentas con una señal grave no sale del teléfono, y quitar el aviso se pregunta'(b) {
     const { context, page } = await abrir(b);
