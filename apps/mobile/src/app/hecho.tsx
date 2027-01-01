@@ -2,7 +2,7 @@
 // de tu clase), tus récords de hoy, las insignias que ganaste, tu racha de semanas y, en el tapete, lo de la próxima. Todo sale de tu historial (momentFor en core): la sesión recién
 // guardada todavía está en el buzón, y withPending la pone encima de lo último que se leyó de la nube.
 // Como habla Rolar: sin admiración ni emojis. Con «reducir movimiento», el disco aparece sin moverse.
-import { activityTitle, capitalize, changesText, exerciseName, isRolarSheet, keepAsNew, keepChanges, keepLabel, localDate, momentFor, parseBjjNote, sessionFocus, sheetChanges, WEEK_DAYS } from '@rolar/core';
+import { activityTitle, capitalize, changesText, exerciseName, FULL_LIST, isRolarSheet, keepAsNew, keepChanges, keepLabel, localDate, momentFor, parseBjjNote, sessionFocus, sheetChanges, undoKeep, WEEK_DAYS, type Template } from '@rolar/core';
 import { randomUUID } from 'expo-crypto';
 import * as Haptics from 'expo-haptics';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -17,7 +17,7 @@ import { Button, Group, Muted, Title } from '@/components/ui';
 import { readCache } from '@/lib/cache';
 import { dayKey, historyKey } from '@/lib/draft';
 import { activitiesOf, historyWithPending, withPending, type DayData, type HistoryData } from '@/lib/history';
-import { forgetSheet, lastSheet } from '@/lib/keep';
+import { forgetSheet, lastSheet, rememberSheet } from '@/lib/keep';
 import { useOutbox } from '@/lib/outbox';
 import { readPrefs } from '@/lib/prefs';
 import { useSession } from '@/lib/session';
@@ -168,6 +168,7 @@ function KeepLine({ userId, at }: { userId: string; at: string }) {
   const { templates, change } = useTemplates();
   const [kept] = useState(() => lastSheet(userId, at));
   const [said, setSaid] = useState<string | null>(null);
+  const [done, setDone] = useState<{ was: Template; now: Template } | null>(null);
   if (said) return <Muted style={styles.center}>{said}</Muted>;
   if (!kept) return null;
   const { draft, full } = kept;
@@ -178,6 +179,7 @@ function KeepLine({ userId, at }: { userId: string; at: string }) {
       const opts = { id: randomUUID(), savedAt: now() };
       const r = keepAsNew(templates, draft, full, opts);
       if (!r) return;
+      if (r.full) return setSaid(FULL_LIST);
       if (!r.had) change((list) => keepAsNew(list, draft, full, opts)?.list ?? list);
       forgetSheet(userId);
       setSaid(r.had ? `Ya la tienes como «${r.saved.name}».` : `Guardada como «${r.saved.name}», fuera de tu plan. La encuentras en Tus rutinas.`);
@@ -185,13 +187,29 @@ function KeepLine({ userId, at }: { userId: string; at: string }) {
     return <Button variant="ghost" label="Guardar como rutina tuya" onPress={save} />;
   }
 
+  if (done) {
+    const undo = () => {
+      change((list) => undoKeep(list, done.was, done.now));
+      rememberSheet(userId, draft, full);
+      setDone(null);
+    };
+    return (
+      <View>
+        <Muted style={styles.center}>{`Así queda «${done.now.name}».`}</Muted>
+        <Button variant="ghost" label="Deshacer" onPress={undo} />
+      </View>
+    );
+  }
+
   const routine = templates.find((t) => t.id === draft.template);
   const changes = sheetChanges(draft, routine, full)?.changes ?? [];
   if (!routine || !changes.length) return null;
   const keep = () => {
-    change((list) => keepChanges(list, draft, full, now()));
+    const at = now();
+    const next = keepChanges(templates, draft, full, at).find((t) => t.id === routine.id)!;
+    change((list) => keepChanges(list, draft, full, at));
     forgetSheet(userId);
-    setSaid(`Listo. Así queda «${routine.name}».`);
+    setDone({ was: routine, now: next });
   };
   return (
     <View>

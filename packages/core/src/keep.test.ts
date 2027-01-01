@@ -20,7 +20,8 @@ import {
   toggleDone,
   type Draft,
 } from './guided';
-import { changesText, isRolarSheet, keepAsNew, keepChanges, keepLabel, keepSession, sheetChanges, type FullSets } from './keep';
+import { changesText, isRolarSheet, keepAsNew, keepChanges, keepLabel, keepSession, sheetChanges, undoKeep, type FullSets } from './keep';
+import { exerciseName } from './confirm';
 import { buildRoutine } from './routine';
 import { routineFromTemplate, type Template } from './templates';
 import { at, PUSH_DAY, sets, TODAY } from './test-helpers';
@@ -203,8 +204,55 @@ describe('la línea al terminar', () => {
     expect(boton(draftAddPlanned(d, plan(X)))).toBe('Dejarlo en Día A');
     expect(boton(draftRemoveExercise(d, 1))).toBe('Quitarlo también de Día A');
     expect(boton(draftMove(d, 1, 1).draft)).toBe('Dejarlo así en Día A');
-    expect(boton(draftRemoveExercise(draftAddPlanned(d, plan(X)), 1))).toBe('Dejarlo en Día A');
+    expect(boton(draftRemoveExercise(draftAddPlanned(d, plan(X)), 1))).toBe('Dejarlo así en Día A');
     expect(dice(draftMove(draftAddSet(draftAddPlanned(d, plan(X)), 0), 1, 1).draft)).toBe('Cambiaste 3 cosas.');
+  });
+});
+
+describe('nada sale de tu rutina sin decirlo', () => {
+  const dice = (d: Draft) => changesText(sheetChanges(markAllDone(d), t, FULL)!.changes);
+  it('lo que quitaste va por su nombre, junto con lo demás', () => {
+    const d = draftRemoveExercise(abre(t), 1);
+    expect(dice(draftAddPlanned(d, plan(X)))).toBe('Agregaste curl con barra y quitaste press militar.');
+    expect(dice(draftAddPlanned(draftAddPlanned(d, plan(X)), plan('hammer_curl')))).toBe('Agregaste 2 y quitaste press militar.');
+    expect(dice(draftSwap(d, 0, plan(X)))).toBe('Quitaste press militar y cambiaste press banca por curl con barra.');
+  });
+  it('en cualquier combinación', () => {
+    type Paso = (d: Draft) => Draft;
+    const con = (id: string, f: (d: Draft, i: number) => Draft): Paso => (d) => (en(d, id) < 0 ? d : f(d, en(d, id)));
+    const pasos: Paso[] = [
+      ...[A, B, C, D].map((id) => con(id, draftRemoveExercise)),
+      con(A, (d, i) => draftSwap(d, i, plan('hammer_curl'))),
+      con(C, (d, i) => draftSwap(d, i, plan('preacher_curl'))),
+      (d) => draftAddPlanned(d, plan(X)),
+      (d) => draftAddPlanned(d, plan('pull_up')),
+      (d) => (d.log.exercises.length > 1 ? draftMove(d, 0, 1).draft : d),
+      con(B, draftAddSet),
+      (d) => draftToggleSuperset(d, 0),
+    ];
+    let vistos = 0;
+    for (const [, dia] of DIAS)
+      for (let m = 0; m < 2 ** pasos.length; m++) {
+        const d = markAllDone(pasos.reduce((x, f, k) => (m & (1 << k) ? f(x) : x), abre(t, dia)));
+        const r = sheetChanges(d, t, FULL);
+        if (!r) continue;
+        const quedan = r.exercises.map((e) => e.exercise_id);
+        const texto = changesText(r.changes).toLowerCase();
+        for (const e of t.exercises)
+          if (!quedan.includes(e.exercise_id)) {
+            vistos++;
+            if (!new RegExp(`(quitaste|cambiaste) .*${exerciseName(e.exercise_id).toLowerCase()}`).test(texto)) expect.fail(`sale ${e.exercise_id} y dice «${texto}»`);
+          }
+      }
+    expect(vistos).toBeGreaterThan(1000);
+  }, 60_000);
+  it('«Deshacer» la regresa como estaba, sin tocar las demás ni pisar un cambio nuevo', () => {
+    const lista = [t, { ...rutina([B]), id: 'b' }];
+    const con = keepChanges(lista, markAllDone(draftAddPlanned(draftRemoveExercise(abre(t), 1), plan(X))), FULL, SAVED);
+    expect(con[0]!.exercises.map((e) => e.exercise_id)).toEqual([A, C, D, X]);
+    expect(undoKeep(con, t, con[0]!)).toEqual(lista);
+    const otra = con.map((x) => (x.id === t.id ? { ...x, exercises: x.exercises.slice(1) } : x));
+    expect(undoKeep(otra, t, con[0]!)).toEqual(otra);
   });
 });
 
@@ -236,6 +284,20 @@ describe('guardar como rutina tuya', () => {
     const r = keepAsNew([], d, todas(d), opts)!;
     expect(r.saved.exercises[0]!.sets).toHaveLength(3);
     expect(r.saved.exercises.map((e) => e.exercise_id)).not.toContain(X);
+  });
+  it('lo que dejaste a la primera serie porque dolió se guarda con sus series completas', () => {
+    const abierta = toggleDone({ ...hoja('train'), done: hoja('train').done.map((r) => r.map(() => false)) }, 0, 0);
+    const d = draftSwapOut(abierta, 0, plan(X));
+    expect(d.log.exercises[0]!.sets).toHaveLength(1);
+    expect(keepAsNew([], d, todas(d), opts)!.saved.exercises[0]!.sets).toHaveLength(4);
+  });
+  it('si no cabe, lo dice y no borra ninguna, del plan o suelta', () => {
+    const muchas = (n: number, plan: boolean) => Array.from({ length: n }, (_, k) => ({ ...rutina([A]), id: `r${k}`, in_plan: plan }));
+    const d = hoja('train');
+    for (const lista of [muchas(40, true), [...muchas(39, true), { ...rutina([B]), id: 'suelta', in_plan: false }]]) expect(keepAsNew(lista, d, todas(d), opts)).toMatchObject({ full: true, had: false, list: lista });
+    expect(keepAsNew(muchas(39, true), d, todas(d), opts)).toMatchObject({ full: false });
+    const mano: Draft = { ...emptyDraft('m', START), log: { exercises: [{ exercise_id: B, sets: sets(2, 5) }], unknown: [] }, done: [[true, true]] };
+    expect(keepSession(muchas(40, false), mano, FULL, opts)).toMatchObject({ full: true, list: muchas(40, false) });
   });
   it('corregir desde el Diario una sesión suave nunca recorta una rutina tuya', () => {
     const log = { exercises: t.exercises.map((e) => ({ exercise_id: e.exercise_id, sets: sets(2, 8, 60) })), unknown: [] };

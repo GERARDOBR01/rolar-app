@@ -59,6 +59,8 @@ export interface Draft {
   cut?: string[];
   /** Ya terminaste y estás corrigiendo («Cambió algo»): lo que agregas ya lo hiciste (decisión 0088). */
   correcting?: true;
+  /** Las marcas de antes de «Cambió algo», mientras no corrijas nada: con ellas se regresa a la hoja. */
+  before?: boolean[][];
   /** La hoja como abrió, para saber qué le cambiaste tú (keep.ts). Falta en los de antes y en lo escrito a mano. */
   opened?: OpenedSheet;
   /** De qué renglón de `opened` viene cada ejercicio; null, lo agregaste tú. */
@@ -355,7 +357,20 @@ export function markAllDone(d: Draft): Draft {
 }
 
 /** La hoja: cambió algo. Todo queda hecho y desde aquí lo que agregas también. Solo se enciende una vez: no vuelve a marcar lo que desmarcaste. */
-export const startCorrecting = (d: Draft): Draft => (d.correcting ? d : { ...markAllDone(d), correcting: true });
+export const startCorrecting = (d: Draft): Draft => (d.correcting ? d : { ...markAllDone(d), correcting: true, before: d.done });
+
+/** La hoja como estaba antes de «Cambió algo», o null si ya corregiste algo. */
+export function stopCorrecting(d: Draft): Draft | null {
+  const { before, correcting: _, ...sheet } = d;
+  return before ? { ...sheet, done: before } : null;
+}
+
+/** El borrador después de un cambio: si corregiste algo, regresar a la hoja lo borraría y ya no se ofrece. Anotar un dolor no corrige nada. */
+export function corrected(was: Draft, next: Draft): Draft {
+  if (!was.before || !next.before || (next.log === was.log && next.done === was.done)) return next;
+  const { before: _, ...rest } = next;
+  return rest;
+}
 
 /** Cuántas series van hechas de cuántas. */
 export function progressOf(d: Draft): { done: number; total: number } {

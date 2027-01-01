@@ -10,7 +10,7 @@ import type { Draft } from './guided';
 import { partsOf } from './panel';
 import { isWork } from './sets';
 import { groupOf, normalizeSupersets } from './supersets';
-import { canonical, plainSet, putTemplate, sameRoutine, saveTemplate, templateFromLog, type Template } from './templates';
+import { canonical, isFull, MAX_TEMPLATES, plainSet, putTemplate, sameRoutine, saveTemplate, templateFromLog, type Template } from './templates';
 
 export type SheetChange =
   | { kind: 'add' | 'remove' | 'sets'; exercise_id: string }
@@ -26,10 +26,10 @@ type Exercise = Template['exercises'][number];
 const trimmed = (d: Draft, id: string) => d.source === 'guided' && (!!d.light || d.editing || partsOf(id).some((p) => d.care?.includes(p)));
 
 /** Las series con que entra un ejercicio a una rutina: las de la hoja, o las completas si hoy venían recortadas y son más. */
-function wholeSets(d: Draft, e: { exercise_id: string; sets: GymSet[] }, full: FullSets): GymSet[] {
-  const all = full[e.exercise_id] ?? [];
+function wholeSets(d: Draft, e: { exercise_id: string; sets: GymSet[] }, full: FullSets, cut = trimmed(d, e.exercise_id)): GymSet[] {
+  const strong = full[e.exercise_id] ?? [];
   const work = (sets: GymSet[]) => sets.filter(isWork).length;
-  return (trimmed(d, e.exercise_id) && work(all) > work(e.sets) ? all : e.sets).map(plainSet);
+  return (cut && work(strong) > work(e.sets) ? strong : e.sets).map(plainSet);
 }
 
 /** Un ejercicio de la hoja de hoy que dice algo de tu rutina. */
@@ -173,54 +173,91 @@ export function keepChanges(list: Template[], d: Draft, full: FullSets, savedAt:
   return putTemplate(list, { ...t, focus, exercises, saved_at: savedAt });
 }
 
+/** «Deshacer» después de dejarlo: la rutina como estaba, si nadie la cambió desde entonces. Lo demás de la lista no se toca. */
+export function undoKeep(list: Template[], was: Template, kept: Template): Template[] {
+  return list.map((t) => (t.id === was.id && canonical(t.exercises) === canonical(kept.exercises) ? { ...t, exercises: was.exercises, focus: was.focus, saved_at: was.saved_at } : t));
+}
+
 const low = (id: string) => {
   const name = exerciseName(id);
   return name.charAt(0).toLowerCase() + name.slice(1);
 };
 
-/** «Agregaste curl con barra.», o «Cambiaste 3 cosas.» */
+const all = (parts: string[]): string => {
+  const end = parts.at(-1)!;
+  return parts.length < 2 ? end : `${parts.slice(0, -1).join(', ')} ${/^h?i(?!e)/i.test(end) ? 'e' : 'y'} ${end}`;
+};
+
+/**
+ * «Agregaste curl con barra.», o «Cambiaste 3 cosas.» Lo que sale de tu rutina se dice siempre por su nombre, junto con lo demás:
+ * «Agregaste 2 y quitaste press militar.» Un toque no debe borrar algo que no leíste.
+ */
 export function changesText(changes: SheetChange[]): string {
-  const [c] = changes;
-  if (!c) return '';
-  if (changes.length > 1) return `Cambiaste ${changes.length} cosas.`;
-  if (c.kind === 'add') return `Agregaste ${low(c.exercise_id)}.`;
-  if (c.kind === 'remove') return `Quitaste ${low(c.exercise_id)}.`;
-  if (c.kind === 'swap') return `Cambiaste ${low(c.was)} por ${low(c.exercise_id)}.`;
-  if (c.kind === 'sets') return `Cambiaste las series de ${low(c.exercise_id)}.`;
-  return c.kind === 'order' ? 'Cambiaste el orden.' : 'Cambiaste una superserie.';
+  const added = changes.flatMap((c) => (c.kind === 'add' ? [low(c.exercise_id)] : []));
+  const removed = changes.flatMap((c) => (c.kind === 'remove' ? [low(c.exercise_id)] : []));
+  const swapped = changes.flatMap((c) => (c.kind === 'swap' ? [`${low(c.was)} por ${low(c.exercise_id)}`] : []));
+  const rest = changes.flatMap((c) => (c.kind === 'sets' ? [`las series de ${low(c.exercise_id)}`] : c.kind === 'order' ? ['el orden'] : c.kind === 'superset' ? ['una superserie'] : []));
+  if (!changes.length) return '';
+  if (changes.length > 1 && !removed.length && !swapped.length) return `Cambiaste ${changes.length} cosas.`;
+  const said = [
+    ...(added.length ? [`agregaste ${added.length > 1 ? added.length : added[0]}`] : []),
+    ...(removed.length ? [`quitaste ${all(removed)}`] : []),
+    ...swapped.map((x) => `cambiaste ${x}`),
+    ...(rest.length ? [`cambiaste ${rest.length > 1 ? `${rest.length} cosas más` : rest[0]}`] : []),
+  ];
+  const text = all(said);
+  return `${text.charAt(0).toUpperCase()}${text.slice(1)}.`;
 }
 
-/** El botón que va con esa línea. «Dejarlo» después de «Quitaste…» se leería al revés. */
+/** El botón que va con esa línea. «Dejarlo» después de «quitaste…» se leería al revés. */
 export function keepLabel(changes: SheetChange[], name: string): string {
-  const only = changes.length === 1 ? changes[0]!.kind : null;
-  if (only === 'remove') return `Quitarlo también de ${name}`;
-  return only && only !== 'add' && only !== 'swap' ? `Dejarlo así en ${name}` : `Dejarlo en ${name}`;
+  if (changes.length === 1 && changes[0]!.kind === 'remove') return `Quitarlo también de ${name}`;
+  const alone = changes.length === 1 && changes[0]!.kind !== 'add' && changes[0]!.kind !== 'swap';
+  return alone || changes.some((c) => c.kind === 'remove') ? `Dejarlo así en ${name}` : `Dejarlo en ${name}`;
 }
 
 /** Una hoja que armó Rolar y se puede guardar como tuya. La de una rutina tuya, aunque se haya borrado, no. */
 export const isRolarSheet = (d: Draft): boolean => !!d.opened && !d.opened.base && !d.template && !d.editing;
 
+/** Lo que pasó al guardar: entró, ya la tenías, o no cabe otra (`full`) y la lista queda igual. */
+export interface SavedAs {
+  list: Template[];
+  saved: Template;
+  had: boolean;
+  full: boolean;
+}
+
 /**
  * «Guardar como rutina tuya», de una hoja de Rolar o de una sesión del Diario. Nunca toca una que ya tienes: si es la misma, lo dice
- * (`had`). Si no, entra una nueva fuera de tu plan, con sus series completas. Lo agregado que no hiciste no va. Null si no queda nada.
+ * (`had`). Si no, entra una nueva fuera de tu plan, con sus series completas: también las de lo que dejaste a medias porque dolió. Si no
+ * cabe, no entra y no se borra otra. Lo agregado que no hiciste no va. Null si no queda nada.
  */
-export function keepAsNew(list: Template[], d: Draft, full: FullSets, opts: { id: string; savedAt: string }): { list: Template[]; saved: Template; had: boolean } | null {
-  const mine = d.log.exercises.filter((_, i) => !d.from || d.from[i] != null || d.done[i]?.some(Boolean));
-  const exercises = (normalizeSupersets(mine) as typeof mine).map((e) => (e.sets.length ? { ...e, sets: wholeSets(d, e, full) } : e));
-  const t = templateFromLog({ ...d.log, exercises }, { id: opts.id, focus: d.focus, savedAt: opts.savedAt });
+export function keepAsNew(list: Template[], d: Draft, full: FullSets, opts: { id: string; savedAt: string }): SavedAs | null {
+  const mine = d.log.exercises.flatMap((e, i) => {
+    const r = d.from?.[i];
+    if (d.from && r == null && !d.done[i]?.some(Boolean)) return [];
+    const aside = r != null && !!d.opened?.rows[r]?.aside;
+    return [e.sets.length ? { ...e, sets: wholeSets(d, e, full, aside || undefined) } : e];
+  });
+  const t = templateFromLog({ ...d.log, exercises: normalizeSupersets(mine) }, { id: opts.id, focus: d.focus, savedAt: opts.savedAt });
   if (!t) return null;
   const same = list.find((x) => x.id === t.id) ?? sameRoutine(list, t);
-  if (same) return { list, saved: same, had: true };
-  return { list: putTemplate(list, { ...t, source: 'mine', in_plan: false }), saved: t, had: false };
+  if (same) return { list, saved: same, had: true, full: false };
+  if (isFull(list)) return { list, saved: t, had: false, full: true };
+  return { list: putTemplate(list, { ...t, source: 'mine', in_plan: false }), saved: t, had: false, full: false };
 }
 
 /**
  * «Guardar como rutina» en la lista. La que escribiste a mano actualiza la idéntica, como siempre; una guiada que corriges desde el Diario
  * pudo ser de un día suave, y nunca recorta la tuya.
  */
-export function keepSession(list: Template[], d: Draft, full: FullSets, opts: { id: string; savedAt: string }): { list: Template[]; saved: Template; had: boolean } | null {
+export function keepSession(list: Template[], d: Draft, full: FullSets, opts: { id: string; savedAt: string }): SavedAs | null {
   if (d.source !== 'manual') return keepAsNew(list, d, full, opts);
   const t = templateFromLog(d.log, { ...opts, focus: d.focus });
-  const had = t && sameRoutine(list, t);
-  return t && { list: saveTemplate(list, t), saved: had ?? t, had: !!had };
+  if (!t) return null;
+  const had = sameRoutine(list, t);
+  if (!had && isFull(list)) return { list, saved: t, had: false, full: true };
+  return { list: saveTemplate(list, t), saved: had ?? t, had: !!had, full: false };
 }
+
+export const FULL_LIST = `Ya tienes ${MAX_TEMPLATES} rutinas y no cabe otra. Borra una en Tus rutinas.`;

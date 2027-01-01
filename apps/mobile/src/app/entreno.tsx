@@ -12,6 +12,7 @@ import {
   applySpoken,
   avoidedJoints,
   clock,
+  corrected,
   draftAddExercise,
   draftAddPlanned,
   draftAddSet,
@@ -40,6 +41,7 @@ import {
   linkedToNext,
   localDate,
   lockScreen,
+  FULL_LIST,
   keepSession,
   markAllDone,
   marksSets,
@@ -61,7 +63,9 @@ import {
   setUnit,
   summarizeSets,
   spareSet,
+  MIN_TIMED_MINUTES,
   startCorrecting,
+  stopCorrecting,
   tiredNote,
   toggleDone,
   trainsYoung,
@@ -227,12 +231,14 @@ export default function Entreno() {
       const [i, j] = marked;
       const ex = next.log.exercises[i]!;
       setHeard(`${exerciseName(ex.exercise_id)}, serie ${j + 1}: ${summarizeSets([ex.sets[j]!], ex.exercise_id)}.`);
-      afterMark(next, i, j);
+      // Corrigiendo ya no hay descanso que contar.
+      if (!draft.correcting) afterMark(next, i, j);
     },
     { hints: SET_WORDS },
   );
 
-  const edit = (next: Draft) => {
+  const edit = (change: Draft) => {
+    const next = draft ? corrected(draft, change) : change;
     setUndo(null);
     setNoted(null);
     setDraft(next);
@@ -470,6 +476,16 @@ export default function Entreno() {
     setOpen(null);
   }
 
+  /** La tocaste sin querer, o aún no entrenas: la hoja, sin marcas, como estaba. */
+  function backToSheet() {
+    const sheet = stopCorrecting(draft!);
+    if (!sheet) return;
+    edit(sheet);
+    setOnSheet(prefs.mode === 'sheet');
+    setFocused(true);
+    setOpen(nextPending(sheet));
+  }
+
   /** La hoja: mejor contarlo con la voz, como cualquier sesión. El borrador ya no hace falta. */
   function tellIt() {
     // Contarlo con la voz también es hacerla: tu plan sigue con la siguiente.
@@ -485,6 +501,7 @@ export default function Entreno() {
     const opts = { id: randomUUID(), savedAt: new Date().toISOString() };
     const r = keepSession(routines.templates, d, full, opts);
     if (!r) return setProblems(['Agrega al menos un ejercicio con una serie para guardarlo como rutina.']);
+    if (r.full) return setSavedAs(FULL_LIST);
     routines.change((list) => keepSession(list, d, full, opts)?.list ?? list);
     const had = d.source === 'manual' ? `Ya la tenías como «${r.saved.name}»: quedó con estas series.` : `Ya la tienes como «${r.saved.name}».`;
     setSavedAs(r.had ? had : `Guardada como «${r.saved.name}». La encuentras en Tus rutinas.`);
@@ -573,7 +590,7 @@ export default function Entreno() {
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
           {marks && (
             <Text style={styles.progress}>
-              {draft.correcting ? 'Todo quedó hecho. Corrige lo que cambió, y toca el número de una serie si no la hiciste.' : `${p.done} de ${p.total} series. Toca el número de cada serie al terminarla.`}
+              {draft.correcting ? 'Corrige lo que cambió, y toca el número de una serie si no la hiciste.' : `${p.done} de ${p.total} series. Toca el número de cada serie al terminarla.`}
             </Text>
           )}
 
@@ -654,6 +671,14 @@ export default function Entreno() {
       )}
 
       <View style={[styles.footer, inFocus && styles.footerFocus, { paddingBottom: Math.max(insets.bottom, space.lg) }]}>
+        {draft.before && (
+          <View style={styles.dictation}>
+            <Text style={styles.heard} accessibilityLiveRegion="polite">
+              {now - Date.parse(draft.started_at) < MIN_TIMED_MINUTES * 60_000 ? 'Todo quedó como hecho. ¿Aún no entrenas? Deshazlo.' : 'Todo quedó como hecho.'}
+            </Text>
+            <Button variant="ghost" label="Deshacer" onPress={backToSheet} style={styles.restButton} />
+          </View>
+        )}
         {undo && (
           <View style={styles.dictation}>
             <Text style={styles.heard} numberOfLines={2} accessibilityLiveRegion="polite">
@@ -683,7 +708,7 @@ export default function Entreno() {
             </View>
           </View>
         )}
-        {marks && !sheet && !inFocus && manualRest && !rest.running && nextSet(draft) && (
+        {marks && !draft.correcting && !sheet && !inFocus && manualRest && !rest.running && nextSet(draft) && (
           <Button variant="ghost" label="Descansar" onPress={restNow} style={styles.restButton} />
         )}
         {marks && !sheet && dictation.available && (

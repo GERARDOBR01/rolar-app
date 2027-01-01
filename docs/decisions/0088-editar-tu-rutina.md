@@ -14,14 +14,17 @@ agradable». Amplía la [0013](0013-la-hoja-y-como-entrenas.md), la [0014](0014-
 - **«Cambió algo» quiere decir que ya terminaste.** Se guarda en el borrador. Desde ahí lo que agregas nace hecho, «Cambiar» trae el peso del
   nuevo y abre su fila, y no se sugiere subir. «Me duele» y «No me gusta» solo se anotan: no entra un ejercicio que nadie hizo. Al reabrir la app
   vuelves a la lista, no a la hoja.
+  Mientras no corrijas nada, «Deshacer» regresa a la hoja con sus marcas, también al reabrir. Si acabas de abrirla, la línea lo sugiere. No se
+  adivina por la hora: hay quien abre la hoja después de entrenar, solo para anotarla.
 - **Se aplica la diferencia, nunca la hoja** (`core/keep.ts`). Se compara el borrador con la hoja como abrió y eso se le hace a la rutina entera,
   tal como está en ese momento. Cada ejercicio recuerda su lugar, no su nombre, porque puede ir dos veces.
   - Lo que no entró por dolor, gusto, tiempo o equipo se queda en su lugar. Quitar o mover a su sustituto no toca al original.
   - Si las series venían recortadas, cuántas son no se ofrece. El peso y las repeticiones nunca: salen de tus sesiones.
   - Dejar series sin marcar no es quitarlas. Lo que agregaste y no hiciste no cuenta. Aceptar «cambia a X», sí.
   - Lo nuevo entra con las series de un día fuerte, si hoy venían recortadas.
-- **Una línea al terminar, que se puede ignorar:** «Agregaste curl con barra. Dejarlo en Día A». Con varios, «Cambiaste 3 cosas». Nunca dice
-  que algo te dolió. Si la hoja la armó Rolar: «Guardar como rutina tuya», que crea otra fuera de tu plan o dice que ya la tienes.
+- **Una línea al terminar, que se puede ignorar:** «Agregaste curl con barra. Dejarlo en Día A». Con varios, «Cambiaste 3 cosas». Lo que
+  sale de tu rutina va siempre por su nombre: «Agregaste curl con barra y quitaste press militar». Después, «Deshacer» la regresa. Nunca dice
+  que algo te dolió. Si la hoja la armó Rolar: «Guardar como rutina tuya», que crea otra fuera de tu plan o dice que ya la tienes. Si no cabe, lo dice y no borra otra.
 - **En la hoja, una entrada más:** «Acomodar», con subir, bajar, superserie, una serie más y una menos. El menú no se cierra, y lo que no se puede
   se apaga en su lugar para que nada se mueva bajo el dedo. Al pie, «+ Agregar ejercicio». La hoja sigue sin ± ni casillas.
 

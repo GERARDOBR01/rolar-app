@@ -559,6 +559,38 @@ const pruebas = {
     await context.close();
     return [...mal, ...errores];
   },
+  async 'el lápiz tocado antes de entrenar tiene regreso a la hoja'(b) {
+    const mal = [];
+    const { context, page, errores, foto } = await abrir(b);
+    await espera(page, 'Ver la hoja');
+    await page.goto(`${url}/entreno?focus=push&suave=0`);
+    await toca(page, 'Cambió algo');
+    await espera(page, /^Todo quedó como hecho/).catch(() => mal.push('no dice que marcó todo'));
+    await foto('lapiz');
+    // También al cerrar y abrir la app.
+    await page.goto(`${url}/entreno`);
+    await toca(page, 'Deshacer');
+    await espera(page, 'Salió como en la hoja').catch(() => mal.push('deshacer no regresa a la hoja'));
+    await page.goto(`${url}/entreno`);
+    await espera(page, 'Salió como en la hoja').catch(() => mal.push('al reabrir no está la hoja'));
+    await toca(page, 'Press banca');
+    await toca(page, 'Me duele');
+    await toca(page, 'Hombro');
+    await page.waitForTimeout(900);
+    const t = await texto(page);
+    if (/^Press banca$/m.test(t)) mal.push('«Me duele» no cambió el ejercicio');
+    if (/Lo que hiciste se queda/.test(t)) mal.push('sigue creyendo que ya terminaste');
+    if (await page.getByText('Cambiarlos', { exact: true }).filter({ visible: true }).count()) await toca(page, 'Cambiarlos');
+    // Con algo corregido ya no se ofrece: se perdería.
+    await toca(page, 'Cambió algo');
+    await espera(page, /^Todo quedó como hecho/);
+    await page.getByText(/^\d+\/\d+$/).filter({ visible: true }).first().click();
+    await page.getByLabel('Serie 1 hecha').filter({ visible: true }).first().click();
+    await page.waitForTimeout(400);
+    if (/Todo quedó como hecho/.test(await texto(page))) mal.push('ya corregiste y todavía ofrece regresar');
+    await context.close();
+    return [...mal, ...errores];
+  },
   async 'acomodar la hoja y dejarlo en tu rutina, sin que un día suave la recorte'(b) {
     const mal = [];
     const { context, page, errores, foto } = await abrir(b, { ruta: '/rutinas', mundo: { __SIN_RED: true, __LETRA: 1.3 }, pantalla: { viewport: { width: 360, height: 640 } } });
@@ -620,6 +652,15 @@ const pruebas = {
     await page.getByText('Dejarlo en Día A', { exact: true }).scrollIntoViewIfNeeded();
     await foto('dejarlo');
     if ((await rutina()) !== undefined && !/^bench_press 4, overhead_press 4, triceps_pushdown 4$/.test(await rutina())) mal.push(`cambió la rutina sin que lo pidieras: ${await rutina()}`);
+    await toca(page, 'Dejarlo en Día A');
+    // Dos toques pegados no lo deshacen (lib/once.ts): se lee y luego se toca.
+    await espera(page, /Así queda/);
+    await page.waitForTimeout(700);
+    await foto('deshacer');
+    await toca(page, 'Deshacer');
+    await espera(page, 'Cambiaste 2 cosas.').catch(() => mal.push('deshacer no vuelve a ofrecerlo'));
+    await page.waitForTimeout(2000);
+    if (!/^bench_press 4, overhead_press 4, triceps_pushdown 4$/.test(await rutina())) mal.push(`deshacer no dejó la rutina como estaba: ${await rutina()}`);
     await page.evaluate(() => { globalThis.__SIN_RED = true; });
     await toca(page, 'Dejarlo en Día A');
     await espera(page, /Así queda/).catch(() => mal.push('no dice que quedó'));

@@ -35,6 +35,9 @@ export type TemplateSource = 'mine' | 'book' | 'coach';
 /** Cuántas se guardan como máximo. */
 export const MAX_TEMPLATES = 40;
 
+/** Si ya no cabe otra. */
+export const isFull = (list: Template[]): boolean => list.length >= MAX_TEMPLATES;
+
 /** Lo que se guarda de una serie: lo que se planea, no cómo salió (sin esfuerzo ni fallo). */
 export function plainSet(s: GymSet): GymSet {
   const { rpe: _r, rir: _i, to_failure: _f, ...rest } = s;

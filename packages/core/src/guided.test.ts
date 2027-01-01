@@ -27,6 +27,8 @@ import {
   hintOf,
   spareSet,
   startCorrecting,
+  stopCorrecting,
+  corrected,
   intensityOf,
   nextPending,
   progressOf,
@@ -359,6 +361,18 @@ describe('después de «Cambió algo»', () => {
   it('encenderlo otra vez no vuelve a marcar lo que desmarcaste', () => {
     const d = toggleDone(listo, 0, 0);
     expect(startCorrecting(d)).toBe(d);
+  });
+  it('se puede regresar a la hoja mientras no corrijas nada, con sus marcas', () => {
+    const marcada = toggleDone(hoja, 0, 0);
+    expect(stopCorrecting(startCorrecting(marcada))).toEqual(marcada);
+    // También al reabrir la app, y después de anotar un dolor.
+    const d = JSON.parse(JSON.stringify(startCorrecting(marcada))) as Draft;
+    expect(stopCorrecting(d)).toEqual(marcada);
+    const duele = stopCorrecting(corrected(d, draftSwapOut(d, 0, null)))!;
+    expect([duele.done, duele.correcting, duele.log]).toEqual([marcada.done, undefined, marcada.log]);
+    expect(draftSwapOut(stopCorrecting(listo)!, 0, curl).log.exercises[0]!.exercise_id).toBe('barbell_curl');
+    for (const cambio of [toggleDone(d, 0, 0), draftAddSet(d, 0), draftSwap(d, 0, curl)]) expect(stopCorrecting(corrected(d, cambio))).toBeNull();
+    expect(stopCorrecting(hoja)).toBeNull();
   });
   it('en lo que ya hiciste no se sugiere subir, tampoco en lo que ya estaba', () => {
     const sube = { text: 'sube', sets: [{ reps: 6, weight: 85, unit: 'kg' as const }] };
