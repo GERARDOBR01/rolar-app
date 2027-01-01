@@ -86,15 +86,18 @@ export function BadgeGrid({ badges }: { badges: Badge[] }) {
   const earned = badges.filter((b) => b.earnedOn).length;
   const shown = shownBadges(badges);
   return (
-    <Group title="Tus insignias" note={`${earned} de ${badges.length}. Toca una para ver cómo se gana.`}>
-      <GroupBox>
-        <Medals badges={shown} onOpen={setOpen} />
-        {shown.length < badges.length && (
-          <Pressable accessibilityRole="button" hitSlop={6} onPress={() => setAll(true)} style={({ pressed }) => [styles.more, pressed && styles.pressed]}>
-            <Text style={styles.moreText}>Ver las {badges.length}</Text>
-          </Pressable>
-        )}
-      </GroupBox>
+    <>
+      {/* Las hojas van fuera de la lista: adentro, cada una contaba como fila y dejaba una raya suelta. */}
+      <Group title="Tus insignias" note={`${earned} de ${badges.length}. Toca una para ver cómo se gana.`}>
+        <GroupBox>
+          <Medals badges={shown} onOpen={setOpen} />
+          {shown.length < badges.length && (
+            <Pressable accessibilityRole="button" hitSlop={6} onPress={() => setAll(true)} style={({ pressed }) => [styles.more, pressed && styles.pressed]}>
+              <Text style={styles.moreText}>Ver las {badges.length}</Text>
+            </Pressable>
+          )}
+        </GroupBox>
+      </Group>
       <BottomSheet visible={all} title="Tus insignias" onClose={() => setAll(false)}>
         <ScrollView style={styles.allSheet}>
           <Medals
@@ -114,7 +117,7 @@ export function BadgeGrid({ badges }: { badges: Badge[] }) {
           </View>
         ) : null}
       </BottomSheet>
-    </Group>
+    </>
   );
 }
 

@@ -39,8 +39,11 @@ El modelo es qué tan capaz es quien trabaja; el esfuerzo, cuánto lo piensa. Se
 | ♕ Dama | Opus | Medio | Decide entre caminos, arregla lo que vetó el alfil o mergea | Lleva el hilo completo y reparte |
 | ♖ Torre | Ninguno | | | Son pruebas: contestan igual todas las veces, y no cuestan modelo |
 | ♗ Alfil | Opus | **Alto, siempre** | | Si se le pasa algo, llega a la gente. Es donde menos conviene ahorrar |
-| ♘ Caballo | Opus | Medio | Toca datos de la gente, permisos, migraciones o el motor | Lo que construye lo revisan otros dos |
+| ♘ Caballo | Sonnet | Medio | Toca datos de la gente, permisos, migraciones o el motor | Construye bien a menor costo, y lo que hace lo revisan el alfil y la torre |
 | ♙ Peón | Sonnet | Medio | Nunca: si la pregunta es difícil, se parte en dos | Son varios a la vez, y lo que traen se comprueba |
+
+**Con varias oficinas (1 de enero de 2027):** construir, investigar y escribir documentos va con Sonnet; auditar y todo lo de seguridad,
+con Opus y esfuerzo alto. Si algo se le atora a Sonnet dos veces, se le pasa a Opus para esa tarea, y se dice.
 
 - **Siempre el más reciente de su familia.** Los archivos dicen `sonnet` u `opus`, sin número de versión, y así se actualizan solos.
 - **Quien audita nunca es menos capaz que quien construyó.** Un alfil económico daría por bueno lo que no entendió.

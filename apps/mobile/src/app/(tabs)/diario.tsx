@@ -53,7 +53,7 @@ import { DayStamp, StampDisc } from '@/components/DayStamp';
 import { BadgeGrid, StreakCard } from '@/components/Rewards';
 import { Icon } from '@/components/Icon';
 import { useTabRoom } from '@/components/TabBar';
-import { ask, Choice, Group, GroupBox, LinkRow, Muted, StatusBand, Title } from '@/components/ui';
+import { ask, Button, Choice, Group, GroupBox, LinkRow, Muted, StatusBand, Title, useLargeText } from '@/components/ui';
 import { useOnAwake } from '@/lib/awake';
 import { readCache, useCached } from '@/lib/cache';
 import { dayKey, historyKey } from '@/lib/draft';
@@ -173,7 +173,10 @@ export default function Diario() {
       <Title style={styles.title}>Diario</Title>
       <Choice label="Qué ver" fill options={VIEWS} value={view} onChange={setView} />
       {history.error ? (
-        <Text style={styles.error}>{history.error}</Text>
+        <View>
+          <Text style={styles.error}>{history.error}</Text>
+          <Button variant="secondary" label="Reintentar" onPress={() => void load()} style={styles.retry} />
+        </View>
       ) : history.offline ? (
         <Muted style={styles.offline}>Sin conexión: ves lo último que se guardó.</Muted>
       ) : null}
@@ -267,7 +270,8 @@ function Session({ item, today, first, last }: { item: HistoryItem; today: strin
   const pending = bjj ? item.bjj.pending : item.gym.pending;
   const meta = sessionMeta(bjj ? { duration_min: item.bjj.duration_min, session_rpe: item.bjj.rpe } : item.gym);
   const title = bjj ? `Jiu jitsu · ${BJJ_KIND_NAME[item.bjj.kind]}` : (sessionTitle(exercises) ?? activityTitle({ type: 'gym', at: item.at, exercises }));
-  const detail = bjj ? item.bjj.note : exerciseList(exercises.map((e) => e.exercise_id), 4);
+  // La nota va corrida: con sus renglones, el corte caía después del punto («Con kimono.…»).
+  const detail = bjj ? item.bjj.note?.replace(/\s*\n\s*/g, ' ') : exerciseList(exercises.map((e) => e.exercise_id), 4);
   return (
     <Pressable
       accessibilityRole="button"
@@ -409,6 +413,7 @@ function Ejercicios({
   streak: WeekStreak;
   badges: Badge[];
 }) {
+  const large = useLargeText();
   const styles = useStyles();
   const { color } = useTheme();
   const exercises = useMemo(() => {
@@ -461,8 +466,10 @@ function Ejercicios({
               <View style={styles.grow}>
                 <Text style={styles.sessionTitle}>{exerciseName(e.id)}</Text>
                 <Text style={styles.sessionMeta}>{times(e.sessions, 'vez', 'veces')}</Text>
+                {/* Con letra grande la marca va abajo: al lado dejaba el nombre en una letra por renglón. */}
+                {large && e.mark ? <Text style={styles.mark}>{e.mark}</Text> : null}
               </View>
-              {e.mark ? <Text style={styles.mark}>{e.mark}</Text> : null}
+              {!large && e.mark ? <Text style={styles.mark}>{e.mark}</Text> : null}
               <Icon name="right" color={color.faint} size={17} width={2.4} />
             </Pressable>
           ))}
@@ -479,6 +486,7 @@ const useStyles = makeStyles(({ color }) => ({
   error: { ...type.sub, color: color.danger, paddingTop: space.md, paddingHorizontal: space.xs },
   offline: { paddingTop: space.md, paddingHorizontal: space.xs },
   wait: { marginTop: space.xxl },
+  retry: { marginTop: space.md },
   empty: { paddingTop: space.xl, paddingHorizontal: space.xs },
   block: { marginTop: space.xl },
   rewards: { gap: space.xl },
