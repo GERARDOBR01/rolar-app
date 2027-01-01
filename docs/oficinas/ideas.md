@@ -79,7 +79,7 @@ La pidió el dueño: primero que sea confiable, luego que te meta en el lugar. D
 | Sacar del día lo que viene cargado | Dama | no pasa | descartada | Dejaba la espalda corta y llenaba el hueco de cuello | 2027-01-01 |
 | Falla: en un día suave, «Guardar como rutina» le quita series a tu rutina | Alfil | pasa | elegida | Ya pasaba antes de esto. Se arregla antes de editar la rutina desde la hoja | 2027-01-01 |
 | El Atleta se ve como vienes, y Hoy con menos renglones | El dueño | pendiente | en espera | Sigue cuando lo confiable esté probado | 2027-01-01 |
-| Recordarte volver cuando llevas días sin gym | El dueño | pendiente | en espera | Sin culpa (docs/ESENCIA.md): con permiso y una sola vez por ausencia | 2027-01-01 |
+| Recordarte volver cuando llevas días sin gym | El dueño | pasa con condiciones | elegida | Construida: `packages/core/src/reminders.test.ts` y `apps/mobile/src/lib/gym-reminder.test.ts` ([decisión 0089](../decisions/0089-avisos-sin-culpa.md)). Falta que la revise el alfil y verla en un teléfono | 2027-01-01 |
 | Rutinas según tu vida: días, tiempo, equipo y gusto | El dueño | pendiente | en espera | Recaudar primero | 2027-01-01 |
 | Editar tu rutina desde la hoja | El dueño | pendiente | en espera | Recaudar primero | 2027-01-01 |
 | Falla: tras una pausa larga, la segunda vez pide el peso de antes y hasta propone subir | Peón | pasa con condiciones | elegida | Decisión 0090 | 2027-01-01 |

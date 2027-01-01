@@ -16,7 +16,7 @@ import { WeekPlan } from '@/components/WeekPlan';
 import { useAthleteDays } from '@/lib/athlete';
 import { readCache } from '@/lib/cache';
 import { dayKey } from '@/lib/draft';
-import { scheduleGymReminders } from '@/lib/notify';
+import { askGymPermission } from '@/lib/notify';
 import { withPending, type DayData } from '@/lib/history';
 import { useOutbox } from '@/lib/outbox';
 import { putPain } from '@/lib/pains';
@@ -246,8 +246,8 @@ export default function Bienvenida() {
     // La semana de siempre cuenta como contestada si pasas por ella sin tocarla: es la que dice tu plan.
     if (step === 2 && !prefs.gymDays) change({ gymDays: DEFAULT_GYM });
     if (!last) return setStep(step + 1);
-    // Con hora, pide el permiso y programa el aviso de tus días; sin hora, quita el que hubiera.
-    scheduleGymReminders(prefs.gymDays, prefs.reminder);
+    // Con hora, pide el permiso. Cuáles días avisa lo lleva lib/gym-reminder.ts.
+    if (prefs.reminder !== null) void askGymPermission();
     leave();
   }
 

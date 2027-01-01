@@ -83,9 +83,5 @@ export function syncAction(
   return cloud.at > local.savedAt ? 'pull' : 'push';
 }
 
-/** El aviso de los días de gym que toca tener puesto, o null: apagado, sin días o enfermo. */
-export const reminderOf = (p: Pick<Prefs, 'reminder' | 'gymDays' | 'sick'>): { days: number[]; hour: number } | null =>
-  p.reminder === null || !p.gymDays?.length || (p.sick && p.sick.until === null) ? null : { days: p.gymDays, hour: p.reminder };
-
 /** Lo de la cuenta sobre lo de este teléfono, sin tocar lo que solo es de aquí (foto, nombre, avisos). */
 export const withCloud = (local: Partial<Prefs> | undefined, cloud: CloudPrefs): Partial<Prefs> => ({ ...(local ?? {}), ...cloud });

@@ -144,7 +144,8 @@ porciones, como un nutriólogo en México. Todo es opcional.
 ## Lo que Rolar no hace
 
 - Puntos, confeti ni rankings.
-- Notificaciones para «motivarte». El aviso de los días de gym es tuyo: solo si lo pides, a tu hora.
+- Notificaciones para «motivarte». El aviso de los días de gym es tuyo: solo si lo pides, a tu hora. Si dejas de ir, se calla al
+  tercero, y nunca dice cuántos días llevas ([decisión 0089](decisions/0089-avisos-sin-culpa.md)).
 - Tableros con diez gráficas en la primera pantalla.
 - Compararte con otras personas.
 - Pedirte datos que no va a usar.

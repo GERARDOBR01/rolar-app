@@ -14,6 +14,7 @@ import { hasAge, hasConsent, POLICY_NEWS, POLICY_VERSION } from '@/lib/consent';
 import { usePendingConsent } from '@/lib/consent-pending';
 import { useErrorReports } from '@/lib/errors';
 import { clearExports } from '@/lib/export';
+import { useGymReminders } from '@/lib/gym-reminder';
 import { PRIVACY_URL } from '@/lib/links';
 import { OutboxProvider } from '@/lib/outbox';
 import { usePrefs } from '@/lib/prefs';
@@ -154,9 +155,10 @@ function Gate() {
 }
 
 // Tus rutinas y tus días de atleta con la nube (lib/templates.ts y lib/athlete.ts): va dentro del buzón, que es por
-// donde suben.
+// donde suben. Y el aviso de gym (lib/gym-reminder.ts), que sale de lo que hay en el buzón.
 function CloudSync() {
   useRoutinesSync();
   useAthleteSync();
+  useGymReminders();
   return null;
 }

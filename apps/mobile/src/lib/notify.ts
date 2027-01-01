@@ -2,7 +2,8 @@
 // - «descanso»: el aviso de que terminó el descanso (con la pantalla apagada).
 // - «entreno»: la notificación fija con la serie que sigue, para verla con el teléfono bloqueado.
 // - «carta»: el aviso del domingo de que hay carta nueva (se apaga en Tú).
-// - «gym»: el aviso opcional de los días de gym, a la hora que elijas (bienvenida o Tú). Apagado si no lo pides.
+// - «gym»: el aviso opcional de los días de gym, a la hora que elijas (bienvenida o Tú). Apagado si no lo pides; tres y calla (gym-reminder.ts).
+import { MAX_REMINDERS, reminderText, type GymReminder } from '@rolar/core';
 import * as Notifications from 'expo-notifications';
 import { AndroidImportance } from 'expo-notifications';
 import { Platform } from 'react-native';
@@ -23,6 +24,11 @@ if (Platform.OS !== 'web') {
   });
 }
 
+/** Sin su canal, Android no enseña el aviso. Crearlo no pide permiso. */
+async function gymChannel(): Promise<void> {
+  if (Platform.OS === 'android') await Notifications.setNotificationChannelAsync(CHANNEL.gym, { name: 'Aviso de los días de gym', importance: AndroidImportance.DEFAULT });
+}
+
 let ready: Promise<boolean> | null = null;
 
 /** Los canales de Android y el permiso, una vez. Si dices que no, todo lo demás sigue funcionando con la app abierta. */
@@ -39,7 +45,7 @@ export function prepareNotifications(): Promise<boolean> {
         // Baja: se actualiza con cada serie y no debe sonar ni vibrar cada vez.
         await Notifications.setNotificationChannelAsync(CHANNEL.workout, { name: 'Entreno en curso', importance: AndroidImportance.LOW });
         await Notifications.setNotificationChannelAsync(CHANNEL.letter, { name: 'Carta de la semana', importance: AndroidImportance.DEFAULT });
-        await Notifications.setNotificationChannelAsync(CHANNEL.gym, { name: 'Aviso de los días de gym', importance: AndroidImportance.DEFAULT });
+        await gymChannel();
       }
       const now = await Notifications.getPermissionsAsync();
       if (now.granted) return true;
@@ -123,46 +129,55 @@ export function scheduleRest(endsAt: number | null): void {
 export function forgetNotifications(): void {
   if (Platform.OS === 'web') return;
   scheduleRest(null);
+  gymNext = [];
   working = working.then(async () => {
     await Notifications.cancelAllScheduledNotificationsAsync().catch(() => {});
     await Notifications.dismissAllNotificationsAsync().catch(() => {});
   });
 }
 
+/** El aviso semanal de antes, uno por día: se repetía para siempre. Se quitan al abrir, también con el aviso apagado (decisión 0089). */
+const OLD_GYM_IDS = [0, 1, 2, 3, 4, 5, 6].map((d) => `aviso-gym-${d}`);
+/** Ids fijos: al recalcular se reemplazan en vez de apilarse. */
+const GYM_IDS = Array.from({ length: MAX_REMINDERS }, (_, k) => `toca-gym-${k + 1}`);
+let gymNext: GymReminder[] = [];
+
 /**
- * Al entrar a tu cuenta, tu aviso vuelve como lo dejaste: al salir se quitó, y en Tú seguía encendido. Sin pedir permiso: si ya no lo
- * tiene, se pide cuando lo cambies en Tú.
+ * Deja puestos justo estos avisos de gym; con ninguno, calla. En la misma fila que el borrado al salir, y gana lo último que se pidió.
+ * Nunca pide permiso: eso solo lo hacen Tú y la bienvenida (`askGymPermission`). Lo llama un solo lugar: gym-reminder.ts.
  */
-export function restoreGymReminders(due: { days: number[]; hour: number } | null): void {
-  if (Platform.OS === 'web' || !due) return;
-  // En la misma fila que el borrado: si entras y sales de golpe, gana lo último.
-  working = working.then(async () => {
-    const { granted } = await Notifications.getPermissionsAsync().catch(() => ({ granted: false }));
-    if (granted) await scheduleGymReminders(due.days, due.hour);
-  });
+export function syncGymReminders(next: GymReminder[]): void {
+  if (Platform.OS === 'web') return;
+  gymNext = next;
+  working = working.then(placeGymReminders);
 }
 
-/** El id del aviso de cada día de la semana (0 = domingo): así se reemplazan en vez de apilarse. */
-const gymReminderId = (day: number) => `aviso-gym-${day}`;
-
-/**
- * Programa el aviso de tus días de gym (0 = domingo) a esa hora, o lo quita todo con `hour` null. Borra los de antes:
- * se puede llamar cada vez que cambian tus días o la hora. Si no das permiso de notificaciones, no pasa nada.
- */
-export async function scheduleGymReminders(gymDays: number[] | null, hour: number | null): Promise<void> {
-  if (Platform.OS === 'web') return;
+async function placeGymReminders(): Promise<void> {
+  const mine = gymNext;
+  await Promise.all([...OLD_GYM_IDS, ...GYM_IDS].map((id) => Notifications.cancelScheduledNotificationAsync(id).catch(() => {})));
+  if (!mine.length) return;
   try {
-    await Promise.all([0, 1, 2, 3, 4, 5, 6].map((d) => Notifications.cancelScheduledNotificationAsync(gymReminderId(d))));
-    if (hour === null || !gymDays?.length || !(await prepareNotifications())) return;
-    for (const day of gymDays) {
+    if (!(await Notifications.getPermissionsAsync()).granted) return;
+    await gymChannel();
+    for (const [k, r] of mine.entries()) {
+      // Se pidió otra cosa mientras tanto: lo que sigue en la fila quita estos.
+      if (gymNext !== mine) return;
+      if (r.at <= Date.now()) continue;
       await Notifications.scheduleNotificationAsync({
-        identifier: gymReminderId(day),
-        content: { title: 'Hoy toca gym', body: 'Rolar ya sabe qué toca según tu semana, tu tapete y lo que te duele.' },
-        // En expo-notifications el domingo es el día 1.
-        trigger: { type: Notifications.SchedulableTriggerInputTypes.WEEKLY, weekday: day + 1, hour, minute: 0, channelId: CHANNEL.gym },
+        identifier: GYM_IDS[k]!,
+        content: reminderText(r),
+        trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: r.at, channelId: CHANNEL.gym },
       });
     }
   } catch {
     // Si no se pudo programar, no hay aviso: la app sigue igual.
   }
+}
+
+/** Al escoger una hora en Tú o en la bienvenida: pide el permiso y, si lo das, pone lo que ya tocaba. */
+export async function askGymPermission(): Promise<void> {
+  if (Platform.OS === 'web') return;
+  // Un «no» de antes no se queda: pudiste darlo después en los ajustes del teléfono.
+  if (ready && !(await ready)) ready = null;
+  if (await prepareNotifications()) syncGymReminders(gymNext);
 }

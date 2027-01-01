@@ -75,7 +75,6 @@ import { useTabRoom } from '@/components/TabBar';
 import { BottomSheet, Button, Card, Choice, Field, Group, LinkRow, Muted, StatusBand, Toggles, ask, useLargeText } from '@/components/ui';
 import { FIGURE_BOX, type Pose } from '@/figures';
 import { SCENE_BOX } from '@/figures/scenes';
-import { scheduleGymReminders } from '@/lib/notify';
 import { endDay, putPain, withCheck } from '@/lib/pains';
 import { useAthleteDays } from '@/lib/athlete';
 import { useOnAwake } from '@/lib/awake';
@@ -285,7 +284,6 @@ export default function Hoy() {
     const sick = on ? { since: today, until: null } : mine.sick && mine.sick.since < today ? { ...mine.sick, until: today } : null;
     change({ sick });
     setMine((p) => ({ ...p, sick }));
-    scheduleGymReminders(on ? null : mine.gymDays, on ? null : mine.reminder);
     setPick(0);
   }
 
