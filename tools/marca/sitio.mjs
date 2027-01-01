@@ -96,6 +96,7 @@ function cssAtleta(k) {
 @keyframes ${k}{${llaves.join('')}}`;
 }
 
+const revisar = `mailto:${CORREO}?subject=${encodeURIComponent('Puedo revisar algo de Rolar')}&body=${encodeURIComponent('Soy: fisioterapeuta / entrenador / profe de jiu jitsu / otra cosa\n').replace(/'/g, '%27')}`;
 const probar = `mailto:${CORREO}?subject=${encodeURIComponent('Quiero probar Rolar')}`;
 
 const distintas = [
@@ -309,6 +310,9 @@ ${preguntas.map(([p, r]) => `    <details><summary>${p}</summary><p>${r}</p></de
         <h3>¿Quieres probarla antes?</h3>
         <p>Escribe a ${CORREO}. Usamos tu correo solo para la prueba.</p>
         <div class="botones"><a class="boton" href="${probar}">Quiero probarla</a><button class="boton borde" type="button" id="compartir" hidden>Compartir</button></div>
+        <h3>¿Puedes revisar algo?</h3>
+        <p>Falta que un fisioterapeuta lea la parte de dolores, un entrenador la de cargas y un profe el mapa de jiu jitsu.</p>
+        <div class="botones"><a class="boton borde" href="${revisar}">Puedo revisar algo</a></div>
       </div>
       ${escena('tatami', 'tapete', 'El Atleta de Rolar en kimono, en el tatami')}
     </div>
