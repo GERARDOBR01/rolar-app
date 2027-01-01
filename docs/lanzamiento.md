@@ -98,7 +98,7 @@ para publicidad. Las respuestas una por una están abajo.
 
 ## Formularios de Google Play
 
-Sacadas del código el 27 de diciembre de 2026. **Los envía el dueño**, y él responde por ellas ante Google. Si cambia lo que la app guarda, se
+Sacadas del código el 27 de diciembre de 2026 y revisadas el 1 de enero de 2027. **Los envía el dueño**, y él responde por ellas ante Google. Si cambia lo que la app guarda, se
 revisan otra vez. «Opinión» es que Google no lo dice claro.
 
 ### Seguridad de los datos
@@ -133,8 +133,13 @@ se usan solo en el teléfono, y Google no lo cuenta como recopilar), contactos, 
 ### Aplicaciones de salud
 
 - **Actividad y forma física:** sí. **Nutrición y control del peso:** sí.
-- **Fisioterapia y rehabilitación:** sí (opinión). «Volver de un dolor» ofrece ejercicios para regresar a cargar una articulación.
+- **Fisioterapia y rehabilitación:** no. Es categoría médica y pide cuenta de organización, y la cuenta es personal. «Volver de un
+  dolor» está apagado ([decisión 0094](decisions/0094-volver-de-un-dolor-apagado.md)): antes de enviar, ver que la versión que se sube lo
+  traiga apagado. Que anotar un dolor y apartar ejercicios no cuente como rehabilitación es opinión.
 - **Gestión del sueño:** no. Rolar lee tu sueño para acomodar el día; no lo mejora ni lo vigila. **Lo demás de medicina:** no.
+- **Ojo:** Google pide cuenta de organización a las apps «de salud» y solo pone de ejemplo las médicas y de investigación, pero su página de
+  categorías también llama de salud a las de fitness ([requisitos](https://support.google.com/googleplay/android-developer/answer/10788890),
+  [categorías](https://support.google.com/googleplay/android-developer/answer/13996367)). El dueño escogió cuenta personal sabiendo eso.
 - **¿Es un dispositivo médico?** No. **¿Es investigación con personas?** No.
 
 ### Health Connect
