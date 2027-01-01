@@ -152,8 +152,8 @@ describe('de 13 a 17 años', () => {
     const leg = (reps: number, rir?: number) => [gym(3, [['leg_press', sets(3, reps, 60).map((s) => ({ ...s, ...(rir !== undefined ? { rir } : {}) }))]])];
     const up = (answers: TrainingAnswers, h: ReturnType<typeof gym>[]) => sheet(answers, h)[2]!.exercises.find((e) => e.exercise_id === 'leg_press')!.progression;
     expect(up(ANSWERS, leg(12))!.sets[0]!.weight).toBe(65);
-    expect(up(YOUNG, leg(12))).toBeNull();
-    expect(up(YOUNG, leg(12, 3))).toBeNull();
+    expect(up(YOUNG, leg(12))).toMatchObject({ rep: true, sets: [{ reps: 13, weight: 60 }, {}, {}] });
+    expect(up(YOUNG, leg(12, 3))).toMatchObject({ rep: true, sets: [{ reps: 13, weight: 60 }, {}, {}] });
     expect(up(YOUNG, leg(15, 3))!.sets[0]).toMatchObject({ weight: 62.5, reps: 10 });
   });
   it('cuenta el año en que cumple 18; al que sigue, ya no', () => {

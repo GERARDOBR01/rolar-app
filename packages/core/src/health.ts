@@ -51,10 +51,30 @@ function effort(a: Activity): number | undefined {
 const MIN_HISTORY_DAYS = 28;
 const GYM_MINUTES = 60;
 
+/** Desde cuántos días sin nada es una pausa. Lo mismo que COMEBACK_DAYS en recommend.ts, que importa de aquí. */
+const PAUSE_DAYS = 14;
+
+/** Lo mismo, con las pausas quitadas: lo de antes se recorre para quedar a un día de lo que siguió. */
+function withoutPauses(activities: Activity[], today: string): Activity[] {
+  let shift = 0;
+  let later = today;
+  return newestFirst(activities).map((a, k) => {
+    const date = dateOf(a);
+    const gap = daysBetween(date, later);
+    // Lo que va de la última vez a hoy no se toca: esa pausa todavía no termina.
+    if (k && gap >= PAUSE_DAYS) shift += gap - 1;
+    later = date;
+    return shift ? { ...a, at: new Date(Date.parse(a.at) + shift * 86_400_000).toISOString() } : a;
+  });
+}
+
 /** La última semana cargó mucho más que tu costumbre (1.5 veces el promedio de 28 días). Es una señal para aflojar, no un riesgo de lesión: eso no lo predice. */
 export function loadSpike(activities: Activity[], today: string): boolean {
-  if (!activities.some((a) => daysBetween(dateOf(a), today) >= MIN_HISTORY_DAYS)) return false;
-  const days = activities.map((a) => {
+  // Una pausa de dos semanas o más no es tu costumbre: se salta, y la semana de regreso se compara con las de antes. Si no, volver a lo de
+  // siempre contaba como un salto y salían dos semanas suaves, con «La próxima, normal» por delante (decisión 0091).
+  const moved = withoutPauses(activities, today);
+  if (!moved.some((a) => daysBetween(dateOf(a), today) >= MIN_HISTORY_DAYS)) return false;
+  const days = moved.map((a) => {
     const d = a.type === 'bjj' ? bjjDefaults(a.kind) : { rpe: assumedGymRpe(a), minutes: GYM_MINUTES };
     return { date: dateOf(a), load: sessionLoad(a.type === 'bjj' ? loadMinutes(a.kind, a.minutes ?? d.minutes) : (a.minutes ?? d.minutes), a.rpe ?? d.rpe) };
   });

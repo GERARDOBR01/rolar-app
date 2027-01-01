@@ -20,7 +20,7 @@ import { useTemplates } from '@/lib/templates';
 import { makeStyles, space, type, useTheme } from '@/theme';
 
 const LEVEL: Record<Program['level'], string> = { beginner: 'Para empezar', intermediate: 'Intermedio', advanced: 'Avanzado' };
-const EQUIPMENT: Record<Program['equipment'], string> = { gym: 'Gym', dumbbells: 'Mancuernas', kettlebell: 'Pesa rusa', bodyweight: 'Sin equipo' };
+const EQUIPMENT: Record<Program['equipment'], string> = { gym: 'Gym', dumbbells: 'Mancuernas', kettlebell: 'Pesa rusa', bodyweight: 'Sin pesas' };
 /** Tu meta en el idioma del libro. */
 const GOAL: Record<TrainingGoal, Program['goal']> = { mat: 'combat', strength: 'strength', muscle: 'muscle', health: 'general' };
 const PLACE: Record<NonNullable<Prefs['place']>, Program['equipment'][]> = { gym: ['gym', 'dumbbells', 'kettlebell', 'bodyweight'], dumbbells: ['dumbbells', 'bodyweight'], bodyweight: ['bodyweight'] };

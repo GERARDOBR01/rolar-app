@@ -269,6 +269,23 @@ function toLines(text: string, unit: 'kg' | 'lb'): string[] {
   return out;
 }
 
+const WEEKDAY = /^(?:lunes|martes|mi[eé]rcoles|jueves|viernes|s[aá]bado|domingo)\b[\s:.,–—-]*/i;
+/**
+ * Sin el día de la semana en el nombre: las rutinas van en orden, así que si te saltas el martes, el jueves decía «Martes - Pierna». Si solo
+ * decía el día, queda su número; si dos quedan iguales («Lunes - Torso» y «Jueves - Torso»), también.
+ */
+function withoutWeekdays(list: ReadRoutine[]): ReadRoutine[] {
+  const seen = new Map<string, number>();
+  return list.map((r, k) => {
+    if (!WEEKDAY.test(r.name)) return r;
+    const rest = r.name.replace(WEEKDAY, '').trim();
+    const name = rest ? rest.charAt(0).toUpperCase() + rest.slice(1) : `Día ${k + 1}`;
+    const times = (seen.get(name.toLowerCase()) ?? 0) + 1;
+    seen.set(name.toLowerCase(), times);
+    return { ...r, name: times > 1 ? `${name} ${times}` : name };
+  });
+}
+
 /**
  * Lee el texto línea por línea. Un encabezado abre una rutina nueva; cada ejercicio entra a la última abierta. Una línea
  * con series pero sin un ejercicio reconocido entra igual, sin ejercicio, para que lo elijas. Las rutinas sin ejercicios
@@ -321,5 +338,5 @@ export function readRoutineText(text: string, opts: { unit?: 'kg' | 'lb' } = {})
     target.lines.push(read);
     bare = parsed ? null : read;
   }
-  return out.filter((r) => r.lines.length > 0);
+  return withoutWeekdays(out.filter((r) => r.lines.length > 0));
 }

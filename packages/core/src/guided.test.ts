@@ -174,7 +174,7 @@ describe('subir el peso en la rutina', () => {
   it('la rutina sugiere subir donde llegaste a lo alto en todas', () => {
     const bench = strong.exercises.find((e) => e.exercise_id === 'bench_press')!;
     expect(bench.progression?.sets[0]).toEqual({ reps: 6, weight: 82.5, unit: 'kg' });
-    expect(strong.exercises.find((e) => e.exercise_id === 'lateral_raise')!.progression).toBeNull();
+    expect(strong.exercises.find((e) => e.exercise_id === 'lateral_raise')!.progression?.sets[0]?.weight).toBe(strong.exercises.find((e) => e.exercise_id === 'lateral_raise')!.sets[0]!.weight);
   });
 
   it('en un día suave o con molestia en lo que carga, no sugiere subir', () => {

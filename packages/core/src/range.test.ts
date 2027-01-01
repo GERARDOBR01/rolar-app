@@ -41,7 +41,7 @@ it('en diez semanas, ningún ejercicio pide menos reps al subir que la primera v
     let ups = 0;
     for (const day of entrenar({ nombre: 'x', gym: [1, 3, 5], tapete, clase: 'mixed' }, 10)) {
       for (const { exercise_id: id, progression: p } of day.rutina?.exercises ?? []) {
-        const reps = p?.kind === 'up' && !p.to && p.sets[0]?.weight ? p.sets[0].reps! : null;
+        const reps = p?.kind === 'up' && !p.to && !p.rep && p.sets[0]?.weight ? p.sets[0].reps! : null;
         if (reps === null) continue;
         ups++;
         expect(reps, `${id}, semana ${day.semana}`).toBeGreaterThanOrEqual(low.get(id) ?? 0);

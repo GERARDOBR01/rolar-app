@@ -58,10 +58,10 @@ describe('cargado, solo por su causa', () => {
   });
 });
 
-it(`en ${SEMANAS.length} semanas de atletas, el dibujo nunca contradice la razón`, () => {
+it.each([0, 1, 2, 3])(`en ${SEMANAS.length} semanas de atletas, el dibujo nunca contradice la razón (parte %i)`, (parte) => {
   const mal: string[] = [];
   let cargados = 0;
-  for (const a of SEMANAS)
+  for (const a of SEMANAS.filter((_, k) => k % 4 === parte))
     for (const d of entrenar({ ...a, cansado: 9 }, 12)) {
       const c = d.sabia();
       for (const o of d.opciones) {
@@ -75,7 +75,7 @@ it(`en ${SEMANAS.length} semanas de atletas, el dibujo nunca contradice la razó
       }
     }
   expect(SEMANAS).toHaveLength(91);
-  expect(cargados).toBeGreaterThan(1000);
+  expect(cargados).toBeGreaterThan(250);
   expect(mal).toEqual([]);
 }, 60_000);
 

@@ -151,7 +151,7 @@ export default function Bienvenida() {
     },
     {
       title: 'Dónde entrenas',
-      help: 'Solo te salen ejercicios que puedes hacer ahí.',
+      help: 'Solo te salen ejercicios que puedes hacer ahí. Sin pesas cuenta con una liga y una barra para colgarte: lo que no tengas, tócalo y cámbialo.',
       body: (
         <SelectList
           options={PLACE_OPTIONS}

@@ -141,7 +141,7 @@ export const PLACES: Place[] = ['gym', 'dumbbells', 'bodyweight'];
 export const PLACE_NAME: Record<Place, string> = {
   gym: 'En un gym',
   dumbbells: 'En casa, con mancuernas',
-  bodyweight: 'Sin equipo',
+  bodyweight: 'Sin pesas',
 };
 
 /** Lo que filtra la rutina automática: hasta qué nivel de técnica y con qué equipo. Vacío: todo. */

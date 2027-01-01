@@ -82,6 +82,8 @@ export interface Progression {
   to?: string;
   /** Se cambia porque ya no mejorabas (decisión 0066), no porque ya te quedó fácil. */
   plateau?: true;
+  /** El mismo peso con una rep más (`oneMoreRep`): no sube el peso. */
+  rep?: true;
   /** Las series que se proponen, una por cada serie de la última vez. */
   sets: GymSet[];
 }
@@ -226,6 +228,26 @@ export function progressionFor(last: GymSet[], exerciseId?: string, before?: Gym
   const sets = work.map((s): GymSet => ({ reps: low, weight, unit: first.unit!, ...(s.per_side ? { per_side: true } : {}) }));
   const why = feel === 'easy' ? 'Se te hizo fácil' : `Llegaste a ${high} en todas`;
   return { text: `${why}: sube a ${num(weight)} ${first.unit} y ${feel === 'easy' ? 'busca' : 'vuelve a'} ${low}.`, kind: 'up', sets };
+}
+
+/**
+ * Lo que sigue si todavía no toca subir el peso: una rep más con el mismo, hasta lo alto del rango (decisión 0091). Sin esto, quien hace justo
+ * lo que dice la hoja no avanzaba nunca, y a las tres veces se le proponía bajar. `planned` son las series de hoy, ya con lo de un día suave.
+ * Al límite espera una vez, como al subir el peso.
+ */
+export function oneMoreRep(last: GymSet[], planned: GymSet[], before?: GymSet[], range?: [number, number] | null): Progression | null {
+  const now = steadyLoad(last);
+  const today = steadyLoad(planned);
+  if (!now || !today || today.weight !== now.weight || today.unit !== now.unit || !!today.work[0]!.per_side !== !!now.work[0]!.per_side) return null;
+  const [, high] = range ?? repRange(now.work[0]!.reps!);
+  const least = Math.min(...now.work.map((s) => s.reps!));
+  const next = least + 1;
+  if (next > high || today.work.every((s) => s.reps! >= next)) return null;
+  if (feelOf(last) === 'limit' && !now.work.at(-1)!.to_failure) {
+    const prior = before ? steadyLoad(before) : null;
+    if (!(prior && prior.weight === now.weight && prior.unit === now.unit && prior.work.every((s) => s.reps! >= least))) return null;
+  }
+  return { text: `Con ${num(now.weight)} ${now.unit}, busca ${next} en todas.`, kind: 'up', rep: true, sets: today.work.map((s) => ({ ...s, reps: Math.max(s.reps!, next) })) };
 }
 
 /** Lo que dice el botón de la sugerencia: subir, cambiar a la variante que sigue, o bajar para salir del estancamiento. */

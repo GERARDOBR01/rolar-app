@@ -245,7 +245,7 @@ describe('después de un día suave (decisión 0034)', () => {
   });
   it('un día suave no te da por estancado, y la subida trae todas tus series', () => {
     // Antes: 28, 28 y 14 reps con el mismo peso parecían un estancamiento.
-    expect(plan([bench(10, 4, 7, 'train'), bench(6, 4, 7, 'train'), bench(2, 2, 7, 'light')]).progression).toBeNull();
+    expect(plan([bench(10, 4, 7, 'train'), bench(6, 4, 7, 'train'), bench(2, 2, 7, 'light')]).progression).toMatchObject({ rep: true, sets: [{ reps: 8 }, { reps: 8 }, { reps: 8 }, { reps: 8 }] });
     expect(plan([bench(6, 4, 8, 'train'), bench(2, 2, 8, 'light')]).progression!.sets).toHaveLength(4);
   });
 });
@@ -387,7 +387,7 @@ describe('volver y el campamento (decisión 0037)', () => {
       expect(next([...old, squat(3, 2, 70, 'light', 4)]).sets.map((s) => s.reps)).toEqual([4, 4, 4, 4]);
     });
     it('y nunca sale como estancado por lo de antes de la pausa', () => {
-      expect(next([...old, squat(3, 2, 90, 'light', 6)]).progression).toBeNull();
+      expect(next([...old, squat(3, 2, 90, 'light', 6)]).progression).toMatchObject({ kind: 'up', rep: true });
     });
   });
   it('en el campamento se quita un tercio, y caben los ejercicios de siempre', () => {

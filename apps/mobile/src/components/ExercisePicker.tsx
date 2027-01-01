@@ -1,7 +1,7 @@
 // Elegir un ejercicio escribiendo parte del nombre o como lo dices (alias): primero los tuyos, luego el catálogo.
 // Si no existe, se crea con su nombre y lo que trabaja (lib/own-exercises.ts): así suma a la fatiga de esa zona.
 import type { BodyRegion } from '@rolar/catalog';
-import { capitalize, exactExercise, exerciseName, ownId, searchExercises, searchOwn, similarExercises } from '@rolar/core';
+import { capitalize, exactExercise, exerciseName, ownId, searchExercises, searchOwn, swapsFor } from '@rolar/core';
 import { useState } from 'react';
 import { FlatList, Modal, Pressable, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -60,7 +60,7 @@ export function ExercisePicker({
   );
   // Los parecidos que puedes hacer donde entrenas y con tu experiencia; buscando, sale todo.
   const fit = routineProfile(readPrefs(userId), userId ? gymOnPhone(userId, outbox.entries) : []).fit;
-  const similar = !query.trim() && similarTo ? similarExercises(similarTo, new Set(), 6, exclude, fit).map((e) => ({ id: e.id, name: exerciseName(e.id) })) : [];
+  const similar = !query.trim() && similarTo ? swapsFor(similarTo, exclude, fit).map((e) => ({ id: e.id, name: exerciseName(e.id) })) : [];
   const lately = !query.trim() && !similar.length ? recent : [];
   const shown = new Set(lately.map((e) => e.id));
   const results = similar.length ? similar : [...lately, ...[...mine.map((e) => ({ id: e.id, name: e.name })), ...searchExercises(query, 30)].filter((e) => !shown.has(e.id))];
@@ -107,7 +107,7 @@ export function ExercisePicker({
         ) : (
           <>
             <Field placeholder="Busca: sentadilla, jalón, curl…" autoFocus={!similarTo} value={query} onChangeText={setQuery} autoCorrect={false} />
-            {similar.length > 0 && <Muted>Parecidos, por si el tuyo está ocupado. O busca otro.</Muted>}
+            {similar.length > 0 && <Muted>Parecidos, por si hoy no puedes con el tuyo. O busca otro.</Muted>}
             {lately.length > 0 && <Muted>Primero, los que hiciste hace poco.</Muted>}
             <FlatList
               data={results}

@@ -9,7 +9,7 @@ import { daysBetween, localDate, relativeDay } from './dates';
 import { avoidedJoints, type Pain } from './health';
 import { bodyParts, partOf, partOfMuscle, partsOf, type Part } from './panel';
 import { GOAL_REPS, type Fit, type TrainingGoal, type TrainingStyle } from './profile';
-import { BARE, feelOf, gainedOn, HARDER, isPlateau, progressionFor, rangeOf, repRange, stallFor, weightStep, type Progression } from './training';
+import { BARE, feelOf, gainedOn, HARDER, isPlateau, oneMoreRep, progressionFor, rangeOf, repRange, stallFor, weightStep, type Progression } from './training';
 
 export interface PlannedExercise {
   exercise_id: string;
@@ -142,6 +142,14 @@ export function similarExercises(
   )
     .sort((a, b) => likeness(base, b) - likeness(base, a))
     .slice(0, limit);
+}
+
+/** Lo que se ofrece al tocar «Cambiar»: los parecidos y, si no hay (sin pesas, el curl con liga no tiene), otros del mismo día que sí puedas hacer. */
+export function swapsFor(exerciseId: string, exclude: ReadonlySet<string> = new Set(), fit: Fit = {}, limit = 6): CatalogItem[] {
+  const alike = similarExercises(exerciseId, new Set(), limit, exclude, fit);
+  const muscle = catalogItem(exerciseId)?.muscle;
+  const focus = alike.length || !muscle ? undefined : FOCI.find((f) => FOCUS[f].muscles.includes(muscle));
+  return focus ? candidates(focus, new Set(), exclude, fit).filter((e) => e.id !== exerciseId).slice(0, limit) : alike;
 }
 
 /** Qué parte de un día queda si se apartan las articulaciones que duelen: 1 si nada cambia, 0 si no queda nada. */
@@ -435,7 +443,9 @@ function planFresh(id: string, { newest, intensity, grow, trim, pains, today, st
     const text = `Seis semanas sin mejorar: cambia a ${other.names.es.toLowerCase()}.`;
     return { exercise_id: id, sets, last, progression: { text, kind: 'up', to: other.id, plateau: true, sets: fresh.sets } };
   }
-  const progress = up && intensity === 'light' ? { ...up, sets: lighter(up.sets, trim) } : (up ?? stall);
+  // Ni subir el peso ni bajarlo: una rep más con el mismo.
+  const rep = !up && !stall && !sore && !unsaid && gap < STALE_DAYS && lastSets.length && (intensity === 'train' || grow) ? oneMoreRep(lastSets, sets, before && setsIn(before), range) : null;
+  const progress = up && intensity === 'light' ? { ...up, sets: lighter(up.sets, trim) } : (up ?? stall ?? rep);
   // La variante que sigue no entra si carga algo que te duele o si no te gusta.
   const to = progress?.to;
   const avoid = avoidedJoints(pains);

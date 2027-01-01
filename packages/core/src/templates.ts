@@ -6,7 +6,7 @@ import type { GymLog, GymSet, Joint, Program } from '@rolar/catalog';
 
 import type { GymActivity, Intensity } from './activity';
 import type { Part } from './panel';
-import { catalogItem, FOCI, isWhole, JOINT, sessionFocus, type Focus } from './body';
+import { catalogItem, FOCI, FOCUS, isWhole, JOINT, sessionFocus, type Focus } from './body';
 import { exerciseName } from './confirm';
 import { avoidedJoints, type Pain } from './health';
 import type { Fit } from './profile';
@@ -303,7 +303,12 @@ export function withPlan(options: DayOption[], next: Template | null, pains: Pai
   const swap = hurt.length ? [`Lo que carga ${hurt.map((j) => JOINT[j].the).join(' y ')} se cambia por un parecido.`] : [];
   // «Sin ejercicios que carguen…» diría lo mismo que el cambio: se queda solo uno.
   const reasons = (swap.length ? same.reasons.filter((r) => !r.startsWith('Sin ejercicios que carguen')) : same.reasons).map((r) => r.replace(CARE_END, CARE_OWN));
-  const option: DayOption = { kind: same.kind, focus, title: next.name, reasons: [...swap, ...reasons].slice(0, 2), template: next.id, ...(same.whole ? { ownWhole: true as const } : {}), ...(same.grow ? { grow: true as const } : {}), ...(same.trim ? { trim: same.trim } : {}), ...(same.care ? { care: same.care } : {}) };
+  // Si tu rutina sí trae pierna, no le decimos «pierna, mejor después» el mismo día.
+  const legs = next.exercises.some((e) => FOCUS.legs.muscles.slice(0, 3).some((m) => m === catalogItem(e.exercise_id)?.muscle));
+  const said = [...swap, ...reasons.map((r) => (legs ? r.replace(/: pierna(?: y agarre)?, mejor después\./, '.') : r))].slice(0, 2);
+  // La rutina es tuya: si hoy sale con menos series, siempre se dice.
+  const cut = same.kind === 'light' && !said.some((r) => /menos|suave|pocas|corta|ligera|descarga|puesta a punto/i.test(r));
+  const option: DayOption = { kind: same.kind, focus, title: next.name, reasons: cut ? [...said.slice(0, 1), 'Hoy, tu rutina con menos series.'] : said, template: next.id, ...(same.whole ? { ownWhole: true as const } : {}), ...(same.grow ? { grow: true as const } : {}), ...(same.trim ? { trim: same.trim } : {}), ...(same.care ? { care: same.care } : {}) };
   const rest = options.filter((o) => !o.focus);
   return options[0]!.focus ? [option, ...rest] : [...rest, option];
 }

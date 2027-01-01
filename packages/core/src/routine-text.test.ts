@@ -143,8 +143,8 @@ describe('copiada de Notion o de una tabla', () => {
   });
   it('una columna de día abre una rutina por día', () => {
     expect(short('| Día | Ejercicio | Series | Reps |\n|---|---|---|---|\n| Lunes | Press banca | 4 | 8 |\n| Lunes | Fondos | 3 | 10 |\n| Miércoles | Sentadilla | 5 | 5 |')).toEqual([
-      ['Lunes', 'bench_press 4x8', 'dips 3x10'],
-      ['Miércoles', 'back_squat 5x5'],
+      ['Día 1', 'bench_press 4x8', 'dips 3x10'],
+      ['Día 2', 'back_squat 5x5'],
     ]);
   });
   it('el ejercicio en un renglón y sus series en el de abajo', () => {
