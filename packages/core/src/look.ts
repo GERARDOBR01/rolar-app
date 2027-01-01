@@ -34,7 +34,7 @@ export function comesLoaded(ctx: DayContext, option: DayOption): boolean {
   if (!option.focus) return allLoaded(past, ctx.now);
   // El día fuerte antes de una clase, o «Era poco»: la razón dice que vienes para eso, y el dibujo no la contradice.
   if (option.kind === 'train' && option.trim) return false;
-  const foci: readonly Focus[] = option.whole ? FOCI : [option.focus];
+  const foci: readonly Focus[] = option.whole || option.ownWhole ? FOCI : [option.focus];
   return trainedCare(option.care ?? [], foci).length > 0 || (option.kind === 'light' && hardDays(past, ctx.today));
 }
 

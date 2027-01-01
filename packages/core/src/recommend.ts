@@ -92,6 +92,8 @@ export interface DayOption {
   title: string;
   /** Cuerpo completo: `focus` es por dónde empieza (decisión 0063). */
   whole?: true;
+  /** Una rutina tuya que es de cuerpo completo: no cambia cómo se arma la hoja (es tuya), solo cómo se ve tu Atleta (look.ts). */
+  ownWhole?: true;
   /** Por qué, en frases cortas. Hasta dos. */
   reasons: string[];
   /**

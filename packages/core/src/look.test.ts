@@ -1,11 +1,14 @@
 // Cómo se ve tu Atleta (decisión 0087): cargado solo por una causa, y nunca lo contrario de lo que dice la razón.
+import { PROGRAMS } from '@rolar/catalog';
 import { describe, expect, it } from 'vitest';
 
 import { entrenar, SEMANAS } from './atletas';
 import { athleteLook, comesLoaded, FRESH, wrapsOf, wrapsText } from './look';
 import { recommend, type DayContext, type DayOption } from './recommend';
 import { bjj, daysAgo, gym, LEG_DAY, NOW, PULL_DAY, PUSH_DAY, sets, TODAY } from './test-helpers';
+import { isWhole } from './body';
 import { addDays } from './dates';
+import { programTemplates, withPlan } from './templates';
 
 const ctx = (over: Partial<DayContext> = {}): DayContext => ({ now: NOW, today: TODAY, activities: [], nextBjj: null, energy: null, pains: [], ...over });
 /** Cada opción del día y si sale cargada. */
@@ -67,12 +70,33 @@ it(`en ${SEMANAS.length} semanas de atletas, el dibujo nunca contradice la razó
         if (loaded) cargados++;
         if (LO_DICE.test(razon) && !loaded) mal.push(`fresco: ${a.nombre}, ${d.hoy}, «${razon}»`);
         // Cargado sin que la razón lo diga pasa si lo dice la hoja (dos renglones no alcanzan); lo que no puede es decir que vienes entero.
-        const entero = c.energy !== 'low' && (/Tu día fuerte|sin gym: hoy vuelves/.test(razon) || (o.kind === 'train' && !LO_DICE.test(razon)));
+        const entero = c.energy !== 'low' && (/Tu día fuerte/.test(razon) || (o.kind === 'train' && !LO_DICE.test(razon)));
         if (loaded && entero) mal.push(`cargado: ${a.nombre}, ${d.hoy}, «${razon}»`);
       }
     }
   expect(SEMANAS).toHaveLength(91);
   expect(cargados).toBeGreaterThan(1000);
+  expect(mal).toEqual([]);
+}, 60_000);
+
+it('con una rutina tuya de cuerpo completo tampoco la contradice', () => {
+  const mios = PROGRAMS.flatMap((p) => programTemplates(p, { newId: () => p.id, savedAt: '2026-01-01T00:00:00Z' }).filter((t) => isWhole(t.exercises)).slice(0, 1));
+  expect(mios.length).toBeGreaterThan(3);
+  const mal: string[] = [];
+  let cargados = 0;
+  for (const a of SEMANAS.filter((_, k) => k % 6 === 0))
+    for (const d of entrenar(a, 12)) {
+      const c = d.sabia();
+      const base = recommend(c);
+      for (const t of mios) {
+        const o = withPlan(base, t, c.pains).find((x) => x.template);
+        if (!o) continue;
+        const { loaded } = athleteLook({ ctx: c, option: o });
+        if (loaded) cargados++;
+        if (LO_DICE.test(o.reasons.join(' ')) && !loaded) mal.push(`${a.nombre}, ${d.hoy}, ${t.name}: «${o.reasons.join(' ')}»`);
+      }
+    }
+  expect(cargados).toBeGreaterThan(50);
   expect(mal).toEqual([]);
 }, 60_000);
 

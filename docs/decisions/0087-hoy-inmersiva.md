@@ -1,6 +1,6 @@
 # 0087. Hoy inmersiva: tu Atleta se ve como vienes
 
-**Fecha:** 2027-01-01. **Estado:** hecha en la rama `taller/b-inmersiva`; falta auditarla. La pidió el dueño. Amplía la
+**Fecha:** 2027-01-01. **Estado:** hecha y auditada en la rama; se aplica al mergear. La pidió el dueño. Amplía la
 [0029](0029-lugares-y-monitos.md), la [0068](0068-monitos-y-lugares-con-volumen.md), la [0079](0079-barrio.md), la
 [0080](0080-atleta-discos-recuerdos.md) y la [0086](0086-hoy-confiable.md).
 
@@ -10,7 +10,7 @@ hasta levantaba pesas sobre «A quién llamar». Abajo había cinco renglones qu
 **Decisión.**
 - **El dibujo sale de la causa, no de la frase** (`packages/core/src/look.ts`). Cargado: poca energía, una parte cargada que esa opción sí
   entrena, varios días duros seguidos, o descanso porque todo viene cargado. Volver de una pausa, llegar a un torneo, tener clase y el descanso
-  de siempre van frescos. Que el día diga «suave» no basta.
+  de siempre van frescos, salvo que además traigas algo de lo anterior. Que el día diga «suave» no basta.
 - **Cargado es calma, no tristeza.** Hombros y cabeza un poco más bajos, movimiento más corto y lento, la misma cara.
 - **Lo que duele se ve:** una venda celeste en la zona, desde dolor (no molestia), a lo más dos. No dice de qué lado: no se sabe.
 - **Si hoy no se entrena, descansa.** Con señal de alarma, demasiado dolor o enfermo: pose de descanso, sin venda, sin gato, lugar quieto.

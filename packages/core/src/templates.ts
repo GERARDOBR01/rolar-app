@@ -303,7 +303,7 @@ export function withPlan(options: DayOption[], next: Template | null, pains: Pai
   const swap = hurt.length ? [`Lo que carga ${hurt.map((j) => JOINT[j].the).join(' y ')} se cambia por un parecido.`] : [];
   // «Sin ejercicios que carguen…» diría lo mismo que el cambio: se queda solo uno.
   const reasons = (swap.length ? same.reasons.filter((r) => !r.startsWith('Sin ejercicios que carguen')) : same.reasons).map((r) => r.replace(CARE_END, CARE_OWN));
-  const option: DayOption = { kind: same.kind, focus, title: next.name, reasons: [...swap, ...reasons].slice(0, 2), template: next.id, ...(same.grow ? { grow: true as const } : {}), ...(same.trim ? { trim: same.trim } : {}), ...(same.care ? { care: same.care } : {}) };
+  const option: DayOption = { kind: same.kind, focus, title: next.name, reasons: [...swap, ...reasons].slice(0, 2), template: next.id, ...(same.whole ? { ownWhole: true as const } : {}), ...(same.grow ? { grow: true as const } : {}), ...(same.trim ? { trim: same.trim } : {}), ...(same.care ? { care: same.care } : {}) };
   const rest = options.filter((o) => !o.focus);
   return options[0]!.focus ? [option, ...rest] : [...rest, option];
 }

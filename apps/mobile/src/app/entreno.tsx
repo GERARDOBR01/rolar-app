@@ -48,6 +48,7 @@ import {
   nextPending,
   nextSet,
   parseSpokenSet,
+  painStops,
   planWith,
   recentExercises,
   progressionVerb,
@@ -537,8 +538,9 @@ export default function Entreno() {
       },
     });
   // En la hoja nunca va cargado: ya estás entrenando. Lo que duele sí se ve, salvo en un día de alarma o enfermo (decisión 0087).
-  const resting = prefs.alarm?.day === localDate(new Date(now)) || (!!prefs.sick && !prefs.sick.until);
-  const wraps = sheet && !resting ? wrapsOf(openPains().map((x) => ({ joint: x.joint, level: x.level, since: x.started_on }))) : [];
+  const sore = sheet ? openPains().map((x) => ({ joint: x.joint, level: x.level, since: x.started_on })) : [];
+  const resting = prefs.alarm?.day === localDate(new Date(now)) || (!!prefs.sick && !prefs.sick.until) || painStops(sore);
+  const wraps = resting ? [] : wrapsOf(sore);
   const bearing = wraps.length ? { loaded: false, wraps } : FRESH;
   const touched = acting ? draft.log.exercises[acting.i] : undefined;
   // Los de la serie que sigue; con la hoja, que no marca series, los de la primera.
