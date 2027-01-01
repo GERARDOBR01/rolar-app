@@ -122,7 +122,7 @@ export default function Bienvenida() {
     },
     {
       title: 'Tu semana',
-      help: 'Marca lo que haces cada día. Los de gym te digo qué toca; el día antes de rolar, nada pesado de pierna ni de agarre.',
+      help: 'Marca lo que haces cada día. Los de gym te digo qué toca; el día antes de rolar, menos series de pierna y espalda.',
       body: (
         <>
           <WeekPlan gymDays={gymDays} bjjDays={bjj.days} bjjKind={bjj.kind} onChange={(gym, days) => change({ gymDays: gym, bjj: days.length ? { ...bjj, days } : null })} />

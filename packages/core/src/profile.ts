@@ -263,7 +263,7 @@ export function planSummary(p: PlanAnswers): { title: string; lines: string[] } 
     goesWhole(gym.length, bjj.length)
       ? `Cada día de gym lleva de todo: empuje, espalda y pierna.${bjj.length ? ' El día antes de rolar, más suave.' : ''}`
       : bjj.length
-      ? 'Cada día de gym te digo qué toca: empuje, jalón o pierna, según cómo vienes. El día antes de rolar, nada pesado de pierna ni de agarre.'
+      ? 'Cada día de gym te digo qué toca: empuje, jalón o pierna, según cómo vienes. El día antes de rolar, menos series de pierna y espalda.'
       : 'Cada día de gym te digo qué toca: empuje, jalón o pierna, según cómo vienes.',
   );
   if (p.young) lines.push(`De 10 a 15 repeticiones, sin llegar al fallo y subiendo poco a poco. ${YOUNG_LINE}`);
