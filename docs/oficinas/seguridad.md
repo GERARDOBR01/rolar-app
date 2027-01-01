@@ -50,6 +50,8 @@ Ninguna app es impenetrable. Esto se sabe y se acepta:
   gastar lo gratis de todos; «nube-espacio» avisa antes de que se llene. Contra eso es el captcha, si llega a hacer falta.
 - **Subidas al mismo tiempo.** Storage revisa el permiso antes de guardar cada archivo: una ráfaga puede pasarse del tope de 40,
   y la siguiente ya no entra.
+- **Los avisos de error se pueden llenar.** Caben 200 distintos al día entre todos, y una sola cuenta puede gastarlos. La Vigilancia
+  lo dice en rojo. Un tope por cuenta obligaría a guardar quién mandó avisos, y se prometió que no (decisión 0039).
 - **El APK de pruebas** va firmado con una llave pública. No se reparte: lo que reciban otros sale de Google Play.
 
 ## Revisión a mano
