@@ -111,8 +111,29 @@ adb logcat -c
 dia 2026-12-01; hay "Cambió la política de privacidad"; foto politica; toca "Entendido"
 abrir; nohay "Cambió la política"
 
+# Escribe en el campo número tal de la pantalla y cierra el teclado, para que no tape lo que sigue.
+campo() {
+  local x y
+  leer; read -r x y < <(python3 "$AQUI/ui.py" campo "$1" ui.xml); adb shell input tap "$x" "$y"; sleep 1
+  escribe "$2"; adb shell input keyevent 111; sleep 1
+}
+
 # PARTE=grande corre solo la letra grande, al final (Run workflow > parte): para no esperar todo al ajustar pantallas.
 if [ "${PARTE:-todo}" != grande ]; then
+# ── Una persona nueva: crea su cuenta y entra ──
+# La bienvenida sale sola y Hoy no se queda en «Preparando tu día». Antes solo salía al cerrar la app y volver a abrirla.
+toca "Tú"; busca "Salir de la cuenta"; toca "Salir de la cuenta"
+toca "Crear una cuenta"; hay "Año en que naciste"
+campo 1 "nueva@ejemplo.com"; campo 2 "inventada123"; campo 3 "1995"
+# El texto del permiso, como está en la app: tocarlo marca la casilla.
+PERMISO="$(sed -n "/CONSENT_TEXT =/{n;s/^ *'//;s/';\$//p;}" "$AQUI/../../apps/mobile/src/lib/consent.ts") Qué se guarda"
+busca "$PERMISO"; toca "$PERMISO"
+# El botón queda al final de la hoja, y el título dice lo mismo: se baja antes de tocarlo.
+adb shell input swipe 540 1750 540 750 500; sleep 2; foto cuenta-nueva; toca "Crear cuenta"
+hay "Olvidé mi contraseña"; toca "Entrar"
+hay "Tu coach de gym, acomodado a tu tapete"; foto cuenta-nueva-bienvenida
+toca "Lo hago después"; sleep 5; hay "Hoy"; nohay "Preparando tu día"; foto cuenta-nueva-hoy
+# La siguiente vez que se abre, el doble vuelve a su cuenta con historia.
 # ── Los días: jiu jitsu (martes y jueves), gym (lunes, miércoles, viernes) y descanso, cada uno con su lugar ──
 dia 2026-12-01; hay "Jiu jitsu"; hay "Anotar jiu jitsu"; foto hoy-martes-jiu-jitsu; j1=$(lugar)
 dia 2026-12-03; hay "Jiu jitsu"; foto hoy-jueves-jiu-jitsu; j2=$(lugar)

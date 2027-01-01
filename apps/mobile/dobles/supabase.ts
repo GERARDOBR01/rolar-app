@@ -288,6 +288,9 @@ type Listener = (event: string, s: ReturnType<typeof session> | null) => void;
 const listeners = new Set<Listener>();
 let signedIn = true;
 const ok = <T,>(data: T) => Promise.resolve({ data, error: null });
+/** La cuenta que se acaba de crear en la pantalla «Crear cuenta», mientras no entres con ella. */
+let nueva: typeof user | null = null;
+const NEW_ID = '00000000-0000-4000-8000-000000000002';
 
 async function runRpc(name: string, args: Row): Promise<Result> {
   await new Promise((r) => setTimeout(r, red()));
@@ -333,12 +336,24 @@ export const supabase = {
       setTimeout(() => listeners.forEach((fn) => fn('SIGNED_OUT', null)), 0);
       return { error: null };
     },
-    async signInWithPassword() {
+    async signInWithPassword(who?: { email?: string }) {
+      if (nueva && who?.email === nueva.email) {
+        user = nueva;
+        nueva = null;
+        // Una cuenta nueva no trae historia: solo la fila de perfil que la base crea al registrarte.
+        for (const name of Object.keys(tables)) tables[name] = [];
+        tables.profiles = [{ user_id: user.id, next_bjj_on: null, next_bjj_kind: null, tournament_on: null }];
+      }
       signedIn = true;
       setTimeout(() => listeners.forEach((fn) => fn('SIGNED_IN', session())), 0);
       return { data: { session: session(), user }, error: null };
     },
-    signUp: () => ok({ session: null, user: null }),
+    // La cuenta nace como la de verdad, con lo que manda «Crear cuenta» (el permiso y tu año). El correo se da por
+    // confirmado: con él ya se puede entrar. Así el recorrido ve la primera entrada de alguien nuevo.
+    signUp({ email, options }: { email: string; options?: { data?: Row } }) {
+      nueva = { ...user, id: NEW_ID, email, created_at: new Date().toISOString(), user_metadata: { ...(options?.data ?? {}) } };
+      return ok({ session: null, user: null });
+    },
     exchangeCodeForSession: () => ok({ session: session(), user }),
     resend: () => ok({}),
     resetPasswordForEmail: () => ok({}),
